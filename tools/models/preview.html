@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Model preview</title>
+<style>
+  html, body { margin: 0; background: #6f7680; color: #fff; font: 14px system-ui, sans-serif; }
+  canvas { display: block; }
+  #bar { position: fixed; left: 8px; top: 6px; text-shadow: 0 1px 2px #000; }
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<canvas id="c" width="1500" height="1000"></canvas>
+<!--
+  Stand-alone viewer for a rigged machine GLB (does not use src/scene).
+  Open through the Vite dev server:  /tools/models/preview.html?id=kestrel&clip=walk
+  Without &shots it spins the model and plays the clip. tools/models/shoot.mjs drives window.__preview.
+-->
+<script type="module">
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+
+const q = new URLSearchParams(location.search)
+const id = q.get('id') || 'kestrel'
+const canvas = document.getElementById('c')
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
+renderer.setPixelRatio(1)
+renderer.outputColorSpace = THREE.SRGBColorSpace
+const scene = new THREE.Scene()
+scene.background = new THREE.Color(0x6f7680)
+scene.add(new THREE.HemisphereLight(0xffffff, 0x556070, 1.5))
+const key = new THREE.DirectionalLight(0xffffff, 2.2)
+scene.add(key)
+const grid = new THREE.GridHelper(12, 12, 0x30363e, 0x586068)
+scene.add(grid)
+const axis = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0.01, 0), 3.2, 0xffd040, 0.4, 0.25)
+scene.add(axis) // points along +X: the model's forward
+
+// Normals: the studio gives every triangle its own vertices, so exported normals are per face. Recompute them
+// (area-weighted, welded by position, hard edges kept past `crease` degrees). Port of the runtime donor's smoothNormals.
+function smoothNormals(geo, crease = 50) {
+  const pos = geo.getAttribute('position'), index = geo.getIndex(), n = pos.count
+  const tri = index ? index.count / 3 : n / 3
+  const at = (k) => (index ? index.getX(k) : k)
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3()
+  const faceN = new Float32Array(tri * 3), vertFace = new Int32Array(n).fill(-1)
+  for (let f = 0; f < tri; f++) {
+    const i0 = at(f * 3), i1 = at(f * 3 + 1), i2 = at(f * 3 + 2)
+    a.fromBufferAttribute(pos, i0); b.fromBufferAttribute(pos, i1).sub(a); c.fromBufferAttribute(pos, i2).sub(a); b.cross(c)
+    faceN.set([b.x, b.y, b.z], f * 3)
+    vertFace[i0] = vertFace[i1] = vertFace[i2] = f
+  }
+  const groups = new Map()
+  for (let i = 0; i < n; i++) {
+    const k = Math.round(pos.getX(i) * 1e5) + ',' + Math.round(pos.getY(i) * 1e5) + ',' + Math.round(pos.getZ(i) * 1e5)
+    const g = groups.get(k); if (g) g.push(i); else groups.set(k, [i])
+  }
+  const cos = Math.cos(crease * Math.PI / 180), out = new Float32Array(n * 3)
+  const own = new THREE.Vector3(), other = new THREE.Vector3(), sum = new THREE.Vector3(), unit = new THREE.Vector3()
+  for (const verts of groups.values()) for (const i of verts) {
+    const f = vertFace[i]; if (f < 0) continue
+    own.fromArray(faceN, f * 3); unit.copy(own).normalize(); sum.set(0, 0, 0)
+    for (const j of verts) { const g = vertFace[j]; if (g < 0) continue; other.fromArray(faceN, g * 3); if (c.copy(other).normalize().dot(unit) >= cos) sum.add(other) }
+    if (sum.lengthSq() === 0) sum.copy(own)
+    sum.normalize().toArray(out, i * 3)
+  }
+  geo.setAttribute('normal', new THREE.BufferAttribute(out, 3))
+}
+
+const loader = new GLTFLoader()
+loader.setMeshoptDecoder(MeshoptDecoder)
+const gltf = await loader.loadAsync(`/models/${id}.glb`)
+const model = gltf.scene
+let tris = 0, bones = 0
+model.traverse((o) => {
+  if (o.isMesh) { smoothNormals(o.geometry); o.frustumCulled = false; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 }
+  if (o.isBone) bones++
+})
+scene.add(model)
+// markers on the named sockets, so their placement can be checked in the screenshots
+const sockets = []
+for (const name of ['muzzle', 'nozzle_L', 'nozzle_R']) {
+  const o = model.getObjectByName(name)
+  if (!o) continue
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial({ color: name === 'muzzle' ? 0xff3030 : 0x30a0ff, depthTest: false }))
+  m.renderOrder = 10
+  scene.add(m)
+  sockets.push([o, m])
+}
+const mixer = new THREE.AnimationMixer(model)
+const actions = Object.fromEntries(gltf.animations.map((c) => [c.name, mixer.clipAction(c)]))
+const box = new THREE.Box3().setFromObject(model)
+const size = box.getSize(new THREE.Vector3())
+const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100)
+
+function pose(clip, t) {
+  mixer.stopAllAction()
+  const a = actions[clip]
+  if (a) { a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.play(); mixer.setTime(0); a.time = Math.min(t, a.getClip().duration); mixer.update(0) }
+  model.updateMatrixWorld(true)
+  for (const [o, m] of sockets) o.getWorldPosition(m.position)
+}
+function view(yawDeg, x, y, w, h) {
+  const r = (yawDeg * Math.PI) / 180, d = 13.5
+  camera.position.set(Math.cos(r) * d, 3.4, Math.sin(r) * d)
+  camera.lookAt(0, 2.1, 0)
+  camera.aspect = w / h
+  camera.updateProjectionMatrix()
+  key.position.copy(camera.position).add(new THREE.Vector3(2, 6, 1))
+  renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.setScissorTest(true)
+  renderer.render(scene, camera)
+}
+/** rows = times, columns = yaws (0 = from the front, 90 = from the machine's left, 180 = from behind) */
+function sheet(clip, times, yaws, rows = times.length) {
+  const W = canvas.width, H = canvas.height, w = W / yaws.length, h = H / rows
+  renderer.setScissorTest(false); renderer.clear()
+  times.forEach((t, row) => { pose(clip, t); yaws.forEach((yaw, col) => view(yaw, col * w, H - (row + 1) * h, w, h)) })
+  document.getElementById('bar').textContent = `${id}  ${clip}  t = ${times.join(' s, ')} s  |  views ${yaws.join(', ')} deg  |  arrow = forward (+X)`
+}
+window.__preview = {
+  ready: true, sheet, dbg: (n) => model.getObjectByName(n).quaternion.toArray().map((v) => +v.toFixed(2)),
+  info: { clips: gltf.animations.map((c) => ({ name: c.name, duration: +c.duration.toFixed(3) })), triangles: tris, bones, size: size.toArray().map((v) => +v.toFixed(2)), min: box.min.toArray().map((v) => +v.toFixed(2)) },
+}
+
+if (!q.has('shots')) {
+  const clip = q.get('clip') || 'idle'
+  const a = actions[clip]
+  const clock = new THREE.Clock()
+  let t = 0
+  renderer.setAnimationLoop(() => {
+    t += clock.getDelta()
+    const dur = a ? a.getClip().duration : 1
+    pose(clip, t % (dur + 0.4))
+    renderer.setScissorTest(false); renderer.clear()
+    view(q.has('yaw') ? +q.get('yaw') : 35 + t * 20, 0, 0, canvas.width, canvas.height)
+    document.getElementById('bar').textContent = `${id}  ${clip}  |  clips: ${Object.keys(actions).join(', ')}  |  ${tris} triangles, ${bones} bones`
+  })
+}
+</script>
+</body>
+</html>
