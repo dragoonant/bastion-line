@@ -1,0 +1,24 @@
+{
+  "tolerance": 0.06,
+  "scoreWeights": {
+    "hp": 0.1,
+    "melee": 1,
+    "ranged": 1,
+    "speed": 0.5
+  },
+  "rig": {
+    "base": 80,
+    "perCost": 50
+  },
+  "operator": {
+    "base": 20,
+    "perCost": 25
+  },
+  "rarityMult": {
+    "line": 1,
+    "veteran": 1.08,
+    "elite": 1.16,
+    "ace": 1.26,
+    "legend": 1.38
+  }
+}

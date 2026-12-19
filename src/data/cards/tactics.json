@@ -1,0 +1,152 @@
+[
+  {
+    "id": "T1-001",
+    "set": 1,
+    "name": "Field Repair",
+    "rarity": "line",
+    "target": "lane",
+    "text": "Restore 250 hull to allied Sorties in the lane.",
+    "effects": [
+      {
+        "type": "heal",
+        "area": "laneAllies",
+        "amount": 250
+      }
+    ],
+    "flavor": "Parts are cheaper than pilots."
+  },
+  {
+    "id": "T1-002",
+    "set": 1,
+    "name": "Supply Cache",
+    "rarity": "line",
+    "target": "none",
+    "text": "Gain 4 Supply.",
+    "effects": [
+      {
+        "type": "supply",
+        "area": "self",
+        "amount": 4
+      }
+    ],
+    "flavor": "Somebody left the crates open."
+  },
+  {
+    "id": "T1-003",
+    "set": 1,
+    "name": "Flare Barrage",
+    "rarity": "line",
+    "target": "point",
+    "text": "Deal 220 damage to enemy Sorties within 8 of the point.",
+    "effects": [
+      {
+        "type": "damage",
+        "area": "radius",
+        "team": "enemy",
+        "radius": 8,
+        "amount": 220
+      }
+    ],
+    "flavor": "A little light, a lot of noise."
+  },
+  {
+    "id": "T1-004",
+    "set": 1,
+    "name": "Orbital Lance",
+    "rarity": "veteran",
+    "target": "point",
+    "text": "Deal 350 damage to enemy Sorties within 10 of the point.",
+    "effects": [
+      {
+        "type": "damage",
+        "area": "radius",
+        "team": "enemy",
+        "radius": 10,
+        "amount": 350
+      }
+    ],
+    "flavor": "The Girdle only fires it when it is sure."
+  },
+  {
+    "id": "T1-005",
+    "set": 1,
+    "name": "Shock Net",
+    "rarity": "veteran",
+    "target": "lane",
+    "text": "Stun enemy Sorties in the lane for 2 s. Enemy Sorties in the lane get speed x0.7 for 5 s.",
+    "effects": [
+      {
+        "type": "stun",
+        "area": "laneEnemies",
+        "seconds": 2
+      },
+      {
+        "type": "buff",
+        "area": "laneEnemies",
+        "stat": "speed",
+        "mult": 0.7,
+        "seconds": 5
+      }
+    ],
+    "flavor": "A net of coil-wire the width of a lane."
+  },
+  {
+    "id": "T1-006",
+    "set": 1,
+    "name": "Rapid Refit",
+    "rarity": "veteran",
+    "target": "none",
+    "text": "Shorten the repair of downed allied Sorties by 15 s. Give all allied Sorties 25 Strike gauge.",
+    "effects": [
+      {
+        "type": "repairTime",
+        "area": "allAllies",
+        "seconds": 15
+      },
+      {
+        "type": "gauge",
+        "area": "allAllies",
+        "amount": 25
+      }
+    ],
+    "flavor": "Hands in the bay, hands on the line."
+  },
+  {
+    "id": "T1-007",
+    "set": 1,
+    "name": "Hold the Line",
+    "rarity": "elite",
+    "target": "none",
+    "text": "Give all allied Sorties a 350 shield for 8 s.",
+    "effects": [
+      {
+        "type": "shield",
+        "area": "allAllies",
+        "amount": 350,
+        "seconds": 8
+      }
+    ],
+    "flavor": "Order of the day: nobody goes backwards."
+  },
+  {
+    "id": "T1-008",
+    "set": 1,
+    "name": "Breaker Salvo",
+    "rarity": "elite",
+    "target": "lane",
+    "text": "Deal 800 damage to the enemy structure in front. Push enemy Sorties in the lane back 10.",
+    "effects": [
+      {
+        "type": "damage",
+        "area": "enemyStructure",
+        "amount": 800
+      },
+      {
+        "type": "push",
+        "area": "laneEnemies",
+        "distance": 10
+      }
+    ],
+    "flavor": "One word from the Commander, and the wall is somebody else's problem."
+  }
+]

@@ -1,0 +1,1426 @@
+[
+  {
+    "id": "O1-001",
+    "set": 1,
+    "name": "Ilya Varen, Test Operator",
+    "character": "ilya-varen",
+    "faction": "concord",
+    "rarity": "line",
+    "doctrine": "hunter",
+    "cost": 1,
+    "hp": 120,
+    "melee": 9,
+    "ranged": 16,
+    "speed": 16,
+    "skill": {
+      "name": "First In",
+      "text": "On launch: Gain 20 Strike gauge.",
+      "trigger": "onLaunch",
+      "effects": [
+        {
+          "type": "gauge",
+          "area": "self",
+          "amount": 20
+        }
+      ]
+    },
+    "link": {
+      "name": "Zero's Pilot",
+      "when": {
+        "sameSortie": "kestrel-zero"
+      },
+      "stats": {
+        "ranged": 10,
+        "speed": 5
+      }
+    },
+    "flavor": "I was only here to test the thing."
+  },
+  {
+    "id": "O1-002",
+    "set": 1,
+    "name": "Maren Solvik",
+    "character": "maren-solvik",
+    "faction": "concord",
+    "rarity": "line",
+    "doctrine": "breacher",
+    "cost": 2,
+    "hp": 210,
+    "melee": 30,
+    "ranged": 8,
+    "speed": 22,
+    "skill": {
+      "name": "Clean Run",
+      "text": "On launch: This Sortie gets melee x1.2 for 6 s.",
+      "trigger": "onLaunch",
+      "effects": [
+        {
+          "type": "buff",
+          "area": "self",
+          "stat": "melee",
+          "mult": 1.2,
+          "seconds": 6
+        }
+      ]
+    },
+    "link": {
+      "name": "Rail Wing",
+      "when": {
+        "partner": "livia-corvane"
+      },
+      "stats": {
+        "melee": 6
+      }
+    },
+    "flavor": "Straight line, no prayers."
+  },
+  {
+    "id": "O1-003",
+    "set": 1,
+    "name": "Livia Corvane",
+    "character": "livia-corvane",
+    "faction": "concord",
+    "rarity": "line",
+    "doctrine": "warden",
+    "cost": 2,
+    "hp": 320,
+    "melee": 9,
+    "ranged": 19,
+    "speed": 21,
+    "skill": {
+      "name": "Steady Post",
+      "text": "While at its post: This Sortie gets damage taken x0.85 for 2 s.",
+      "trigger": "guarding",
+      "effects": [
+        {
+          "type": "buff",
+          "area": "self",
+          "stat": "damageTaken",
+          "mult": 0.85,
+          "seconds": 2
+        }
+      ]
+    },
+    "link": {
+      "name": "Steady Fleet",
+      "when": {
+        "factionCount": {
+          "faction": "concord",
+          "min": 3
+        }
+      },
+      "stats": {
+        "hp": 6
+      }
+    },
+    "flavor": "I do not move. You can go around."
+  },
+  {
+    "id": "O1-004",
+    "set": 1,
+    "name": "Thora Ekdal",
+    "character": "thora-ekdal",
+    "faction": "concord",
+    "rarity": "line",
+    "doctrine": "hunter",
+    "cost": 2,
+    "hp": 190,
+    "melee": 14,
+    "ranged": 25,
+    "speed": 25,
+    "skill": {
+      "name": "Quick Eyes",
+      "text": "When this Sortie downs an enemy: Gain 25 Strike gauge.",
+      "trigger": "onKill",
+      "effects": [
+        {
+          "type": "gauge",
+          "area": "self",
+          "amount": 25
+        }
+      ]
+    },
+    "flavor": "Count them after."
+  },
+  {
+    "id": "O1-005",
+    "set": 1,
+    "name": "Caius Merrow",
+    "character": "caius-merrow",
+    "faction": "concord",
+    "rarity": "line",
+    "doctrine": "breacher",
+    "cost": 1,
+    "hp": 140,
+    "melee": 19,
+    "ranged": 5,
+    "speed": 14,
+    "skill": {
+      "name": "Hull Cutter",
+      "text": "On launch: Deal 100 damage to the enemy structure in front.",
+      "trigger": "onLaunch",
+      "effects": [
+        {
+          "type": "damage",
+          "area": "enemyStructure",
+          "amount": 100
+        }
+      ]
+    },
+    "flavor": "A door is only a promise."
+  },
+  {
+    "id": "O1-006",
+    "set": 1,
+    "name": "Maren Solvik, Rail Captain",
+    "character": "maren-solvik",
+    "faction": "concord",
+    "rarity": "veteran",
+    "doctrine": "breacher",
+    "cost": 2,
+    "hp": 230,
+    "melee": 32,
+    "ranged": 9,
+    "speed": 24,
+    "skill": {
+      "name": "Rail Breach",
+      "text": "On launch: Deal 150 damage to the enemy structure in front.",
+      "trigger": "onLaunch",
+      "effects": [
+        {
+          "type": "damage",
+          "area": "enemyStructure",
+          "amount": 150
+        }
+      ]
+    },
+    "flavor": "The rail runs one way."
+  },
+  {
+    "id": "O1-007",
+    "set": 1,
+    "name": "Livia Corvane, Dome Marshal",
+    "character": "livia-corvane",
+    "faction": "concord",
+    "rarity": "veteran",
+    "doctrine": "warden",
+    "cost": 3,
+    "hp": 460,
+    "melee": 13,
+    "ranged": 28,
+    "speed": 31,
+    "skill": {
+      "name": "Shield Dome",
+      "text": "While at its post: Allied Sorties in the lane get damage taken x0.9 for 2 s.",
+      "trigger": "guarding",
+      "effects": [
+        {
+          "type": "buff",
+          "area": "laneAllies",
+          "stat": "damageTaken",
+          "mult": 0.9,
+          "seconds": 2
+        }
+      ]
+    },
+    "link": {
+      "name": "Dome and Rail",
+      "when": {
+        "partner": "maren-solvik"
+      },
+      "stats": {
+        "hp": 6
+      }
+    },
+    "flavor": "Everyone behind me goes home."
+  },
+  {
+    "id": "O1-008",
+    "set": 1,
+    "name": "Orrin Halvard",
+    "character": "orrin-halvard",
+    "faction": "concord",
+    "rarity": "veteran",
+    "doctrine": "breacher",
+    "cost": 3,
+    "hp": 310,
+    "melee": 43,
+    "ranged": 12,
+    "speed": 33,
+    "skill": {
+      "name": "Flank Cut",
+      "text": "When Surge begins: This Sortie gets melee x1.3 for 8 s.",
+      "trigger": "surge",
+      "effects": [
+        {
+          "type": "buff",
+          "area": "self",
+          "stat": "melee",
+          "mult": 1.3,
+          "seconds": 8
+        }
+      ]
+    },
+    "flavor": "Late is only another word for decisive."
+  },
+  {
+    "id": "O1-009",
+    "set": 1,
+    "name": "Selene Arkos",
+    "character": "selene-arkos",
+    "faction": "concord",
+    "rarity": "veteran",
+    "doctrine": "hunter",
+    "cost": 2,
+    "hp": 200,
+    "melee": 15,
+    "ranged": 27,
+    "speed": 27,
+    "skill": {
+      "name": "Call Back",
+      "text": "When an allied Sortie in the lane is downed: Gain 30 Strike gauge. Give this Sortie a 150 shield for 4 s. Shorten the repair of downed allied Sorties by 5 s.",
+      "trigger": "allyDowned",
+      "effects": [
+        {
+          "type": "gauge",
+          "area": "self",
+          "amount": 30
+        },
+        {
+          "type": "shield",
+          "area": "self",
+          "amount": 150,
+          "seconds": 4
+        },
+        {
+          "type": "repairTime",
+          "area": "allAllies",
+          "seconds": 5
+        }
+      ]
+    },
+    "link": {
+      "name": "Wingleader",
+      "when": {
+        "partner": "kestrel"
+      },
+      "stats": {
+        "speed": 6
+      }
+    },
+    "flavor": "No one is gone until I stop looking."
+  },
+  {
+    "id": "O1-010",
+    "set": 1,
+    "name": "Ilya Varen, Zero Runner",
+    "character": "ilya-varen",
+    "faction": "concord",
+    "rarity": "elite",
+    "doctrine": "hunter",
+    "cost": 2,
+    "hp": 220,
+    "melee": 16,
+    "ranged": 29,
+    "speed": 29,
+    "skill": {
+      "name": "Zero Lock",
+      "text": "Once, when hull falls below 50%: Give this Sortie a 250 shield for 6 s. This Sortie gets speed x1.4 for 6 s.",
+      "trigger": "hullBelow",
+      "value": 50,
+      "once": true,
+      "effects": [
+        {
+          "type": "shield",
+          "area": "self",
+          "amount": 250,
+          "seconds": 6
+        },
+        {
+          "type": "buff",
+          "area": "self",
+          "stat": "speed",
+          "mult": 1.4,
+          "seconds": 6
+        }
+      ]
+    },
+    "link": {
+      "name": "Zero's Pilot",
+      "when": {
+        "sameSortie": "kestrel-zero"
+      },
+      "stats": {
+        "ranged": 8,
+        "speed": 6
+      }
+    },
+    "flavor": "It gets faster when it hurts."
+  },
+  {
+    "id": "O1-011",
+    "set": 1,
+    "name": "Thora Ekdal, Squadron Lead",
+    "character": "thora-ekdal",
+    "faction": "concord",
+    "rarity": "elite",
+    "doctrine": "hunter",
+    "cost": 3,
+    "hp": 300,
+    "melee": 22,
+    "ranged": 38,
+    "speed": 40,
+    "skill": {
+      "name": "Squadron Call",
+      "text": "On launch: Allied Sorties in the lane get ranged x1.2 for 6 s.",
+      "trigger": "onLaunch",
+      "effects": [
+        {
+          "type": "buff",
+          "area": "laneAllies",
+          "stat": "ranged",
+          "mult": 1.2,
+          "seconds": 6
+        }
+      ]
+    },
+    "link": {
+      "name": "Wing Tactics",
+      "when": {
+        "factionCount": {
+          "faction": "concord",
+          "min": 4
+        }
+      },
+      "stats": {
+        "ranged": 6
+      }
+    },
+    "flavor": "Form up. Look sharp."
+  },
+  {
+    "id": "O1-012",
+    "set": 1,
+    "name": "Maren Solvik, Ace of the Rail",
+    "character": "maren-solvik",
+    "faction": "concord",
+    "rarity": "ace",
+    "doctrine": "breacher",
+    "cost": 3,
+    "hp": 360,
+    "melee": 51,
+    "ranged": 14,
+    "speed": 38,
+    "skill": {
+      "name": "Rail Ace",
+      "text": "On launch: Deal 300 damage to the enemy structure in front. This Sortie gets melee x1.3 for 8 s.",
+      "trigger": "onLaunch",
+      "effects": [
+        {
+          "type": "damage",
+          "area": "enemyStructure",
+          "amount": 300
+        },
+        {
+          "type": "buff",
+          "area": "self",
+          "stat": "melee",
+          "mult": 1.3,
+          "seconds": 8
+        }
+      ]
+    },
+    "flavor": "The rail is mine now."
+  },
+  {
+    "id": "O1-013",
+    "set": 1,
+    "name": "Ilya Varen, The Zero Returns",
+    "character": "ilya-varen",
+    "faction": "concord",
+    "rarity": "legend",
+    "doctrine": "hunter",
+    "cost": 3,
+    "hp": 350,
+    "melee": 26,
+    "ranged": 47,
+    "speed": 47,
+    "skill": {
+      "name": "Foundry Nine",
+      "text": "When Surge begins: This Sortie gets ranged x1.5 for 10 s. This Sortie gets speed x1.3 for 10 s. Gain 50 Strike gauge.",
+      "trigger": "surge",
+      "once": true,
+      "effects": [
+        {
+          "type": "buff",
+          "area": "self",
+          "stat": "ranged",
+          "mult": 1.5,
+          "seconds": 10
+        },
+        {
+          "type": "buff",
+          "area": "self",
+          "stat": "speed",
+          "mult": 1.3,
+          "seconds": 10
+        },
+        {
+          "type": "gauge",
+          "area": "self",
+          "amount": 50
+        }
+      ]
+    },
+    "link": {
+      "name": "Zero's Pilot",
+      "when": {
+        "sameSortie": "kestrel-zero"
+      },
+      "stats": {
+        "ranged": 14,
+        "melee": 8,
+        "speed": 8
+      }
+    },
+    "flavor": "I came back for the foundry, and the rest of you."
+  },
+  {
+    "id": "O1-014",
+    "set": 1,
+    "name": "Bohdan Krall",
+    "character": "bohdan-krall",
+    "faction": "dominion",
+    "rarity": "line",
+    "doctrine": "hunter",
+    "cost": 1,
+    "hp": 120,
+    "melee": 9,
+    "ranged": 16,
+    "speed": 16,
+    "skill": {
+      "name": "Hard Draft",
+      "text": "When this Sortie downs an enemy: Restore 120 hull to this Sortie.",
+      "trigger": "onKill",
+      "effects": [
+        {
+          "type": "heal",
+          "area": "self",
+          "amount": 120
+        }
+      ]
+    },
+    "flavor": "Conscription made me. Habit keeps me."
+  },
+  {
+    "id": "O1-015",
+    "set": 1,
+    "name": "Katarina Voss",
+    "character": "katarina-voss",
+    "faction": "dominion",
+    "rarity": "line",
+    "doctrine": "breacher",
+    "cost": 2,
+    "hp": 210,
+    "melee": 30,
+    "ranged": 8,
+    "speed": 22,
+    "skill": {
+      "name": "Cutting Torch",
+      "text": "On launch: Deal 120 damage to the enemy structure in front.",
+      "trigger": "onLaunch",
+      "effects": [
+        {
+          "type": "damage",
+          "area": "enemyStructure",
+          "amount": 120
+        }
+      ]
+    },
+    "flavor": "Walls are for opening."
+  },
+  {
+    "id": "O1-016",
+    "set": 1,
+    "name": "Wenzel Hroch",
+    "character": "wenzel-hroch",
+    "faction": "dominion",
+    "rarity": "line",
+    "doctrine": "warden",
+    "cost": 2,
+    "hp": 320,
+    "melee": 9,
+    "ranged": 19,
+    "speed": 21,
+    "skill": {
+      "name": "Dig In",
+      "text": "While at its post: This Sortie gets damage taken x0.8 for 2 s.",
+      "trigger": "guarding",
+      "effects": [
+        {
+          "type": "buff",
+          "area": "self",
+          "stat": "damageTaken",
+          "mult": 0.8,
+          "seconds": 2
+        }
+      ]
+    },
+    "link": {
+      "name": "Garrison Drill",
+      "when": {
+        "factionCount": {
+          "faction": "dominion",
+          "min": 3
+        }
+      },
+      "stats": {
+        "hp": 6
+      }
+    },
+    "flavor": "The ground is mine. Ask politely."
+  },
+  {
+    "id": "O1-017",
+    "set": 1,
+    "name": "Mirek Stahl",
+    "character": "mirek-stahl",
+    "faction": "dominion",
+    "rarity": "line",
+    "doctrine": "hunter",
+    "cost": 2,
+    "hp": 190,
+    "melee": 14,
+    "ranged": 25,
+    "speed": 25,
+    "skill": {
+      "name": "Iron Habit",
+      "text": "Once, when hull falls below 40%: Restore 200 hull to this Sortie.",
+      "trigger": "hullBelow",
+      "value": 40,
+      "once": true,
+      "effects": [
+        {
+          "type": "heal",
+          "area": "self",
+          "amount": 200
+        }
+      ]
+    },
+    "flavor": "Habit is what is left after fear."
+  },
+  {
+    "id": "O1-018",
+    "set": 1,
+    "name": "Wenzel Hroch, Line Sergeant",
+    "character": "wenzel-hroch",
+    "faction": "dominion",
+    "rarity": "veteran",
+    "doctrine": "warden",
+    "cost": 2,
+    "hp": 340,
+    "melee": 10,
+    "ranged": 20,
+    "speed": 23,
+    "skill": {
+      "name": "Hold Fast",
+      "text": "While at its post: Allied Sorties in the lane get damage taken x0.9 for 2 s.",
+      "trigger": "guarding",
+      "effects": [
+        {
+          "type": "buff",
+          "area": "laneAllies",
+          "stat": "damageTaken",
+          "mult": 0.9,
+          "seconds": 2
+        }
+      ]
+    },
+    "link": {
+      "name": "Sergeant and Colonel",
+      "when": {
+        "partner": "odalys-brandt"
+      },
+      "stats": {
+        "hp": 6
+      }
+    },
+    "flavor": "Hold. Then hold some more."
+  },
+  {
+    "id": "O1-019",
+    "set": 1,
+    "name": "Odalys Brandt, Warden of Tarn",
+    "character": "odalys-brandt",
+    "faction": "dominion",
+    "rarity": "veteran",
+    "doctrine": "warden",
+    "cost": 3,
+    "hp": 460,
+    "melee": 13,
+    "ranged": 28,
+    "speed": 31,
+    "skill": {
+      "name": "Never Lost",
+      "text": "When a friendly Bastion falls: All allied Sorties get damage taken x0.8 for 8 s.",
+      "trigger": "bastionLost",
+      "effects": [
+        {
+          "type": "buff",
+          "area": "allAllies",
+          "stat": "damageTaken",
+          "mult": 0.8,
+          "seconds": 8
+        }
+      ]
+    },
+    "link": {
+      "name": "Her Wall",
+      "when": {
+        "partner": "rampart"
+      },
+      "stats": {
+        "hp": 6
+      }
+    },
+    "flavor": "I have not lost a Bastion, and I have not started."
+  },
+  {
+    "id": "O1-020",
+    "set": 1,
+    "name": "Bohdan Krall, Gun Sergeant",
+    "character": "bohdan-krall",
+    "faction": "dominion",
+    "rarity": "veteran",
+    "doctrine": "hunter",
+    "cost": 2,
+    "hp": 200,
+    "melee": 15,
+    "ranged": 27,
+    "speed": 27,
+    "skill": {
+      "name": "Suppressing Fire",
+      "text": "On launch: Enemy Sorties within 10 get speed x0.85 for 5 s.",
+      "trigger": "onLaunch",
+      "effects": [
+        {
+          "type": "buff",
+          "area": "radius",
+          "team": "enemy",
+          "radius": 10,
+          "stat": "speed",
+          "mult": 0.85,
+          "seconds": 5
+        }
+      ]
+    },
+    "flavor": "Heads down. Not mine."
+  },
+  {
+    "id": "O1-021",
+    "set": 1,
+    "name": "Gerda Lindt",
+    "character": "gerda-lindt",
+    "faction": "dominion",
+    "rarity": "veteran",
+    "doctrine": "breacher",
+    "cost": 2,
+    "hp": 230,
+    "melee": 32,
+    "ranged": 9,
+    "speed": 24,
+    "skill": {
+      "name": "Sapper Team",
+      "text": "When Surge begins: Deal 250 damage to the enemy structure in front.",
+      "trigger": "surge",
+      "effects": [
+        {
+          "type": "damage",
+          "area": "enemyStructure",
+          "amount": 250
+        }
+      ]
+    },
+    "flavor": "When the clock tightens, I do not."
+  },
+  {
+    "id": "O1-022",
+    "set": 1,
+    "name": "Dagmar Ostrow",
+    "character": "dagmar-ostrow",
+    "faction": "dominion",
+    "rarity": "veteran",
+    "doctrine": "breacher",
+    "cost": 3,
+    "hp": 310,
+    "melee": 43,
+    "ranged": 12,
+    "speed": 33,
+    "skill": {
+      "name": "Reinforce",
+      "text": "When an allied Sortie in the lane is downed: Give this Sortie a 250 shield for 6 s. Shorten the repair of downed allied Sorties by 6 s.",
+      "trigger": "allyDowned",
+      "effects": [
+        {
+          "type": "shield",
+          "area": "self",
+          "amount": 250,
+          "seconds": 6
+        },
+        {
+          "type": "repairTime",
+          "area": "allAllies",
+          "seconds": 6
+        }
+      ]
+    },
+    "flavor": "Replace the lost wall, brick by brick."
+  },
+  {
+    "id": "O1-023",
+    "set": 1,
+    "name": "Bohdan Krall, Gun Captain",
+    "character": "bohdan-krall",
+    "faction": "dominion",
+    "rarity": "elite",
+    "doctrine": "hunter",
+    "cost": 3,
+    "hp": 300,
+    "melee": 22,
+    "ranged": 38,
+    "speed": 40,
+    "skill": {
+      "name": "Counter-Battery",
+      "text": "When this Sortie downs an enemy: Deal 200 damage to enemy Sorties within 6.",
+      "trigger": "onKill",
+      "effects": [
+        {
+          "type": "damage",
+          "area": "radius",
+          "team": "enemy",
+          "radius": 6,
+          "amount": 200
+        }
+      ]
+    },
+    "link": {
+      "name": "Fortress Pair",
+      "when": {
+        "sameSortie": "granite"
+      },
+      "stats": {
+        "hp": 6,
+        "ranged": 5
+      }
+    },
+    "flavor": "I know where they are. I always do."
+  },
+  {
+    "id": "O1-024",
+    "set": 1,
+    "name": "Katarina Voss, Tunnel Chief",
+    "character": "katarina-voss",
+    "faction": "dominion",
+    "rarity": "elite",
+    "doctrine": "breacher",
+    "cost": 3,
+    "hp": 330,
+    "melee": 47,
+    "ranged": 13,
+    "speed": 35,
+    "skill": {
+      "name": "Undermine",
+      "text": "On launch: Deal 400 damage to the enemy structure in front.",
+      "trigger": "onLaunch",
+      "effects": [
+        {
+          "type": "damage",
+          "area": "enemyStructure",
+          "amount": 400
+        }
+      ]
+    },
+    "flavor": "Walls like to be pushed from below."
+  },
+  {
+    "id": "O1-025",
+    "set": 1,
+    "name": "Odalys Brandt, the Wall",
+    "character": "odalys-brandt",
+    "faction": "dominion",
+    "rarity": "ace",
+    "doctrine": "warden",
+    "cost": 3,
+    "hp": 540,
+    "melee": 16,
+    "ranged": 32,
+    "speed": 36,
+    "skill": {
+      "name": "Wall of Tarn Deep",
+      "text": "While at its post: This Sortie gets damage taken x0.7 for 2 s. This Sortie gets ranged x1.2 for 2 s.",
+      "trigger": "guarding",
+      "effects": [
+        {
+          "type": "buff",
+          "area": "self",
+          "stat": "damageTaken",
+          "mult": 0.7,
+          "seconds": 2
+        },
+        {
+          "type": "buff",
+          "area": "self",
+          "stat": "ranged",
+          "mult": 1.2,
+          "seconds": 2
+        }
+      ]
+    },
+    "link": {
+      "name": "Her Wall",
+      "when": {
+        "partner": "rampart"
+      },
+      "stats": {
+        "hp": 8,
+        "melee": 6
+      }
+    },
+    "flavor": "Not one step. Not today."
+  },
+  {
+    "id": "O1-026",
+    "set": 1,
+    "name": "Odalys Brandt, Last Bastion",
+    "character": "odalys-brandt",
+    "faction": "dominion",
+    "rarity": "legend",
+    "doctrine": "warden",
+    "cost": 3,
+    "hp": 590,
+    "melee": 17,
+    "ranged": 36,
+    "speed": 39,
+    "skill": {
+      "name": "Not One Step",
+      "text": "When a friendly Bastion falls: Give all allied Sorties a 400 shield for 8 s. All allied Sorties get damage taken x0.75 for 10 s.",
+      "trigger": "bastionLost",
+      "once": true,
+      "effects": [
+        {
+          "type": "shield",
+          "area": "allAllies",
+          "amount": 400,
+          "seconds": 8
+        },
+        {
+          "type": "buff",
+          "area": "allAllies",
+          "stat": "damageTaken",
+          "mult": 0.75,
+          "seconds": 10
+        }
+      ]
+    },
+    "link": {
+      "name": "Wall of Tarn Deep",
+      "when": {
+        "sameSortie": "tarn-wall"
+      },
+      "stats": {
+        "hp": 12,
+        "melee": 8,
+        "ranged": 8
+      }
+    },
+    "flavor": "If it falls, I fall with it, and so do you."
+  },
+  {
+    "id": "O1-027",
+    "set": 1,
+    "name": "\"Magpie\" Renko Tal",
+    "character": "renko-tal",
+    "faction": "league",
+    "rarity": "line",
+    "doctrine": "breacher",
+    "cost": 2,
+    "hp": 210,
+    "melee": 30,
+    "ranged": 8,
+    "speed": 22,
+    "skill": {
+      "name": "Sticky Fingers",
+      "text": "On launch: Gain 1 Supply.",
+      "trigger": "onLaunch",
+      "effects": [
+        {
+          "type": "supply",
+          "area": "self",
+          "amount": 1
+        }
+      ]
+    },
+    "link": {
+      "name": "Quick Hands",
+      "when": {
+        "sameSortie": "weasel"
+      },
+      "stats": {
+        "speed": 6
+      }
+    },
+    "flavor": "Everything is for sale. Including you."
+  },
+  {
+    "id": "O1-028",
+    "set": 1,
+    "name": "\"Sprat\" Joss Harrow",
+    "character": "joss-harrow",
+    "faction": "league",
+    "rarity": "line",
+    "doctrine": "hunter",
+    "cost": 1,
+    "hp": 120,
+    "melee": 9,
+    "ranged": 16,
+    "speed": 16,
+    "skill": {
+      "name": "Scrap Rush",
+      "text": "When this Sortie downs an enemy: This Sortie gets speed x1.3 for 4 s.",
+      "trigger": "onKill",
+      "effects": [
+        {
+          "type": "buff",
+          "area": "self",
+          "stat": "speed",
+          "mult": 1.3,
+          "seconds": 4
+        }
+      ]
+    },
+    "flavor": "Small fish, big appetite."
+  },
+  {
+    "id": "O1-029",
+    "set": 1,
+    "name": "\"Cinder\" Vey Marrick",
+    "character": "vey-marrick",
+    "faction": "league",
+    "rarity": "line",
+    "doctrine": "hunter",
+    "cost": 2,
+    "hp": 190,
+    "melee": 14,
+    "ranged": 25,
+    "speed": 25,
+    "skill": {
+      "name": "Hot Start",
+      "text": "On launch: This Sortie gets melee x1.2 for 5 s. This Sortie gets speed x1.2 for 5 s.",
+      "trigger": "onLaunch",
+      "effects": [
+        {
+          "type": "buff",
+          "area": "self",
+          "stat": "melee",
+          "mult": 1.2,
+          "seconds": 5
+        },
+        {
+          "type": "buff",
+          "area": "self",
+          "stat": "speed",
+          "mult": 1.2,
+          "seconds": 5
+        }
+      ]
+    },
+    "flavor": "Light it, point it, leave it."
+  },
+  {
+    "id": "O1-030",
+    "set": 1,
+    "name": "\"Tinker\" Hask Brennan",
+    "character": "hask-brennan",
+    "faction": "league",
+    "rarity": "line",
+    "doctrine": "warden",
+    "cost": 2,
+    "hp": 320,
+    "melee": 9,
+    "ranged": 19,
+    "speed": 21,
+    "skill": {
+      "name": "Jury Rig",
+      "text": "While at its post: This Sortie gets attack interval x0.9 for 2 s.",
+      "trigger": "guarding",
+      "effects": [
+        {
+          "type": "buff",
+          "area": "self",
+          "stat": "interval",
+          "mult": 0.9,
+          "seconds": 2
+        }
+      ]
+    },
+    "link": {
+      "name": "Scrap Guild",
+      "when": {
+        "factionCount": {
+          "faction": "league",
+          "min": 3
+        }
+      },
+      "stats": {
+        "hp": 6
+      }
+    },
+    "flavor": "It was broken when I got it. Now it is mine."
+  },
+  {
+    "id": "O1-031",
+    "set": 1,
+    "name": "\"Sprat\" Joss Harrow, Runner",
+    "character": "joss-harrow",
+    "faction": "league",
+    "rarity": "veteran",
+    "doctrine": "hunter",
+    "cost": 2,
+    "hp": 200,
+    "melee": 15,
+    "ranged": 27,
+    "speed": 27,
+    "skill": {
+      "name": "Sprat's Gambit",
+      "text": "Once, when hull falls below 50%: This Sortie gets speed x1.5 for 6 s. Gain 40 Strike gauge.",
+      "trigger": "hullBelow",
+      "value": 50,
+      "once": true,
+      "effects": [
+        {
+          "type": "buff",
+          "area": "self",
+          "stat": "speed",
+          "mult": 1.5,
+          "seconds": 6
+        },
+        {
+          "type": "gauge",
+          "area": "self",
+          "amount": 40
+        }
+      ]
+    },
+    "flavor": "If they want me, they have to run."
+  },
+  {
+    "id": "O1-032",
+    "set": 1,
+    "name": "\"Fuse\" Dura Quill",
+    "character": "dura-quill",
+    "faction": "league",
+    "rarity": "veteran",
+    "doctrine": "breacher",
+    "cost": 2,
+    "hp": 230,
+    "melee": 32,
+    "ranged": 9,
+    "speed": 24,
+    "skill": {
+      "name": "Short Fuse",
+      "text": "On launch: Deal 180 damage to the enemy structure in front.",
+      "trigger": "onLaunch",
+      "effects": [
+        {
+          "type": "damage",
+          "area": "enemyStructure",
+          "amount": 180
+        }
+      ]
+    },
+    "flavor": "I count to three. Sometimes two."
+  },
+  {
+    "id": "O1-033",
+    "set": 1,
+    "name": "\"Rook\" Pim Ottoway",
+    "character": "pim-ottoway",
+    "faction": "league",
+    "rarity": "veteran",
+    "doctrine": "warden",
+    "cost": 2,
+    "hp": 340,
+    "melee": 10,
+    "ranged": 20,
+    "speed": 23,
+    "skill": {
+      "name": "Rook's Gambit",
+      "text": "When an allied Sortie in the lane is downed: This Sortie gets ranged x1.3 for 6 s. Gain 25 Strike gauge.",
+      "trigger": "allyDowned",
+      "effects": [
+        {
+          "type": "buff",
+          "area": "self",
+          "stat": "ranged",
+          "mult": 1.3,
+          "seconds": 6
+        },
+        {
+          "type": "gauge",
+          "area": "self",
+          "amount": 25
+        }
+      ]
+    },
+    "link": {
+      "name": "Rook and Pawn",
+      "when": {
+        "partner": "joss-harrow"
+      },
+      "stats": {
+        "ranged": 6
+      }
+    },
+    "flavor": "Sacrifice is a move like any other."
+  },
+  {
+    "id": "O1-034",
+    "set": 1,
+    "name": "\"Lantern\" Nan Sable",
+    "character": "nan-sable",
+    "faction": "league",
+    "rarity": "veteran",
+    "doctrine": "hunter",
+    "cost": 3,
+    "hp": 280,
+    "melee": 21,
+    "ranged": 35,
+    "speed": 37,
+    "skill": {
+      "name": "Flare Marker",
+      "text": "On launch: Enemy Sorties in the lane get damage taken x1.15 for 6 s.",
+      "trigger": "onLaunch",
+      "effects": [
+        {
+          "type": "buff",
+          "area": "laneEnemies",
+          "stat": "damageTaken",
+          "mult": 1.15,
+          "seconds": 6
+        }
+      ]
+    },
+    "flavor": "Look at me. Not at the others."
+  },
+  {
+    "id": "O1-035",
+    "set": 1,
+    "name": "\"Cinder\" Vey Marrick, Burnout",
+    "character": "vey-marrick",
+    "faction": "league",
+    "rarity": "elite",
+    "doctrine": "breacher",
+    "cost": 3,
+    "hp": 330,
+    "melee": 47,
+    "ranged": 13,
+    "speed": 35,
+    "skill": {
+      "name": "Burn Bright",
+      "text": "When Surge begins: This Sortie gets melee x1.5 for 8 s. Deal 300 damage to the enemy structure in front.",
+      "trigger": "surge",
+      "effects": [
+        {
+          "type": "buff",
+          "area": "self",
+          "stat": "melee",
+          "mult": 1.5,
+          "seconds": 8
+        },
+        {
+          "type": "damage",
+          "area": "enemyStructure",
+          "amount": 300
+        }
+      ]
+    },
+    "link": {
+      "name": "Deep Shift",
+      "when": {
+        "sameSortie": "auger"
+      },
+      "stats": {
+        "melee": 8
+      }
+    },
+    "flavor": "Now it burns. Now it all burns."
+  },
+  {
+    "id": "O1-036",
+    "set": 1,
+    "name": "\"Lantern\" Nan Sable, Beacon",
+    "character": "nan-sable",
+    "faction": "league",
+    "rarity": "elite",
+    "doctrine": "warden",
+    "cost": 3,
+    "hp": 500,
+    "melee": 14,
+    "ranged": 30,
+    "speed": 33,
+    "skill": {
+      "name": "Lantern Light",
+      "text": "While at its post: Allied Sorties in the lane get ranged x1.2 for 2 s.",
+      "trigger": "guarding",
+      "effects": [
+        {
+          "type": "buff",
+          "area": "laneAllies",
+          "stat": "ranged",
+          "mult": 1.2,
+          "seconds": 2
+        }
+      ]
+    },
+    "link": {
+      "name": "Light Chain",
+      "when": {
+        "factionCount": {
+          "faction": "league",
+          "min": 4
+        }
+      },
+      "stats": {
+        "ranged": 6
+      }
+    },
+    "flavor": "Follow the light. It leads somewhere."
+  },
+  {
+    "id": "O1-037",
+    "set": 1,
+    "name": "\"Magpie\" Renko Tal, Contract Broker",
+    "character": "renko-tal",
+    "faction": "league",
+    "rarity": "ace",
+    "doctrine": "breacher",
+    "cost": 3,
+    "hp": 360,
+    "melee": 51,
+    "ranged": 14,
+    "speed": 38,
+    "skill": {
+      "name": "Double Contract",
+      "text": "On launch: Gain 2 Supply. Deal 250 damage to the enemy structure in front.",
+      "trigger": "onLaunch",
+      "effects": [
+        {
+          "type": "supply",
+          "area": "self",
+          "amount": 2
+        },
+        {
+          "type": "damage",
+          "area": "enemyStructure",
+          "amount": 250
+        }
+      ]
+    },
+    "link": {
+      "name": "Broker's Fleet",
+      "when": {
+        "partner": "cutworm"
+      },
+      "stats": {
+        "melee": 8
+      }
+    },
+    "flavor": "Both sides paid. Both sides get a delivery."
+  },
+  {
+    "id": "O1-038",
+    "set": 1,
+    "name": "\"Rook\" Pim Ottoway, Checkmate",
+    "character": "pim-ottoway",
+    "faction": "league",
+    "rarity": "ace",
+    "doctrine": "hunter",
+    "cost": 3,
+    "hp": 320,
+    "melee": 24,
+    "ranged": 42,
+    "speed": 43,
+    "skill": {
+      "name": "Checkmate",
+      "text": "When this Sortie downs an enemy: Gain 50 Strike gauge. This Sortie gets ranged x1.4 for 6 s.",
+      "trigger": "onKill",
+      "effects": [
+        {
+          "type": "gauge",
+          "area": "self",
+          "amount": 50
+        },
+        {
+          "type": "buff",
+          "area": "self",
+          "stat": "ranged",
+          "mult": 1.4,
+          "seconds": 6
+        }
+      ]
+    },
+    "flavor": "You were playing checkers."
+  },
+  {
+    "id": "O1-039",
+    "set": 1,
+    "name": "\"Magpie\" Renko Tal, Last Offer",
+    "character": "renko-tal",
+    "faction": "league",
+    "rarity": "legend",
+    "doctrine": "breacher",
+    "cost": 3,
+    "hp": 390,
+    "melee": 55,
+    "ranged": 16,
+    "speed": 42,
+    "skill": {
+      "name": "The Last Offer",
+      "text": "When a friendly Bastion falls: Gain 3 Supply. All allied Sorties get melee x1.3 for 10 s. All allied Sorties get speed x1.2 for 10 s.",
+      "trigger": "bastionLost",
+      "once": true,
+      "effects": [
+        {
+          "type": "supply",
+          "area": "self",
+          "amount": 3
+        },
+        {
+          "type": "buff",
+          "area": "allAllies",
+          "stat": "melee",
+          "mult": 1.3,
+          "seconds": 10
+        },
+        {
+          "type": "buff",
+          "area": "allAllies",
+          "stat": "speed",
+          "mult": 1.2,
+          "seconds": 10
+        }
+      ]
+    },
+    "link": {
+      "name": "Deepest Contract",
+      "when": {
+        "partner": "deepbore"
+      },
+      "stats": {
+        "melee": 10,
+        "hp": 8
+      }
+    },
+    "flavor": "The price just went up. Then it went away."
+  }
+]
