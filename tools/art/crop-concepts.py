@@ -4,9 +4,9 @@ from PIL import Image
 
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "art", "concepts")
 src = {
-    "kestrel": "v2raw/kestrel.png", "mistral": "v2raw/mistral.png", "gannet": "exp/expC.png",
-    "rampart": "v2raw/rampart2.png", "barbican": "v2raw/barbican2.png", "flint": "v2raw/flint.png",
-    "auger": "v2raw/auger5.png", "jackal": "v2raw/jackal2.png", "gimlet": "v2raw/gimlet7.png",
+    "kestrel": "v2raw/kestrel.png", "mistral": "v2raw/mistral-blue.png", "gannet": "v2raw/gannet-teal.png",
+    "rampart": "v2raw/rampart2.png", "barbican": "v2raw/barbican-sand.png", "flint": "v2raw/flint-olive.png",
+    "auger": "v2raw/auger5.png", "jackal": "v2raw/jackal-charcoal.png", "gimlet": "v2raw/gimlet-orange.png",
 }
 for slug, f in src.items():
     im = Image.open(os.path.join(root, f)).convert("RGB")

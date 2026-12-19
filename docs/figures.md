@@ -51,5 +51,10 @@ Each faction keeps its light colour and one trim colour on all three chassis; bo
 
 Lights stay: Concord cyan, Dominion amber, League magenta visor.
 
+## Operator portraits
+Six per image run (PLAN D13). Briefs: `art/operators/briefs.md`. Slicer: `tools/art/slice-operators.py` (finds the white gutters, crops a centred square, 512x512), manifest `public/art/operators/manifest.json`, contact sheet `tools/art/contact-operators.py`. Prompt form (a new chat, text only):
+> Create one wide image containing a 3 by 2 grid of six separate bust portraits of six different original adult characters, each a head-and-shoulders view in three-quarter angle with the eyes to camera or just off, each on a flat mid-grey background, with a thin pure white gutter between the panels and no borders, captions or text anywhere. Identical framing and lighting in every panel. Painted illustration look: clean shapes, defined light from the upper left, moderate detail, natural proportions, serious war-drama tone. No logos, no emblems, no text, no insignia. Panels in order, left to right, top row then bottom row. Panel 1: <age, build, skin, hair, expression, faction clothing and one signature item> ... Panel 6: ... Faction colours: <palette>.
+Follow-up sheets: "Create another wide image in exactly the same layout, framing, lighting, grey backgrounds, white gutters and painted look as the last one ...". Gate per sheet: six clean panels, no text, faces and hands sound, faction colours right, and no likeness to a real public figure (redo the panel with changed features if in doubt).
+
 ## Sources
 Owner, 2026-12-18; audition prompts in `tools/art/`; Mallet 42k `docs/FIGURE-STYLE.md` (house style this follows); KB rules 7, 13, 15, 23.
