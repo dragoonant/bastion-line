@@ -417,7 +417,7 @@ textarea { width: 100%; resize: none; font: 600 15px/1.3 Consolas, monospace; wo
   .clock { min-width: 108px; padding: 4px 10px 8px; } .clock b { font-size: 34px; } .clock-env { display: none; }
   .tacs { width: 170px; top: 122px; } .supply, .sgauge { width: 72px; } .deckrow { gap: 6px; } .hand { gap: 5px; padding: 0; }
   .coach { width: 46vw; top: 118px; } .setup-grid { grid-template-columns: 1fr 1fr; } .setup-grid .plate:first-child { grid-column: 1 / 3; }
-  .starters { gap: 8px; } .deckpanel { width: 372px; }
+  .starters { gap: 8px; } .deckpanel { width: 372px; } .hc-stats { font-size: 12px; } .hc-stats .ico { display: none; } .aimbar span { display: none; }
 }
 
 /* ---- free placement and units in flight ---- */

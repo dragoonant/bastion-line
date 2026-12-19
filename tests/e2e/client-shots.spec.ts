@@ -13,7 +13,22 @@ test.skip(!W.SHOTS, 'screenshots only on request')
 test.use({ viewport: size, deviceScaleFactor: 1 })
 
 const run = <T,>(page: Page, body: string) => page.evaluate(`(() => { const b = window.__blc; ${body} })()`) as Promise<T>
-const shot = async (page: Page, name: string) => { await page.waitForTimeout(2500); await page.screenshot({ path: `${dir}${name}${tag}.png` }) }
+// `hold` freezes the simulation while the scene catches up, so the picture shows the moment that was asked for
+const shot = async (page: Page, name: string, hold = false) => {
+  if (hold) {
+    // not in the middle of a Strike cut-in: play on until no hold is running, let the camera come back, then stop the clock
+    for (let i = 0; i < 40; i++) {
+      await run(page, 'for (let n = 0; n < 60 && b.state() && b.state().hold; n++) { b.autopilot(true); b.advance(0.1); b.autopilot(false) }')
+      await page.waitForTimeout(1800)
+      if (!(await run<boolean>(page, 'return !!(b.state() && b.state().hold)'))) break
+    }
+    await run(page, 'b.freeze(true)')
+  }
+  // the scene caps its frame step, so under software rendering a camera beat needs many frames to play out
+  await page.waitForTimeout(hold ? 30_000 : 2500)
+  await page.screenshot({ path: `${dir}${name}${tag}.png` })
+  if (hold) await run(page, 'b.freeze(false)')
+}
 
 test('client screenshots', async ({ page }) => {
   test.setTimeout(900_000)
@@ -47,13 +62,20 @@ test('client screenshots', async ({ page }) => {
   await page.keyboard.press('Escape')
 
   // mid-match: let the autopilot fight for a while
-  await run(page, 'b.autopilot(true); b.advance(45); b.autopilot(false)')
-  await shot(page, '07-mid-match')
+  await run(page, 'b.autopilot(true); b.advance(25); b.autopilot(false)')
+  await shot(page, '07-mid-match', true)
+
+  // a Bastion down, with the field in view (no Strike cut-in running)
+  for (let i = 0; i < 200; i++) {
+    const down = await run<boolean>(page, 'b.autopilot(true); b.advance(1); b.autopilot(false); const s = b.state(); return !s || !!s.ended || (!s.hold && [...s.sides.A.bastions, ...s.sides.B.bastions].some((x) => x.hp <= 0))')
+    if (down) break
+  }
+  await shot(page, '10-bastion-down', true)
 
   // Strike timing: play on until side A can Strike, then press the button
   for (let i = 0; i < 60; i++) {
     if (await page.locator('[data-testid^="strike-"].on').count()) break
-    await run(page, 'b.autopilot(true); b.advance(3); b.autopilot(false)')
+    await run(page, 'b.autopilot(true); b.advance(2); b.autopilot(false)')
     await page.waitForTimeout(300)
   }
   if (await page.locator('[data-testid^="strike-"].on').count()) {
@@ -65,20 +87,13 @@ test('client screenshots', async ({ page }) => {
   }
 
   // brace: step in short slices until the enemy starts a Strike hold
-  for (let i = 0; i < 1200; i++) {
-    const kind = await run<string | null>(page, "b.advance(0.1); const k = b.ui().aim ? b.ui().aim.kind : null; if (k === 'brace') b.freeze(true); return b.state().ended ? 'ended' : k")
+  for (let i = 0; i < 1500; i++) {
+    const kind = await run<string | null>(page, "b.autopilot(true); b.advance(0.1); b.autopilot(false); const k = b.ui().aim ? b.ui().aim.kind : null; if (k === 'brace') b.freeze(true); return !b.state() || b.state().ended ? 'ended' : k")
     if (kind === 'brace' || kind === 'ended') break
   }
   await page.screenshot({ path: `${dir}09-brace${tag}.png` })
   await run(page, 'b.freeze(false)')
   await page.keyboard.press('Space')
-
-  // a Bastion down
-  for (let i = 0; i < 200; i++) {
-    const down = await run<boolean>(page, 'b.autopilot(true); b.advance(3); b.autopilot(false); const s = b.state(); return !!s.ended || [...s.sides.A.bastions, ...s.sides.B.bastions].some((x) => x.hp <= 0)')
-    if (down) break
-  }
-  await shot(page, '10-bastion-down')
 
   await run(page, 'b.autopilot(true)')
   for (let i = 0; i < 100; i++) {

@@ -121,14 +121,20 @@ export class MatchController {
         case 'rejected': if (mine && typeof e.reason === 'string') { toast = { id: this.nextId++, text: whyNot(e.reason) }; cue('ui.deny') } break
         case 'hold': {
           cue('strike.windup')
-          if (!mine && !this.sim.autopilot) {
+          if (!mine) {
             const ticks = typeof e.ticks === 'number' ? e.ticks : tn(state, 'strike.windup') * this.sim.hz
             aim = { kind: 'brace', slot: typeof e.slot === 'number' ? e.slot : 0, name: String(e.name ?? 'Strike'), startedAt: performance.now(), duration: (ticks / this.sim.hz) * 1000 / this.sim.speed, result: null }
             cue('brace.prompt')
           } else if (mine) this.markCoach('strike')
           break
         }
-        case 'brace': if (mine) this.markCoach('brace'); break
+        case 'brace':
+          if (mine) {
+            this.markCoach('brace')
+            // a brace that did not come from the ring (the debug autopilot): show what was sent
+            if (aim?.kind === 'brace' && !aim.result) aim = { ...aim, result: e.timing === 'perfect' || e.timing === 'good' ? e.timing : 'miss' }
+          }
+          break
         case 'strike': {
           const t = e.timing === 'perfect' || e.timing === 'good' ? e.timing : 'miss'
           cue(`strike.${t}`)

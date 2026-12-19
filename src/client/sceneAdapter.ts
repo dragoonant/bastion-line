@@ -62,6 +62,7 @@ export function toFrame(db: CardDb, s: State): SceneFrame {
       if (u.lock) o.targetId = refId(u.lock)
       if (u.stealth > 0) o.stealth = true
       if (u.markUntil > s.clock) o.marked = true
+      if (typeof u.lat === 'number') o.lat = u.lat
       sorties.push(o)
     }
     for (const m of sd.summons) deployables.push({ id: summonId(side, m.id), owner: sortieId(side, m.owner), side, lane: m.lane, x: m.x, kind: m.unit, hullPct: pct(m.hp, m.maxHp) })
