@@ -92,7 +92,7 @@ function App() {
       renderNow: () => { h.rt.overlay.update(0, h.rt.camera); h.renderNow() },
       setEnv: (e: Env) => { p.env = e; h.rt.setEnv(e); setEnv(e) },
       setCamera: (c: CameraPreset) => { h.rt.setCamera(c); setCam(c) },
-      focusUnit: (id: string, flip = 1) => { h.rt.focusUnit(id, flip); setCam('unit') },
+      focusUnit: (id: string, flip = 1, side?: number) => { h.rt.focusUnit(id, flip, side); setCam('unit') },
       setQuality: (q: QualityTier) => { h.rt.setQuality(q); setQuality(q) },
       /** CPU cost of the scene update and of a render call (software GL here, so the render figure is only a ratio) */
       bench: (n: number) => {

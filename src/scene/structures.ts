@@ -314,11 +314,11 @@ export class StructureView {
     if (this.dome && this.domeMat && this.domeRing) {
       const on = this.guarded && !this.fallen && this.collapseT < 0 && this.destroyT < 0
       this.domeK = damp(this.domeK, on ? 1 : 0, 4, dt)
-      this.domeFlash = Math.max(0, this.domeFlash - dt * 3.2)
+      this.domeFlash = Math.max(0, this.domeFlash - dt * 6)
       const vis = this.domeK > 0.03
       this.dome.visible = vis; this.domeRing.visible = vis
       if (vis) {
-        this.domeMat.uniforms.uA!.value = this.domeK * (0.55 + this.domeFlash * 1.3 + 0.08 * Math.sin(time * 3))
+        this.domeMat.uniforms.uA!.value = this.domeK * (Math.min(0.9, 0.5 + this.domeFlash * 0.4 + 0.06 * Math.sin(time * 3)))
         for (const r of this.domeRip) if (r.w >= 0) { r.w += dt * 1.6; if (r.w >= 1) r.w = -1 }
         ;(this.domeRing.material as THREE.MeshBasicMaterial).opacity = this.domeK * (0.5 + this.domeFlash * 0.5 + 0.12 * Math.sin(time * 4))
       }

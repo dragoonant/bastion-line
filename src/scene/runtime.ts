@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { closeupSide } from './rigs/glbProvider'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import type { CameraPreset, Director, Env, QualityTier, SceneCallbacks, SceneEvent, SceneFrame, SceneSortie, StrikeShape } from './types'
 import { QUALITY, type QualitySettings } from './quality'
@@ -134,10 +135,11 @@ export class SceneRuntime implements Director {
   private unitFocus = ''
   /** close-up camera on one machine (the 'unit' preset) */
   private unitFlip = 1
-  focusUnit(id: string, flip = 1): void {
-    this.unitFlip = flip; this.unitFocus = id; this.rig.preset = 'unit'
+  private unitSideOverride: number | undefined
+  focusUnit(id: string, flip = 1, side?: number): void {
+    this.unitFlip = flip; this.unitSideOverride = side; this.unitFocus = id; this.rig.preset = 'unit'
     const fu = this.units.get(id)
-    if (fu) { this.focus.set(fu.pos.x, 0, fu.pos.z); this.rig.unitDir = dirOf(fu.side) * this.unitFlip }
+    if (fu) { this.focus.set(fu.pos.x, 0, fu.pos.z); this.rig.unitDir = dirOf(fu.side) * this.unitFlip; this.rig.unitSide = this.unitSideOverride ?? closeupSide(fu.chassis) * dirOf(fu.side) }
     for (const o of this.units.values()) { o.root.visible = o === fu; o.blob.visible = o === fu }
     this.rig.desired(this.timeAbs, this.focus, this.laneFocus); this.rig.snap(); this.placeCamera()
   }
@@ -708,7 +710,7 @@ export class SceneRuntime implements Director {
       fx.explosion(target, 2.6 * strong); fx.ring(new THREE.Vector3(target.x, 0, target.z), 0xffd8a0, 1, 22 * strong, 0.7, 0.9); fx.scorch(target, 6); fx.debrisSpray(target, 30, 1.2)
       fx.shake = Math.max(fx.shake, braced ? 0.6 : 1.3); fx.flash = Math.max(fx.flash, braced ? 0.14 : 0.28); fx.chroma = 1
       if (tu) {
-        tu.flashV = 1
+        tu.holdNoFlash = false; tu.flashV = 1
         if (braced) { tu.setShieldBoost(); tu.shieldRipple(from); tu.shieldRipple(new THREE.Vector3(tu.pos.x, 0, tu.pos.z + 3)); fx.ring(new THREE.Vector3(tu.pos.x, 0, tu.pos.z), 0x7fe6ff, 1, 12, 0.5, 1); fx.glow(tu.chest, 11, 0.5, 1.0, 1.4, 0.3, 0.9) }
       } else this.structs.get(tgtId)?.hit(fx, amount, from)
       this.overlay.number(new THREE.Vector3(target.x, target.y + 3.5, target.z), String(amount), 'big')
@@ -869,7 +871,7 @@ export class SceneRuntime implements Director {
     else fog.color.setHex(L.fogColor)
     if (this.rig.preset === 'unit') {
       const fu = this.units.get(this.unitFocus)
-      if (fu) { this.focus.set(fu.pos.x, 0, fu.pos.z); this.rig.unitDir = dirOf(fu.side) * this.unitFlip }
+      if (fu) { this.focus.set(fu.pos.x, 0, fu.pos.z); this.rig.unitDir = dirOf(fu.side) * this.unitFlip; this.rig.unitSide = this.unitSideOverride ?? closeupSide(fu.chassis) * dirOf(fu.side) }
       if (fu) for (const o of this.units.values()) if (o !== fu) { o.root.visible = false; o.blob.visible = false }
       this.cutKey.position.copy(this.camera.position).add(v3.set(0, 4, 0)); this.cutKey.intensity = 22
       this.cutRim.position.set(this.focus.x - this.rig.unitDir * 12, 12, this.focus.z - 12); this.cutRim.intensity = 26

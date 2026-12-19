@@ -150,7 +150,9 @@ export class UnitView {
 
   /** render layer 1 = the Strike subjects (see Post) */
   focused = false
-  setSubject(on: boolean): void { this.focused = on; this.setSubjectLayers(on) }
+  /** during a Strike hold the machine stays at full colour: hit flashes wait for the impact frame */
+  holdNoFlash = false
+  setSubject(on: boolean): void { this.focused = on; this.holdNoFlash = on; if (on) this.flashV = 0; this.setSubjectLayers(on) }
   private setSubjectLayers(on: boolean): void { this.root.traverse((o) => { if (on && !(o as THREE.Sprite).isSprite) o.layers.enable(1); else o.layers.disable(1) }) }
 
   attach(parent: THREE.Object3D): void { parent.add(this.root); parent.add(this.blob) }
@@ -300,7 +302,7 @@ export class UnitView {
     this.model.armL.rotation.z = damp(this.model.armL.rotation.z, this.state === 'attacking' ? 0.55 : 0.1, 8, dt)
     this.model.head.rotation.y = damp(this.model.head.rotation.y, clamp(d * 0.6, -0.5, 0.5), 8, dt)
     // flash, thrust, glow
-    this.flashV = Math.max(0, this.flashV - dt * 5)
+    this.flashV = this.holdNoFlash ? 0 : Math.max(0, this.flashV - dt * 7)
     this.model.setFlash(this.flashV)
     if (this.flashV > this.prevFlash + 0.4) this.model.play?.('hit')
     this.prevFlash = this.flashV

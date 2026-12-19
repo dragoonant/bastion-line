@@ -80,3 +80,11 @@ All nine animated GLBs load through `public/models/manifest.json`; no stand-in b
 - Draw calls: static Bastion, Carrier, turret and station meshes are merged per material (`mergeStaticChildren` in `util.ts`; lamps bucketed by burn-out threshold). With nine animated units at t=26 the count fell from 401 to 232 (units 16 materials, structures 168, env 23, effects 39); triangles about 190k. CPU `updateMs` about 0.25 ms per frame (Chromium on software GL; render 1.0 to 1.6 ms there is not a GPU number).
 - Not run on a real GPU here; no chassis clip looks wrong in the scene. Known clip weaknesses from `docs/status/models.md` remain visible up close: barbican shoot is a torso recoil, rampart shoot is a shield shove, auger and gimlet shoot repeat the melee swing, mistral and flint melee is a bare punch.
 - New shots: 36 (3v3 Dominion), 37 (3v3 League), 38 to 46 (each chassis in an action pose: kestrel, mistral, gannet, rampart guarding, barbican, flint, auger drill, jackal, gimlet), 47 and 48 (Strike hold with two real models, Dominion and League).
+
+## Follow-up fixes (hold colour, rampart patch, close-up side)
+
+- Strike hold: both machines stay at full colour; hit flashes wait for the impact frame (`UnitView.holdNoFlash`), and the flash emissive is capped.
+- Rampart: a per-chassis albedo ceiling (`ALBEDO_CAP` in `rigs/glbProvider.ts`) tames the baked white scuff on the shield; the Bastion deflect dome flash is capped and lasts about 0.17 s.
+- Close-up camera side: additive `closeupSide` per chassis (manifest field `closeupSide: 'left'|'right'` if present, otherwise a table in `glbProvider.ts`; `public/models/manifest.json` is not edited). The `unit` preset puts the camera on the weapon flank (drill, lance, shield). Hook: `__bl.focusUnit(id, flip?, side?)`.
+- Seam: unchanged (`SceneFrame`, `SceneEvent`, `<Battlefield>` props); the only additions are internal camera/runtime fields and the optional `side` hook argument.
+- All 48 shots were retaken and opened; no broken frames found.

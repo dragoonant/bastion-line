@@ -23,6 +23,11 @@ interface Loaded { scene: THREE.Object3D; clips: THREE.AnimationClip[]; height: 
 
 /** reads public/models/manifest.json when present: { chassisName: { file, height, ... } } or { models: { ... } } */
 const MANIFEST_HEIGHT = new Map<string, number>()
+/** which flank of the machine its weapon is on: +1 = its right hand side, -1 = left (manifest `closeupSide`, else this table) */
+const CLOSEUP_SIDE = new Map<string, number>([['auger', 1], ['rampart', -1], ['gimlet', -1], ['jackal', 1], ['gannet', 1], ['kestrel', 1], ['mistral', 1], ['flint', 1], ['barbican', 1]])
+/** per-chassis albedo ceiling (linear) for textures with baked white scuffs */
+const ALBEDO_CAP = new Map<string, number>([['rampart', 0.26]])
+export const closeupSide = (chassis: string): number => CLOSEUP_SIDE.get(chassis) ?? 1
 export async function loadManifest(base = '/models/'): Promise<Record<string, string>> {
   try {
     const r = await fetch(`${base}manifest.json`)
@@ -32,6 +37,7 @@ export async function loadManifest(base = '/models/'): Promise<Record<string, st
     const out: Record<string, string> = {}
     for (const [k, v] of Object.entries(m)) {
       const f = typeof v === 'string' ? v : v && typeof v === 'object' ? v.file : undefined
+      if (v && typeof v === 'object' && ((v as { closeupSide?: unknown }).closeupSide === 'left' || (v as { closeupSide?: unknown }).closeupSide === 'right')) CLOSEUP_SIDE.set(k.replace(/\.glb$/i, ''), (v as { closeupSide: string }).closeupSide === 'left' ? -1 : 1)
       if (v && typeof v === 'object' && typeof (v as { height?: number }).height === 'number') MANIFEST_HEIGHT.set(k.replace(/\.glb$/i, ''), (v as { height: number }).height)
       if (f && /\.glb$/i.test(f)) out[k.replace(/\.glb$/i, '')] = f.startsWith('/') || f.startsWith('http') ? f : `${base}${f}`
     }
@@ -85,6 +91,12 @@ function buildGlbModel(src: Loaded, chassis: string, faction: Faction, seed?: st
       if (c.color && c.isMeshStandardMaterial && !(c.emissiveIntensity > 0 && c.emissive.getHex() !== 0)) {
         const o2 = { h: 0, s: 0, l: 0 }; c.color.getHSL(o2); c.color.setHSL((o2.h + dh + 1) % 1, o2.s, Math.min(0.92, Math.max(0.05, o2.l + dl)))
       }
+      if (c.isMeshStandardMaterial && ALBEDO_CAP.has(chassis) && c.map) {
+        // baked scuff highlights in the texture blow out under bloom: cap the albedo so the paint reads
+        const cap = ALBEDO_CAP.get(chassis)!
+        c.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n diffuseColor.rgb = min(diffuseColor.rgb, vec3(${cap.toFixed(3)}));`) }
+        c.customProgramCacheKey = () => `cap${cap}`
+      }
       if (c.isMeshStandardMaterial) mats.push(c)
       return c
     })
@@ -137,7 +149,7 @@ function buildGlbModel(src: Loaded, chassis: string, faction: Faction, seed?: st
       if (drill && (clip === 'melee' || clip === 'shoot')) spinBoost = 0.9
       fadeTo(a, clip === 'hit' ? 0.05 : 0.08)
     },
-    setFlash(v: number) { for (const m of mats) { m.emissive.setRGB(v, v * 0.92, v * 0.8); m.emissiveIntensity = v > 0.01 ? 0.55 : (m.userData.baseEI ?? 0) } },
+    setFlash(v: number) { for (const m of mats) { const f = Math.min(v, 1) * 0.55; m.emissive.setRGB(f, f * 0.92, f * 0.8); m.emissiveIntensity = v > 0.01 ? 0.6 : (m.userData.baseEI ?? 0) } },
     setThrust(v: number, time: number) {
       void v
       void time

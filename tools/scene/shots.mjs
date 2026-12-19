@@ -128,7 +128,7 @@ for (const [name, t, env, cam, opt] of SHOTS) {
   if (q !== curQ) { await pg.evaluate((qq) => window.__bl.setQuality(qq), q); curQ = q }
   await pg.evaluate(([e, c]) => { window.__bl.setEnv(e); window.__bl.setCamera(c) }, [env, cam])
   await pg.evaluate((tt) => window.__bl.seek(tt), t)
-  if (opt?.unit) await pg.evaluate(([id, f]) => window.__bl.focusUnit(id, f), [opt.unit, opt.flip ?? 1])
+  if (opt?.unit) await pg.evaluate(([id, f, s]) => window.__bl.focusUnit(id, f, s ?? undefined), [opt.unit, opt.flip ?? 1, opt.side ?? null])
   await pg.evaluate(() => window.__bl.renderNow())
   await pg.evaluate(() => window.__bl.renderNow())
   const png = await pg.screenshot({ path: resolve(outDir, `${name}.png`) })
