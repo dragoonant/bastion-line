@@ -235,7 +235,7 @@ export class SceneRuntime implements Director {
     // units that vanish from the frame are removed at the next update, after this tick's `downed` event had its chance
     this.vanished.clear()
     for (const id of this.units.keys()) if (!seen.has(id)) this.vanished.add(id)
-    for (const s of frame.structures) { const sv = this.structs.get(s.id); if (sv) { sv.setHull(s.hullPct); sv.setGuard(!!s.guarded, s.guardedBy) } }
+    for (const s of frame.structures) { const sv = this.structs.get(s.id); if (sv) { if (s.x !== undefined) sv.setFieldX(s.x); sv.setHull(s.hullPct); sv.setGuard(!!s.guarded, s.guardedBy) } }
     const dseen = new Set<string>()
     for (const d of frame.deployables ?? []) {
       dseen.add(d.id)
@@ -476,7 +476,7 @@ export class SceneRuntime implements Director {
       return
     }
     const d = dirOf(s.side)
-    const p = new THREE.Vector3(s.kind === 'bastion' ? s.pos.x - d * 5 : s.pos.x + d * 17.4, 5 + R.next() * 4, s.kind === 'bastion' ? (from ? clamp(from.z, s.pos.z - 7, s.pos.z + 7) : s.pos.z) : clamp(from ? from.z : 0, -36, 36))
+    const p = new THREE.Vector3(s.kind === 'bastion' ? s.pos.x - d * 3.5 : s.pos.x + d * 17.4, 4 + R.next() * 3, s.kind === 'bastion' ? (from ? clamp(from.z, s.pos.z - 4.5, s.pos.z + 4.5) : s.pos.z) : clamp(from ? from.z : 0, -36, 36))
     const c: RGB = su ? this.col(su) : [1, 0.8, 0.4]
     const fire = () => {
       s.hit(fx, amount, from); fx.smallBurst(p, 1.7, 0.85, 0.3, 1.6)

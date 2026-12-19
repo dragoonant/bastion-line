@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Lane, PlacementHit, PlacementSpec, SceneCallbacks, Side } from './types'
-import { dirOf, FIELD_LEN, LANE_W, laneZ, wx } from './util'
+import { dirOf, FIELD_LEN, LANE_W, laneZ, posToX, wx, WORLD_PER_UNIT, xToPos } from './util'
 import { UnitView } from './units'
 import { LANE_HALF } from './lanes'
 import { GLOW_COLORS } from './rigs/createRigModel'
@@ -12,9 +12,7 @@ const SIDE_COL: Record<Side, number> = { A: 0x35e0ff, B: 0xffb030 }
 const LAUNCH_Y = 5.8 * 3.3
 const HOVER = 1.3 * 3.3
 
-/** field x (0..100) of a placement pos for a side */
-export const posToX = (side: Side, pos: number): number => (side === 'A' ? pos * 100 : 100 - pos * 100)
-export const xToPos = (side: Side, x: number): number => (side === 'A' ? x / 100 : 1 - x / 100)
+export { posToX, xToPos }
 
 const surfaceMat = (): THREE.ShaderMaterial => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, fog: false,
@@ -193,7 +191,7 @@ export class PlacementTool {
     this.ray.setFromCamera(this.ndc, this.getCamera())
     if (!this.ray.ray.intersectPlane(this.plane, _v)) return
     const lane: Lane = Math.abs(_v.z - laneZ(0)) <= Math.abs(_v.z - laneZ(1)) ? 0 : 1
-    const rawPos = xToPos(spec.side, _v.x / 1 + 50) // wx(x) = x - 50 at 1 world unit per field unit
+    const rawPos = xToPos(spec.side, _v.x / WORLD_PER_UNIT + 50)
     const dz = _v.z - laneZ(lane)
     this.pointAt(lane, rawPos, dz / LAT_REACH, phase, Math.abs(dz) <= LANE_HALF)
   }

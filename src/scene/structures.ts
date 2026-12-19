@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { Faction, Lane, Side } from './types'
 import { PALETTES } from './rigs/createRigModel'
 import type { Fx } from './fx'
-import { BASTION_SCALE, CARRIER_HALF_X, CARRIER_XS, CARRIER_YS, CARRIER_ZS, LANE_W, LANE_Z, clamp, damp, laneZ, mergeStaticChildren, R, wx } from './util'
+import { BASTION_SCALE, bastionX, CARRIER_HALF_X, CARRIER_XS, CARRIER_YS, CARRIER_ZS, LANE_W, LANE_Z, clamp, damp, laneZ, mergeStaticChildren, R, wx } from './util'
 import { shieldFrag, shieldVert } from './units'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
@@ -80,7 +80,7 @@ export class StructureView {
     this.id = id; this.side = side; this.kind = kind; this.lane = lane
     this.dir = side === 'A' ? 1 : -1
     this.group.add(this.body)
-    if (kind === 'bastion') { this.pos.set(wx(side === 'A' ? 22 : 78), 0, laneZ(lane ?? 0)); this.radius = 5 * BASTION_SCALE; this.buildBastion(); this.group.scale.setScalar(BASTION_SCALE); this.buildDome() }
+    if (kind === 'bastion') { this.pos.set(wx(bastionX(side)), 0, laneZ(lane ?? 0)); this.radius = 5 * BASTION_SCALE; this.buildBastion(); this.group.scale.setScalar(BASTION_SCALE); this.buildDome() }
     else { this.pos.set(wx(side === 'A' ? 0 : 100) + (side === 'A' ? -CARRIER_HALF_X : CARRIER_HALF_X), 0, 0); this.radius = 22; this.buildCarrier() }
     // draw-call budget: fold the static parts of each hull group into one mesh per material
     // hull lamps burn out with damage: bucket them by their burn-out threshold, one mesh per bucket
@@ -105,6 +105,13 @@ export class StructureView {
     this.body.rotation.y = side === 'A' ? 0 : Math.PI
     this.top.copy(this.pos); this.top.y = kind === 'bastion' ? 11 * BASTION_SCALE : 12
     this.setFaction(side === 'A' ? 'concord' : 'dominion')
+  }
+  /** the frame's field x for this structure (Bastions only; the Carrier is fixed behind its line) */
+  setFieldX(x: number): void {
+    if (this.kind !== 'bastion') return
+    const w = wx(x)
+    if (Math.abs(w - this.pos.x) < 1e-6) return
+    this.pos.x = w; this.group.position.x = w; this.top.x = w
   }
 
   private std(color: number, m = 0.5, r = 0.55): THREE.MeshStandardMaterial {

@@ -34,7 +34,7 @@ const B = (o: Partial<Actor> & Pick<Actor, 'id' | 'cls' | 'lane' | 'chassis' | '
 
 const BASE: Actor[] = [
   A({ id: 'A-kestrel', cls: 'marksman', lane: 1, chassis: 'kestrel', launch: 2, hp: 2200, path: [[2, 6], [8, 38], [90, 38]], gauge: [[2, 0], [33, 100], [33.05, 0], [90, 70]], shield: [[0, 0]] }),
-  A({ id: 'A-mistral', cls: 'brawler', lane: 0, chassis: 'mistral', launch: 3, hp: 3600, path: [[3, 6], [9, 49], [20.5, 49], [24, 62], [31, 62], [32.5, 69], [47, 69], [49, 96], [90, 96]], gauge: [[3, 0], [60, 60], [90, 60]] }),
+  A({ id: 'A-mistral', cls: 'brawler', lane: 0, chassis: 'mistral', launch: 3, hp: 3600, path: [[3, 6], [9, 49], [20.5, 49], [24, 62], [31, 62], [32.5, 75], [47, 75], [49, 96], [90, 96]], gauge: [[3, 0], [60, 60], [90, 60]] }),
   A({ id: 'A-swift', cls: 'raider', lane: 1, chassis: 'swift', launch: 9, down: 68, hp: 1800, path: [[9, 6], [15, 50], [90, 50]] }),
   A({ id: 'A-aegis', cls: 'brawler', lane: 1, chassis: 'aegis', launch: 36, hp: 3000, path: [[36, 6], [47, 65], [90, 65]], doctrine: 'hunter' }),
   A({ id: 'A-wraith', cls: 'raider', lane: 1, chassis: 'wraith', launch: 5, hp: 1700, path: [[5, 6], [12, 30], [22, 44], [24, 44], [25, 58], [90, 58]], stealth: [[5, 22]], states: [[24, 25, 'relocating']] }),
@@ -44,9 +44,9 @@ const BASE: Actor[] = [
   B({ id: 'B-auger', cls: 'marksman', lane: 0, chassis: 'auger', launch: 12, down: 30.6, hp: 1700, faction: 'league', path: [[12, 94], [17, 68], [40, 68]] }),
   B({ id: 'B-bulwark', cls: 'brawler', lane: 1, chassis: 'bulwark', launch: 6, hp: 3200, doctrine: 'warden', path: [[6, 94], [9, 72], [90, 72]] }),
   // placed launches: a deep-forward drop that is punished, and a defender dropped just short of a Bastion
-  A({ id: 'A-lancer', cls: 'raider', lane: 0, chassis: 'gannet', launch: 4, down: 10.6, hp: 1500, path: [[4, 62], [90, 62]], place: { pos: 0.62, lat: -0.35, eta: 1.7 } }),
-  A({ id: 'A-guard', cls: 'brawler', lane: 0, chassis: 'mistral', launch: 44.5, hp: 2800, path: [[44.5, 33], [90, 33]], place: { pos: 0.33, lat: 0.3, eta: 1.8 } }),
-  B({ id: 'B-magpie', cls: 'brawler', lane: 0, chassis: 'magpie', launch: 36, down: 76, hp: 1900, faction: 'league', path: [[36, 94], [41, 60], [47, 32], [50, 30], [90, 30]] }),
+  A({ id: 'A-lancer', cls: 'raider', lane: 0, chassis: 'gannet', launch: 4, down: 10.6, hp: 1500, path: [[4, 72], [90, 72]], place: { pos: 0.72, lat: -0.35, eta: 1.7 } }),
+  A({ id: 'A-guard', cls: 'brawler', lane: 0, chassis: 'mistral', launch: 44.5, hp: 2800, path: [[44.5, 31], [90, 31]], place: { pos: 0.31, lat: 0.3, eta: 1.8 } }),
+  B({ id: 'B-magpie', cls: 'brawler', lane: 0, chassis: 'magpie', launch: 36, down: 76, hp: 1900, faction: 'league', path: [[36, 94], [41, 60], [47, 28], [50, 25], [90, 25]] }),
 ]
 
 /** casting: every actor gets a real chassis, its class and its faction palette (no stand-in box machines) */

@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Lane, Side } from './types'
 
 /** The 100-unit field maps to FIELD_LEN world units along X; lanes sit at +-LANE_Z. */
-export const WORLD_PER_UNIT = 1.0
+export const WORLD_PER_UNIT = 1.2
 /** each lane is a broad field: LANE_W wide (about 2.5:1 against the 100-unit length), lane centres at +-LANE_Z, a slim divider between */
 export const LANE_W = 40
 export const DIVIDER_W = 4
@@ -16,8 +16,22 @@ export const CARRIER_HALF_X = 11.5 * CARRIER_XS
 export const UNIT_SCALE = 3.3 // a machine is ~4 world units tall before this scale (about 9.2 after: >= 6% of screen height in the overview at 16:9 and 4:3)
 /** every hand-tuned machine-relative size below was authored at 1.4: multiply by this */
 export const US = UNIT_SCALE / 1.4
-export const BASTION_SCALE = 2.0
+/** a Bastion is about a third of the lane width across */
+export const BASTION_SCALE = 1.3
+/**
+ * THE lane coordinate mapping. Everything along the lane (placement, markers, units, structures) goes through these.
+ *   field x   0..100 along the lane, 0 = side A's Carrier line, 100 = side B's (what frames and the engine use)
+ *   pos       0..1 from the OWNER's Carrier line (A: x = 100*pos, B: x = 100 - 100*pos)
+ *   world x   (x - 50) * WORLD_PER_UNIT
+ * Lengthwise proportions (field x): Carrier apron 0-10, Bastion zone 10-25 (Bastion centred at BASTION_X), open midfield 25-75,
+ * then the mirror image. Structure positions come from the frame (`SceneStructure.x`) and default to BASTION_X.
+ */
+export const BASTION_X = 17.5
 export const wx = (x: number): number => (x - 50) * WORLD_PER_UNIT
+export const posToX = (side: Side, pos: number): number => (side === 'A' ? pos * 100 : 100 - pos * 100)
+export const xToPos = (side: Side, x: number): number => (side === 'A' ? x / 100 : 1 - x / 100)
+/** the Bastion's default field x for a side */
+export const bastionX = (side: Side): number => (side === 'A' ? BASTION_X : 100 - BASTION_X)
 export const laneZ = (l: Lane | number): number => (l === 0 ? -LANE_Z : LANE_Z)
 export const dirOf = (s: Side): number => (s === 'A' ? 1 : -1)
 

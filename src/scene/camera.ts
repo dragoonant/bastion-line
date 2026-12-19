@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { CameraPreset } from './types'
-import { BASTION_SCALE, CARRIER_HALF_X, CARRIER_YS, damp, LANE_W, LANE_Z, wx } from './util'
+import { BASTION_SCALE, BASTION_X, CARRIER_HALF_X, CARRIER_YS, damp, LANE_W, LANE_Z, wx } from './util'
 
 /** The points the default camera must keep on screen: both Carriers, all four Bastions and both launch rails. */
 function keyPoints(): THREE.Vector3[] {
@@ -9,9 +9,9 @@ function keyPoints(): THREE.Vector3[] {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [0, h]) pts.push(new THREE.Vector3(cx + sx * hx, y, cz + sz * hz))
   }
   const half = LANE_Z + LANE_W / 2
-  box(wx(0) - CARRIER_HALF_X, 0, CARRIER_HALF_X, half, 14 * CARRIER_YS) // Carrier A
-  box(wx(100) + CARRIER_HALF_X, 0, CARRIER_HALF_X, half, 14 * CARRIER_YS) // Carrier B
-  for (const bx of [22, 78]) for (const z of [-LANE_Z, LANE_Z]) box(wx(bx), z, 5.8 * BASTION_SCALE, 5.8 * BASTION_SCALE, 11.5 * BASTION_SCALE) // four Bastions
+  box(wx(0) - CARRIER_HALF_X * 0.7, 0, CARRIER_HALF_X * 0.7, half, 14 * CARRIER_YS) // Carrier A
+  box(wx(100) + CARRIER_HALF_X * 0.7, 0, CARRIER_HALF_X * 0.7, half, 14 * CARRIER_YS) // Carrier B
+  for (const bx of [BASTION_X, 100 - BASTION_X]) for (const z of [-LANE_Z, LANE_Z]) box(wx(bx), z, 5.8 * BASTION_SCALE, 5.8 * BASTION_SCALE, 11.5 * BASTION_SCALE) // four Bastions
   for (const x of [0, 100]) for (const z of [-LANE_Z, LANE_Z]) pts.push(new THREE.Vector3(wx(x), 9, z)) // machines at the rail heads
   return pts
 }

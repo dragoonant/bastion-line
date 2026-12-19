@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Env } from './types'
 import type { Billboards, Streaks } from './particles'
-import { canvasTex, DIVIDER_W, FIELD_LEN, LANE_W, LANE_Z, mergeStaticChildren, R, Rng, wx } from './util'
+import { BASTION_X, canvasTex, DIVIDER_W, FIELD_LEN, LANE_W, LANE_Z, mergeStaticChildren, R, Rng, wx } from './util'
 import { glowDisc, horizonLayer } from './horizon'
 import type { QualitySettings } from './quality'
 
@@ -134,15 +134,19 @@ function laneTexture(env: Env, lane: 0 | 1): THREE.CanvasTexture {
       g.restore()
     }
     chev(X(wx(6) - 5.5), 12 * ppu); chev(X(-wx(6) + 5.5), 12 * ppu)
-    for (const bx of [22, 78]) chev(X(wx(bx) + (bx < 50 ? 14 : -14)), 5 * ppu, 90)
+    for (const bx of [BASTION_X, 100 - BASTION_X]) chev(X(wx(bx) + (bx < 50 ? 12 : -12)), 5 * ppu, 90)
     // centre-line dashes along the lane axis
     g.fillStyle = '#f2b81c'; g.globalAlpha = alpha * 0.55
     for (let x = 60; x < W; x += 140) g.fillRect(x, H / 2 - 4, 56, 8)
     g.globalAlpha = alpha
     // big stencil lane numbers, painted across the field
-    g.fillStyle = '#e9e4d4'; g.font = 'bold 240px "Saira Stencil One", Impact, "Arial Black", sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'center'
-    g.globalAlpha = alpha * 0.9
-    for (const nx of [-9, 9]) g.fillText(String(lane + 1), X(nx), H / 2 + 6)
+    // range lines every 10% of the lane length (a brighter midline at 50%), faint, so distance reads across the open midfield
+    g.fillStyle = rail
+    for (let u = 10; u < 100; u += 10) { g.globalAlpha = alpha * (u === 50 ? 0.55 : 0.2); const w = u === 50 ? 7 : 4; g.fillRect(X(wx(u)) - w / 2, 14, w, H - 28) }
+    // small lane numbers near each side's Carrier edge, out of the fighting
+    g.fillStyle = '#e9e4d4'; g.font = 'bold 120px "Saira Stencil One", Impact, "Arial Black", sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'center'
+    g.globalAlpha = alpha * 0.8
+    for (const u of [4.5, 95.5]) g.fillText(String(lane + 1), X(wx(u)), H - 90)
     g.globalAlpha = alpha
     // distance ticks
     g.fillStyle = rail

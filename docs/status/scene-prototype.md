@@ -116,3 +116,9 @@ All nine animated GLBs load through `public/models/manifest.json`; no stand-in b
 
 ### New screenshots
 49 placement ghost (legal range shaded, arc, ring, label), 50 placement clamped on the ground map, 51 lateral spread (follow camera), 52 wide lane close view on the ground map, 53 storm overview at 4:3, 54 inbound marker and machine mid-flight, 55 deep drop punished, 56 interception landing, 57 interception holds. All earlier shots (01-48) were retaken for the new layout; over-240 luminance stays far under the 12% limit.
+
+## Open midfield (supersedes the dimensions above)
+- One field unit = 1.2 world units: each lane is 120 long x 40 wide (3:1), two lanes plus a 4-wide divider. Bastions are scale 1.3 (about a third of the lane width across) and stand at field x 17.5 / 82.5.
+- Lengthwise (field x): own Carrier apron 0-10, own Bastion zone 10-25, open midfield 25-75 (50%), enemy Bastion zone 75-90, enemy apron 90-100. The deck paints faint range lines every 10% of the lane, a brighter midline at 50%, and small lane numbers beside each Carrier edge.
+- One mapping, in `src/scene/util.ts`: `wx(x)`, `posToX(side,pos)`, `xToPos(side,x)`, `bastionX(side)`. Placement, landing markers, units and structures all use it. Structure positions come from the frame: optional `SceneStructure.x` (Bastions, field x); absent = 17.5 / 82.5. Engine and client owners: send `x` if the engine's Bastion line differs.
+- Overview camera: a machine is about 9% of screen height; the outer ends of the Carrier decks may crop at 4:3. The demo now parks the Bastion attackers 10-16 units from their Bastion and fights at x = 25..75 in most scenes.

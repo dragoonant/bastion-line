@@ -13,7 +13,7 @@ import type { StructureView } from './structures'
 export const LANE_HALF = LANE_W / 2
 const EDGE = LANE_HALF - 5.5 // keep machines clear of the lane rails
 const MIN_SEP = 8.6
-const BASTION_CLEAR = 11.5
+const BASTION_CLEAR = 9
 
 /** 0, +1, -1, +2, -2 ... */
 export const slotIndex = (slot: number): number => Math.ceil(slot / 2) * (slot % 2 === 1 ? 1 : -1)
