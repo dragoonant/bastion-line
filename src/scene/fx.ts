@@ -119,7 +119,7 @@ export class Fx {
     }
   }
   glow(p: THREE.Vector3, size: number, r: number, g: number, b: number, life = 0.18, a = 1): void {
-    this.add.emit({ x: p.x, y: p.y, z: p.z, life, size0: size, size1: size * 0.4, r0: r, g0: g, b0: b, a0: a })
+    this.add.emit({ x: p.x, y: p.y, z: p.z, life: life * 0.8, size0: size * 0.7, size1: size * 0.3, r0: r, g0: g, b0: b, a0: a * 0.65 })
   }
   pulse(p: THREE.Vector3, color: number, intensity: number, life: number): void {
     let best = this.pulses[0]!
@@ -161,9 +161,10 @@ export class Fx {
   }
 
   beam(a: THREE.Vector3, b: THREE.Vector3, r: number, g: number, bl: number, width: number, life: number): void {
-    this.streaks.add({ a0: a, b0: b, width: width * 2.2, life, r: r * 0.4, g: g * 0.4, b: bl * 0.4, hold: 0.5, alpha: 0.7 })
-    this.streaks.add({ a0: a, b0: b, width, life, r: r * 1.5, g: g * 1.5, b: bl * 1.5, hold: 0.55, width1: width * 0.6 })
-    this.streaks.add({ a0: a, b0: b, width: width * 0.35, life: life * 0.9, r: 2, g: 2, b: 2, hold: 0.6 })
+    life *= 0.75; width *= 0.6
+    this.streaks.add({ a0: a, b0: b, width: width * 1.8, life, r: r * 0.35, g: g * 0.35, b: bl * 0.35, hold: 0.4, alpha: 0.45 })
+    this.streaks.add({ a0: a, b0: b, width, life, r: r * 1.3, g: g * 1.3, b: bl * 1.3, hold: 0.45, width1: width * 0.5 })
+    this.streaks.add({ a0: a, b0: b, width: width * 0.3, life: life * 0.85, r: 1.8, g: 1.8, b: 1.8, hold: 0.5 })
   }
   /** a bolt flying from a to b at speed; tail length len */
   tracer(a: THREE.Vector3, b: THREE.Vector3, r: number, g: number, bl: number, speed = 150, len = 3, width = 0.14): number {

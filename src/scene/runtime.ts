@@ -50,13 +50,16 @@ export class SceneRuntime implements Director {
   private links: { kind: 'taunt'; src: string; tgts: string[]; t: number; acc: number }[] = []
   private guardAcc = 0
   private desatK = 0
+  /** undimmed light levels, used when the Strike subjects are drawn over the drained frame */
+  private lightN = { hemi: 0.4, key: 1.4, rim: 1, env: 0.4 }
+  private lightSave = { hemi: 0, key: 0, rim: 0, env: 0, ck: 0, cr: 0, fog: 0 }
   private structs = new Map<string, StructureView>()
   private unitRoot = new THREE.Group()
   private hemi = new THREE.HemisphereLight(0xffffff, 0x222233, 0.6)
   private key = new THREE.DirectionalLight(0xffffff, 2)
   private rim = new THREE.DirectionalLight(0xffffff, 1)
-  private cutKey = new THREE.PointLight(0xfff0dd, 0, 60, 1.2)
-  private cutRim = new THREE.PointLight(0x7aa8ff, 0, 60, 1.2)
+  private cutKey = new THREE.PointLight(0xffffff, 0, 70, 1.2)
+  private cutRim = new THREE.PointLight(0xa8c4ff, 0, 70, 1.2)
   private fPrev: SceneFrame | null = null
   private fCur: SceneFrame | null = null
   private alpha = 1
@@ -107,6 +110,20 @@ export class SceneRuntime implements Director {
       for (const lane of [0, 1] as const) { const b = new StructureView(`${side}-bastion-${lane}`, side, 'bastion', lane); this.structs.set(b.id, b); this.scene.add(b.group) }
     }
     this.post = new Post(renderer, this.scene, this.camera, this.q)
+    this.post.hooks = {
+      begin: () => {
+        const s = this.lightSave, n = this.lightN
+        s.hemi = this.hemi.intensity; s.key = this.key.intensity; s.rim = this.rim.intensity; s.env = this.scene.environmentIntensity; s.ck = this.cutKey.intensity; s.cr = this.cutRim.intensity
+        this.hemi.intensity = n.hemi; this.key.intensity = n.key * 0.9; this.rim.intensity = n.rim * 1.1; this.scene.environmentIntensity = n.env
+        this.cutKey.intensity = 20; this.cutRim.intensity = 36
+        const fog = this.scene.fog as THREE.FogExp2; s.fog = fog.density; fog.density *= 0.15
+      },
+      end: () => {
+        const s = this.lightSave
+        this.hemi.intensity = s.hemi; this.key.intensity = s.key; this.rim.intensity = s.rim; this.scene.environmentIntensity = s.env
+        this.cutKey.intensity = s.ck; this.cutRim.intensity = s.cr; (this.scene.fog as THREE.FogExp2).density = s.fog
+      },
+    }
     this.applyLook()
     this.rig.desired(0, this.focus, this.laneFocus); this.rig.snap()
     this.placeCamera()
@@ -336,7 +353,7 @@ export class SceneRuntime implements Director {
   }
 
   /** damage numbers grow with camera distance so they still read in the overview */
-  private numScale(p: THREE.Vector3): number { return clamp(this.camera.position.distanceTo(p) / 95, 1, 1.7) }
+  private numScale(p: THREE.Vector3): number { return clamp(this.camera.position.distanceTo(p) / 110, 1, 1.35) }
 
   private impact(tgt: UnitView | DeployView | undefined, pos: THREE.Vector3, amount: number, crit: boolean, src: THREE.Vector3 | null, weapon: 'melee' | 'ranged'): void {
     const fx = this.fx
@@ -618,7 +635,17 @@ export class SceneRuntime implements Director {
     this.fx.ring(v2.set(tu?.pos.x ?? 0, 0.3, tu?.pos.z ?? 0), 0x7fe6ff, 2, 11, 0.5, 0.9)
   }
   private ringAt(t: number, hold: number, lag = 0): number { return clamp((t - 0.35) / Math.max(0.5, hold - 0.7 + lag * 2), 0, 1) }
+  private subjectsOn: UnitView[] = []
+  /** the attacker and defender are drawn again at the end of the frame at normal exposure (render layer 1) */
+  private setSubjects(a: string, b: string, on: boolean): void {
+    if (on && this.subjectsOn.length === 2 && this.subjectsOn[0] === this.units.get(a) && this.subjectsOn[1] === this.units.get(b)) return
+    for (const u of this.subjectsOn) u.setSubject(false)
+    this.subjectsOn = []
+    if (!on) return
+    for (const id of [a, b]) { const u = this.units.get(id); if (u) { u.setSubject(true); this.subjectsOn.push(u) } }
+  }
   private endCut(hard = false): void {
+    this.setSubjects('', '', false)
     if (hard) { this.cut = NO_CUT(); this.rig.cutW = 0; this.dimK = 0; this.desatK = 0; this.worldScale = 1 }
     else { this.cut.phase = 'recover'; this.cut.t = 0 }
     this.callbacks.onCutIn?.(false)
@@ -685,9 +712,11 @@ export class SceneRuntime implements Director {
     if (c.phase === 'windup') {
       // the hold (STRIKE-4): the whole match stands still and drains of colour while both rings close
       const k = smooth(c.t / 0.35)
-      c.w = k; this.worldScale = lerp(1, 0.035, k); this.dimK = 0.7 * k; this.desatK = k
+      c.w = k; this.worldScale = lerp(1, 0.035, k); this.dimK = 0.5 * k; this.desatK = k
+      this.setSubjects(c.src, c.tgt, true)
       if (c.t > c.hold + 1.2) this.endCut()
     } else if (c.phase === 'impact') {
+      this.setSubjects('', '', false)
       this.worldScale = c.t < 0.5 ? 0.22 : lerp(0.22, 0.6, smooth((c.t - 0.5) / 0.4))
       this.desatK = Math.max(0, 1 - c.t / 0.18)
       c.w = 1; this.dimK = 0.55
@@ -709,7 +738,7 @@ export class SceneRuntime implements Director {
       const mid = v1.copy(chest).lerp(tp, 0.5)
       const sep = Math.hypot(tp.x - chest.x, tp.z - chest.z)
       if (lat.z < 0) lat.negate()
-      this.rig.cutPos.copy(mid).addScaledVector(lat, (sep * 0.62 + 11 * US) * (1 - 0.12 * kk)).addScaledVector(fwd, -sep * 0.08); this.rig.cutPos.y = mid.y + 1.6 * US + 2 * kk
+      this.rig.cutPos.copy(mid).addScaledVector(lat, (sep * 1.0 + 13 * US) * (1 - 0.1 * kk)).addScaledVector(fwd, -sep * 0.08); this.rig.cutPos.y = mid.y + 1.6 * US + 2 * kk
       this.rig.cutTarget.copy(mid); this.rig.cutTarget.y += 0.3
       this.rig.cutFov = 34 - 4 * kk
     } else {
@@ -814,12 +843,13 @@ export class SceneRuntime implements Director {
     if (this.surge) { surgeP = 0.5 + 0.5 * Math.sin(this.timeAbs * 4.5); this.surgeLight = damp(this.surgeLight, 1, 3, dt) } else this.surgeLight = damp(this.surgeLight, 0, 3, dt)
     const dim = 1 - 0.78 * this.dimK
     const fl = env.flash
+    this.lightN.hemi = L.hemiI; this.lightN.key = L.keyI; this.lightN.rim = L.rimI; this.lightN.env = L.envI
     this.hemi.intensity = (L.hemiI + fl * 2.2 + surgeP * this.surgeLight * 0.25) * dim
     this.key.intensity = (L.keyI + fl * 2.5) * dim
     this.rim.intensity = (L.rimI + fl * 3 + surgeP * this.surgeLight * 1.2) * dim
     this.rim.color.setHex(L.rimColor).lerp(SURGE_RED, this.surgeLight * (0.4 + 0.4 * surgeP))
     this.scene.environmentIntensity = (L.envI + fl * 0.6) * dim
-    this.cutKey.intensity = 70 * this.dimK * (1 - 0.5 * this.desatK); this.cutRim.intensity = 90 * this.dimK * (1 - 0.4 * this.desatK)
+    this.cutKey.intensity = 28 * this.dimK; this.cutRim.intensity = 42 * this.dimK
     const fog = this.scene.fog as THREE.FogExp2
     fog.density = L.fogDensity * (1 - this.dimK * 0.3)
     if (this.surgeLight > 0.01) fog.color.setRGB(((L.fogColor >> 16) & 255) / 255 + 0.06 * surgeP * this.surgeLight, ((L.fogColor >> 8) & 255) / 255, (L.fogColor & 255) / 255)
@@ -892,8 +922,8 @@ export class SceneRuntime implements Director {
   /** draw one frame (no sim step) */
   render(): void {
     this.post.set({
-      bloomThreshold: LOOKS[this.envName].bloomThreshold, bloomStrength: LOOKS[this.envName].bloomStrength * (1 + this.dimK * 0.5 - this.desatK * 0.6),
-      chroma: this.fx.chroma, flash: this.fx.flash, time: this.timeAbs, cut: smooth(this.rig.cutW), sat: 1 - 0.88 * this.desatK,
+      bloomThreshold: LOOKS[this.envName].bloomThreshold, bloomStrength: Math.min(0.5, LOOKS[this.envName].bloomStrength * (1 + this.dimK * 0.3 - this.desatK * 0.4)),
+      chroma: this.fx.chroma, flash: this.fx.flash, time: this.timeAbs, cut: smooth(this.rig.cutW), sat: 1 - 0.9 * this.desatK, dark: this.desatK, subject: this.cut.phase === 'windup' && this.subjectsOn.length > 0,
       vig: 0.36 + this.surgeLight * 0.12,
       tint: this.surgeLight > 0.02 ? [1 + 0.08 * this.surgeLight, 1 - 0.04 * this.surgeLight, 1 - 0.06 * this.surgeLight] : undefined,
     })

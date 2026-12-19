@@ -4,7 +4,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { Faction, RigClass } from '../types'
 import { hashStr } from '../util'
-import { createRigModel, GLOW_COLORS } from './createRigModel'
+import { createRigModel } from './createRigModel'
 import type { ModelProvider, RigModel } from './modelProvider'
 
 /**
@@ -22,6 +22,7 @@ export interface GlbOptions {
 interface Loaded { scene: THREE.Object3D; clips: THREE.AnimationClip[]; height: number }
 
 /** reads public/models/manifest.json when present: { chassisName: { file, height, ... } } or { models: { ... } } */
+const MANIFEST_HEIGHT = new Map<string, number>()
 export async function loadManifest(base = '/models/'): Promise<Record<string, string>> {
   try {
     const r = await fetch(`${base}manifest.json`)
@@ -31,6 +32,7 @@ export async function loadManifest(base = '/models/'): Promise<Record<string, st
     const out: Record<string, string> = {}
     for (const [k, v] of Object.entries(m)) {
       const f = typeof v === 'string' ? v : v && typeof v === 'object' ? v.file : undefined
+      if (v && typeof v === 'object' && typeof (v as { height?: number }).height === 'number') MANIFEST_HEIGHT.set(k.replace(/\.glb$/i, ''), (v as { height: number }).height)
       if (f && /\.glb$/i.test(f)) out[k.replace(/\.glb$/i, '')] = f.startsWith('/') || f.startsWith('http') ? f : `${base}${f}`
     }
     return out
@@ -45,7 +47,7 @@ export async function createGlbProvider(urls: Record<string, string>, opt: GlbOp
     try {
       const g = await loader.loadAsync(url)
       const box = new THREE.Box3().setFromObject(g.scene)
-      loaded.set(chassis, { scene: g.scene, clips: g.animations, height: Math.max(0.5, box.max.y) })
+      loaded.set(chassis, { scene: g.scene, clips: g.animations, height: MANIFEST_HEIGHT.get(chassis) ?? Math.max(0.5, box.max.y) })
     } catch { /* keep stand-in */ }
   }))
   const pick = (chassis: string, faction: Faction): string | null =>
@@ -92,18 +94,7 @@ function buildGlbModel(src: Loaded, chassis: string, faction: Faction): RigModel
   const nozzles: THREE.Object3D[] = []
   inst.traverse((o) => { if (o.name.startsWith('nozzle')) nozzles.push(o) })
   if (!nozzles.length) { const n = new THREE.Object3D(); n.position.set(-1, 2, 0); inst.add(n); nozzles.push(n) }
-  // thruster flames at the sockets (additive cones, scaled by thrust)
-  const glow = new THREE.Color(GLOW_COLORS[faction])
-  const flameGeo = new THREE.ConeGeometry(0.16, 1, 10, 1, true); flameGeo.translate(0, 0.5, 0)
-  const flameMats: THREE.MeshBasicMaterial[] = []
-  const flames: THREE.Mesh[] = []
-  for (const n of nozzles) {
-    const fm = new THREE.MeshBasicMaterial({ color: glow.clone().multiplyScalar(2.2), transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })
-    const f = new THREE.Mesh(flameGeo, fm)
-    f.rotation.z = Math.PI / 2 // cone axis (+Y) points backwards (-X)
-    f.scale.set(1 / scale, 1 / scale, 1 / scale)
-    n.add(f); flames.push(f); flameMats.push(fm)
-  }
+  // exhaust comes from the particle emitters at the nozzle sockets (UnitView); no geometry cones, which read as haze at this scale
 
   // animation: base loop (idle / fly) plus one-shots that return to it
   const mixer = new THREE.AnimationMixer(inst)
@@ -122,7 +113,6 @@ function buildGlbModel(src: Loaded, chassis: string, faction: Faction): RigModel
   mixer.addEventListener('finished', () => { if (!dead) fadeTo(base, 0.15) })
   fadeTo(base, 0)
   mixer.update(Math.random() * 0.8)
-  let thrust = 0
   return {
     root, height: 4, muzzle, armR: new THREE.Group(), armL: new THREE.Group(), head: new THREE.Group(), nozzles,
     update(dt: number) { mixer.update(dt) },
@@ -140,11 +130,10 @@ function buildGlbModel(src: Loaded, chassis: string, faction: Faction): RigModel
     },
     setFlash(v: number) { for (const m of mats) { m.emissive.setRGB(v, v * 0.92, v * 0.8); m.emissiveIntensity = v > 0.01 ? 0.55 : (m.userData.baseEI ?? 0) } },
     setThrust(v: number, time: number) {
-      thrust = v
-      for (let i = 0; i < flames.length; i++) { const f = flames[i]!; const s = (0.4 + 2.0 * v) * (0.9 + 0.1 * Math.sin(time * 40 + i)); f.scale.set(0.9 / scale, s / scale, 0.9 / scale); flameMats[i]!.opacity = 0.35 + 0.45 * Math.min(1, v) }
-      void thrust
+      void v
+      void time
     },
     setGlow() {},
-    dispose() { mixer.stopAllAction(); for (const m of mats) m.dispose(); for (const m of flameMats) m.dispose(); flameGeo.dispose() },
+    dispose() { mixer.stopAllAction(); for (const m of mats) m.dispose(); },
   }
 }

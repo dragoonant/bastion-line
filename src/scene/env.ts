@@ -15,10 +15,10 @@ export interface EnvLook {
 }
 
 export const LOOKS: Record<Env, EnvLook> = {
-  orbit: { hemiSky: 0x7f9bd8, hemiGround: 0x1a1830, hemiI: 0.32, keyColor: 0xfff1de, keyI: 1.35, keyPos: [-50, 70, 55], rimColor: 0x4f8cff, rimI: 1.1, rimPos: [60, 30, -70], fogColor: 0x070a14, fogDensity: 0.0006, exposure: 1.05, bloomThreshold: 1.35, bloomStrength: 0.55, envI: 0.38 },
-  ground: { hemiSky: 0xffb48a, hemiGround: 0x3a2a3a, hemiI: 0.42, keyColor: 0xffc08a, keyI: 1.6, keyPos: [-60, 36, 50], rimColor: 0x7d8fe0, rimI: 1.0, rimPos: [70, 22, -60], fogColor: 0x8a5a58, fogDensity: 0.0040, exposure: 1.1, bloomThreshold: 1.4, bloomStrength: 0.5, envI: 0.36 },
-  deep: { hemiSky: 0x3a9aa6, hemiGround: 0x061c22, hemiI: 0.5, keyColor: 0xa6ecff, keyI: 1.25, keyPos: [-20, 80, 30], rimColor: 0x3fd8c0, rimI: 1.2, rimPos: [50, 20, -60], fogColor: 0x0e4048, fogDensity: 0.0078, exposure: 1.0, bloomThreshold: 1.3, bloomStrength: 0.6, envI: 0.34 },
-  storm: { hemiSky: 0x8a98b0, hemiGround: 0x3a2c20, hemiI: 0.55, keyColor: 0xffe2b0, keyI: 1.5, keyPos: [-40, 50, 50], rimColor: 0x9ab6ff, rimI: 1.1, rimPos: [50, 30, -60], fogColor: 0x54402c, fogDensity: 0.0052, exposure: 1.0, bloomThreshold: 1.35, bloomStrength: 0.55, envI: 0.3 },
+  orbit: { hemiSky: 0x7f9bd8, hemiGround: 0x1a1830, hemiI: 0.32, keyColor: 0xfff1de, keyI: 1.35, keyPos: [-50, 70, 55], rimColor: 0x4f8cff, rimI: 1.1, rimPos: [60, 30, -70], fogColor: 0x070a14, fogDensity: 0.0006, exposure: 0.95, bloomThreshold: 2.0, bloomStrength: 0.4, envI: 0.38 },
+  ground: { hemiSky: 0xffb48a, hemiGround: 0x3a2a3a, hemiI: 0.42, keyColor: 0xffc08a, keyI: 1.6, keyPos: [-60, 36, 50], rimColor: 0x7d8fe0, rimI: 1.0, rimPos: [70, 22, -60], fogColor: 0x8a5a58, fogDensity: 0.0040, exposure: 0.99, bloomThreshold: 2.0, bloomStrength: 0.4, envI: 0.36 },
+  deep: { hemiSky: 0x3a9aa6, hemiGround: 0x061c22, hemiI: 0.5, keyColor: 0xa6ecff, keyI: 1.25, keyPos: [-20, 80, 30], rimColor: 0x3fd8c0, rimI: 1.2, rimPos: [50, 20, -60], fogColor: 0x0e4048, fogDensity: 0.0078, exposure: 0.9, bloomThreshold: 2.0, bloomStrength: 0.4, envI: 0.34 },
+  storm: { hemiSky: 0x8a98b0, hemiGround: 0x3a2c20, hemiI: 0.55, keyColor: 0xffe2b0, keyI: 1.5, keyPos: [-40, 50, 50], rimColor: 0x9ab6ff, rimI: 1.1, rimPos: [50, 30, -60], fogColor: 0x54402c, fogDensity: 0.0052, exposure: 0.9, bloomThreshold: 2.0, bloomStrength: 0.4, envI: 0.3 },
 }
 
 export interface EnvCtx { time: number; dt: number; billboards: Billboards; smoke: Billboards; streaks: Streaks; q: QualitySettings; camera: THREE.Camera }
@@ -251,8 +251,8 @@ function buildOrbit(q: QualitySettings): EnvInstance {
         vec3 col = mix(land, vec3(0.9,0.93,1.0), smoothstep(0.55,0.9,cl)*0.5) * (0.45+0.55*bands*0.3+0.2);
         col *= d*0.9;
         float rim = pow(1.0-max(dot(n,V),0.0), 3.0);
-        col *= 0.75;
-        col += vec3(0.25,0.55,1.0) * rim * (0.2+0.7*d) * 1.1;
+        col *= 0.5;
+        col += vec3(0.25,0.55,1.0) * rim * (0.2+0.7*d) * 0.6;
         gl_FragColor = vec4(col,1.0);
       }`,
     fog: false,

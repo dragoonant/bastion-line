@@ -28,6 +28,7 @@ const blobTexture = () => blobTex ??= canvasTex(64, 64, (g, w, h) => {
 })
 const shieldGeo = new THREE.SphereGeometry(3.4, 24, 16)
 export const LEAP_SECONDS = 1.0
+const ringGeo = new THREE.RingGeometry(2.7 * US, 3.0 * US, 48)
 let reticle: THREE.CanvasTexture | null = null
 /** the mark reticle: broken rings, corner brackets and a cross-hair, drawn once and tinted per use */
 const reticleTexture = () => reticle ??= canvasTex(256, 256, (g, w, h) => {
@@ -83,6 +84,7 @@ export class UnitView {
   private stealthK = 0; private ghostMats: (THREE.MeshStandardMaterial | THREE.MeshBasicMaterial)[] = []
   private wasStealth = false; private glintT = 0
   private markSprite: THREE.Sprite; private markK = 0
+  private ring: THREE.Mesh
   /** leap (EFF-17): flight progress and lanes */
   leapT = -1; private leapFrom: Lane = 0; private leapTo: Lane = 0; private leapStart = new THREE.Vector3()
 
@@ -116,6 +118,11 @@ export class UnitView {
     this.markSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: reticleTexture(), color: new THREE.Color(1.7, 0.32, 0.22), transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
     this.markSprite.visible = false; this.markSprite.renderOrder = 30
     this.root.add(this.markSprite)
+    // thin faction-coloured ground ring: separates a machine from bright ground and effects
+    const rc = new THREE.Color(GLOW_COLORS[s.faction]).multiplyScalar(1.5)
+    this.ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: rc, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide }))
+    this.ring.rotation.x = -Math.PI / 2; this.ring.renderOrder = 3
+    this.root.add(this.ring)
     this.snapTo(s.x)
   }
 
@@ -139,6 +146,9 @@ export class UnitView {
     fx.sparks(_v.set(this.pos.x, 0.8, this.pos.z), 22, 1.0, 0.9, 0.7, 12, 0.6, 0.3)
     for (let i = 0; i < fx.n(10); i++) fx.smoke.emit({ x: this.pos.x + R.sym(3), y: 0.6, z: this.pos.z + R.sym(3), vx: R.sym(5), vy: R.range(1, 3), vz: R.sym(5), life: R.range(0.8, 1.4), size0: 2, size1: 6, r0: 0.5, g0: 0.45, b0: 0.4, a0: 0.4, drag: 1.5 })
   }
+
+  /** render layer 1 = the Strike subjects (see Post) */
+  setSubject(on: boolean): void { this.root.traverse((o) => { if (on && !(o as THREE.Sprite).isSprite) o.layers.enable(1); else o.layers.disable(1) }) }
 
   attach(parent: THREE.Object3D): void { parent.add(this.root); parent.add(this.blob) }
   detach(): void { this.root.removeFromParent(); this.blob.removeFromParent() }
@@ -331,6 +341,7 @@ export class UnitView {
       fx.ring(_v.set(this.pos.x, 0.2, this.pos.z), 0x7fe6ff, 2 * US, 9 * US, 0.5, 0.9); fx.glow(this.chest, 12, 0.5, 1.0, 1.4, 0.3, 0.9); fx.sparks(this.chest, 26, 0.5, 1.1, 1.6, 12, 0.7, 0.24); this.flashV = 1
     }
     this.wasStealth = this.stealth
+    this.ring.position.y = -this.pos.y + 0.14; this.ring.visible = this.relocFade > 0.2 && this.stealthK < 0.6
     this.markK = damp(this.markK, this.marked ? 1 : 0, 10, dt)
     this.markSprite.visible = this.markK > 0.02
     if (this.markSprite.visible) {

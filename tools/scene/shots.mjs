@@ -69,6 +69,26 @@ const custom = arg('shot', '')
 if (custom) for (const c of custom.split(',')) { const [n, t, e, cm] = c.split(':'); SHOTS.push([n, Number(t), e, cm]) }
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] })
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 })
+const metric = await browser.newPage()
+/** share of pixels with luminance above 240 (of 255) */
+async function overShare(buf) {
+  return metric.evaluate(async (b64) => {
+    const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode()
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0)
+    const d = g.getImageData(0, 0, c.width, c.height).data
+    let n = 0
+    for (let i = 0; i < d.length; i += 4) if (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2] > 240) n++
+    return n / (d.length / 4)
+  }, buf.toString('base64'))
+}
+const LIMIT = 0.12
+const bright = []
+if (args.includes('--measure')) {
+  const { readdirSync, readFileSync } = await import('node:fs')
+  for (const f of readdirSync(outDir).filter((x) => x.endsWith('.png')).sort()) console.log(f, (100 * await overShare(readFileSync(resolve(outDir, f)))).toFixed(1) + '%')
+  await browser.close(); if (server) { try { process.kill(server.pid) } catch {} } process.exit(0)
+}
 let curQ = quality
 page.on('pageerror', (e) => console.log('PAGE ERROR', e.message))
 page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log('console', m.type(), m.text().slice(0, 300)) })
@@ -87,10 +107,14 @@ for (const [name, t, env, cam, opt] of SHOTS) {
   await page.evaluate((tt) => window.__bl.seek(tt), t)
   await page.evaluate(() => window.__bl.renderNow())
   await page.evaluate(() => window.__bl.renderNow())
-  await page.screenshot({ path: resolve(outDir, `${name}.png`) })
-  console.log(`${name} t=${t} ${env}/${cam} ${(Date.now() - s) / 1000}s`)
+  const png = await page.screenshot({ path: resolve(outDir, `${name}.png`) })
+  const share = await overShare(png)
+  if (share > LIMIT) bright.push(name)
+  console.log(`${name} t=${t} ${env}/${cam} ${(Date.now() - s) / 1000}s over240=${(share * 100).toFixed(1)}%${share > LIMIT ? '  FAIL' : ''}`)
 }
 const info = await page.evaluate(() => window.__bl.info())
 console.log('renderer info', JSON.stringify(info), `total ${(Date.now() - t0) / 1000}s`)
 await browser.close()
+if (bright.length) console.log('OVER-BRIGHT (>12% of pixels above 240):', bright.join(', '))
 if (server) { try { process.kill(server.pid) } catch { /* shell wrapper may already be gone */ } }
+if (bright.length) process.exitCode = 1

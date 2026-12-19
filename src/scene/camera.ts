@@ -35,7 +35,7 @@ export function fitOverview(aspect: number): Framing {
   const dir = new THREE.Vector3(-0.30, 0.36, 0.89).normalize()
   const cam = new THREE.PerspectiveCamera(fov, aspect, 1, 2000)
   const target = new THREE.Vector3(0, 1, 0)
-  const limX = 0.93, limYTop = 0.12, limYBot = 0.92
+  const limX = 1.06, limYTop = 0.1, limYBot = 0.94
   const v = new THREE.Vector3()
   let dist = 160
   const extent = (): { x: number; ytop: number; ybot: number; cx: number; cy: number } => {

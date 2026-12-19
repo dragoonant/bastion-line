@@ -127,7 +127,12 @@ export class Overlay {
     let n = this.nums.find((x) => !x.on)
     if (!n) n = this.nums.reduce((a, b) => (a.t > b.t ? a : b))
     n.on = true; n.t = 0; n.kind = kind; n.sc = scale; n.life = kind === 'big' ? 1.6 : kind === 'crit' ? 1.3 : 0.95
-    n.p.copy(p); n.p.x += (Math.random() - 0.5) * 1.6; n.vy = kind === 'big' ? 1.2 : 3.6; n.vx = (Math.random() - 0.5) * 1.5
+    n.p.copy(p)
+    // stagger: a number landing near a live one is pushed up and sideways so they never stack
+    let k = 0
+    for (const o of this.nums) if (o !== n && o.on && o.t < 0.8 && o.p.distanceTo(p) < 7) k++
+    n.p.y += k * 2.8 * scale; n.p.x += (k % 2 ? 1 : -1) * Math.min(6, 1.5 + k * 1.6) * scale * (k ? 1 : 0) + (Math.random() - 0.5) * 1.2
+    n.vy = kind === 'big' ? 1.2 : 3.6; n.vx = (k % 2 ? 1 : -1) * k * 0.4 + (Math.random() - 0.5) * 1.0
     n.el.className = 'bl-num ' + kind; n.el.textContent = text; n.el.style.display = 'block'
   }
 

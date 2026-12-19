@@ -55,3 +55,10 @@ Overlay: Play/Pause (also Space), Restart, time scrub, environment, camera prese
 New screenshots: 17 guarded Bastion deflect, 18 taunt, 19 mark, 20 stealth, 21 leap, 22 deployed drone and turret, 23 pierce, 24 cone, 25 Strike gauge, 26-27 deep, 28 ground horizon, 29 storm lightning, 30 overview at 4:3, 31 Medium, 32 Low, 33 braced hold, 34 real-model overview, 35 Strike hold close-up on kestrel. 09 is now the two-sided hold.
 
 Known gaps: the stealth ghost is subtle at lane distance; the Surge/hold bloom can still run hot on bright planet backgrounds; only kestrel has a GLB so far.
+
+## Readability pass (exposure, size, paint)
+
+- Wash-out fixed at the source: per-environment exposure x0.9, bloom threshold 2.0 and strength capped at 0.5 (High 0.38), thinner and shorter beams and glows, no additive cones on the GLB nozzles (particles only), darker planet shader, smaller deflect and ring flashes.
+- Strike hold: the world is dimmed (`uDark`) and desaturated, while the attacker and defender are redrawn last on render layer 1 (`SubjectPass` in `post.ts`) at normal exposure with a neutral white key and cool rim, so the model's paint reads as in the turnaround sheet.
+- Units scaled (`UNIT_SCALE` 3.3): overview machine height is about 9.6% of screen height at 16:9 (8.8 to 10.0), 9.1% at 4:3. Faction-coloured additive ground rings; damage numbers are staggered.
+- `tools/scene/shots.mjs` measures the share of pixels above 240 luminance per screenshot, prints it, and fails when a shot exceeds 12%. Latest run: worst shot is 28-ground-horizon at 1.2%; 17 = 0.1%, 34 = 0.1%, 35 = 0.0%. `--measure` re-measures existing PNGs.
