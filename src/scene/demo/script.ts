@@ -255,7 +255,7 @@ export function frameAt(t: number, env: Env = 'orbit'): SceneFrame {
       const fallen = id === 'B-bastion-0' && t >= 47
       const dmg = damageUpTo(id, t)
       const guarded = id === 'B-bastion-1' && t >= 9
-      structures.push({ id, side, kind: 'bastion', lane, hullPct: fallen ? 0 : Math.max(2, 100 - (dmg / STRUCT_HP.bastion!) * 100), fallen, guarded, guardedBy: guarded ? 'B-bulwark' : undefined })
+      structures.push({ id, side, kind: 'bastion', lane, x: side === 'A' ? 17.5 : 82.5, hullPct: fallen ? 0 : Math.max(2, 100 - (dmg / STRUCT_HP.bastion!) * 100), fallen, guarded, guardedBy: guarded ? 'B-bulwark' : undefined })
     }
     const cid = `${side}-carrier`
     const dmg = damageUpTo(cid, t)

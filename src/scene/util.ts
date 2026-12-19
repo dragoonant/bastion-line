@@ -30,6 +30,20 @@ export const BASTION_X = 17.5
 export const wx = (x: number): number => (x - 50) * WORLD_PER_UNIT
 export const posToX = (side: Side, pos: number): number => (side === 'A' ? pos * 100 : 100 - pos * 100)
 export const xToPos = (side: Side, x: number): number => (side === 'A' ? x / 100 : 1 - x / 100)
+/** lane half-width in world units; lat -1..1 spans +-LAT_REACH (the rails are kept clear) */
+export const LANE_HALF_W = LANE_W / 2
+export const LAT_REACH = LANE_HALF_W - 5.5
+/** (side, lane, pos 0..1 from that side's Carrier line, lat -1..1) -> world x/z */
+export const laneToWorld = (side: Side, lane: Lane | number, pos: number, lat = 0, out: { x: number; z: number } = { x: 0, z: 0 }): { x: number; z: number } => {
+  out.x = wx(posToX(side, pos)); out.z = laneZ(lane) + lat * LAT_REACH; return out
+}
+/** world x/z -> the nearest lane, pos from `side`'s Carrier line (unclamped), lat -1..1 (unclamped); inside = within the lane rails */
+export const worldToLane = (side: Side, x: number, z: number): { lane: Lane; pos: number; lat: number; inside: boolean } => {
+  const lane: Lane = Math.abs(z - laneZ(0)) <= Math.abs(z - laneZ(1)) ? 0 : 1
+  const dz = z - laneZ(lane)
+  const pos = xToPos(side, x / WORLD_PER_UNIT + 50)
+  return { lane, pos, lat: dz / LAT_REACH, inside: Math.abs(dz) <= LANE_HALF_W && pos >= 0 && pos <= 1 }
+}
 /** the Bastion's default field x for a side */
 export const bastionX = (side: Side): number => (side === 'A' ? BASTION_X : 100 - BASTION_X)
 export const laneZ = (l: Lane | number): number => (l === 0 ? -LANE_Z : LANE_Z)

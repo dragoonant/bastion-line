@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import '../styles/base.css'
 import './fonts/fonts.css'
 import { Battlefield, type BattlefieldHandle } from './Battlefield'
-import type { CameraPreset, Env, QualityTier } from './types'
+import type { CameraPreset, Env, QualityTier, SceneCallbacks } from './types'
 import type { ModelProvider } from './rigs/modelProvider'
 import { DEMO_DURATION, eventsBetween, frameAt, FRAME_DT, setMatch } from './demo/script'
 
@@ -66,6 +66,9 @@ async function loadProvider(): Promise<void> {
   } catch { /* stand-ins */ }
 }
 
+const placeHits: unknown[] = []
+const pageCallbacks: SceneCallbacks = { onSurge: () => { /* music hook: the game wires its Surge track here */ }, onCutIn: () => { /* duck music */ }, onPlace: (x) => { placeHits.push(x) } }
+
 function App() {
   const hRef = useRef<BattlefieldHandle | null>(null)
   const pRef = useRef<Player | null>(null)
@@ -104,12 +107,45 @@ function App() {
         return { updateMs: u / n, renderMs: r / n }
       },
       measure: () => h.rt.measure(),
+      setInsets: (i: import('./types').ViewInsets | null) => h.rt.setViewInsets(i),
+      setHud: (s: import('./types').HudSwitches) => h.rt.setHud(s),
+      setReducedMotion: (on: boolean) => h.rt.setReducedMotion(on),
+      /** screen px of a lane point / a Sortie / a structure (client anchors) */
+      projectLane: (side: 'A' | 'B', lane: 0 | 1, pos: number, lat = 0, y = 0) => h.rt.projectLane(side, lane, pos, lat, y),
+      unprojectScreen: (side: 'A' | 'B', x: number, y: number) => h.rt.unprojectScreen(side, x, y),
+      projectEntity: (id: string, part?: 'top' | 'chest' | 'ground') => h.rt.projectEntity(id, part),
+      placementInfo: () => h.rt.placementInfo(),
+      /** ten machines spread along one lane, mixed sides, all fighting: a lateral slotting / bar stacking / facing check */
+      stress: (n = 10, laneIdx: 0 | 1 = 1) => {
+        const chassis = ['kestrel', 'mistral', 'gannet', 'rampart', 'barbican', 'flint', 'auger', 'jackal', 'gimlet', 'kestrel']
+        const cls = ['marksman', 'brawler', 'raider', 'brawler', 'marksman', 'marksman', 'brawler', 'raider', 'raider', 'marksman'] as const
+        const base = frameAt(26, p.env)
+        const ss: import('./types').SceneSortie[] = []
+        for (let i = 0; i < n; i++) {
+          const side = i % 2 === 0 ? 'A' : 'B'
+          ss.push({ id: `S${i}`, side, lane: laneIdx, x: 24 + (i * 52) / Math.max(1, n - 1) + (i % 2 ? 2 : -2), hullPct: 100 - i * 6, shieldPct: i % 3 === 0 ? 50 : 0, gaugePct: 20 + i * 5, class: cls[i % 10]!, doctrine: 'hunter', faction: side === 'A' ? 'concord' : 'dominion', chassis: chassis[i % 10]!, state: 'attacking', targetId: undefined })
+        }
+        for (const s of ss) { let best: typeof s | null = null; for (const o of ss) if (o.side !== s.side && (!best || Math.abs(o.x - s.x) < Math.abs(best.x - s.x))) best = o; s.targetId = best?.id }
+        h.rt.reset(); h.rt.pushFrame({ ...base, sorties: ss, deployables: [] })
+        for (let i = 0; i < 40; i++) { h.rt.pushFrame({ ...base, time: 26 + i * 0.1, sorties: ss, deployables: [] }); h.rt.update(0.1) }
+        // a fight passes behind: A units lose their target and the enemy sits behind them
+        return ss.map((s) => s.id)
+      },
+      /** flip the targets of every stress unit to the nearest enemy BEHIND it (facing reversal check) */
+      stressBehind: () => {
+        const base = frameAt(26, p.env)
+        const cur = [...h.rt.unitsDebug()]
+        const ss = cur.map((u) => ({ id: u.id, side: u.side, lane: u.lane, x: u.fieldX, hullPct: 100, shieldPct: 0, gaugePct: 30, class: u.cls, doctrine: 'hunter' as const, faction: u.faction, chassis: u.chassis, state: 'attacking' as const, targetId: undefined as string | undefined }))
+        for (const s of ss) { let best: typeof s | null = null; for (const o of ss) { const behind = s.side === 'A' ? o.x < s.x : o.x > s.x; if (o.side !== s.side && behind && (!best || Math.abs(o.x - s.x) < Math.abs(best.x - s.x))) best = o } s.targetId = best?.id }
+        for (let i = 0; i < 40; i++) { h.rt.pushFrame({ ...base, time: 30 + i * 0.1, sorties: ss, deployables: [] }); h.rt.update(0.1) }
+        return ss.map((s) => ({ id: s.id, target: s.targetId }))
+      },
       drawStats: () => h.rt.drawStats(),
       info: () => ({ ...h.rt.info, ...h.frameMs() }),
       duration: DEMO_DURATION,
       get t() { return p.t },
     }
-    h.rt.callbacks = { onSurge: () => { /* music hook: the game wires its Surge track here */ }, onCutIn: () => { /* duck music */ } }
+    ;(w as unknown as { __placeHits: unknown[] }).__placeHits = placeHits
     if (!autoplay) h.setPaused(true)
     setReady(true)
     ;(window as unknown as { __blReady: boolean }).__blReady = true
@@ -148,7 +184,7 @@ function App() {
 
   return (
     <>
-      <Battlefield provider={provider} quality={quality} driver={driver} onReady={onReady} />
+      <Battlefield callbacks={pageCallbacks} provider={provider} quality={quality} driver={driver} onReady={onReady} />
       <div className="ui top">
         <div className="grp">
           <Btn label={playing ? 'Pause' : 'Play'} onClick={toggle} />

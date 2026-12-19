@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 
 const CSS = `
+.bl-ov.no-callouts .bl-feed,.bl-ov.no-end .bl-end,.bl-ov.no-rings .bl-ring,.bl-ov.no-rings .bl-hold,.bl-ov.no-gauges .bl-gauge,.bl-ov.no-surget .bl-surge-t{display:none!important}
 .bl-ov{position:absolute;inset:0;pointer-events:none;overflow:hidden;font-family:"Barlow Condensed","Arial Narrow",Impact,sans-serif;color:#e9e4d4}
 .bl-num{position:absolute;left:0;top:0;will-change:transform,opacity;font-weight:800;letter-spacing:.03em;text-shadow:0 2px 0 rgba(0,0,0,.65),0 0 8px rgba(0,0,0,.6);white-space:nowrap;display:none;font-variant-numeric:tabular-nums}
 .bl-num.dmg{font-size:22px;color:#fff3dc}
@@ -122,6 +123,12 @@ export class Overlay {
   }
 
   resize(w: number, h: number): void { this.w = w; this.h = h }
+  /** switch overlay parts on/off (undefined = on) */
+  setHud(s: { callouts?: boolean; endBanner?: boolean; strikeRings?: boolean; gauges?: boolean; surgeText?: boolean }): void {
+    const c = this.root.classList
+    c.toggle('no-callouts', s.callouts === false); c.toggle('no-end', s.endBanner === false); c.toggle('no-rings', s.strikeRings === false)
+    c.toggle('no-gauges', s.gauges === false); c.toggle('no-surget', s.surgeText === false)
+  }
 
   /** damage numbers with the same `key` (the target) inside 0.4 s merge into one running total */
   number(p: THREE.Vector3, text: string, kind: NumKind, scale = 1, key = ''): void {

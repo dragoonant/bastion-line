@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { closeupSide } from './rigs/glbProvider'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import type { CameraPreset, Director, Env, QualityTier, SceneCallbacks, SceneEvent, SceneFrame, SceneSortie, StrikeShape, PlacementSpec } from './types'
+import type { CameraPreset, Director, Env, QualityTier, SceneCallbacks, SceneEvent, SceneFrame, SceneSortie, Side, StrikeShape, PlacementSpec, ViewInsets, HudSwitches, ScreenPoint, LanePoint } from './types'
 import { QUALITY, type QualitySettings } from './quality'
 import { Fx } from './fx'
 import { UnitView } from './units'
@@ -16,9 +16,10 @@ import type { ModelProvider } from './rigs/modelProvider'
 import { steerLateral } from './lanes'
 import { LAT_REACH, LandingMarkers, PlacementTool, posToX } from './placement'
 import { LANE_Z } from './util'
-import { BASTION_SCALE, clamp, damp, dirOf, laneZ, lerp, R, smooth, UNIT_SCALE, US, wx } from './util'
+import { laneToWorld, worldToLane, BASTION_SCALE, clamp, damp, dirOf, laneZ, lerp, R, smooth, UNIT_SCALE, US, wx } from './util'
 
 const ENV_NAMES: Env[] = ['orbit', 'ground', 'storm', 'deep']
+const _pj = new THREE.Vector3(), _pj2 = new THREE.Vector3(), _ndc = new THREE.Vector2(), _ray = new THREE.Raycaster(), _plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3()
 type RGB = [number, number, number]
 
@@ -61,10 +62,54 @@ export class SceneRuntime implements Director {
   private bastionCache: StructureView[] | null = null
   private get bastionList(): StructureView[] { return this.bastionCache ?? (this.bastionCache = [...this.structs.values()].filter((s) => s.kind === 'bastion')) }
   private unitRoot = new THREE.Group()
+  private insets: ViewInsets = { top: 0, right: 0, bottom: 0, left: 0 }
+  private insetK = 0
+  reducedMotion = false
+  private camDt = 0.016
+  /** compose the field inside the window minus these pixel insets (see ViewInsets) */
+  setViewInsets(i: ViewInsets | null): void {
+    this.insets = i ? { ...i } : { top: 0, right: 0, bottom: 0, left: 0 }
+    const { w, h } = this.lastSize
+    if (w > 0) this.rig.setAspect(this.insetAspect(w, h))
+  }
+  private insetAspect(w: number, h: number): number {
+    const i = this.insets
+    return Math.max(2, w - i.left - i.right) / Math.max(2, h - i.top - i.bottom)
+  }
+  setHud(s: HudSwitches): void { this.overlay.setHud(s) }
+  setReducedMotion(on: boolean): void { this.reducedMotion = on }
+  // ---- projection helpers (screen = CSS px inside the host element) ----
+  private toScreen(v: THREE.Vector3): ScreenPoint {
+    this.camera.updateMatrixWorld(); const p = _pj.copy(v).project(this.camera)
+    return { x: (p.x * 0.5 + 0.5) * this.lastSize.w, y: (-p.y * 0.5 + 0.5) * this.lastSize.h, visible: p.z > -1 && p.z < 1 }
+  }
+  /** lane / pos (0..1 from `side`'s Carrier line) / lat (-1..1) -> screen point (y = height above the deck in world units) */
+  projectLane(side: Side, lane: 0 | 1, pos: number, lat = 0, y = 0): ScreenPoint {
+    const w = laneToWorld(side, lane, pos, lat); return this.toScreen(_pj2.set(w.x, y, w.z))
+  }
+  /** screen point (CSS px in the host) -> lane / pos from `side`'s line / lat, on the deck plane; null when the ray misses the ground */
+  unprojectScreen(side: Side, px: number, py: number): LanePoint | null {
+    const { w, h } = this.lastSize; if (!w) return null
+    this.camera.updateMatrixWorld()
+    _ray.setFromCamera(_ndc.set((px / w) * 2 - 1, -(py / h) * 2 + 1), this.camera)
+    if (!_ray.ray.intersectPlane(_plane, _pj)) return null
+    return worldToLane(side, _pj.x, _pj.z)
+  }
+  /** screen anchor of a Sortie or structure: 'top' is above its head/roof, 'ground' at its feet */
+  projectEntity(id: string, part: 'top' | 'chest' | 'ground' = 'top'): ScreenPoint | null {
+    const u = this.units.get(id)
+    if (u) return this.toScreen(part === 'top' ? u.top : part === 'chest' ? u.chest : _pj2.set(u.pos.x, 0, u.pos.z))
+    const s = this.structs.get(id)
+    if (s) return this.toScreen(part === 'top' ? s.top : part === 'chest' ? _pj2.set(s.pos.x, 5, s.pos.z) : _pj2.set(s.pos.x, 0, s.pos.z))
+    return null
+  }
   private markers = new LandingMarkers()
   private placement!: PlacementTool
   /** start/stop continuous card placement (see PlacementSpec); null ends it */
   setPlacement(spec: PlacementSpec | null, snap = false): void { this.placement.set(spec); if (snap) this.placement.snap() }
+  /** debug: the placement ghost's chassis and visibility */
+  placementInfo(): { active: boolean; ghost: string | null; ghostVisible: boolean } { return this.placement.info() }
+  unitsDebug(): Iterable<UnitView> { return this.units.values() }
   placementSnap(): void { this.placement.snap() }
   /** drive the placement ghost directly instead of by pointer (tests, scripted demos) */
   placeAt(lane: 0 | 1, pos: number, lat: number, phase: 'move' | 'release' = 'move') { return this.placement.pointAt(lane, pos, lat, phase) }
@@ -174,7 +219,7 @@ export class SceneRuntime implements Director {
     this.renderer.setPixelRatio(d); this.renderer.setSize(w, h, false)
     this.post.setSize(w, h, d); this.overlay.resize(w, h)
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix()
-    this.rig.setAspect(w / h)
+    this.rig.setAspect(this.insetAspect(w, h))
   }
 
   reset(): void {
@@ -657,7 +702,7 @@ export class SceneRuntime implements Director {
   private startStrike(src: string, tgt: string, name: string, shape: StrikeShape, targets: string[], hold: number): void {
     if (this.cut.phase !== 'none') this.endCut(true)
     const u = this.units.get(src)
-    this.cut = { ...NO_CUT(), phase: 'windup', src, tgt, name, shape, targets, hold }
+    this.cut = { ...NO_CUT(), phase: 'windup', src, tgt, name, shape, targets, hold: this.reducedMotion ? Math.min(hold, 1.2) : hold }
     this.callbacks.onCutIn?.(true)
     this.cutSub = u ? `${u.cls} sortie` : ''
     this.units.get(tgt)?.kickGuard()
@@ -906,7 +951,7 @@ export class SceneRuntime implements Director {
       this.cutKey.position.copy(this.camera.position).add(v3.set(0, 4, 0)); this.cutKey.intensity = 22
       this.cutRim.position.set(this.focus.x - this.rig.unitDir * 12, 12, this.focus.z - 12); this.cutRim.intensity = 26
     }
-    this.rig.desired(this.timeAbs, this.focus, this.laneFocus); this.rig.step(dt)
+    this.rig.desired(this.timeAbs, this.focus, this.laneFocus); this.rig.step(dt); this.camDt = dt
     this.updateBeat(dt)
     this.placeCamera()
     this.updateOverlay(dt)
@@ -923,10 +968,24 @@ export class SceneRuntime implements Director {
       v1.lerp(this.beatPos, bw); v2.lerp(this.beatTarget, bw); fov = lerp(fov, this.beatFov, bw)
     }
     const sh = this.fx.shake * this.fx.shake
-    if (sh > 0.001) { v1.x += R.sym(1) * sh * 1.1; v1.y += R.sym(1) * sh * 0.9; v1.z += R.sym(1) * sh * 1.1; v2.x += R.sym(1) * sh * 0.6; v2.y += R.sym(1) * sh * 0.6 }
+    if (sh > 0.001 && !this.reducedMotion) { v1.x += R.sym(1) * sh * 1.1; v1.y += R.sym(1) * sh * 0.9; v1.z += R.sym(1) * sh * 1.1; v2.x += R.sym(1) * sh * 0.6; v2.y += R.sym(1) * sh * 0.6 }
     this.camera.position.copy(v1); this.camera.lookAt(v2)
     if (e > 0.001) this.camera.rotateZ(Math.sin(this.timeAbs * 0.9) * 0.015 * e)
-    if (Math.abs(this.camera.fov - fov) > 1e-3) { this.camera.fov = fov; this.camera.updateProjectionMatrix() }
+    const ins = this.insets, { w: cw, h: ch } = this.lastSize
+    const has = cw > 0 && (ins.top || ins.right || ins.bottom || ins.left)
+    if (has || this.camera.view?.enabled) {
+      // compose the preset inside the inset rectangle: widen the vertical fov so that rectangle holds the preset's fov, and slide the picture
+      const target = has && this.cut.phase === 'none' && this.rig.cutW < 0.02 ? 1 : 0
+      this.insetK += (target - this.insetK) * (1 - Math.exp(-8 * this.camDt))
+      if (Math.abs(target - this.insetK) < 0.002) this.insetK = target
+      const k = this.insetK
+      const iw = Math.max(2, cw - ins.left - ins.right), ih = Math.max(2, ch - ins.top - ins.bottom)
+      const fk = 1 + (ch / ih - 1) * k
+      this.camera.fov = (2 * Math.atan(Math.tan((fov * Math.PI) / 360) * fk) * 180) / Math.PI
+      if (k > 0) this.camera.setViewOffset(cw, ch, k * (cw / 2 - (ins.left + iw / 2)), k * (ch / 2 - (ins.top + ih / 2)), cw, ch)
+      else this.camera.clearViewOffset()
+      this.camera.updateProjectionMatrix()
+    } else if (Math.abs(this.camera.fov - fov) > 1e-3) { this.camera.fov = fov; this.camera.updateProjectionMatrix() }
   }
 
   private updateOverlay(dt: number): void {
@@ -952,7 +1011,7 @@ export class SceneRuntime implements Director {
     ov.setCutin({
       active: c.phase !== 'none',
       letterbox: smooth(this.rig.cutW),
-      lines: c.phase === 'windup' ? smooth((wt - 0.15) / 0.4) * (0.5 + 0.25 * Math.sin(this.timeAbs * 40)) : c.phase === 'impact' ? 0.9 * (1 - smooth(c.t / 0.9)) : 0,
+      lines: this.reducedMotion ? 0 : c.phase === 'windup' ? smooth((wt - 0.15) / 0.4) * (0.5 + 0.25 * Math.sin(this.timeAbs * 40)) : c.phase === 'impact' ? 0.9 * (1 - smooth(c.t / 0.9)) : 0,
       name: c.name, sub: this.cutSub,
       nameK: c.phase === 'windup' ? smooth((wt - 0.1) / 0.3) : c.phase === 'impact' ? 1 : c.phase === 'recover' ? 1 - smooth(c.t / 0.3) : 0,
       ring: c.phase === 'windup' ? this.ringAt(wt, c.hold) : -1,

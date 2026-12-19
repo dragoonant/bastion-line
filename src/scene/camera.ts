@@ -36,7 +36,7 @@ export function fitOverview(aspect: number): Framing {
   const dir = new THREE.Vector3(-0.2, 0.62, 0.76).normalize()
   const cam = new THREE.PerspectiveCamera(fov, aspect, 1, 2000)
   const target = new THREE.Vector3(0, 1, 0)
-  const limX = 0.98, limYTop = 0.8, limYBot = 0.8
+  const limX = 0.98, limYTop = aspect > 2.1 ? 0.93 : 0.8, limYBot = aspect > 2.1 ? 0.93 : 0.8
   const v = new THREE.Vector3()
   let dist = 160
   const extent = (): { x: number; ytop: number; ybot: number; cx: number; cy: number } => {
@@ -63,6 +63,7 @@ export function fitOverview(aspect: number): Framing {
     target.addScaledVector(right, e.cx * halfW * 0.9).addScaledVector(up, (e.cy - (limYTop - limYBot) / 2) * halfH * 0.9)
     fitDist()
   }
+  dist *= 1.13 // a little air around the field
   cam.position.copy(target).addScaledVector(dir, dist)
   return { pos: cam.position.clone(), target: target.clone(), fov }
 }

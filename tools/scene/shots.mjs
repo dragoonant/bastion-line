@@ -83,6 +83,13 @@ const SHOTS = [
   ['50-placement-clamped-ground', 8, 'ground', 'overview', { place: { spec: { ...PLACE, label: 'OUT OF RANGE' }, at: [0, 0.9, 0.5] } }],
   ['51-lateral-spread-follow', 30, 'orbit', 'follow'],
   ['52-wide-lane-ground', 26, 'ground', 'lane1'],
+  // real-match checks: ten machines along one lane, a fight passing behind them, the HUD insets at three window sizes
+  ['58-stress-ten-overview', 26, 'orbit', 'overview', { stress: true }],
+  ['59-stress-ten-lane', 26, 'orbit', 'lane1', { stress: true }],
+  ['60-stress-fight-behind', 26, 'orbit', 'follow', { stress: 'behind' }],
+  ['61-insets-16x9', 26, 'orbit', 'overview', { insets: { top: 56, right: 0, bottom: 270, left: 0 } }],
+  ['62-insets-720p', 26, 'ground', 'overview', { w: 1280, h: 720, insets: { top: 48, right: 0, bottom: 216, left: 0 } }],
+  ['63-insets-4x3', 26, 'storm', 'overview', { w: 1200, h: 900, insets: { top: 56, right: 0, bottom: 270, left: 0 } }],
   ['53-overview-storm-4x3', 26, 'storm', 'overview', { w: 1200, h: 900 }],
   // placed launches: inbound markers (both sides see them), the deep drop being punished, the interception
   ['54-inbound-marker-flight', 4.9, 'orbit', 'overview'],
@@ -139,7 +146,9 @@ for (const [name, t, env, cam, opt] of SHOTS) {
   await pg.setViewportSize({ width: w, height: h })
   if (q !== curQ) { await pg.evaluate((qq) => window.__bl.setQuality(qq), q); curQ = q }
   await pg.evaluate(([e, c]) => { window.__bl.setEnv(e); window.__bl.setCamera(c) }, [env, cam])
+  await pg.evaluate((i) => window.__bl.setInsets(i), opt?.insets ?? null)
   await pg.evaluate((tt) => window.__bl.seek(tt), t)
+  if (opt?.stress) await pg.evaluate((m) => { window.__bl.stress(10, 1); if (m === 'behind') window.__bl.stressBehind() }, opt.stress)
   if (opt?.unit) await pg.evaluate(([id, f, s]) => window.__bl.focusUnit(id, f, s ?? undefined), [opt.unit, opt.flip ?? 1, opt.side ?? null])
   await pg.evaluate((pl) => { window.__bl.setPlacement(pl ? pl.spec : null); if (pl) window.__bl.placeAt(pl.at[0], pl.at[1], pl.at[2]) }, opt?.place ?? null)
   await pg.evaluate(() => window.__bl.renderNow())

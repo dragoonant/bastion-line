@@ -164,4 +164,22 @@ export interface PlacementHit {
   /** unclamped position under the pointer */
   rawPos: number
 }
+/** pixels of the window the field must stay out of (a HUD hand, a top bar...); the camera composes inside the rest */
+export interface ViewInsets { top: number; right: number; bottom: number; left: number }
+/** which of the scene's own DOM overlays are drawn (all true by default); turn off what the client's HUD draws itself */
+export interface HudSwitches {
+  /** the callout feed (RAIL 1 AWAY ...) */
+  callouts?: boolean
+  /** the end-of-match banner */
+  endBanner?: boolean
+  /** the Strike / brace timing rings and their verdict text */
+  strikeRings?: boolean
+  /** the Strike gauge readout */
+  gauges?: boolean
+  /** the SURGE text (the red stripe stays) */
+  surgeText?: boolean
+}
+/** a screen point in CSS pixels inside the scene host */
+export interface ScreenPoint { x: number; y: number; visible: boolean }
+export interface LanePoint { lane: Lane; /** 0..1 from `side`'s Carrier line */ pos: number; /** -1..1 */ lat: number; /** the point is inside a lane's playable area */ inside: boolean }
 export type CameraPreset = 'overview' | 'lane0' | 'lane1' | 'follow' | 'horizon' | 'unit'

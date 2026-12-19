@@ -1,13 +1,13 @@
 import * as THREE from 'three'
 import type { Lane, PlacementHit, PlacementSpec, SceneCallbacks, Side } from './types'
-import { dirOf, FIELD_LEN, LANE_W, laneZ, posToX, wx, WORLD_PER_UNIT, xToPos } from './util'
+import { LAT_REACH, dirOf, FIELD_LEN, LANE_W, laneZ, posToX, wx, WORLD_PER_UNIT, xToPos } from './util'
 import { UnitView } from './units'
 import { LANE_HALF } from './lanes'
 import { GLOW_COLORS } from './rigs/createRigModel'
 import type { ModelProvider } from './rigs/modelProvider'
 
 /** pointer lateral reach: lat +-1 maps to +-LAT_REACH world units from the lane centre */
-export const LAT_REACH = LANE_HALF - 5.5
+export { LAT_REACH }
 const SIDE_COL: Record<Side, number> = { A: 0x35e0ff, B: 0xffb030 }
 const LAUNCH_Y = 5.8 * 3.3
 const HOVER = 1.3 * 3.3
@@ -130,6 +130,7 @@ export class PlacementTool {
     host.appendChild(this.label)
   }
 
+  info(): { active: boolean; ghost: string | null; ghostVisible: boolean } { return { active: !!this.spec, ghost: this.ghost?.chassis ?? null, ghostVisible: !!this.ghost?.root.visible && this.group.visible } }
   get active(): boolean { return !!this.spec }
   set(spec: PlacementSpec | null): void {
     const was = this.spec
@@ -180,6 +181,7 @@ export class PlacementTool {
     const hit: PlacementHit = { phase, lane, pos, lat: l, valid: inside && rawPos >= lo - 1e-6 && rawPos <= hi + 1e-6 && Math.abs(lat) <= 1, rawPos }
     this.cur = { lane, pos, lat: l, has: true }
     for (const s of this.surfaces) s.mat.uniforms.uHot!.value = s.lane === lane ? 1 : 0
+    this.update(0)
     this.cb().onPlace?.(hit)
     return hit
   }
