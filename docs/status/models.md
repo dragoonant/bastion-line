@@ -1,4 +1,4 @@
-# Animated models: nine chassis from concept image to animated GLB (2026-12-18)
+# Animated models: 24 chassis from concept image to animated GLB (2026-12-18, 2026-12-19)
 
 One chassis, `kestrel`, went from its concept image to a rigged, animated, packed GLB. This page is the record and the
 recipe for the other chassis. Owner: evilgouki. Decisions: PLAN D12, D20, D21, D22; style and gate: `docs/figures.md`.
@@ -88,6 +88,47 @@ elbow bends so the weapon rests on the floor instead of sinking into it.
 - gimlet: the lance shaft runs through the right forearm in the generated mesh (48 triangles span forearm and
   lance; no visible stretch because the hand does not turn). At rest the prong tips sit on the floor. In `fly` the
   lance swings to vertical, prongs below the feet. `shoot` is a shorter repeat of `melee`.
+
+## Fifteen more chassis (third pass, 2026-12-19): 24 in all
+Same studio job, same nine clips. Combined turnaround: `docs/status/models/all-turnarounds-24.png`
+(`python tools/models/combine.py turnarounds`). Every manifest entry now also carries `closeupSide` (`left` / `right`:
+the weapon side, from `closeup_side` in the rig entry, else the shooting hand, else the melee hand).
+
+| Chassis | Size | `shoot` | `melee` | `guard` | Seen in the overview, melee, shoot and guard sheets |
+| --- | --- | --- | --- | --- | --- |
+| harrier | 1.79 MB | right rifle | right thrust | left arm | thin sliver between rifle hand and right thigh from behind in shoot (16 fused triangles); recoil lifts the rifle above level |
+| tern | 1.83 MB | right long rifle | right thrust | left arm | sensor disc rigid with the head; rifle grip fused to the forearm (42 triangles), no visible tear |
+| zephyr | 1.85 MB | right rifle | right thrust | left arm | pod ring rigid with the torso; small stretched patch at the right elbow |
+| albatross | 1.82 MB | right wrist gun | right forearm swing | left arm | wings rigid with the torso, no arm clipping in melee or guard; no held weapon |
+| kestrel-zero | 1.82 MB | right long rifle | right thrust | left arm | binders rigid; rifle climbs about 25 degrees at the recoil frame |
+| basalt | 1.79 MB | left shoulder check | right punch | left arm | clean |
+| redoubt | 1.79 MB | right rifle | shield shove | shield swings across | shield separate from the shoulder, fused only at the grip; clean after narrowing the rifle claim |
+| scarp | 1.80 MB | right rifle | left blade swing | blade arm | clean after keeping the rifle claim off the right foot; blade fused to forearm armour (13 triangles to chest, not visible) |
+| granite | 1.81 MB | left shoulder check | right punch | left arm | clean |
+| tarn-wall | 1.79 MB | shield shove | right punch | shield swings across | shield separate from the shoulder, fused at the grip (109 triangles hand/shield, rigid enough); the shove reads small |
+| mattock | 1.77 MB | left shoulder check | hammer swing | left arm | hammer rigid with the right forearm (no wrist); clean |
+| weasel | 1.79 MB | right wrist gun | right punch | right arm | left forearm is welded to the left hip pod (96 triangles), so every action uses the right arm; the weld shows a little in walk |
+| cutworm | 1.78 MB | rack recoil (`mount`) | left punch | left arm | rack rigid with the chest, muzzle at the rack face; clean |
+| rivet | 1.79 MB | left shoulder check | claw swing | left arm | one claw tip was welded to the right thigh: 19 triangles cut, small hole not visible |
+| deepbore | 1.80 MB | drill jab | drill lunge | left arm | drill housing was welded to the right thigh: 83 triangles cut; `drill` node as on auger |
+
+New in this pass:
+- `python tools/rig/template.py <params.json>` writes a whole `rigs.json` entry from a few measurements (centre, joint
+  heights, arm offsets, the arm/body gap, head box). It replaces the entry, so keep the params file and re-run it.
+- `shot: "check"` is a shoulder check for chassis with no gun; put the `muzzle` socket on that shoulder.
+- `arm_gap.stop`: height under the hands where the arm/body rule ends (default hand end minus 0.08), so the rule
+  does not slice wide feet.
+- `cut: [[boneA, boneB], ...]` deletes triangles spanning two bones the shape stage welded together. Use it only when
+  the `spanning` line names a weld that shows as a stretched sliver.
+- `bash tools/rig/bake.sh <ids>` bakes, takes the screenshots and builds `art/models/raw/<id>/review.png` (melee, shoot
+  and guard stacked). Look at that sheet as well as `<id>-overview-front.png`: most defects only show there.
+- `bash tools/models/commit.sh "<subject>"` stages only the model paths, greps the staged diff and scans every GLB and
+  the manifest for a user name or home path, then commits.
+- Before starting the Hunyuan studio also check the audio studio (port 7890): wait while it has a running or queued job.
+
+Time: 15 studio jobs ran back to back in 50 minutes (about 200 s each). Rigging took 5 to 12 minutes per chassis
+(one or two bakes of about a minute, plus looking at the sheets). Nothing fused at a shield; three welds elsewhere
+(weasel hip pod, rivet claw, deepbore drill housing) were handled in the rig, not by regenerating.
 
 ## Where things are
 | Path | What |

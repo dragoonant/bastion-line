@@ -7211,5 +7211,400 @@
     ]
    }
   }
+ },
+ "deepbore": {
+  "main_hand": "R",
+  "shot_hand": "R",
+  "shot": "thrust",
+  "shot_lift": 60,
+  "melee": "thrust",
+  "melee_lift": 65,
+  "guard_hand": "L",
+  "notes": "The drill replaces the right forearm and is one rigid bone named drill, lying along the drill axis: spin that node about its own length for a turning drill. Melee is a forward drill lunge; there is no gun, so shoot is a shorter drill jab. The drill and muzzle sockets sit at the drill tip. The drill housing came out of the shape stage welded to the right thigh; those triangles are cut.",
+  "bones": [
+   {
+    "name": "drill",
+    "parent": "forearm_R",
+    "head": [
+     0.0,
+     0.03,
+     0.36
+    ],
+    "tail": [
+     -0.17,
+     -0.3,
+     0.08
+    ]
+   }
+  ],
+  "cut": [
+   [
+    "forearm_R",
+    "thigh_R"
+   ],
+   [
+    "upperarm_R",
+    "thigh_R"
+   ],
+   [
+    "drill",
+    "thigh_R"
+   ],
+   [
+    "hand_R",
+    "thigh_R"
+   ]
+  ],
+  "yaw": 0,
+  "origin": [
+   0.4325,
+   0.17
+  ],
+  "arm_gap": {
+   "top": 0.58,
+   "bottom": 0.3,
+   "stop": 0.19,
+   "R": [
+    0.215,
+    0.135
+   ],
+   "L": [
+    0.6425,
+    0.7275
+   ]
+  },
+  "joints": {
+   "hips": [
+    0.4325,
+    0.17,
+    0.4
+   ],
+   "waist": [
+    0.4325,
+    0.17,
+    0.5
+   ],
+   "neck": [
+    0.4325,
+    0.17,
+    0.79
+   ],
+   "head_top": [
+    0.4325,
+    0.15000000000000002,
+    1.0
+   ],
+   "shoulder_R": [
+    0.1225,
+    0.2,
+    0.67
+   ],
+   "elbow_R": [
+    0.07,
+    0.2,
+    0.53
+   ],
+   "wrist_R": [
+    0.02,
+    0.08,
+    0.42
+   ],
+   "hand_end_R": [
+    -0.02,
+    0.02,
+    0.36
+   ],
+   "hip_R": [
+    0.3025,
+    0.17,
+    0.42000000000000004
+   ],
+   "knee_R": [
+    0.2325,
+    0.15000000000000002,
+    0.22
+   ],
+   "ankle_R": [
+    0.225,
+    0.19,
+    0.08
+   ],
+   "toe_R": [
+    0.205,
+    0.04000000000000001,
+    0.02
+   ],
+   "shoulder_L": [
+    0.7425,
+    0.2,
+    0.67
+   ],
+   "elbow_L": [
+    0.7825,
+    0.2,
+    0.53
+   ],
+   "wrist_L": [
+    0.8225,
+    0.15,
+    0.4
+   ],
+   "hand_end_L": [
+    0.8425,
+    0.08,
+    0.27
+   ],
+   "hip_L": [
+    0.5625,
+    0.17,
+    0.42000000000000004
+   ],
+   "knee_L": [
+    0.6325,
+    0.15000000000000002,
+    0.22
+   ],
+   "ankle_L": [
+    0.64,
+    0.19,
+    0.08
+   ],
+   "toe_L": [
+    0.66,
+    0.04000000000000001,
+    0.02
+   ]
+  },
+  "claims": [
+   {
+    "bone": "head",
+    "box": [
+     [
+      0.19,
+      -0.3,
+      0.88
+     ],
+     [
+      0.68,
+      0.9,
+      1.05
+     ]
+    ]
+   },
+   {
+    "bone": "chest",
+    "box": [
+     [
+      0.1,
+      0.38,
+      0.45
+     ],
+     [
+      0.8,
+      0.9,
+      0.88
+     ]
+    ]
+   },
+   {
+    "bone": "drill",
+    "box": [
+     [
+      -0.6,
+      -0.6,
+      0.0
+     ],
+     [
+      0.0,
+      0.2,
+      0.12
+     ]
+    ]
+   },
+   {
+    "bone": "drill",
+    "box": [
+     [
+      -0.6,
+      -0.6,
+      0.12
+     ],
+     [
+      0.05,
+      0.2,
+      0.18
+     ]
+    ]
+   },
+   {
+    "bone": "drill",
+    "box": [
+     [
+      -0.6,
+      -0.6,
+      0.18
+     ],
+     [
+      0.105,
+      0.2,
+      0.26
+     ]
+    ]
+   },
+   {
+    "bone": "drill",
+    "box": [
+     [
+      -0.6,
+      -0.6,
+      0.26
+     ],
+     [
+      0.125,
+      0.2,
+      0.34
+     ]
+    ]
+   },
+   {
+    "bone": "drill",
+    "box": [
+     [
+      -0.6,
+      -0.6,
+      0.34
+     ],
+     [
+      0.14,
+      0.12,
+      0.4
+     ]
+    ]
+   },
+   {
+    "bone": "head",
+    "box": [
+     [
+      0.1925,
+      -0.6,
+      0.8
+     ],
+     [
+      0.6725,
+      0.3,
+      1.05
+     ]
+    ]
+   },
+   {
+    "bone": "chest",
+    "box": [
+     [
+      -0.95,
+      -0.7,
+      0.58
+     ],
+     [
+      0.95,
+      0.7,
+      1.05
+     ]
+    ]
+   },
+   {
+    "bone": "chest",
+    "box": [
+     [
+      0.2325,
+      0.36,
+      0.43999999999999995
+     ],
+     [
+      0.6325,
+      0.7,
+      0.58
+     ]
+    ]
+   },
+   {
+    "bone": "chest",
+    "box": [
+     [
+      0.2075,
+      -0.5,
+      0.48
+     ],
+     [
+      0.6575,
+      0.7,
+      0.58
+     ]
+    ]
+   },
+   {
+    "bone": "pelvis",
+    "box": [
+     [
+      0.2325,
+      -0.5,
+      0.4
+     ],
+     [
+      0.6325,
+      0.7,
+      0.48
+     ]
+    ]
+   },
+   {
+    "bone": "pelvis",
+    "box": [
+     [
+      0.3725,
+      -0.3,
+      0.2
+     ],
+     [
+      0.4925,
+      0.4,
+      0.44
+     ]
+    ]
+   }
+  ],
+  "sockets": {
+   "nozzle_R": {
+    "bone": "chest",
+    "pos": [
+     0.3125,
+     0.48,
+     0.68
+    ]
+   },
+   "nozzle_L": {
+    "bone": "chest",
+    "pos": [
+     0.5525,
+     0.48,
+     0.68
+    ]
+   },
+   "drill": {
+    "bone": "drill",
+    "pos": [
+     -0.18,
+     -0.31,
+     0.07
+    ]
+   },
+   "muzzle": {
+    "bone": "drill",
+    "pos": [
+     -0.18,
+     -0.31,
+     0.07
+    ]
+   }
+  }
  }
 }

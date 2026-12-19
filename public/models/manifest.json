@@ -171,7 +171,8 @@
    "shoot": "thrust",
    "melee": "thrust",
    "notes": "The drill replaces the right forearm and is one rigid bone named drill, lying along the drill axis: spin that node about its own length for a turning drill. Melee is a forward drill lunge; there is no gun, so shoot is a shorter drill jab. The drill and muzzle sockets sit at the drill tip.",
-   "bytes": 1781616
+   "bytes": 1781616,
+   "closeupSide": "right"
   },
   "barbican": {
    "file": "barbican.glb",
@@ -256,7 +257,8 @@
    "shoot": "mount",
    "melee": "thrust",
    "notes": "The shoulder howitzer is rigid with the torso: shoot braces the legs and recoils the torso, no arm is raised. The muzzle socket is at the howitzer mouth. Melee is a right-fist punch, guard a left forearm block.",
-   "bytes": 1828580
+   "bytes": 1828580,
+   "closeupSide": "right"
   },
   "basalt": {
    "file": "basalt.glb",
@@ -430,6 +432,94 @@
    "notes": "Missile rack on the right shoulder, rigid with the chest: shoot is a torso recoil with the muzzle socket at the rack face. Melee is a left punch, guard a left forearm block.",
    "bytes": 1784508
   },
+  "deepbore": {
+   "file": "deepbore.glb",
+   "forward": "+X",
+   "up": "+Y",
+   "origin": "between the feet, on the floor",
+   "height": 4.0,
+   "topHeight": 4.0,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 2.0,
+     "loop": true
+    },
+    {
+     "name": "walk",
+     "duration": 0.833,
+     "loop": true
+    },
+    {
+     "name": "jump",
+     "duration": 1.033,
+     "loop": false
+    },
+    {
+     "name": "fly",
+     "duration": 0.633,
+     "loop": true
+    },
+    {
+     "name": "melee",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "shoot",
+     "duration": 0.7,
+     "loop": false
+    },
+    {
+     "name": "hit",
+     "duration": 0.467,
+     "loop": false
+    },
+    {
+     "name": "guard",
+     "duration": 0.867,
+     "loop": false
+    },
+    {
+     "name": "destroyed",
+     "duration": 1.2,
+     "loop": false
+    }
+   ],
+   "sockets": [
+    "drill",
+    "muzzle",
+    "nozzle_L",
+    "nozzle_R"
+   ],
+   "bones": [
+    "root",
+    "pelvis",
+    "chest",
+    "head",
+    "upperarm_L",
+    "forearm_L",
+    "hand_L",
+    "thigh_L",
+    "shin_L",
+    "foot_L",
+    "upperarm_R",
+    "forearm_R",
+    "hand_R",
+    "thigh_R",
+    "shin_R",
+    "foot_R",
+    "drill"
+   ],
+   "mainHand": "R",
+   "shotHand": "R",
+   "guardHand": "L",
+   "shoot": "thrust",
+   "melee": "thrust",
+   "closeupSide": "right",
+   "notes": "The drill replaces the right forearm and is one rigid bone named drill, lying along the drill axis: spin that node about its own length for a turning drill. Melee is a forward drill lunge; there is no gun, so shoot is a shorter drill jab. The drill and muzzle sockets sit at the drill tip. The drill housing came out of the shape stage welded to the right thigh; those triangles are cut.",
+   "bytes": 1798076
+  },
   "flint": {
    "file": "flint.glb",
    "forward": "+X",
@@ -514,7 +604,8 @@
    "shoot": "arm",
    "melee": "thrust",
    "notes": "Rifle in the right hand; no blade on the concept, so melee is a left-fist punch and guard a left forearm block.",
-   "bytes": 1802016
+   "bytes": 1802016,
+   "closeupSide": "right"
   },
   "gannet": {
    "file": "gannet.glb",
@@ -601,7 +692,8 @@
    "shoot": "thrust",
    "melee": "swing",
    "notes": "No gun: shoot is a straight thrust of the left forearm blade (melee is a right-blade swing). The muzzle socket sits at the left blade tip. Wing binders are rigid with the torso.",
-   "bytes": 1841352
+   "bytes": 1841352,
+   "closeupSide": "left"
   },
   "gimlet": {
    "file": "gimlet.glb",
@@ -687,7 +779,8 @@
    "shoot": "thrust",
    "melee": "thrust",
    "notes": "The two-pronged lance is one rigid bone in the right hand. Melee is a lunge; there is no gun, so shoot is a shorter lance jab. The muzzle socket sits between the prong tips. The elbow bends to keep the prongs off the floor.",
-   "bytes": 1778836
+   "bytes": 1778836,
+   "closeupSide": "right"
   },
   "granite": {
    "file": "granite.glb",
@@ -947,7 +1040,8 @@
    "shoot": "mount",
    "melee": "swing",
    "notes": "The shoulder gun is rigid with the torso: shoot braces the legs and recoils the torso. The muzzle socket is at the gun mouth. A blade in each hand: melee swings the right one, guard raises the left.",
-   "bytes": 1805260
+   "bytes": 1805260,
+   "closeupSide": "right"
   },
   "kestrel": {
    "file": "kestrel.glb",
@@ -1034,7 +1128,8 @@
    "shoot": "arm",
    "melee": "swing",
    "notes": "Rifle in the right hand, blade on the left forearm. guard is a left forearm block.",
-   "bytes": 1854304
+   "bytes": 1854304,
+   "closeupSide": "right"
   },
   "kestrel-zero": {
    "file": "kestrel-zero.glb",
@@ -1293,7 +1388,8 @@
    "shoot": "arm",
    "melee": "thrust",
    "notes": "Rifle in the right hand; no blade on the concept, so melee is a left-fist punch and guard a left forearm block.",
-   "bytes": 1824836
+   "bytes": 1824836,
+   "closeupSide": "right"
   },
   "rampart": {
    "file": "rampart.glb",
@@ -1379,7 +1475,8 @@
    "shoot": "thrust",
    "melee": "thrust",
    "notes": "No ranged weapon: shoot is a shield shove with the left arm and melee a right-fist punch. The shield is one rigid bone on the left forearm; guard swings it across the front. The muzzle socket sits on the shield face.",
-   "bytes": 1769300
+   "bytes": 1769300,
+   "closeupSide": "left"
   },
   "redoubt": {
    "file": "redoubt.glb",
