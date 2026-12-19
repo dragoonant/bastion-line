@@ -1,0 +1,187 @@
+// M4 client: two browsers against the real match server. Both enter as guests, take a starter deck, meet in a
+// private room and fly the match to its end (the joiner flies on the debug autopilot); both see the server's result
+// and the winner picks a card. With SHOTS=1 the same run also writes the online screenshots from both sides.
+// The server serves the built client: BL_DIST names the build folder (default dist), BL_ONLINE_PORT the port (5296).
+import { spawn, type ChildProcess } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { expect, test, type Browser, type Page } from '@playwright/test'
+
+const PORT = Number(process.env.BL_ONLINE_PORT ?? 5296)
+const DIST = resolve(process.env.BL_DIST ?? 'dist')
+const SHOTS = process.env.SHOTS === '1'
+const ORIGIN = `http://localhost:${PORT}`
+const shot = async (page: Page, name: string): Promise<void> => { if (SHOTS) await page.screenshot({ path: `docs/status/client/online/${name}.png` }) }
+
+let server: ChildProcess | null = null
+let dataDir = ''
+test.beforeAll(async () => {
+  dataDir = mkdtempSync(join(tmpdir(), 'bl-online-'))
+  // a 60 ms tick (1.7x) in the test run; real time for the screenshots
+  server = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'tests/e2e/client-online-server.ts', String(PORT), dataDir, DIST, SHOTS ? '0' : '60', '20000'], { stdio: ['ignore', 'pipe', 'inherit'] })
+  await new Promise<void>((res, rej) => {
+    const t = setTimeout(() => rej(new Error('the match server did not start')), 60_000)
+    server!.stdout!.on('data', (b: Buffer) => { if (String(b).includes('ready')) { clearTimeout(t); res() } })
+    server!.on('exit', (c) => { clearTimeout(t); rej(new Error(`the match server exited (${c})`)) })
+  })
+})
+test.afterAll(() => {
+  server?.kill() // only the process this file started
+  try { rmSync(dataDir, { recursive: true, force: true }) } catch { /* the folder is in the temp dir */ }
+})
+
+async function open(browser: Browser, query: string): Promise<{ page: Page; errors: string[] }> {
+  const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 })
+  const page = await ctx.newPage()
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto(`${ORIGIN}/?${query}`)
+  await expect(page.getByTestId('title')).toBeVisible()
+  await page.getByTestId('name-input').fill('Local hand')
+  await page.getByTestId('name-ok').click()
+  await expect(page.getByTestId('online-entry')).toHaveAttribute('data-reach', 'yes')
+  return { page, errors }
+}
+async function guestToLobby(page: Page, name: string, starter: string, tag: string): Promise<void> {
+  await page.getByTestId('online-entry').click()
+  await expect(page.getByTestId('account')).toBeVisible()
+  await shot(page, `02-account-signin-${tag}`)
+  await page.getByTestId('acct-guest').click()
+  await page.getByTestId('acct-name').fill(name)
+  await shot(page, `03-account-guest-${tag}`)
+  await page.getByTestId('acct-go').click()
+  await expect(page.getByTestId('online-starter')).toBeVisible()
+  await page.getByTestId(`ostarter-${starter}`).click()
+  await shot(page, `04-first-deck-${tag}`)
+  await page.getByTestId('ostarter-confirm').click()
+  await expect(page.getByTestId('lobby')).toBeVisible()
+  await expect(page.getByTestId('online-name')).toContainText(name)
+  await expect(page.getByTestId('profile-kind')).toHaveText('Online profile')
+  await expect(page.getByTestId('latency')).toContainText('ms')
+}
+const seat = (page: Page): Promise<string | null> => page.evaluate(() => (window as unknown as { __blc: { seat(): string | null } }).__blc.seat())
+
+test('two guests meet in a private room, fly the match to the end, and both get the server result', async ({ browser }) => {
+  test.setTimeout(480_000)
+  const a = await open(browser, 'quality=low&coach=0')
+  const b = await open(browser, 'quality=low&coach=0&autoplay=1')
+  await shot(a.page, '01-title-online-found-a')
+  await guestToLobby(a.page, 'Vale', 'concord', 'a')
+  await guestToLobby(b.page, 'Okoro', 'dominion', 'b')
+  await shot(a.page, '05-lobby-a')
+
+  // a queue with nobody in it: the timer runs, the fill-in AI is offered after a wait, and leaving works
+  if (SHOTS) {
+    await b.page.getByTestId('queue-casual').click()
+    await expect(b.page.getByTestId('ai-offer')).toBeVisible({ timeout: 20_000 })
+    await shot(b.page, '06-queue-ai-offer-b')
+    await b.page.getByTestId('wait-cancel').click()
+    await expect(b.page.getByTestId('queue-casual')).toBeVisible()
+  }
+
+  // a wrong code says so; the right one starts the match for both
+  await a.page.getByTestId('room-create').click()
+  const code = (await a.page.getByTestId('room-code').innerText()).trim()
+  expect(code).toMatch(/^[A-Z0-9]{6}$/)
+  await shot(a.page, '07-room-waiting-a')
+  await b.page.getByTestId('room-code-input').fill(code === 'AAAAAA' ? 'BBBBBB' : 'AAAAAA')
+  await b.page.getByTestId('room-join').click()
+  await expect(b.page.getByTestId('online-error')).toBeVisible()
+  await b.page.getByTestId('room-code-input').fill(code)
+  await shot(b.page, '08-lobby-join-code-b')
+  await b.page.getByTestId('room-join').click()
+  await expect(a.page.getByTestId('hand')).toBeVisible({ timeout: 90_000 })
+  await expect(a.page.getByTestId('match-loading')).toHaveCount(0, { timeout: 90_000 })
+
+  // the room's owner launches one unit by click-to-arm on their own side of the field (the server's clock is already running)
+  const card = a.page.locator('[data-testid^="hand-"][data-status="ready"]:not(.cant)').first()
+  await expect(card).toBeVisible({ timeout: 60_000 })
+  const slot = Number((await card.getAttribute('data-testid'))!.replace('hand-', ''))
+  await card.click()
+  const zone = a.page.locator('[data-testid^="zone-"]:not(.no) polygon').first()
+  await expect(zone).toBeVisible({ timeout: 15_000 })
+  const box = (await zone.boundingBox())!
+  await a.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await expect(a.page.getByTestId(`hand-${slot}`)).not.toHaveAttribute('data-status', 'ready', { timeout: 20_000 })
+
+  await expect(b.page.getByTestId('hand')).toBeVisible({ timeout: 90_000 })
+  await expect(b.page.getByTestId('match-loading')).toHaveCount(0, { timeout: 90_000 })
+  // one of them sits on side B, and each sees their own name on the left
+  expect([await seat(a.page), await seat(b.page)].sort()).toEqual(['A', 'B'])
+  await expect(a.page.getByTestId('side-A')).toContainText('Vale')
+  await expect(b.page.getByTestId('side-A')).toContainText('Okoro')
+  await expect(a.page.getByTestId('side-B')).toContainText('Okoro')
+  // the launched unit is an enemy unit on the other player's screen
+  await expect.poll(() => b.page.evaluate((s) => (window as unknown as { __blc: { state(): { sides: { B: { sorties: { status: string }[] } } } } }).__blc.state().sides.B.sorties[s]!.status, slot)).not.toBe('ready')
+
+  // no pause online: the menu says so and the clock keeps running behind it
+  await a.page.getByTestId('pause').click()
+  await expect(a.page.getByTestId('pause-note')).toContainText('cannot be paused')
+  const t0 = await a.page.evaluate(() => (window as unknown as { __blc: { state(): { tick: number } } }).__blc.state().tick)
+  await a.page.waitForTimeout(1500)
+  const t1 = await a.page.evaluate(() => (window as unknown as { __blc: { state(): { tick: number } } }).__blc.state().tick)
+  expect(t1).toBeGreaterThan(t0)
+  await shot(a.page, '09-match-menu-no-pause-a')
+  await a.page.getByTestId('resume').click()
+  if (SHOTS) {
+    await a.page.waitForTimeout(25_000)
+    await shot(a.page, '10-match-a')
+    await shot(b.page, '11-match-b')
+    // a timing ring on the autopilot's screen is short-lived: catch the first one that opens
+    const ring = b.page.getByTestId('timing-ring')
+    if (await ring.waitFor({ timeout: 90_000 }).then(() => true, () => false)) await shot(b.page, '12-server-timed-ring-b')
+    // the joiner's link drops: the other side sees the banner and the countdown, the joiner the reconnecting overlay
+    await b.page.context().setOffline(true)
+    await b.page.evaluate(() => { (window as unknown as { __blc: { online(): unknown } }).__blc.online() })
+    if (await a.page.getByTestId('opp-away').waitFor({ timeout: 15_000 }).then(() => true, () => false)) await shot(a.page, '13-opponent-disconnected-a')
+    if (await b.page.getByTestId('reconnecting').waitFor({ timeout: 5_000 }).then(() => true, () => false)) await shot(b.page, '14-reconnecting-b')
+    await b.page.context().setOffline(false)
+    await expect(a.page.getByTestId('opp-away')).toHaveCount(0, { timeout: 20_000 })
+  }
+
+  // to the end: the autopilot wins against a side that launched once
+  for (const p of [a.page, b.page]) await expect(p.getByTestId('online-result')).toBeVisible({ timeout: 300_000 })
+  await expect(a.page.getByTestId('online-outcome')).toHaveText(/Victory|Defeat|Stand-off/)
+  const oa = await a.page.getByTestId('online-result').getAttribute('data-outcome')
+  const ob = await b.page.getByTestId('online-result').getAttribute('data-outcome')
+  expect([oa, ob].sort()).toEqual(oa === 'draw' ? ['draw', 'draw'] : ['loss', 'win'])
+  for (const p of [a.page, b.page]) {
+    await expect(p.getByTestId('online-cause')).not.toBeEmpty()
+    await expect(p.getByTestId('rating-change')).toContainText('Unrated')
+    await expect(p.getByTestId('xp-gain')).toContainText('+')
+    await expect(p.getByTestId('online-rematch')).toBeVisible()
+  }
+  await shot(a.page, '15-result-a')
+  await shot(b.page, '16-result-b')
+
+  // the winner picks one of three faces; the pick goes to the server and the lobby opens again
+  const win = oa === 'win' ? a.page : ob === 'win' ? b.page : null
+  if (win) {
+    await expect(win.getByTestId('online-reward-pick')).toBeVisible()
+    await expect(win.getByTestId('online-lobby')).toBeDisabled()
+    await expect(win.locator('[data-testid^="oreward-"][data-card]')).toHaveCount(3)
+    const cards0 = await win.evaluate(() => Object.keys((window as unknown as { __blc: { online(): { profile: { collection: Record<string, number> } } } }).__blc.online().profile.collection).length)
+    await win.getByTestId('oreward-1').click()
+    await shot(win, '17-reward-pick-winner')
+    await win.getByTestId('oreward-confirm').click()
+    await expect(win.getByTestId('claimed-card')).toBeVisible()
+    await expect(win.getByTestId('online-lobby')).toBeEnabled()
+    const cards1 = await win.evaluate(() => Object.keys((window as unknown as { __blc: { online(): { profile: { collection: Record<string, number> } } } }).__blc.online().profile.collection).length)
+    expect(cards1).toBeGreaterThanOrEqual(cards0)
+    await shot(win, '18-reward-claimed-winner')
+    await win.getByTestId('online-lobby').click()
+    await expect(win.getByTestId('lobby')).toBeVisible()
+    await expect(win.getByTestId('online-history')).toContainText(/Vale|Okoro/)
+    await shot(win, '19-lobby-after-winner')
+  }
+  // a reload keeps the Commander signed in (the net client holds the token); the local save is untouched by all of this
+  await a.page.reload()
+  await a.page.getByTestId('online-entry').click()
+  await expect(a.page.getByTestId('online-name')).toContainText('Vale', { timeout: 20_000 })
+  const save = await a.page.evaluate(() => localStorage.getItem('bl-save') ?? '')
+  expect(save).not.toContain('Vale')
+  await a.page.getByTestId('sign-out').click()
+  await expect(a.page.getByTestId('account')).toBeVisible()
+  expect(a.errors).toEqual([]); expect(b.errors).toEqual([])
+})
