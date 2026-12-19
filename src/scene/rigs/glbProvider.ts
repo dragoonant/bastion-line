@@ -24,7 +24,9 @@ interface Loaded { scene: THREE.Object3D; clips: THREE.AnimationClip[]; height: 
 /** reads public/models/manifest.json when present: { chassisName: { file, height, ... } } or { models: { ... } } */
 const MANIFEST_HEIGHT = new Map<string, number>()
 /** which flank of the machine its weapon is on: +1 = its right hand side, -1 = left (manifest `closeupSide`, else this table) */
-const CLOSEUP_SIDE = new Map<string, number>([['auger', 1], ['rampart', -1], ['gimlet', -1], ['jackal', 1], ['gannet', 1], ['kestrel', 1], ['mistral', 1], ['flint', 1], ['barbican', 1]])
+const CLOSEUP_SIDE = new Map<string, number>()
+/** the three legend machines read about 10% taller on the field */
+const LEGEND_SCALE = new Map<string, number>([['kestrel-zero', 1.1], ['tarn-wall', 1.1], ['deepbore', 1.1]])
 /** per-chassis albedo ceiling (linear) for textures with baked white scuffs */
 const ALBEDO_CAP = new Map<string, number>([['rampart', 0.26]])
 export const closeupSide = (chassis: string): number => CLOSEUP_SIDE.get(chassis) ?? 1
@@ -49,21 +51,35 @@ export async function createGlbProvider(urls: Record<string, string>, opt: GlbOp
   const loader = new GLTFLoader()
   loader.setMeshoptDecoder(MeshoptDecoder)
   const loaded = new Map<string, Loaded>()
-  await Promise.all(Object.entries(urls).map(async ([chassis, url]) => {
-    try {
-      const g = await loader.loadAsync(url)
-      const box = new THREE.Box3().setFromObject(g.scene)
-      loaded.set(chassis, { scene: g.scene, clips: g.animations, height: MANIFEST_HEIGHT.get(chassis) ?? Math.max(0.5, box.max.y) })
-    } catch { /* keep stand-in */ }
-  }))
+  const pending = new Map<string, Promise<void>>()
+  const listeners: ((chassis: string) => void)[] = []
+  /** load one chassis (once); resolves when it is usable or has failed (the box model stays) */
+  const load = (chassis: string): Promise<void> => {
+    if (loaded.has(chassis)) return Promise.resolve()
+    const url = urls[chassis]
+    if (!url) return Promise.resolve()
+    let p = pending.get(chassis)
+    if (!p) {
+      p = loader.loadAsync(url).then((g) => {
+        const box = new THREE.Box3().setFromObject(g.scene)
+        loaded.set(chassis, { scene: g.scene, clips: g.animations, height: MANIFEST_HEIGHT.get(chassis) ?? Math.max(0.5, box.max.y) })
+        for (const l of listeners) l(chassis)
+      }).catch(() => { /* keep the stand-in */ })
+      pending.set(chassis, p)
+    }
+    return p
+  }
   const pick = (chassis: string, faction: Faction): string | null =>
     loaded.has(chassis) ? chassis : (opt.factionFallback?.[faction] && loaded.has(opt.factionFallback[faction]!) ? opt.factionFallback[faction]! : null)
   return {
     has: (c) => loaded.has(c),
+    ensure: async (list) => { await Promise.all(list.map(load)) },
+    isLoading: (c) => !loaded.has(c) && pending.has(c),
+    onLoaded: (cb) => { listeners.push(cb) },
     create(chassis: string, faction: Faction, cls: RigClass, seed?: string): RigModel {
       const key = pick(chassis, faction)
       const src = key ? loaded.get(key) : undefined
-      if (!src) return createRigModel(chassis, faction, cls)
+      if (!src) { void load(chassis); return createRigModel(chassis, faction, cls) }
       return buildGlbModel(src, chassis, faction, seed)
     },
   }
@@ -74,7 +90,7 @@ const findClip = (clips: THREE.AnimationClip[], name: string) => clips.find((c) 
 function buildGlbModel(src: Loaded, chassis: string, faction: Faction, seed?: string): RigModel {
   const root = new THREE.Group()
   const inst = SkeletonUtils.clone(src.scene)
-  const scale = 4 / src.height
+  const scale = (4 / src.height) * (LEGEND_SCALE.get(chassis) ?? 1)
   inst.scale.setScalar(scale)
   root.add(inst)
   // own materials per instance (flash, tint) with a hue/lightness step per chassis name so a shared GLB still reads as different machines

@@ -145,6 +145,7 @@ export class SceneRuntime implements Director {
 
   constructor(private renderer: THREE.WebGLRenderer, host: HTMLElement, tier: QualityTier = 'high', provider: ModelProvider = proceduralProvider) {
     this.q = QUALITY[tier]; this.provider = provider
+    provider.onLoaded?.((chassis) => { for (const u of this.units.values()) if (u.placeholder && u.chassis === chassis && provider.has(chassis)) u.swapModel(provider.create(u.chassis, u.faction, u.cls, u.id)) })
     renderer.setClearColor(0x000000, 1)
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.05

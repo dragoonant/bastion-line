@@ -28,7 +28,7 @@ const blobTexture = () => blobTex ??= canvasTex(64, 64, (g, w, h) => {
 })
 const shieldGeo = new THREE.SphereGeometry(3.4, 24, 16)
 export const LEAP_SECONDS = 1.0
-const MELEE_KIT = new Set(['gannet', 'auger', 'gimlet'])
+const MELEE_KIT = new Set(['gannet', 'auger', 'gimlet', 'deepbore', 'basalt', 'granite', 'mattock', 'rivet', 'tarn-wall'])
 const ringGeo = new THREE.RingGeometry(2.7 * US, 3.0 * US, 48)
 let reticle: THREE.CanvasTexture | null = null
 /** the mark reticle: broken rings, corner brackets and a cross-hair, drawn once and tinted per use */
@@ -53,7 +53,9 @@ export class UnitView {
   lane: Lane
   readonly root = new THREE.Group()
   private lean = new THREE.Group()
-  readonly model: RigModel
+  model: RigModel
+  /** wearing the box stand-in while the real model loads */
+  placeholder = false
   readonly pos = new THREE.Vector3()
   readonly prev = new THREE.Vector3()
   vel = 0
@@ -100,6 +102,7 @@ export class UnitView {
   constructor(s: SceneSortie, provider: ModelProvider) {
     this.id = s.id; this.side = s.side; this.cls = s.class; this.faction = s.faction; this.chassis = s.chassis; this.lane = s.lane
     this.model = provider.create(s.chassis, s.faction, s.class, s.id)
+    this.placeholder = !provider.has(s.chassis)
     this.phase = (hashStr(s.id) % 628) / 100
     this.strafeAmp = this.cls === 'brawler' ? 1.6 : this.cls === 'marksman' ? 3.2 : 3.6
     this.model.root.scale.setScalar(UNIT_SCALE)
@@ -126,6 +129,7 @@ export class UnitView {
     })
     this.markSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: reticleTexture(), color: new THREE.Color(1.7, 0.32, 0.22), transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
     this.markSprite.visible = false; this.markSprite.renderOrder = 30
+    if (this.placeholder && provider.isLoading?.(s.chassis)) this.setGhost(0.5) // loading state: the stand-in is faint until the real model swaps in
     this.root.add(this.markSprite)
     // thin faction-coloured ground ring: separates a machine from bright ground and effects
     const rc = new THREE.Color(GLOW_COLORS[s.faction]).multiplyScalar(1.5)
@@ -432,6 +436,20 @@ export class UnitView {
   }
   strafeCur = 0
 
+  /** the real model arrived: replace the stand-in in place */
+  swapModel(m: RigModel): void {
+    const old = this.model
+    this.lean.remove(old.root); old.dispose()
+    this.model = m; this.placeholder = false
+    m.root.scale.setScalar(UNIT_SCALE); this.lean.add(m.root)
+    this.ghostMats = []
+    const seen = new Set<THREE.Material>()
+    m.root.traverse((o) => {
+      const mm = (o as THREE.Mesh).material as THREE.Material | undefined
+      if (mm && !seen.has(mm) && ((mm as THREE.MeshStandardMaterial).isMeshStandardMaterial || (mm as THREE.MeshBasicMaterial).isMeshBasicMaterial)) { seen.add(mm); this.ghostMats.push(mm as THREE.MeshStandardMaterial) }
+    })
+    this.setGhost(0)
+  }
   dispose(): void { this.model.dispose(); (this.blob.material as THREE.Material).dispose(); this.shieldMat.dispose(); (this.markSprite.material as THREE.Material).dispose() }
 }
 const smoothS = (t: number) => t * t * (3 - 2 * t)

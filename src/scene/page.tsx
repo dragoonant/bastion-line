@@ -5,10 +5,11 @@ import './fonts/fonts.css'
 import { Battlefield, type BattlefieldHandle } from './Battlefield'
 import type { CameraPreset, Env, QualityTier, SceneCallbacks } from './types'
 import type { ModelProvider } from './rigs/modelProvider'
-import { DEMO_DURATION, eventsBetween, frameAt, FRAME_DT, setMatch } from './demo/script'
+import { DEMO_DURATION, demoPlan, eventsBetween, frameAt, FRAME_DT, match, matchChassis, MATCHES, setMatch, type Match } from './demo/script'
 
 const params = new URLSearchParams(location.search)
-if (params.get('match') === 'league') setMatch('league')
+const matchParam = params.get('match') as Match | null
+if (matchParam && MATCHES.includes(matchParam)) setMatch(matchParam)
 const autoplay = params.get('autoplay') !== '0'
 const perf = params.get('perf') === 'hud'
 
@@ -62,7 +63,7 @@ async function loadProvider(): Promise<void> {
     const { createGlbProvider, loadManifest } = await import('./rigs/glbProvider')
     const urls = await loadManifest()
     if (!urls.kestrel) { const r = await fetch('/models/kestrel.glb', { method: 'HEAD' }); if (r.ok) urls.kestrel = '/models/kestrel.glb' }
-    if (Object.keys(urls).length) provider = await createGlbProvider(urls, {})
+    if (Object.keys(urls).length) { provider = await createGlbProvider(urls, {}); await provider.ensure?.(matchChassis(match)) }
   } catch { /* stand-ins */ }
 }
 
@@ -115,6 +116,9 @@ function App() {
       unprojectScreen: (side: 'A' | 'B', x: number, y: number) => h.rt.unprojectScreen(side, x, y),
       projectEntity: (id: string, part?: 'top' | 'chest' | 'ground') => h.rt.projectEntity(id, part),
       placementInfo: () => h.rt.placementInfo(),
+      demoPlan: () => demoPlan(),
+      /** put any unit into a Strike hold now (roster close-ups) */
+      strikeNow: (id: string, target: string | null, secs = 1.2) => { const us = [...h.rt.unitsDebug()]; const me = us.find((u) => u.id === id); target = target ?? me?.targetId ?? us.find((u) => me && u.side !== me.side)?.id ?? id; h.rt.play([{ type: 'strikeStart', t: 0, source: id, target, name: 'Halo Lance', shape: 'single', hold: 2 }]); for (let t = 0; t < secs; t += 1 / 30) h.rt.update(1 / 30) },
       /** ten machines spread along one lane, mixed sides, all fighting: a lateral slotting / bar stacking / facing check */
       stress: (n = 10, laneIdx: 0 | 1 = 1) => {
         const chassis = ['kestrel', 'mistral', 'gannet', 'rampart', 'barbican', 'flint', 'auger', 'jackal', 'gimlet', 'kestrel']

@@ -31,5 +31,11 @@ export interface ModelProvider {
   /** true when this provider has a dedicated model for the chassis (else the fallback is used) */
   has(chassis: string): boolean
   /** `seed` (the unit id) gives two units of one chassis a slightly different paint step */
+  /** load these chassis now (a deck's worth) and resolve when done; absent = the provider is eager */
+  ensure?(chassis: string[]): Promise<void>
+  /** a load for this chassis is in flight (the box stand-in is showing) */
+  isLoading?(chassis: string): boolean
+  /** called when a chassis finishes loading, so units wearing the stand-in can swap */
+  onLoaded?(cb: (chassis: string) => void): void
   create(chassis: string, faction: Faction, cls: RigClass, seed?: string): RigModel
 }

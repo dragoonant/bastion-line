@@ -50,22 +50,50 @@ const BASE: Actor[] = [
 ]
 
 /** casting: every actor gets a real chassis, its class and its faction palette (no stand-in box machines) */
-export type Match = 'dominion' | 'league'
-const CLASS_OF: Record<string, RigClass> = { kestrel: 'marksman', mistral: 'brawler', gannet: 'raider', rampart: 'brawler', barbican: 'marksman', flint: 'marksman', auger: 'brawler', jackal: 'raider', gimlet: 'raider' }
-/** chassis whose kit is a melee weapon: they close in and use the melee clip */
-const MELEE_KIT = new Set(['gannet', 'auger', 'gimlet'])
-const CAST: Record<string, Record<Match, string>> = {
-  'A-kestrel': { dominion: 'kestrel', league: 'kestrel' }, 'A-mistral': { dominion: 'mistral', league: 'mistral' }, 'A-swift': { dominion: 'gannet', league: 'gannet' },
-  'A-aegis': { dominion: 'mistral', league: 'mistral' }, 'A-wraith': { dominion: 'gannet', league: 'gannet' },
-  'A-lancer': { dominion: 'gannet', league: 'gannet' }, 'A-guard': { dominion: 'mistral', league: 'mistral' },
-  'B-basalt': { dominion: 'flint', league: 'gimlet' }, 'B-rampart': { dominion: 'barbican', league: 'jackal' }, 'B-jackal': { dominion: 'flint', league: 'jackal' },
-  'B-auger': { dominion: 'barbican', league: 'gimlet' }, 'B-bulwark': { dominion: 'rampart', league: 'auger' }, 'B-magpie': { dominion: 'rampart', league: 'auger' },
+export type Match = 'dominion' | 'league' | 'dominion2' | 'league2'
+export const MATCHES: Match[] = ['dominion', 'league', 'dominion2', 'league2']
+const CLASS_OF: Record<string, RigClass> = {
+  kestrel: 'marksman', mistral: 'brawler', gannet: 'raider', rampart: 'brawler', barbican: 'marksman', flint: 'marksman', auger: 'brawler', jackal: 'raider', gimlet: 'raider',
+  // the rest follow the card table
+  harrier: 'raider', tern: 'marksman', zephyr: 'marksman', albatross: 'brawler', 'kestrel-zero': 'raider', basalt: 'brawler', redoubt: 'marksman', scarp: 'raider',
+  granite: 'brawler', 'tarn-wall': 'brawler', mattock: 'brawler', weasel: 'raider', cutworm: 'marksman', rivet: 'brawler', deepbore: 'brawler',
 }
+/** chassis whose kit is a melee weapon: they close in and use the melee clip */
+const MELEE_KIT = new Set(['gannet', 'auger', 'gimlet', 'deepbore', 'basalt', 'granite', 'mattock', 'rivet', 'tarn-wall'])
+/** per actor, the chassis it wears in each match; between the four matches all 24 chassis appear */
+const CAST: Record<string, Record<Match, string>> = {
+  'A-kestrel': { dominion: 'kestrel', league: 'kestrel', dominion2: 'harrier', league2: 'zephyr' },
+  'A-mistral': { dominion: 'mistral', league: 'mistral', dominion2: 'tern', league2: 'tern' },
+  'A-swift': { dominion: 'gannet', league: 'gannet', dominion2: 'zephyr', league2: 'harrier' },
+  'A-aegis': { dominion: 'mistral', league: 'mistral', dominion2: 'albatross', league2: 'albatross' },
+  'A-wraith': { dominion: 'gannet', league: 'gannet', dominion2: 'kestrel-zero', league2: 'gannet' },
+  'A-lancer': { dominion: 'gannet', league: 'gannet', dominion2: 'harrier', league2: 'kestrel-zero' },
+  'A-guard': { dominion: 'mistral', league: 'mistral', dominion2: 'albatross', league2: 'mistral' },
+  'B-basalt': { dominion: 'flint', league: 'gimlet', dominion2: 'redoubt', league2: 'mattock' },
+  'B-rampart': { dominion: 'barbican', league: 'jackal', dominion2: 'scarp', league2: 'weasel' },
+  'B-jackal': { dominion: 'flint', league: 'jackal', dominion2: 'granite', league2: 'cutworm' },
+  'B-auger': { dominion: 'barbican', league: 'gimlet', dominion2: 'basalt', league2: 'rivet' },
+  'B-bulwark': { dominion: 'rampart', league: 'auger', dominion2: 'tarn-wall', league2: 'deepbore' },
+  'B-magpie': { dominion: 'rampart', league: 'auger', dominion2: 'scarp', league2: 'weasel' },
+}
+const bFaction = (m: Match): Faction => (m.startsWith('league') ? 'league' : 'dominion')
 function cast(m: Match): Actor[] {
   return BASE.map((a) => {
     const chassis = CAST[a.id]![m]
-    return { ...a, chassis, cls: CLASS_OF[chassis]!, faction: a.side === 'A' ? 'concord' : m }
+    return { ...a, chassis, cls: CLASS_OF[chassis]!, faction: a.side === 'A' ? 'concord' : bFaction(m) }
   })
+}
+/** the chassis in play in a match (what the page preloads) */
+export const matchChassis = (m: Match = match): string[] => [...new Set(Object.values(CAST).map((c) => c[m]))]
+/** per chassis in this match: its first actor, launch time and first attack time (for the roster shots) */
+export function demoPlan(): { chassis: string; id: string; side: Side; launch: number; attack: number }[] {
+  const out: { chassis: string; id: string; side: Side; launch: number; attack: number }[] = []
+  for (const a of ACTORS) {
+    if (out.some((o) => o.chassis === a.chassis)) continue
+    const first = Math.min(...[...DUELS, ...SDUELS].filter((d) => d.src === a.id).map((d) => d.t0), 1e9)
+    out.push({ chassis: a.chassis, id: a.id, side: a.side, launch: a.launch, attack: first < 1e8 ? first + 0.5 : a.launch + 6 })
+  }
+  return out
 }
 let ACTORS: Actor[] = cast('dominion')
 export let match: Match = 'dominion'
