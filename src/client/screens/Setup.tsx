@@ -6,7 +6,7 @@ import type { Env } from '../../engine'
 import { cue, music } from '../audio'
 import { linkName } from '../components/CardFace'
 import { db, FACTION_NAME } from '../data'
-import { levelInfo, rungLinks, rungDeck, RUNGS, rungState, TIERS } from '../progress'
+import { tacticsOpen, levelInfo, rungLinks, rungDeck, RUNGS, rungState, TIERS, PROGRESSION } from '../progress'
 import { loadModels } from '../match/models'
 import { deckFromDraft, type AiLevel } from '../save'
 import { useApp } from '../store'
@@ -48,6 +48,7 @@ export function Setup() {
           <h3>Deck</h3>
           <div className="seg wrap">{save.decks.map((d) => <button key={d.id} className={sd?.id === d.id ? 'on' : ''} onClick={() => selectDeck(d.id)}>{d.name}</button>)}</div>
           {deck && <div className="pairs small">{deck.sorties.map((s, i) => <div className="pair" key={i}><Mini id={s.rig} scale={0.45} /><Mini id={s.operator} scale={0.45} /></div>)}</div>}
+          {!tacticsOpen(lv.level) && <p className="muted" data-testid="tactics-locked">Tactics open at Commander level {PROGRESSION.tacticsUnlock.level}: this deck launches without them.</p>}
           {errs.length > 0 && <div className="problems">{deck ? errs.map((e) => <p key={e}>{deckProblem(db, e)}</p>) : <p>You have no deck yet.</p>}</div>}
           <button className="btn small" data-testid="edit-deck" onClick={() => go('deck')}>Open the deck builder</button>
         </section>
@@ -64,7 +65,7 @@ export function Setup() {
                     return (
                       <button key={r.id} className={`rung ${st}` + (i === rungIdx ? ' on' : '')} data-testid={`rung-${i + 1}`} data-state={st} onClick={() => { cue('ui.click'); setRungIdx(i) }}>
                         <span className="rung-n">{i + 1}</span>
-                        <span className="rung-who"><b>{r.commander}</b><small>{FACTION_NAME[r.faction]} · {cap(r.level)}</small></span>
+                        <span className="rung-who"><b>{r.commander}</b><small>{FACTION_NAME[r.faction]} · {cap(r.handicap.level)} · {r.plan}</small></span>
                         <span className="rung-st">{st === 'cleared' ? 'Beaten' : st === 'open' ? 'Open' : 'Locked'}</span>
                       </button>
                     )
@@ -86,8 +87,9 @@ export function Setup() {
           {campaign && rung && (
             <div className="dossier" data-testid="dossier">
               <h3>{rung.commander}</h3>
-              <span className="muted">{rung.title} · {FACTION_NAME[rung.faction]} · {cap(rung.level)} · {cap(rung.env)}: {ENV_NOTE[rung.env]}</span>
+              <span className="muted">{rung.title} · {FACTION_NAME[rung.faction]} · {cap(rung.handicap.level)} · {cap(rung.env)}: {ENV_NOTE[rung.env]}</span>
               <p className="quote">{rung.line}</p>
+              <p className="plan" data-testid="rung-plan"><b>Their plan</b> {rung.planText}</p>
               <div className="pairs small">{rungDeck(rung).sorties.map((so, i) => <Mini key={i} id={so.rig} scale={0.3} />)}</div>
               <p className="muted" data-testid="rung-links">Their links: {rungLinks(rung).join(', ') || 'none'}</p>
               {rs.why && <p className="problems" data-testid="rung-locked">{rs.why}</p>}
@@ -108,7 +110,7 @@ export function Setup() {
       {err && <p className="problems" data-testid="setup-error">{err}</p>}
       <footer className="bar foot">
         <button className="btn" data-testid="back" onClick={() => go('title')}>Back</button>
-        <button className="btn stamp" disabled={!sd || errs.length > 0 || !models || (campaign && rs.state === 'locked')} data-testid="launch-match" onClick={() => { if (!sd) return; cue('ui.confirm'); setErr(startMatch(campaign && rung ? { env: rung.env, level: rung.level, deckId: sd.id, rung: rung.id } : { env, level, deckId: sd.id })) }}>{!models ? 'Loading the machines' : campaign && rung ? `Launch against ${rung.commander}` : `Launch against ${cap(level)} on ${cap(env)}`}</button>
+        <button className="btn stamp" disabled={!sd || errs.length > 0 || !models || (campaign && rs.state === 'locked')} data-testid="launch-match" onClick={() => { if (!sd) return; cue('ui.confirm'); setErr(startMatch(campaign && rung ? { env: rung.env, level: rung.handicap.level, deckId: sd.id, rung: rung.id } : { env, level, deckId: sd.id })) }}>{!models ? 'Loading the machines' : campaign && rung ? `Launch against ${rung.commander}` : `Launch against ${cap(level)} on ${cap(env)}`}</button>
       </footer>
     </div>
   )

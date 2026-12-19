@@ -1,5 +1,5 @@
 {
-  "_doc": "The campaign ladder: twelve opposing Commanders in three tiers, beaten in order. Each deck is built from real cards and must pass deckErrors (tests/client/ladder.test.ts). level is the AI level, env the battlefield, line what the Commander says on the board. tiers[].needLevel is the Commander level that opens the tier.",
+  "_doc": "The campaign ladder: twelve opposing Commanders in three tiers, beaten in order. Each rung has a stated plan and a hand-checked deck of real cards that fits it: same faction, at least two links switched on, rarer by tier. Every deck must pass deckErrors (tests/client/progress.test.ts). handicap is the difficulty dial: level is the AI level; supplyPct and hullPct are reserved for a per-side modifier (null = none; the engine has no per-side setup modifier yet, so they are not applied). env is the battlefield, line what the Commander says on the board. tiers[].needLevel is the Commander level that opens the tier.",
   "tiers": [
     {
       "id": "picket",
@@ -22,32 +22,82 @@
       "id": "rung-01",
       "tier": "picket",
       "faction": "concord",
-      "level": "easy",
-      "env": "orbit",
       "commander": "Ensign Tavi Lorne",
       "title": "Picket Watch",
       "line": "First patrol, Commander? Mine too. Let us both try not to scratch the deck.",
+      "plan": "rush",
+      "planText": "Scout rush: fast raiders go in early on both lanes with light guns behind them.",
+      "env": "orbit",
+      "handicap": {
+        "level": "easy",
+        "supplyPct": null,
+        "hullPct": null
+      },
       "deck": {
         "sorties": [
           {
-            "rig": "R1-002",
-            "operator": "O1-007"
-          },
-          {
-            "rig": "R1-003",
-            "operator": "O1-005"
-          },
-          {
-            "rig": "R1-005",
-            "operator": "O1-008"
-          },
-          {
             "rig": "R1-001",
-            "operator": "O1-001"
+            "operator": "O1-008"
           },
           {
             "rig": "R1-004",
             "operator": "O1-006"
+          },
+          {
+            "rig": "R1-003",
+            "operator": "O1-001"
+          },
+          {
+            "rig": "R1-002",
+            "operator": "O1-004"
+          },
+          {
+            "rig": "R1-006",
+            "operator": "O1-009"
+          }
+        ],
+        "tactics": {
+          "main": "T1-001",
+          "sub": "T1-004"
+        }
+      }
+    },
+    {
+      "id": "rung-02",
+      "tier": "picket",
+      "faction": "dominion",
+      "commander": "Sergeant Radim Kovar",
+      "title": "Gate Detail",
+      "line": "You may look at the wall. You may not walk through it.",
+      "plan": "guard-and-grind",
+      "planText": "Guard and grind: two Wardens hold the Bastions while heavy frames wear you down.",
+      "env": "ground",
+      "handicap": {
+        "level": "easy",
+        "supplyPct": null,
+        "hullPct": null
+      },
+      "deck": {
+        "sorties": [
+          {
+            "rig": "R1-018",
+            "operator": "O1-018"
+          },
+          {
+            "rig": "R1-019",
+            "operator": "O1-022"
+          },
+          {
+            "rig": "R1-022",
+            "operator": "O1-019"
+          },
+          {
+            "rig": "R1-020",
+            "operator": "O1-014"
+          },
+          {
+            "rig": "R1-021",
+            "operator": "O1-021"
           }
         ],
         "tactics": {
@@ -57,77 +107,45 @@
       }
     },
     {
-      "id": "rung-02",
-      "tier": "picket",
-      "faction": "dominion",
-      "level": "easy",
-      "env": "ground",
-      "commander": "Sergeant Radim Kovar",
-      "title": "Gate Detail",
-      "line": "You may look at the wall. You may not walk through it.",
-      "deck": {
-        "sorties": [
-          {
-            "rig": "R1-023",
-            "operator": "O1-021"
-          },
-          {
-            "rig": "R1-020",
-            "operator": "O1-014"
-          },
-          {
-            "rig": "R1-018",
-            "operator": "O1-018"
-          },
-          {
-            "rig": "R1-021",
-            "operator": "O1-015"
-          },
-          {
-            "rig": "R1-022",
-            "operator": "O1-022"
-          }
-        ],
-        "tactics": {
-          "main": "T1-002",
-          "sub": "T1-004"
-        }
-      }
-    },
-    {
       "id": "rung-03",
       "tier": "picket",
       "faction": "league",
-      "level": "easy",
-      "env": "storm",
       "commander": "\"Penny\" Sal Durrow",
       "title": "Salvage Tender",
       "line": "Everything on this field has a price. I am here to collect yours.",
+      "plan": "rush",
+      "planText": "Pack raid: cheap raiders on both lanes, with a drill and a long gun to finish the Bastion.",
+      "env": "storm",
+      "handicap": {
+        "level": "easy",
+        "supplyPct": null,
+        "hullPct": null
+      },
       "deck": {
         "sorties": [
-          {
-            "rig": "R1-043",
-            "operator": "O1-028"
-          },
-          {
-            "rig": "R1-042",
-            "operator": "O1-027"
-          },
           {
             "rig": "R1-036",
             "operator": "O1-034"
           },
           {
-            "rig": "R1-044",
-            "operator": "O1-032"
+            "rig": "R1-039",
+            "operator": "O1-031"
           },
           {
-            "rig": "R1-041",
+            "rig": "R1-035",
+            "operator": "O1-027"
+          },
+          {
+            "rig": "R1-037",
             "operator": "O1-033"
+          },
+          {
+            "rig": "R1-043",
+            "operator": "O1-032"
           }
         ],
         "tactics": {
-          "main": "T1-005",
+          "main": "T1-001",
           "sub": "T1-003"
         }
       }
@@ -136,184 +154,38 @@
       "id": "rung-04",
       "tier": "picket",
       "faction": "dominion",
-      "level": "easy",
-      "env": "deep",
       "commander": "Captain Ilse Hartwig",
       "title": "Deep Garrison",
       "line": "Patience wins sieges. I have brought a great deal of it.",
+      "plan": "gun line",
+      "planText": "Gun line: four long guns shelling from behind one ram.",
+      "env": "deep",
+      "handicap": {
+        "level": "easy",
+        "supplyPct": null,
+        "hullPct": null
+      },
       "deck": {
         "sorties": [
           {
-            "rig": "R1-029",
+            "rig": "R1-020",
+            "operator": "O1-019"
+          },
+          {
+            "rig": "R1-022",
+            "operator": "O1-017"
+          },
+          {
+            "rig": "R1-025",
+            "operator": "O1-015"
+          },
+          {
+            "rig": "R1-027",
             "operator": "O1-018"
           },
           {
             "rig": "R1-024",
             "operator": "O1-021"
-          },
-          {
-            "rig": "R1-025",
-            "operator": "O1-014"
-          },
-          {
-            "rig": "R1-026",
-            "operator": "O1-022"
-          },
-          {
-            "rig": "R1-027",
-            "operator": "O1-019"
-          }
-        ],
-        "tactics": {
-          "main": "T1-002",
-          "sub": "T1-007"
-        }
-      }
-    },
-    {
-      "id": "rung-05",
-      "tier": "blockade",
-      "faction": "league",
-      "level": "normal",
-      "env": "orbit",
-      "commander": "\"Gull\" Aldo Fenn",
-      "title": "Blockade Runner",
-      "line": "I get paid by the Bastion. Hold still, this will not take long.",
-      "deck": {
-        "sorties": [
-          {
-            "rig": "R1-044",
-            "operator": "O1-029"
-          },
-          {
-            "rig": "R1-041",
-            "operator": "O1-033"
-          },
-          {
-            "rig": "R1-043",
-            "operator": "O1-031"
-          },
-          {
-            "rig": "R1-045",
-            "operator": "O1-030"
-          },
-          {
-            "rig": "R1-040",
-            "operator": "O1-034"
-          }
-        ],
-        "tactics": {
-          "main": "T1-001",
-          "sub": "T1-008"
-        }
-      }
-    },
-    {
-      "id": "rung-06",
-      "tier": "blockade",
-      "faction": "concord",
-      "level": "normal",
-      "env": "storm",
-      "commander": "Commander Sunniva Hale",
-      "title": "Skerry Wing Lead",
-      "line": "Fast in, fast out. You will hear us after we have gone.",
-      "deck": {
-        "sorties": [
-          {
-            "rig": "R1-013",
-            "operator": "O1-011"
-          },
-          {
-            "rig": "R1-010",
-            "operator": "O1-008"
-          },
-          {
-            "rig": "R1-011",
-            "operator": "O1-003"
-          },
-          {
-            "rig": "R1-009",
-            "operator": "O1-002"
-          },
-          {
-            "rig": "R1-012",
-            "operator": "O1-005"
-          }
-        ],
-        "tactics": {
-          "main": "T1-002",
-          "sub": "T1-003"
-        }
-      }
-    },
-    {
-      "id": "rung-07",
-      "tier": "blockade",
-      "faction": "dominion",
-      "level": "normal",
-      "env": "ground",
-      "commander": "Major Viktor Drahos",
-      "title": "Rail Gate Command",
-      "line": "Every lane is a corridor, and every corridor has a door. I am the door.",
-      "deck": {
-        "sorties": [
-          {
-            "rig": "R1-028",
-            "operator": "O1-021"
-          },
-          {
-            "rig": "R1-031",
-            "operator": "O1-022"
-          },
-          {
-            "rig": "R1-030",
-            "operator": "O1-014"
-          },
-          {
-            "rig": "R1-029",
-            "operator": "O1-018"
-          },
-          {
-            "rig": "R1-027",
-            "operator": "O1-019"
-          }
-        ],
-        "tactics": {
-          "main": "T1-001",
-          "sub": "T1-008"
-        }
-      }
-    },
-    {
-      "id": "rung-08",
-      "tier": "blockade",
-      "faction": "league",
-      "level": "normal",
-      "env": "deep",
-      "commander": "\"Brass\" Coralie Venn",
-      "title": "Company Quartermaster",
-      "line": "Your Supply ledger is a mess, Commander. Allow me to close the account.",
-      "deck": {
-        "sorties": [
-          {
-            "rig": "R1-046",
-            "operator": "O1-035"
-          },
-          {
-            "rig": "R1-040",
-            "operator": "O1-036"
-          },
-          {
-            "rig": "R1-037",
-            "operator": "O1-033"
-          },
-          {
-            "rig": "R1-043",
-            "operator": "O1-031"
-          },
-          {
-            "rig": "R1-044",
-            "operator": "O1-032"
           }
         ],
         "tactics": {
@@ -323,35 +195,173 @@
       }
     },
     {
-      "id": "rung-09",
-      "tier": "flag",
-      "faction": "concord",
-      "level": "hard",
+      "id": "rung-05",
+      "tier": "blockade",
+      "faction": "league",
+      "commander": "\"Gull\" Aldo Fenn",
+      "title": "Blockade Runner",
+      "line": "I get paid by the Bastion. Hold still, this will not take long.",
+      "plan": "rush",
+      "planText": "Bastion rush: stealth raiders slip past the fight and a breaker follows them in.",
       "env": "orbit",
-      "commander": "Captain Lucan Aurelis",
-      "title": "Vane Flight Marshal",
-      "line": "The Concord does not hold a line. It moves one. Try to keep up.",
+      "handicap": {
+        "level": "normal",
+        "supplyPct": null,
+        "hullPct": null
+      },
       "deck": {
         "sorties": [
           {
-            "rig": "R1-013",
-            "operator": "O1-009"
+            "rig": "R1-040",
+            "operator": "O1-036"
           },
           {
-            "rig": "R1-012",
-            "operator": "O1-008"
+            "rig": "R1-043",
+            "operator": "O1-035"
           },
           {
-            "rig": "R1-015",
+            "rig": "R1-039",
+            "operator": "O1-027"
+          },
+          {
+            "rig": "R1-042",
+            "operator": "O1-032"
+          },
+          {
+            "rig": "R1-041",
+            "operator": "O1-033"
+          }
+        ],
+        "tactics": {
+          "main": "T1-001",
+          "sub": "T1-004"
+        }
+      }
+    },
+    {
+      "id": "rung-06",
+      "tier": "blockade",
+      "faction": "concord",
+      "commander": "Commander Sunniva Hale",
+      "title": "Skerry Wing Lead",
+      "line": "Fast in, fast out. You will hear us after we have gone.",
+      "plan": "summons",
+      "planText": "Stand-off gunnery: drones and slow fields hold you in the open while the long guns work.",
+      "env": "storm",
+      "handicap": {
+        "level": "normal",
+        "supplyPct": null,
+        "hullPct": null
+      },
+      "deck": {
+        "sorties": [
+          {
+            "rig": "R1-008",
             "operator": "O1-011"
           },
           {
-            "rig": "R1-014",
-            "operator": "O1-005"
+            "rig": "R1-010",
+            "operator": "O1-010"
+          },
+          {
+            "rig": "R1-005",
+            "operator": "O1-008"
           },
           {
             "rig": "R1-009",
             "operator": "O1-006"
+          },
+          {
+            "rig": "R1-013",
+            "operator": "O1-009"
+          }
+        ],
+        "tactics": {
+          "main": "T1-005",
+          "sub": "T1-007"
+        }
+      }
+    },
+    {
+      "id": "rung-07",
+      "tier": "blockade",
+      "faction": "dominion",
+      "commander": "Major Viktor Drahos",
+      "title": "Rail Gate Command",
+      "line": "Every lane is a corridor, and every corridor has a door. I am the door.",
+      "plan": "guard-and-grind",
+      "planText": "The door: taunting heavy frames that will not fall, a healer and a siege gun behind.",
+      "env": "ground",
+      "handicap": {
+        "level": "normal",
+        "supplyPct": null,
+        "hullPct": null
+      },
+      "deck": {
+        "sorties": [
+          {
+            "rig": "R1-029",
+            "operator": "O1-022"
+          },
+          {
+            "rig": "R1-031",
+            "operator": "O1-021"
+          },
+          {
+            "rig": "R1-024",
+            "operator": "O1-018"
+          },
+          {
+            "rig": "R1-027",
+            "operator": "O1-019"
+          },
+          {
+            "rig": "R1-030",
+            "operator": "O1-023"
+          }
+        ],
+        "tactics": {
+          "main": "T1-010",
+          "sub": "T1-011"
+        }
+      }
+    },
+    {
+      "id": "rung-08",
+      "tier": "blockade",
+      "faction": "league",
+      "commander": "\"Brass\" Coralie Venn",
+      "title": "Company Quartermaster",
+      "line": "Your Supply ledger is a mess, Commander. Allow me to close the account.",
+      "plan": "summons",
+      "planText": "Scrap swarm: summoned crawlers and field repairs, paid for with your Supply.",
+      "env": "deep",
+      "handicap": {
+        "level": "normal",
+        "supplyPct": null,
+        "hullPct": null
+      },
+      "deck": {
+        "sorties": [
+          {
+            "rig": "R1-044",
+            "operator": "O1-032"
+          },
+          {
+            "rig": "R1-048",
+            "operator": "O1-036"
+          },
+          {
+            "rig": "R1-045",
+            "operator": "O1-031"
+          },
+          {
+            "rig": "R1-046",
+            "operator": "O1-035"
+          },
+          {
+            "rig": "R1-041",
+            "operator": "O1-033"
           }
         ],
         "tactics": {
@@ -361,19 +371,77 @@
       }
     },
     {
-      "id": "rung-10",
+      "id": "rung-09",
       "tier": "flag",
-      "faction": "dominion",
-      "level": "hard",
-      "env": "ground",
-      "commander": "General Brunhild Rask",
-      "title": "Warden of the Karst",
-      "line": "Forty years of wall behind me. Show me what you brought to knock on it.",
+      "faction": "concord",
+      "commander": "Captain Lucan Aurelis",
+      "title": "Vane Flight Marshal",
+      "line": "The Concord does not hold a line. It moves one. Try to keep up.",
+      "plan": "rush",
+      "planText": "Vane strike wing: the fastest raiders in the fleet, covered by one very long gun.",
+      "env": "orbit",
+      "handicap": {
+        "level": "hard",
+        "supplyPct": null,
+        "hullPct": null
+      },
       "deck": {
         "sorties": [
           {
-            "rig": "R1-024",
-            "operator": "O1-024"
+            "rig": "R1-007",
+            "operator": "O1-010"
+          },
+          {
+            "rig": "R1-012",
+            "operator": "O1-009"
+          },
+          {
+            "rig": "R1-009",
+            "operator": "O1-012"
+          },
+          {
+            "rig": "R1-015",
+            "operator": "O1-011"
+          },
+          {
+            "rig": "R1-014",
+            "operator": "O1-008"
+          }
+        ],
+        "tactics": {
+          "main": "T1-006",
+          "sub": "T1-004"
+        }
+      }
+    },
+    {
+      "id": "rung-10",
+      "tier": "flag",
+      "faction": "dominion",
+      "commander": "General Brunhild Rask",
+      "title": "Warden of the Karst",
+      "line": "Forty years of wall behind me. Show me what you brought to knock on it.",
+      "plan": "guard-and-grind",
+      "planText": "The Karst wall: frames that come back from the dead, Wardens on both Bastions, and no hurry at all.",
+      "env": "ground",
+      "handicap": {
+        "level": "hard",
+        "supplyPct": null,
+        "hullPct": null
+      },
+      "deck": {
+        "sorties": [
+          {
+            "rig": "R1-032",
+            "operator": "O1-018"
+          },
+          {
+            "rig": "R1-031",
+            "operator": "O1-025"
+          },
+          {
+            "rig": "R1-029",
+            "operator": "O1-022"
           },
           {
             "rig": "R1-030",
@@ -382,19 +450,11 @@
           {
             "rig": "R1-033",
             "operator": "O1-021"
-          },
-          {
-            "rig": "R1-025",
-            "operator": "O1-025"
-          },
-          {
-            "rig": "R1-032",
-            "operator": "O1-016"
           }
         ],
         "tactics": {
-          "main": "T1-005",
-          "sub": "T1-003"
+          "main": "T1-010",
+          "sub": "T1-011"
         }
       }
     },
@@ -402,37 +462,43 @@
       "id": "rung-11",
       "tier": "flag",
       "faction": "league",
-      "level": "hard",
-      "env": "storm",
       "commander": "\"Auditor\" Orla Kesh",
       "title": "League Arbiter",
       "line": "I have read your record. The League has decided you are a bad investment.",
+      "plan": "Strike-heavy",
+      "planText": "Strike ledger: every hit feeds the Strike gauge, and the Strikes are cheap. Brace well.",
+      "env": "storm",
+      "handicap": {
+        "level": "hard",
+        "supplyPct": null,
+        "hullPct": null
+      },
       "deck": {
         "sorties": [
           {
+            "rig": "R1-049",
+            "operator": "O1-034"
+          },
+          {
             "rig": "R1-047",
-            "operator": "O1-033"
+            "operator": "O1-038"
           },
           {
             "rig": "R1-046",
             "operator": "O1-035"
           },
           {
+            "rig": "R1-048",
+            "operator": "O1-031"
+          },
+          {
             "rig": "R1-050",
             "operator": "O1-039"
-          },
-          {
-            "rig": "R1-049",
-            "operator": "O1-036"
-          },
-          {
-            "rig": "R1-048",
-            "operator": "O1-032"
           }
         ],
         "tactics": {
           "main": "T1-009",
-          "sub": "T1-007"
+          "sub": "T1-008"
         }
       }
     },
@@ -440,20 +506,26 @@
       "id": "rung-12",
       "tier": "flag",
       "faction": "concord",
-      "level": "hard",
-      "env": "deep",
       "commander": "Admiral Cassia Thorne",
       "title": "Flag of the Concord",
       "line": "You have come a long way up the line. This is where the line ends.",
+      "plan": "Strike-heavy",
+      "planText": "The flagship wing: the prototype leads, a shielded Aegis holds, and a four-segment Strike ends it.",
+      "env": "deep",
+      "handicap": {
+        "level": "hard",
+        "supplyPct": null,
+        "hullPct": null
+      },
       "deck": {
         "sorties": [
           {
-            "rig": "R1-015",
-            "operator": "O1-011"
-          },
-          {
             "rig": "R1-017",
             "operator": "O1-013"
+          },
+          {
+            "rig": "R1-015",
+            "operator": "O1-011"
           },
           {
             "rig": "R1-016",
@@ -469,8 +541,8 @@
           }
         ],
         "tactics": {
-          "main": "T1-006",
-          "sub": "T1-003"
+          "main": "T1-005",
+          "sub": "T1-008"
         }
       }
     }

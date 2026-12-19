@@ -27,13 +27,14 @@ export function RewardPick({ scale = 0.6 }: { scale?: number }) {
       <p className="muted">You won: keep one of these cards. Hold or right-click a card to read it.</p>
       <div className="reward-row">
         {pending.options.map((id, i) => {
-          const dup = (collection[id] ?? 0) >= REWARDS.copyCap
+          const have = collection[id] ?? 0
+          const dup = have >= REWARDS.copyCap
           const r = rarityOf(id)
           return (
             <div key={id} role="button" tabIndex={0} className={`rw r-${r ?? 'line'}` + (sel === id ? ' on' : '')} data-testid={`reward-${i}`} data-card={id}
               onClick={() => { cue('ui.arm'); setSel(id) }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSel(id) } }}>
               <Face id={id} scale={scale} />
-              <span className={'rw-tag' + (dup ? ' dup' : '')}>{dup ? `Owned: +${r ? REWARDS.partsForDuplicate[r] : 0} Parts` : 'New card'}</span>
+              <span className={'rw-tag' + (dup || have > 0 ? ' dup' : '')}>{dup ? `Owned: +${r ? REWARDS.partsForDuplicate[r] : 0} Parts` : have > 0 ? `Spare copy (own ${have})` : 'New card'}</span>
             </div>
           )
         })}
@@ -46,6 +47,7 @@ export function RewardPick({ scale = 0.6 }: { scale?: number }) {
 /** The card just received, uncrated. Rarer plates take longer to open and shine more. */
 export function Reveal({ scale = 0.66, title }: { scale?: number; title?: string }) {
   const granted = useApp((a) => a.granted)
+  const count = useApp((a) => (a.granted ? a.save.collection[a.granted.id] ?? 0 : 0))
   const rm = useApp((a) => a.save.settings.reducedMotion)
   const [open, setOpen] = useState(false)
   const id = granted?.id ?? null
@@ -68,7 +70,7 @@ export function Reveal({ scale = 0.66, title }: { scale?: number; title?: string
       </div>
       <p className="reveal-note" data-testid="reward-note">
         <b>{nameOf(granted.id)}</b> · {cap(r)}<br />
-        {granted.converted > 0 ? `You already own it: broken down for ${granted.converted} Parts.` : 'Added to your collection.'}
+        {granted.converted > 0 ? `You already hold the most copies: broken down for ${granted.converted} Parts.` : count > 1 ? `A spare copy: you now own ${count}. Break it down in the workshop if you want the Parts.` : 'Added to your collection.'}
       </p>
     </div>
   )

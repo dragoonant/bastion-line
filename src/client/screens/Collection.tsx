@@ -8,7 +8,7 @@ import { CardFace } from '../components/CardFace'
 import { bind, inspectHandlers, useInspect } from '../components/Inspect'
 import { Reveal } from '../components/Reward'
 import { allCardIds, cardOf, FACTION_NAME, kindOf, nameOf, type CardKind } from '../data'
-import { completion, craftCost, craftProblem, rarityOf, REWARDS, type Completion } from '../progress'
+import { completion, craftCost, craftProblem, rarityOf, REWARDS, spareValue, type Completion } from '../progress'
 import { useApp } from '../store'
 import { cap } from '../text'
 
@@ -30,7 +30,7 @@ const Bar = ({ label, c }: { label: string; c: Completion }) => (
 )
 
 export function Collection() {
-  const { owned, save, go, craft, granted, clearGranted } = useApp()
+  const { owned, save, go, craft, scrap, granted, clearGranted } = useApp()
   const [tab, setTab] = useState<CardKind>('rig')
   const [view, setView] = useState<'binder' | 'workshop'>('binder')
   const [faction, setFaction] = useState('')
@@ -89,7 +89,12 @@ export function Collection() {
             <div className="craft" data-testid="craft-panel">
               <h3>{nameOf(sel)}</h3>
               <span className="muted">{cap(selCard.rarity)}{'faction' in selCard ? ` · ${FACTION_NAME[selCard.faction]}` : ' · Tactic'}</span>
-              {selOwned ? <p className="ok" data-testid="craft-owned">In your collection. Use it in the deck builder.</p> : (
+              {selOwned ? (
+                <>
+                  <p className="ok" data-testid="craft-owned">In your collection{(save.collection[sel] ?? 0) > 1 ? `: ${save.collection[sel]} copies` : ''}. A deck fields a card once.</p>
+                  {spareValue(save.collection, sel) !== null && <button className="btn" data-testid="scrap-spare" onClick={() => { cue('ui.confirm'); scrap(sel) }}>Break down a spare {nameOf(sel)} for {spareValue(save.collection, sel)} Parts</button>}
+                </>
+              ) : (
                 <>
                   <p>Build cost: <b>{cost}</b> Parts. You have <b>{save.parts}</b>.</p>
                   {problem && <p className="problems" data-testid="craft-problem">{problem}</p>}
@@ -109,7 +114,7 @@ export function Collection() {
             {comp.faction.tactics && <Bar label="Tactics" c={comp.faction.tactics} />}
             {RARITIES.map((r: Rarity) => <Bar key={r} label={cap(r)} c={comp.rarity[r]} />)}
           </div>
-          <p className="muted small">Every match gives a card: a win lets you keep one of {REWARDS.winChoices}. A card you already own becomes Parts ({RARITIES.map((r) => `${cap(r)} ${REWARDS.partsForDuplicate[r]}`).join(', ')}). Nothing here can be bought.</p>
+          <p className="muted small">Every match gives a card: a win lets you keep one of {REWARDS.winChoices}. A copy beyond {REWARDS.copyCap} becomes Parts ({RARITIES.map((r) => `${cap(r)} ${REWARDS.partsForDuplicate[r]}`).join(', ')}). Nothing here can be bought.</p>
         </aside>
       </div>
       {confirm && sel && cost !== null && (

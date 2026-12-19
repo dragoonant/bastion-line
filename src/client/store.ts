@@ -4,7 +4,7 @@ import { deckErrors, ENGINE_VERSION } from '../engine'
 import type { Deck, Env } from '../engine'
 import { setVolumes } from './audio'
 import { allCardIds, db, starters, deckFaction, FACTION_NAME, starterIds } from './data'
-import { craftCard, grantCard, levelInfo, REWARDS, rollOffer, rungDeck, RUNGS, rungState, starterCollection, unlocksAt, xpFor, type Gains } from './progress'
+import { craftCard, scrapSpare, tacticsOpen, grantCard, levelInfo, REWARDS, rollOffer, rungDeck, RUNGS, rungState, starterCollection, unlocksAt, xpFor, type Gains } from './progress'
 import { historyEntry, onMatchEnd, outcome, type MatchResult } from './rewards'
 import { browserStorage, deckFromDraft, draftFromDeck, emptyDraft, freshSave, loadSave, writeSave, type AiLevel, type MatchMeta, type MatchSnapshot, type SaveData, type SavedDeck, type Settings } from './save'
 
@@ -53,6 +53,8 @@ export interface AppState {
   claimReward(id: string): void
   /** Build a card from Parts. Returns the reason when it cannot be built. */
   craft(id: string): string | null
+  /** Break down one spare copy of a card for Parts. */
+  scrap(id: string): void
   clearGranted(): void
   resumeMatch(): void
   snapshot(s: MatchSnapshot | null): void
@@ -103,6 +105,7 @@ export const useApp = create<AppState>((set, get) => {
       const deckA = deckFromDraft(sd.draft)
       const errs = deckErrors(db, deckA)
       if (errs.length) return 'That deck is not legal yet. Fix it in the deck builder.'
+      if (!tacticsOpen(levelInfo(sv.xp).level)) deckA.tactics = {} // PROG-2, only when the data flag enforces it
       if (!debug.unlockAll && deckA.sorties.some((so) => !get().owned.has(so.rig) || !get().owned.has(so.operator))) return 'That deck holds a card you do not own.'
       const seed = debug.seed ?? Math.floor(Math.random() * 0x7fffffff)
       let meta: MatchMeta
@@ -112,7 +115,7 @@ export const useApp = create<AppState>((set, get) => {
         // a campaign match: the ladder Commander's own deck, AI level and battlefield
         const st = rungState(ri, sv.ladder.cleared, levelInfo(sv.xp).level)
         if (st.state === 'locked') return st.why ?? 'That Commander is not open yet.'
-        meta = { seed, env: r.env, level: r.level, deckId, deckName: sd.name, deckA, deckB: rungDeck(r), enemyName: r.commander, rung: r.id }
+        meta = { seed, env: r.env, level: r.handicap.level, deckId, deckName: sd.name, deckA, deckB: rungDeck(r), enemyName: r.commander, rung: r.id }
       } else {
         // a skirmish: a starter deck of another faction, chosen by the seed
         const mine = deckFaction(deckA)
@@ -172,6 +175,7 @@ export const useApp = create<AppState>((set, get) => {
       commit({ collection: made.collection, parts: made.parts }, { granted: { id, converted: 0 } })
       return null
     },
+    scrap: (id) => { const sv = get().save; const r = scrapSpare(sv.collection, sv.parts, id); if (r) commit({ collection: r.collection, parts: r.parts }) },
     clearGranted: () => set({ granted: null }),
     coachSeen: (id) => { if (!get().save.coachSeen.includes(id)) commit({ coachSeen: [...get().save.coachSeen, id] }) },
     coachOff: () => commit({ coachOff: true }),

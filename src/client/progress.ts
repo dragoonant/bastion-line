@@ -8,6 +8,7 @@ import progressionJson from './data/progression.json'
 import rewardsJson from './data/rewards.json'
 import { allCardIds, cardOf, db, starters } from './data'
 import type { AiLevel } from './save'
+import { matchXp } from './xp'
 
 export type Outcome = 'win' | 'loss' | 'draw'
 type ByRarity = Record<Rarity, number>
@@ -16,9 +17,11 @@ export interface RewardTables {
   odds: Record<Outcome, ByRarity>; partsForDuplicate: ByRarity; craftCost: ByRarity; firstClear: { parts: number; xp: number }
 }
 export type Unlock = { level: number; kind: 'title'; name: string } | { level: number; kind: 'deckSlot' }
-export interface ProgressionTables { xp: Record<Outcome, number>; level: { base: number; step: number; max: number }; deckSlots: { base: number }; unlocks: Unlock[] }
+export interface ProgressionTables { xp: Record<Outcome, number>; level: { base: number; step: number; max: number }; deckSlots: { base: number }; tacticsUnlock: { level: number; enforced: boolean }; unlocks: Unlock[] }
 export interface Tier { id: string; name: string; needLevel: number }
-export interface Rung { id: string; tier: string; faction: Faction; level: AiLevel; env: Env; commander: string; title: string; line: string; deck: Deck }
+/** The difficulty dial of a rung: the AI level, plus per-side modifiers reserved for when the engine's match setup takes them (null = none). */
+export interface Handicap { level: AiLevel; supplyPct: number | null; hullPct: number | null }
+export interface Rung { id: string; tier: string; faction: Faction; env: Env; commander: string; title: string; line: string; /** the Commander's plan in a word, and in a sentence */ plan: string; planText: string; handicap: Handicap; deck: Deck }
 
 export const REWARDS = rewardsJson as unknown as RewardTables
 export const PROGRESSION = progressionJson as unknown as ProgressionTables
@@ -78,13 +81,23 @@ export const craftCost = (id: string, tables: RewardTables = REWARDS): number | 
 export function craftProblem(collection: Collection, parts: number, id: string, tables: RewardTables = REWARDS): string | null {
   const cost = craftCost(id, tables)
   if (cost === null) return 'That card is not in the card files.'
-  if ((collection[id] ?? 0) >= tables.copyCap) return 'You already own this card.'
+  if ((collection[id] ?? 0) > 0) return 'You already own this card.' // a deck fields a card once (DECK-2): a second copy is never built
   if (parts < cost) return `Needs ${cost} Parts; you have ${parts}.`
   return null
 }
 export function craftCard(collection: Collection, parts: number, id: string, tables: RewardTables = REWARDS): { collection: Collection; parts: number } | null {
   if (craftProblem(collection, parts, id, tables) !== null) return null
   return { collection: { ...collection, [id]: (collection[id] ?? 0) + 1 }, parts: parts - craftCost(id, tables)! }
+}
+/** Parts for breaking down one spare copy (a copy beyond the one a deck can field), or null when there is no spare. */
+export function spareValue(collection: Collection, id: string, tables: RewardTables = REWARDS): number | null {
+  const r = rarityOf(id)
+  return r && (collection[id] ?? 0) > 1 ? tables.partsForDuplicate[r] : null
+}
+export function scrapSpare(collection: Collection, parts: number, id: string, tables: RewardTables = REWARDS): { collection: Collection; parts: number } | null {
+  const v = spareValue(collection, id, tables)
+  if (v === null) return null
+  return { collection: { ...collection, [id]: (collection[id] ?? 0) - 1 }, parts: parts + v }
 }
 export const starterCollection = (starterId: string): Collection => {
   const out: Collection = {}
@@ -132,6 +145,7 @@ export function unlocksAt(level: number, t: ProgressionTables = PROGRESSION): st
   const out: string[] = []
   for (const u of t.unlocks) if (u.level === level) out.push(u.kind === 'title' ? `Title: ${u.name}` : 'One more deck slot')
   for (const tier of TIERS) if (tier.needLevel === level && level > 1) out.push(`Ladder tier: ${tier.name}`)
+  if (t.tacticsUnlock.enforced && t.tacticsUnlock.level === level && level > 1) out.push('Tactics')
   return out
 }
 /** The next few levels that open something, for the progress readout. */
@@ -140,6 +154,9 @@ export function comingUnlocks(level: number, count = 3, t: ProgressionTables = P
   for (let l = level + 1; l <= t.level.max && out.length < count; l++) { const what = unlocksAt(l, t); if (what.length) out.push({ level: l, what }) }
   return out
 }
+
+/** PROG-2: whether Tactics may be issued at this Commander level (always, unless the data flag enforces the rule). */
+export const tacticsOpen = (level: number, t: ProgressionTables = PROGRESSION): boolean => !t.tacticsUnlock.enforced || level >= t.tacticsUnlock.level
 
 // ---- the ladder ------------------------------------------------------------------------------------------------------
 export type RungState = 'cleared' | 'open' | 'locked'
@@ -170,5 +187,6 @@ export interface Gains {
   noCard: string | null
 }
 export function xpFor(outcome: Outcome, firstClear: boolean, t: ProgressionTables = PROGRESSION, r: RewardTables = REWARDS): number {
-  return t.xp[outcome] + (firstClear ? r.firstClear.xp : 0)
+  void t
+  return matchXp(outcome) + (firstClear ? r.firstClear.xp : 0)
 }

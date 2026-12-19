@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { deckErrors, RARITIES } from '../../src/engine'
+import { deckErrors, query, RARITIES } from '../../src/engine'
 import { allCardIds, cardOf, db, starterIds, starters } from '../../src/client/data'
 import {
-  completion, craftCard, craftCost, craftProblem, deckSlots, grantCard, levelInfo, nextRandom, PROGRESSION, rarityOf, REWARDS, rollOffer,
+  completion, scrapSpare, spareValue, tacticsOpen, craftCard, craftCost, craftProblem, deckSlots, grantCard, levelInfo, nextRandom, PROGRESSION, rarityOf, REWARDS, rollOffer,
   RUNGS, rungDeck, rungState, starterCollection, TIERS, titleAt, unlocksAt, xpFor, type RewardTables,
 } from '../../src/client/progress'
 import { migrate, SAVE_VERSION } from '../../src/client/save'
+import { matchXp } from '../../src/client/xp'
+import { layoutTags } from '../../src/client/match/tagLayout'
 
 const cardOfRarity = (r: string): string => allCardIds().find((id) => cardOf(id)!.rarity === r)!
 
@@ -81,9 +83,15 @@ describe('collection, Parts and the workshop', () => {
       expect(craftCard({}, cost - 1, id)).toBeNull(); expect(craftProblem({}, cost - 1, id)).toMatch(/Needs/)
       const made = craftCard({}, cost + 5, id)!
       expect(made.parts).toBe(5); expect(made.collection[id]).toBe(1)
-      if (REWARDS.copyCap === 1) { expect(craftCard(made.collection, 99999, id)).toBeNull(); expect(craftProblem(made.collection, 99999, id)).toMatch(/already own/) }
+      // a deck fields a card once, so an owned card is never built again whatever the copy cap is
+      expect(craftCard(made.collection, 99999, id)).toBeNull(); expect(craftProblem(made.collection, 99999, id)).toMatch(/already own/)
     }
     expect(craftCost('nope')).toBeNull(); expect(craftCard({}, 99999, 'nope')).toBeNull()
+  })
+  it('a spare copy can be broken down for its rarity value, but never the last copy', () => {
+    const id = cardOfRarity('veteran')
+    expect(spareValue({ [id]: 1 }, id)).toBeNull(); expect(scrapSpare({ [id]: 1 }, 0, id)).toBeNull()
+    expect(scrapSpare({ [id]: 2 }, 5, id)).toEqual({ collection: { [id]: 1 }, parts: 5 + REWARDS.partsForDuplicate.veteran })
   })
   it('a starter collection is exactly that starter deck, and completion counts it', () => {
     for (const k of starterIds) {
@@ -99,8 +107,13 @@ describe('collection, Parts and the workshop', () => {
 
 describe('Commander level (PROG-1, PROG-2)', () => {
   it('PROG-1 match XP comes from the table and a first ladder win adds its bonus', () => {
-    expect(xpFor('win', false)).toBe(PROGRESSION.xp.win); expect(xpFor('loss', false)).toBe(PROGRESSION.xp.loss); expect(xpFor('draw', false)).toBe(PROGRESSION.xp.draw)
-    expect(xpFor('win', true)).toBe(PROGRESSION.xp.win + REWARDS.firstClear.xp)
+    for (const o of ['win', 'draw', 'loss'] as const) { expect(xpFor(o, false)).toBe(matchXp(o)); expect(matchXp(o)).toBeGreaterThan(0) }
+    expect(matchXp('win')).toBeGreaterThan(matchXp('loss'))
+    expect(xpFor('win', true)).toBe(matchXp('win') + REWARDS.firstClear.xp)
+    // PROG-2 Tactics gate follows the data flag
+    expect(tacticsOpen(PROGRESSION.tacticsUnlock.level)).toBe(true)
+    expect(tacticsOpen(1, { ...PROGRESSION, tacticsUnlock: { level: 5, enforced: true } })).toBe(false)
+    expect(tacticsOpen(1, { ...PROGRESSION, tacticsUnlock: { level: 5, enforced: false } })).toBe(true)
   })
   it('levels follow the curve and stop at the top level', () => {
     expect(levelInfo(0)).toMatchObject({ level: 1, into: 0, need: PROGRESSION.level.base })
@@ -125,7 +138,11 @@ describe('the ladder', () => {
     for (const r of RUNGS) {
       expect(deckErrors(db, r.deck), `${r.id} ${r.commander}`).toEqual([])
       expect(rungDeck(r)).toBe(r.deck)
-      expect(['easy', 'normal', 'hard']).toContain(r.level)
+      expect(['easy', 'normal', 'hard']).toContain(r.handicap.level)
+      expect(r.plan.length).toBeGreaterThan(2); expect(r.planText.length).toBeGreaterThan(20)
+      // themed: at least two links switched on, all five Rigs and Operators from the Commander's own faction
+      expect(query.links(db, r.deck).active.length, `${r.commander} links`).toBeGreaterThanOrEqual(2)
+      expect(r.deck.sorties.every((s) => db.rigs[s.rig]!.faction === r.faction && db.operators[s.operator]!.faction === r.faction)).toBe(true)
       expect(TIERS.some((t) => t.id === r.tier)).toBe(true)
       expect(r.commander.length).toBeGreaterThan(3); expect(r.line.length).toBeGreaterThan(10)
       // themed: most Rigs come from the Commander's own faction
@@ -141,7 +158,7 @@ describe('the ladder', () => {
     const avg = (from: number, to: number): number => { let a = 0; for (let i = from; i < to; i++) a += power(i); return a / (to - from) }
     expect(avg(third, 2 * third)).toBeGreaterThan(avg(0, third)); expect(avg(2 * third, RUNGS.length)).toBeGreaterThan(avg(third, 2 * third))
     const lv = ['easy', 'normal', 'hard']
-    for (let i = 1; i < RUNGS.length; i++) expect(lv.indexOf(RUNGS[i]!.level)).toBeGreaterThanOrEqual(lv.indexOf(RUNGS[i - 1]!.level))
+    for (let i = 1; i < RUNGS.length; i++) expect(lv.indexOf(RUNGS[i]!.handicap.level)).toBeGreaterThanOrEqual(lv.indexOf(RUNGS[i - 1]!.handicap.level))
   })
   it('opens in order, and a tier also waits for its Commander level', () => {
     expect(rungState(0, 0, 1).state).toBe('open')
@@ -170,7 +187,7 @@ describe('save migration to the reward loop', () => {
     // what M2 allowed: the cards of all three starters, plus anything already in a saved deck
     for (const st of starterIds) for (const id of Object.keys(starterCollection(st))) expect(s.collection[id]).toBe(1)
     expect(s.collection[extra]).toBe(1)
-    expect(s.xp).toBe(PROGRESSION.xp.win + PROGRESSION.xp.loss)
+    expect(s.xp).toBe(matchXp('win') + matchXp('loss'))
     expect(s.parts).toBe(0); expect(s.ladder).toEqual({ cleared: 0 }); expect(s.pendingReward).toBeNull()
     expect(s.rewardRng).toBe(migrate(JSON.parse(JSON.stringify(v2))).rewardRng) // the same save always gets the same seed
     expect(s.rewardRng).toBeGreaterThan(0)
@@ -179,5 +196,27 @@ describe('save migration to the reward loop', () => {
   it('repairs bad reward fields', () => {
     const s = migrate({ v: SAVE_VERSION, collection: { a: 2, b: -1, c: 'x' }, parts: -5, xp: 'lots', ladder: null, pendingReward: { options: [] }, rewardRng: 12.7 })
     expect(s.collection).toEqual({ a: 2 }); expect(s.parts).toBe(0); expect(s.xp).toBe(0); expect(s.ladder.cleared).toBe(0); expect(s.pendingReward).toBeNull(); expect(s.rewardRng).toBe(12)
+  })
+})
+
+describe('field tag layout', () => {
+  it('stacks tags so none overlap and all stay inside the field area', () => {
+    const bounds = { left: 0, top: 100, right: 800, bottom: 500 }
+    let seed = 3
+    const rnd = (): number => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff }
+    for (let round = 0; round < 40; round++) {
+      // a crowd around one point, some at the edges and above the top bar
+      const items = Array.from({ length: 10 }, (_, i) => ({ w: 40 + Math.floor(rnd() * 60), h: 18 + Math.floor(rnd() * 30), x: 380 + rnd() * 60 - (i === 0 ? 400 : 0) + (i === 1 ? 420 : 0), y: 90 + rnd() * 80, priority: i % 3 }))
+      const placed = layoutTags(items, bounds)
+      const boxes = placed.map((p, i) => ({ left: p.left, top: p.top, right: p.left + items[i]!.w, bottom: p.top + items[i]!.h }))
+      for (const b of boxes) { expect(b.left).toBeGreaterThanOrEqual(bounds.left); expect(b.right).toBeLessThanOrEqual(bounds.right); expect(b.top).toBeGreaterThanOrEqual(bounds.top); expect(b.bottom).toBeLessThanOrEqual(bounds.bottom) }
+      for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i]!, c = boxes[j]!
+        expect(a.left < c.right && a.right > c.left && a.top < c.bottom && a.bottom > c.top, `round ${round}: ${i} over ${j}`).toBe(false)
+      }
+    }
+  })
+  it('leaves a lone tag centred above its anchor', () => {
+    expect(layoutTags([{ w: 40, h: 20, x: 300, y: 250, priority: 1 }], { left: 0, top: 0, right: 800, bottom: 500 })).toEqual([{ left: 280, top: 230 }])
   })
 })

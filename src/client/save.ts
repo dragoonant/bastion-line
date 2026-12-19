@@ -4,7 +4,7 @@
 // (owned copies per card), Parts, the reward generator state, a reward waiting to be picked, ladder progress and XP.
 import type { Deck, Env, State } from '../engine'
 import startersJson from '../data/cards/starters.json'
-import progressionJson from './data/progression.json'
+import { matchXp } from './xp'
 import type { MatchStats } from './stats'
 
 export const SAVE_KEY = 'bl-save'
@@ -93,12 +93,11 @@ const MIGRATIONS: Record<number, (old: Obj) => Obj> = {
     for (const d of Object.values(startersJson as unknown as Obj)) fromDeck(d)
     for (const d of Array.isArray(old.decks) ? old.decks : []) if (isObj(d)) fromDeck(d.draft)
     const history = (Array.isArray(old.history) ? old.history : []).filter(isObj)
-    const xpOf: Record<string, number> = progressionJson.xp
     let seed = 2166136261
     for (const ch of `${str(old.commander)}|${history.length}|${history.map((h) => h.at).join(',')}`) { seed ^= ch.charCodeAt(0); seed = Math.imul(seed, 16777619) }
     return {
       ...old, v: 3, collection, parts: 0, rewardRng: seed >>> 0, pendingReward: null, ladder: { cleared: 0 },
-      xp: history.reduce((a, h) => a + (xpOf[str(h.result)] ?? 0), 0),
+      xp: history.reduce((a, h) => a + matchXp(str(h.result)), 0),
     }
   },
 }
