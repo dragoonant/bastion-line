@@ -3,6 +3,7 @@
 // speaks another version answers `error { code: 'version' }` and closes. Every message is one JSON object with a
 // string tag `t`. No React, no DOM, no Node imports here.
 import type { Command, Deck, Ended, Env, GameEvent, Lane, Side, State, Timing } from '../engine'
+import type { MatchStats } from '../client/stats'
 
 export const PROTOCOL_VERSION = 1
 
@@ -24,9 +25,9 @@ export const LIMITS = {
 export type QueueMode = 'casual' | 'ranked'
 export type MatchMode = QueueMode | 'room' | 'ai'
 
-/** What a client may see of a match: `view(state, side)` with the command log and the RNG state removed
- * (the log would leak a pending brace and the RNG would let a client predict rolls). The shape stays `State`
- * so `query.*` and `checkCommand` work on it: `log` is `[]` and `rng` is zeros. */
+/** What a client may see of a match: the engine's `view(state, side)` (VIEW-1), which carries no command log and no
+ * RNG state (`log` and `rng` are `[]`), hides the opponent's pending brace and shows the opponent's pending Strike
+ * timing only as set or not set. The shape stays `State` so `query.*` and `checkCommand` work on it. */
 export type NetView = State
 
 /** The timing ring, as a share of the ring's run (0..1): where it meets the mark and how wide each band is. */
@@ -83,13 +84,19 @@ export type ClientMsg =
   | { t: 'importSave'; save: unknown }
   | { t: 'saveDeck'; deck: DeckEntry; select?: boolean }
   | { t: 'deleteDeck'; id: string }
+  /** makes a stored deck the one the lobby offers first */
+  | { t: 'selectDeck'; id: string }
   | { t: 'claimReward'; id: string }
   | { t: 'craft'; id: string }
   | { t: 'queue'; mode: QueueMode; deck: Deck; fillAi?: boolean }
   | { t: 'queueCancel' }
+  /** answers `fillOffer`: play the engine's AI now (unrated), or keep waiting for a person */
+  | { t: 'fillAnswer'; accept: boolean }
   | { t: 'roomCreate'; deck: Deck }
   | { t: 'roomJoin'; code: string; deck: Deck }
   | { t: 'roomLeave' }
+  /** after a room match: ask for (or agree to) another with the same decks, or decline */
+  | { t: 'rematch'; accept: boolean }
   | { t: 'leaderboard' }
   /** any command except `strike` and `brace`, which go through `strikeIntent` and `promptAnswer` */
   | { t: 'cmd'; seq: number; c: Command }
@@ -122,8 +129,13 @@ export type ServerMsg =
   | { t: 'error'; code: ErrorCode; msg: string; re?: string }
   | { t: 'queued'; mode: QueueMode; fillAi: boolean }
   | { t: 'queueLeft' }
+  /** nobody was found in `waitedMs`: answer with `fillAnswer` (asked again every `aiFillMs` while declined) */
+  | { t: 'fillOffer'; mode: QueueMode; waitedMs: number }
   | { t: 'room'; code: string }
   | { t: 'roomClosed' }
+  /** the room pairing after a match. `waiting`: you asked, they have not answered. `offered`: they asked (`by`).
+   * `declined` / `expired`: over (they said no, left, went elsewhere, or the offer ran out). A start arrives as `matchStart`. */
+  | { t: 'rematch'; state: 'waiting' | 'offered' | 'declined' | 'expired'; by: string }
   | { t: 'leaderboard'; rows: LeaderRow[] }
   | { t: 'matchStart'; matchId: string; mode: MatchMode; side: Side; env: Env; hz: number; tick: number; state: NetView; you: PublicPlayer; opponent: PublicPlayer; resumed: boolean; frozen: boolean; prompt: Prompt | null }
   /** one engine tick: `d` patches the previous view (see `delta.ts`), `ev` are this side's events, `h` (now and then) the hash of the patched view */
@@ -132,10 +144,10 @@ export type ServerMsg =
   | { t: 'reject'; seq: number; reason: string }
   | { t: 'prompt'; prompt: Prompt }
   | { t: 'promptResult'; id: number; kind: 'strike' | 'brace'; timing: Timing; late: boolean }
-  /** the match clock stands still while a Strike's timing is taken (`on`), by `side`'s Sortie `slot` */
+  /** not sent since the two-phase Strike (the engine's own hold is the only pause); kept so older clients still compile */
   | { t: 'freeze'; on: boolean; side: Side; slot: number; ms: number }
   | { t: 'opp'; connected: boolean; graceMs: number }
-  | { t: 'matchEnd'; matchId: string; mode: MatchMode; result: MatchResult; outcome: 'win' | 'loss' | 'draw'; hash: string; rating: { before: number; after: number; tier: string; step: number } | null; reward: RewardResult; profile: Profile }
+  | { t: 'matchEnd'; matchId: string; mode: MatchMode; result: MatchResult; outcome: 'win' | 'loss' | 'draw'; hash: string; rating: { before: number; after: number; tier: string; step: number } | null; reward: RewardResult; profile: Profile; stats: MatchStats; rematch: boolean }
   | { t: 'pong'; c: number; now: number; n: number }
   | { t: 'kicked'; msg: string }
 
@@ -198,7 +210,7 @@ export function parseClientMsg(v: unknown): ClientMsg | null {
     case 'register': case 'login': return isStr(v.name, 64) && isStr(v.pass, 256) ? { t: v.t, name: v.name, pass: v.pass } : null
     case 'guest': return v.name === undefined || isStr(v.name, 64) ? { t: 'guest', ...(v.name !== undefined ? { name: v.name as string } : {}) } : null
     case 'logout': case 'getProfile': case 'queueCancel': case 'roomLeave': case 'leaderboard': case 'concede': case 'resync': return { t: v.t }
-    case 'chooseStarter': case 'deleteDeck': case 'claimReward': case 'craft': return isId(v.id) ? { t: v.t, id: v.id } : null
+    case 'chooseStarter': case 'deleteDeck': case 'selectDeck': case 'claimReward': case 'craft': return isId(v.id) ? { t: v.t, id: v.id } : null
     case 'importSave': return isObj(v.save) ? { t: 'importSave', save: v.save } : null
     case 'saveDeck': {
       const d = v.deck
@@ -206,6 +218,7 @@ export function parseClientMsg(v: unknown): ClientMsg | null {
       return { t: 'saveDeck', deck: { id: d.id, name: d.name, deck: d.deck }, ...(v.select === true ? { select: true } : {}) }
     }
     case 'queue': return (v.mode === 'casual' || v.mode === 'ranked') && isDeckShape(v.deck) ? { t: 'queue', mode: v.mode, deck: v.deck, ...(v.fillAi === true ? { fillAi: true } : {}) } : null
+    case 'fillAnswer': case 'rematch': return typeof v.accept === 'boolean' ? { t: v.t, accept: v.accept } : null
     case 'roomCreate': return isDeckShape(v.deck) ? { t: 'roomCreate', deck: v.deck } : null
     case 'roomJoin': return isStr(v.code, 12, 1) && isDeckShape(v.deck) ? { t: 'roomJoin', code: v.code, deck: v.deck } : null
     case 'cmd': { const c = cleanCommand(v.c); return isInt(v.seq, 0, 2 ** 31) && c ? { t: 'cmd', seq: v.seq, c } : null }

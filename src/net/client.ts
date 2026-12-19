@@ -184,7 +184,7 @@ export class NetMatch {
       case 'freeze': this.onFreeze?.(m); return
       case 'reject': { const c = this.sent.get(m.seq) ?? null; this.sent.delete(m.seq); if (c === null) this.auto = null; this.onReject?.({ seq: m.seq, reason: m.reason, command: c }); return }
       case 'opp': this.opponentConnected = m.connected; this.opponentGraceMs = m.graceMs; this.onOpponent?.(m.connected, m.graceMs); return
-      case 'matchEnd': this.end = m; this.prompts = []; this.onEnd?.(m); return
+      case 'matchEnd': this.end = m; this.prompts = []; if (m.stats) this.stats = m.stats; this.onEnd?.(m); return
       default: return
     }
   }
@@ -200,6 +200,10 @@ export class NetClient {
   match: NetMatch | null = null
   queued: { mode: QueueMode; fillAi: boolean } | null = null
   roomCode: string | null = null
+  /** the server's offer of an AI opponent while queued (answer with `answerFill`) */
+  fillOffer: { mode: QueueMode; waitedMs: number } | null = null
+  /** the room pairing after a match: null when there is none (see the `rematch` server message) */
+  rematchState: { state: 'available' | 'waiting' | 'offered' | 'declined' | 'expired'; by: string } | null = null
   /** why the server closed this client for good (signed in elsewhere, protocol version), else null */
   closedWhy: string | null = null
   private ws: SocketLike | null = null
@@ -309,19 +313,21 @@ export class NetClient {
       case 'auth': this.profile = m.profile; this.setToken(m.token, m.expires); break
       case 'profile': this.profile = m.profile; break
       case 'loggedOut': this.profile = null; this.setToken(null); this.queued = null; this.roomCode = null; break
-      case 'queued': this.queued = { mode: m.mode, fillAi: m.fillAi }; this.roomCode = null; break
-      case 'queueLeft': this.queued = null; break
+      case 'queued': this.queued = { mode: m.mode, fillAi: m.fillAi }; this.roomCode = null; this.fillOffer = null; this.rematchState = null; break
+      case 'queueLeft': this.queued = null; this.fillOffer = null; break
+      case 'fillOffer': this.fillOffer = { mode: m.mode, waitedMs: m.waitedMs }; break
+      case 'rematch': this.rematchState = { state: m.state, by: m.by }; break
       case 'room': this.roomCode = m.code; this.queued = null; break
       case 'roomClosed': this.roomCode = null; break
       case 'kicked': this.closedWhy = m.msg; this.wanted = false; break
       case 'matchStart': {
-        this.queued = null; this.roomCode = null
+        this.queued = null; this.roomCode = null; this.fillOffer = null; this.rematchState = null
         if (this.match && this.match.matchId === m.matchId && !this.match.end) this.match.receive(m)
         else this.match = new NetMatch(this, m, this.now)
         break
       }
       case 'tick': case 'snap': case 'prompt': case 'promptResult': case 'freeze': case 'reject': case 'opp': this.match?.receive(m); break
-      case 'matchEnd': this.profile = m.profile; if (this.match?.matchId === m.matchId) this.match.receive(m); break
+      case 'matchEnd': this.profile = m.profile; this.rematchState = m.rematch ? { state: 'available', by: '' } : null; if (this.match?.matchId === m.matchId) this.match.receive(m); break
       case 'error': if (m.code === 'version') { this.closedWhy = m.msg; this.wanted = false } break
       default: break
     }
@@ -347,6 +353,7 @@ export class NetClient {
   /** Offers the browser's `bl-save` to a new account. The server grants a capped part of it (see docs/status/M4-server.md). */
   async importSave(save: unknown): Promise<Profile> { return (await this.ask({ t: 'importSave', save }, 'profile')).profile }
   async saveDeck(deck: DeckEntry, select = false): Promise<Profile> { return (await this.ask({ t: 'saveDeck', deck, ...(select ? { select: true } : {}) }, 'profile')).profile }
+  async selectDeck(id: string): Promise<Profile> { return (await this.ask({ t: 'selectDeck', id }, 'profile')).profile }
   async deleteDeck(id: string): Promise<Profile> { return (await this.ask({ t: 'deleteDeck', id }, 'profile')).profile }
   async claimReward(id: string): Promise<Profile> { return (await this.ask({ t: 'claimReward', id }, 'profile')).profile }
   async craft(id: string): Promise<Profile> { return (await this.ask({ t: 'craft', id }, 'profile')).profile }
@@ -354,6 +361,10 @@ export class NetClient {
   // ---- finding a match: each resolves when the server has taken the request; the match itself arrives as `matchStart` ----
   async queue(mode: QueueMode, deck: Deck, fillAi = false): Promise<void> { await this.ask({ t: 'queue', mode, deck, ...(fillAi ? { fillAi: true } : {}) }, 'queued') }
   cancelQueue(): void { this.send({ t: 'queueCancel' }) }
+  /** Answers the server's `fillOffer`: true starts an unrated match against the AI, false keeps waiting for a person. */
+  answerFill(accept: boolean): void { this.fillOffer = null; this.send({ t: 'fillAnswer', accept }) }
+  /** After a room match (`matchEnd.rematch`): true asks for or agrees to another with the same decks, false declines for both. */
+  rematch(accept: boolean): void { this.send({ t: 'rematch', accept }) }
   async createRoom(deck: Deck): Promise<string> { return (await this.ask({ t: 'roomCreate', deck }, 'room')).code }
   async joinRoom(code: string, deck: Deck): Promise<void> { await this.ask({ t: 'roomJoin', code, deck }, 'matchStart') }
   leaveRoom(): void { this.send({ t: 'roomLeave' }) }

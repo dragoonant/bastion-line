@@ -12,6 +12,8 @@ export interface Config {
   distDir: string
   /** extra allowed browser origins (dev servers) besides the served origin */
   devPorts: number[]
+  /** extra page origins (scheme://host[:port]) allowed to open a socket and read `/health` (`--allow-origin`) */
+  allowOrigins: string[]
   /** a dropped player may rejoin for this long, then forfeits */
   reconnectMs: number
   /** a queued player who asked for it gets an AI opponent after this long */
@@ -74,6 +76,7 @@ export const defaultConfig = (): Config => ({
   dataDir: 'server/data',
   distDir: 'dist',
   devPorts: [5290, 5173, 4173],
+  allowOrigins: [],
   reconnectMs: 30000,
   aiFillMs: 20000,
   aiDifficulty: 'normal',
@@ -110,7 +113,7 @@ export const defaultConfig = (): Config => ({
   importMaxLevel: 5,
 })
 
-/** Settings from the command line and environment: `--port N`, `--lan`, `--data DIR`, `--dist DIR`, `--reconnect MS`, `--ai-fill MS`, `--quiet`; `BL_PORT`, `BL_DATA`. */
+/** Settings from the command line and environment: `--port N`, `--lan`, `--data DIR`, `--dist DIR`, `--reconnect MS`, `--ai-fill MS`, `--tick-ms MS`, `--allow-origin ORIGIN`, `--quiet`; `BL_PORT`, `BL_DATA`. */
 export function configFromArgs(argv: string[], env: Record<string, string | undefined> = {}): Config {
   const c = defaultConfig()
   if (env.BL_PORT && Number.isInteger(Number(env.BL_PORT))) c.port = Number(env.BL_PORT)
@@ -125,6 +128,9 @@ export function configFromArgs(argv: string[], env: Record<string, string | unde
     else if (a === '--dist' && argv[i + 1]) c.distDir = argv[++i]!
     else if (a === '--reconnect') { const n = num(++i); if (n !== null) c.reconnectMs = n }
     else if (a === '--ai-fill') { const n = num(++i); if (n !== null) c.aiFillMs = n }
+    // fast matches for tests: the engine tick every N ms instead of its real rate; the timing rings shrink with it
+    else if (a === '--tick-ms') { const n = num(++i); if (n !== null && n >= 1) { c.tickMs = n; c.maxCatchUp = Math.max(1, Math.ceil(10 / n)) } }
+    else if (a === '--allow-origin' && argv[i + 1]) { try { c.allowOrigins.push(new URL(argv[++i]!).origin) } catch { /* not an origin: ignored */ } }
   }
   return c
 }

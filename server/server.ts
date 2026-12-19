@@ -9,7 +9,7 @@ import { networkInterfaces } from 'node:os'
 import { extname, join, normalize, resolve, sep } from 'node:path'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { DEFAULT_TUNING, ENGINE_VERSION, ENVS, replay, hashState } from '../src/engine'
-import type { CardDb, Deck, Setup, Side } from '../src/engine'
+import type { CardDb, Deck, Difficulty, Setup, Side } from '../src/engine'
 import { levelInfo } from '../src/client/progress'
 import { LIMITS, PROTOCOL_VERSION, parseClientMsg } from '../src/net/protocol'
 import type { ClientMsg, ErrorCode, MatchMode, PublicPlayer, QueueMode, ServerInfo, ServerMsg } from '../src/net/protocol'
@@ -17,7 +17,7 @@ import { Accounts, type Account, type AuthResult } from './accounts'
 import type { Config } from './config'
 import { Match, type MatchRecord, type SeatInit } from './match'
 import { chooseStarter, claimReward, craft, db, deckProblems, deleteDeck, grantMatchReward, importSave, publicProfile, saveDeck, starters } from './profile'
-import { applyResult, rankInfo } from './rating'
+import { applyResult, rankInfo, tierIndex } from './rating'
 import { JsonStore } from './store'
 
 interface Conn {
@@ -36,7 +36,9 @@ interface Conn {
   busy: Promise<void>
   send(m: ServerMsg): void
 }
-interface QueueEntry { account: Account; mode: QueueMode; deck: Deck; fillAi: boolean; since: number }
+interface QueueEntry { account: Account; mode: QueueMode; deck: Deck; fillAi: boolean; since: number; offerAfter: number; offeredAt: number | null }
+/** Two players who just finished a room match and may play again with the same decks. */
+interface Pairing { a: { account: Account; deck: Deck }; b: { account: Account; deck: Deck }; asked: Account | null; until: number }
 interface Room { code: string; host: Account; deck: Deck; createdAt: number }
 
 const MIME: Record<string, string> = {
@@ -94,6 +96,7 @@ export class GameServer {
   private matchOf = new Map<string, Match>()
   private queue: QueueEntry[] = []
   private rooms = new Map<string, Room>()
+  private pairings = new Map<string, Pairing>()
   private timers: ReturnType<typeof setInterval>[] = []
   private nextConn = 1
   private cardsHash: string
@@ -166,15 +169,18 @@ export class GameServer {
     let u: URL
     try { u = new URL(origin) } catch { return false }
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return false
-    if (u.host === req.headers.host) return true
+    if (u.host === req.headers.host || this.cfg.allowOrigins.includes(u.origin)) return true
     const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1' || u.hostname === '[::1]'
     return local && (Number(u.port) === this.port || this.cfg.devPorts.includes(Number(u.port)))
   }
   private onHttp(req: IncomingMessage, res: ServerResponse): void {
     const json = (code: number, body: unknown): void => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)) }
     try {
-      if (req.headers.origin !== undefined && this.originOk(req)) { res.setHeader('access-control-allow-origin', req.headers.origin); res.setHeader('vary', 'Origin') }
+      // CORS: the served page, the localhost dev ports and `--allow-origin` values may read `/health` and `/api/*`
+      res.setHeader('vary', 'Origin')
+      if (req.headers.origin !== undefined && this.originOk(req)) res.setHeader('access-control-allow-origin', req.headers.origin)
       res.setHeader('x-content-type-options', 'nosniff')
+      if (req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-methods': 'GET, HEAD', 'access-control-max-age': '600' }); res.end(); return }
       if (req.method !== 'GET' && req.method !== 'HEAD') { json(405, { error: 'method not allowed' }); return }
       const path = decodeURIComponent((req.url ?? '/').split('?')[0] ?? '/')
       if (path === '/health') { json(200, { ok: true, protocol: PROTOCOL_VERSION, engine: ENGINE_VERSION, uptimeSeconds: Math.round((Date.now() - this.startedAt) / 1000), matches: this.matches.size, finished: this.finished, online: this.online, queued: this.queue.length, accounts: this.accounts.count }); return }
@@ -302,6 +308,7 @@ export class GameServer {
       case 'importSave': { const why = importSave(this.cfg, a.p, m.save); if (why) this.err(conn, 'state', why, m.t); else profile(); return }
       case 'saveDeck': { const why = saveDeck(a.p, m.deck, m.select === true); if (why) this.err(conn, 'deck', why, m.t); else profile(); return }
       case 'deleteDeck': deleteDeck(a.p, m.id); profile(); return
+      case 'selectDeck': { if (!a.p.decks.some((d) => d.id === m.id)) this.err(conn, 'deck', 'No stored deck has that id.', m.t); else { a.p.selectedDeck = m.id; profile() } return }
       case 'claimReward': { const r = claimReward(a.p, m.id); if (typeof r === 'string') this.err(conn, 'reward', r, m.t); else profile(); return }
       case 'craft': { const why = craft(a.p, m.id); if (why) this.err(conn, 'reward', why, m.t); else profile(); return }
       case 'queue': case 'roomCreate': case 'roomJoin': {
@@ -312,7 +319,7 @@ export class GameServer {
         if (probs.length) { this.err(conn, 'deck', `That deck cannot be fielded: ${probs.join('; ')}`, m.t); return }
         this.leaveQueues(a)
         if (m.t === 'queue') {
-          this.queue.push({ account: a, mode: m.mode, deck: m.deck, fillAi: m.fillAi === true, since: this.now() })
+          this.queue.push({ account: a, mode: m.mode, deck: m.deck, fillAi: m.fillAi === true, since: this.now(), offerAfter: this.now() + this.cfg.aiFillMs, offeredAt: null })
           conn.send({ t: 'queued', mode: m.mode, fillAi: m.fillAi === true })
         } else if (m.t === 'roomCreate') {
           let code = ''
@@ -328,6 +335,30 @@ export class GameServer {
         return
       }
       case 'queueCancel': case 'roomLeave': this.leaveQueues(a, true); return
+      case 'fillAnswer': {
+        const q = this.queue.find((x) => x.account === a)
+        if (!q || q.offeredAt === null) { this.err(conn, 'state', 'No AI opponent is on offer.', m.t); return }
+        if (!m.accept) { q.offeredAt = null; q.offerAfter = this.now() + this.cfg.aiFillMs; return }
+        this.queue = this.queue.filter((x) => x !== q)
+        this.startMatch('ai', q, null)
+        return
+      }
+      case 'rematch': {
+        const pr = this.pairings.get(a.id)
+        if (!pr) { if (m.accept) this.err(conn, 'room', 'There is nobody to play again.', m.t); return }
+        const mine = pr.a.account === a ? pr.a : pr.b, theirs = pr.a.account === a ? pr.b : pr.a
+        const tell = (to: Account, state: 'waiting' | 'offered' | 'declined' | 'expired', by: Account): void => { this.byAccount.get(to.id)?.send({ t: 'rematch', state, by: by.name }) }
+        if (!m.accept) { this.endPairing(pr); tell(a, 'declined', a); tell(theirs.account, 'declined', a); return }
+        if (match || a.p.pendingReward) { this.err(conn, a.p.pendingReward ? 'reward' : 'state', a.p.pendingReward ? 'Pick the card you won first.' : 'A match is already running.', m.t); return }
+        const probs = deckProblems(a.p, mine.deck)
+        if (probs.length) { this.endPairing(pr); tell(theirs.account, 'expired', a); this.err(conn, 'deck', `That deck cannot be fielded: ${probs.join('; ')}`, m.t); return }
+        if (pr.asked === null || pr.asked === a) { pr.asked = a; tell(a, 'waiting', a); tell(theirs.account, 'offered', a); return }
+        // both have asked: play again, same decks
+        this.endPairing(pr)
+        this.leaveQueues(a); this.leaveQueues(theirs.account)
+        this.startMatch('room', pr.a, pr.b)
+        return
+      }
       case 'cmd': case 'strikeIntent': case 'promptAnswer': case 'concede': case 'resync': {
         const side = match?.sideOf(a.id)
         if (!match || !side) {
@@ -359,7 +390,17 @@ export class GameServer {
     const m = this.matchOf.get(a.id), side = m?.sideOf(a.id)
     if (m && side && !m.result) { m.attach(side, conn); this.log(`${a.name} rejoined match ${m.id}`) }
   }
+  private endPairing(pr: Pairing): void { this.pairings.delete(pr.a.account.id); this.pairings.delete(pr.b.account.id) }
+  /** Going anywhere else (a queue, a room, away) ends a pending rematch; the other player is told. */
+  private dropPairing(a: Account): void {
+    const pr = this.pairings.get(a.id)
+    if (!pr) return
+    this.endPairing(pr)
+    const other = pr.a.account === a ? pr.b.account : pr.a.account
+    this.byAccount.get(other.id)?.send({ t: 'rematch', state: 'expired', by: a.name })
+  }
   private leaveQueues(a: Account, tell = false): void {
+    this.dropPairing(a)
     const inQueue = this.queue.some((q) => q.account === a)
     this.queue = this.queue.filter((q) => q.account !== a)
     let hadRoom = false
@@ -372,6 +413,7 @@ export class GameServer {
     const now = this.now()
     for (const [code, r] of this.rooms) if (now - r.createdAt > this.cfg.roomTtlMs) { this.rooms.delete(code); this.byAccount.get(r.host.id)?.send({ t: 'roomClosed' }) }
     this.queue = this.queue.filter((q) => this.byAccount.has(q.account.id))
+    for (const pr of new Set(this.pairings.values())) if (now > pr.until) { this.endPairing(pr); for (const x of [pr.a, pr.b]) this.byAccount.get(x.account.id)?.send({ t: 'rematch', state: 'expired', by: '' }) }
     const take = (a: QueueEntry, b: QueueEntry, mode: QueueMode): void => { this.queue = this.queue.filter((q) => q !== a && q !== b); this.startMatch(mode, a, b) }
     // casual: first come, first paired
     for (;;) { const c = this.queue.filter((q) => q.mode === 'casual'); if (c.length < 2) break; take(c[0]!, c[1]!, 'casual') }
@@ -390,12 +432,21 @@ export class GameServer {
       take(best[0], best[1], 'ranked')
     }
     // a lone player who asked for it gets an AI opponent (never rated)
-    for (const q of this.queue.slice()) if (q.fillAi && now - q.since >= this.cfg.aiFillMs) { this.queue = this.queue.filter((x) => x !== q); this.startMatch('ai', q, null) }
+    // one who did not ask is offered it instead and answers with `fillAnswer`
+    for (const q of this.queue.slice()) {
+      if (now < q.offerAfter) continue
+      if (q.fillAi) { this.queue = this.queue.filter((x) => x !== q); this.startMatch('ai', q, null) }
+      else if (q.offeredAt === null) { q.offeredAt = now; this.byAccount.get(q.account.id)?.send({ t: 'fillOffer', mode: q.mode, waitedMs: now - q.since }) }
+    }
   }
 
   private pub(a: Account): PublicPlayer {
     const r = rankInfo(this.cfg, a.p.ranked)
     return { name: a.name, tier: r.tier, step: r.step, rating: r.placed ? r.rating : null, level: levelInfo(a.p.xp).level, ai: false }
+  }
+  /** PROG-4: a Commander who is unplaced or in the lowest ladder tier meets only the lowest AI level in fill matches. */
+  private aiLevelFor(a: Account): Difficulty {
+    return a.p.ranked.games < 1 || tierIndex(this.cfg, a.p.ranked.rating) <= 0 ? 'easy' : this.cfg.aiDifficulty
   }
   private startMatch(mode: MatchMode, one: { account: Account; deck: Deck }, two: { account: Account; deck: Deck } | null): void {
     const flip = randomInt(2) === 1
@@ -406,7 +457,7 @@ export class GameServer {
     else {
       const ids = Object.keys(starters)
       const deck = starters[ids[randomInt(ids.length)]!]!
-      second = { deck, seat: { accountId: null, pub: { name: AI_NAMES[randomInt(AI_NAMES.length)]!, tier: 'AI', step: 0, rating: null, level: 0, ai: true }, link: null, ai: { difficulty: this.cfg.aiDifficulty, seed: randomInt(2 ** 32) } } }
+      second = { deck, seat: { accountId: null, pub: { name: AI_NAMES[randomInt(AI_NAMES.length)]!, tier: 'AI', step: 0, rating: null, level: 0, ai: true }, link: null, ai: { difficulty: this.aiLevelFor(one.account), seed: randomInt(2 ** 32) } } }
     }
     const [A, B] = flip ? [second, first] : [first, second]
     // the tuning of the moment is stored with the match, so a replay survives later balance passes
@@ -454,6 +505,9 @@ export class GameServer {
       if (!this.cardsStored) { if (!this.store.exists(`cards/${this.cardsHash}.json`)) this.store.write(`cards/${this.cardsHash}.json`, db); this.cardsStored = true }
       this.store.write(`matches/${m.id}.json`, record)
     } catch (e) { this.log(`match ${m.id} could not be stored: ${e instanceof Error ? e.message : 'unknown'}`) }
+    // a room match between two people who are both still here can be played again
+    const again = m.mode === 'room' && !!a && !!b && this.byAccount.has(a.id) && this.byAccount.has(b.id)
+    if (again) { const pr: Pairing = { a: { account: a, deck: m.setup.decks.A }, b: { account: b, deck: m.setup.decks.B }, asked: null, until: now + this.cfg.roomTtlMs }; this.pairings.set(a.id, pr); this.pairings.set(b.id, pr) }
     const cutShort = res.reason === 'concede' || res.reason === 'forfeit' || res.reason === 'abandoned'
     for (const side of ['A', 'B'] as Side[]) {
       const me = acc(side)
@@ -464,7 +518,7 @@ export class GameServer {
       const delta = rated ? me.p.ranked.rating - before[side] : 0
       me.p.history = [...me.p.history, { at: now, mode: m.mode, result: outcome, reason: res.reason, enemy, matchId: m.id, ratingDelta: delta }].slice(-50)
       const tier = rankInfo(this.cfg, me.p.ranked)
-      m.seats[side].link?.send({ t: 'matchEnd', matchId: m.id, mode: m.mode, result: res, outcome, hash: record.hash, rating: rated ? { before: before[side], after: me.p.ranked.rating, tier: tier.tier, step: tier.step } : null, reward, profile: publicProfile(this.cfg, me) })
+      m.seats[side].link?.send({ t: 'matchEnd', matchId: m.id, mode: m.mode, result: res, outcome, hash: record.hash, rating: rated ? { before: before[side], after: me.p.ranked.rating, tier: tier.tier, step: tier.step } : null, reward, profile: publicProfile(this.cfg, me), stats: m.stats, rematch: again })
     }
     this.accounts.save()
     this.dropMatch(m)
