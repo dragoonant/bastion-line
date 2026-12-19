@@ -133,14 +133,14 @@ export function Toasts() {
 }
 
 const COACH: Record<string, (s: State) => { title: string; body: string }> = {
-  launch: () => ({ title: 'Launch a Sortie', body: 'Drag a card from the rails onto the field, or press 1 to 5 and then click the field. You can place a unit anywhere on the lit stretch of either lane: the marker shows where it lands and how long the flight takes.' }),
-  intercept: () => ({ title: 'Answer what is inbound', body: 'A red marker shows where an enemy unit is about to land. Place a unit a little behind that point rather than on it: it will be down and ready when the enemy reaches it, close to your Bastion\'s guns.' }),
-  supply: () => ({ title: 'Watch your Supply', body: 'Launches, abilities and relocating a Warden spend Supply, the fuel gauge left of your cards. It refills on its own, and faster once Surge begins.' }),
-  ability: () => ({ title: 'Use an ability', body: 'A fielded card turns into that unit\'s control plate. Press its ability button (or select the card and press A). Some abilities ask you to click a point on a lane.' }),
-  strike: () => ({ title: 'Strike', body: 'Your Strike gauge has enough segments. Press Strike on a fielded card (or S), then press again (Space or click) as the ring closes on the yellow mark for a harder hit.' }),
-  brace: () => ({ title: 'Brace!', body: 'The enemy is striking. Press Space or click as the ring meets the mark to brace and take less damage.' }),
-  guard: (s) => ({ title: 'Guard your Bastions', body: `A Warden standing at its post guards the Bastion behind it, which then takes ${Math.round(query.guard(s).multiplier * 100)}% damage. Hunters beat Wardens, Wardens beat Breachers, and Breachers wreck structures. Lose both Bastions' cover and your Carrier is open.` }),
-  surge: () => ({ title: 'Surge', body: 'The last stretch: Supply flows faster for both sides until the end. If the clock runs out, the side with more hull left wins.' }),
+  launch: () => ({ title: 'Launch a Sortie', body: 'Drag a card onto the lit stretch of a lane, or press 1 to 5 and click the field.' }),
+  intercept: () => ({ title: 'Answer what is inbound', body: 'An enemy is about to land. Place a unit a little behind that point so it is ready first.' }),
+  supply: () => ({ title: 'Watch your Supply', body: 'Launches and abilities spend Supply, the gauge left of your cards. It refills on its own.' }),
+  ability: () => ({ title: 'Use an ability', body: 'Press the button riding on your unit, or select its card and press A.' }),
+  strike: () => ({ title: 'Strike', body: 'Press Strike on a fielded card (or S), then press again as the ring meets the yellow mark.' }),
+  brace: () => ({ title: 'Brace!', body: 'Press Space or click as the ring meets the mark to take less damage.' }),
+  guard: (s) => ({ title: 'Guard your Bastions', body: `A Warden at its post guards the Bastion behind it, which then takes ${Math.round(query.guard(s).multiplier * 100)}% damage.` }),
+  surge: () => ({ title: 'Surge', body: 'Supply flows faster for both sides until the end. If the clock runs out, more hull left wins.' }),
 }
 export function Coach() {
   const id = useMatch((m) => m.coach)
@@ -148,13 +148,13 @@ export function Coach() {
   if (!id || !s || !COACH[id]) return null
   const c = COACH[id](s)
   return (
-    <div className="coach" data-testid="coach">
-      <span className="coach-pin" />
+    <div className="coach" data-testid="coach" key={id}>
+      <div className="coach-life"><i /></div>
       <h4>{c.title}</h4>
       <p>{c.body}</p>
       <div className="coach-btns">
         <button className="btn small" onClick={() => ctl()?.dismissCoach(id)}>Got it</button>
-        <button className="btn small ghostbtn" onClick={() => { useApp.getState().coachOff(); ctl()?.dismissCoach(id) }}>Stop the briefing</button>
+        <button className="btn small ghostbtn" onClick={() => { useApp.getState().coachOff(); ctl()?.dismissCoach(id) }}>No more tips</button>
       </div>
     </div>
   )

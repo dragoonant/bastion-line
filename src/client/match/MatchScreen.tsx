@@ -1,5 +1,5 @@
 // The match screen: the 3D battlefield fills the window and the HUD lies over it.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { tn } from '../../engine'
 import type { Lane } from '../../engine'
 import { Battlefield, type BattlefieldHandle } from '../../scene/Battlefield'
@@ -9,8 +9,10 @@ import { SettingsPanel } from '../screens/Settings'
 import { useApp } from '../store'
 import { launchRange } from '../launchApi'
 import { ctl, MatchController } from './controller'
-import { FieldOverlay, InboundMarkers, TOUCH_LIFT } from './FieldOverlay'
-import { fieldToScreen, screenToField } from './field'
+import { FieldOverlay, InboundMarkers, sceneCallbacks, TOUCH_LIFT, usePlacementSpec } from './FieldOverlay'
+import { screenToField } from './field'
+import { sortieId } from '../sceneAdapter'
+import { UnitTags } from './UnitTags'
 import { DragGhost, Hand } from './Hand'
 import { Coach, EndBanner, Feed, PauseMenu, StrikeGauge, SupplyGauge, Tactics, TimingRing, Toasts, TopBar } from './Hud'
 import { loadModels } from './models'
@@ -38,25 +40,30 @@ export function MatchScreen() {
   }, [meta, matchKey])
   useEffect(() => { const c = ctl(); if (c && handle && c.handle !== handle) c.attach(handle) }, [handle, meta, matchKey])
   const onReady = useCallback((h: BattlefieldHandle) => setHandle(h), [])
-  // The hand covers the bottom of the window, so the picture is shifted up: the field sits between the top bar and the rails.
+  // The HUD's real insets: the scene composes the field inside the window minus the top bar and the card rails.
+  const [insets, setInsets] = useState({ top: 0, right: 0, bottom: 0, left: 0 })
   useEffect(() => {
     const host = hostRef.current
-    if (!handle || !host) return
+    if (!host) return
     let raf = 0
-    const apply = () => {
-      const w = host.clientWidth, h = host.clientHeight
-      if (!w || !h) return
-      const hand = host.querySelector('.deckrow')?.getBoundingClientRect().height ?? h * 0.3
-      const dy = Math.round(Math.max(0, (hand - 70) / 2))
-      handle.rt.camera.setViewOffset(w, h, 0, dy, w, h)
-      handle.renderNow?.()
+    const measure = () => {
+      const h = host.getBoundingClientRect()
+      const top = host.querySelector('.topbar')?.getBoundingClientRect()
+      const rails = host.querySelector('.deckrow')?.getBoundingClientRect()
+      const next = { top: top ? Math.round(top.bottom - h.top) : 0, right: 0, bottom: rails ? Math.round(h.bottom - rails.top) : 0, left: 0 }
+      setInsets((cur) => (cur.top === next.top && cur.bottom === next.bottom ? cur : next))
     }
-    const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { raf = requestAnimationFrame(apply) }) }
+    const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(measure) }
     later()
     const ro = new ResizeObserver(later)
     ro.observe(host)
-    return () => { ro.disconnect(); cancelAnimationFrame(raf); handle.rt.camera.clearViewOffset() }
-  }, [handle])
+    for (const el of host.querySelectorAll('.topbar, .deckrow')) ro.observe(el)
+    window.addEventListener('resize', later)
+    return () => { ro.disconnect(); cancelAnimationFrame(raf); window.removeEventListener('resize', later) }
+  }, [ready])
+  const placement = usePlacementSpec()
+  // the client HUD draws the feed, the end banner, the rings, the gauges and the Surge call: the scene's copies are off
+  const sceneHud = useMemo(() => ({ callouts: false, endBanner: false, strikeRings: false, gauges: false, surgeText: false }), [])
 
   // a card dropped from the hand: over a lane it launches, anywhere else it stays armed
   const onDrop = useCallback((slot: number, x: number, y0: number, touch: boolean) => {
@@ -64,7 +71,7 @@ export function MatchScreen() {
     const c = ctl(), host = hostRef.current
     if (!c || !handle || !host) return
     if (document.elementFromPoint(x, y0)?.closest('.deckrow')) { c.cancel(); return } // dragged back to the rails
-    const f = screenToField(handle.rt, host.getBoundingClientRect(), x, y)
+    const f = screenToField(handle, host.getBoundingClientRect(), x, y)
     if (f?.inLane && useMatch.getState().targeting?.kind === 'launch') c.launch(slot, f.lane, f.x, f.lat)
   }, [handle])
 
@@ -76,7 +83,8 @@ export function MatchScreen() {
     let best: { side: 'A' | 'B'; slot: number } | null = null, bd = 80
     for (const side of ['A', 'B'] as const) for (const u of s.sides[side].sorties) {
       if (u.status !== 'field') continue
-      const p = fieldToScreen(handle.rt, rect, u.lane, u.x, 0, 4)
+      const p = handle.projectEntity(sortieId(side, u.slot), 'chest')
+      if (!p || !p.visible) continue
       const d = Math.hypot(p.x - (x - rect.left), p.y - (y - rect.top))
       if (d < bd) { bd = d; best = { side, slot: u.slot } }
     }
@@ -144,10 +152,11 @@ export function MatchScreen() {
   return (
     <div className={'match' + (held ? ' held' : '') + (aim ? ' aiming' : '') + (settings.reducedMotion ? ' rm' : '') + (settings.colourSafe ? ' cs' : '')} data-testid="match" ref={hostRef}
       onPointerDown={fieldDown} onPointerUp={fieldUp} onPointerMove={() => window.clearTimeout(holdT.current)} onContextMenu={fieldMenu}>
-      {provider !== null && <Battlefield provider={provider} quality={settings.quality} env={meta.env} onReady={onReady} />}
+      {provider !== null && <Battlefield provider={provider} quality={settings.quality} env={meta.env} onReady={onReady} callbacks={sceneCallbacks} placement={placement} viewInsets={insets} hud={sceneHud} reducedMotion={settings.reducedMotion} />}
       {aim && !aim.result && <div className="presscatch" onPointerDown={(e) => { e.stopPropagation(); ctl()?.press() }} />}
-      <InboundMarkers rt={handle?.rt ?? null} host={hostRef.current} />
-      <FieldOverlay rt={handle?.rt ?? null} host={hostRef.current} />
+      <InboundMarkers handle={handle} />
+      <UnitTags handle={handle} />
+      <FieldOverlay handle={handle} host={hostRef.current} placement={placement} />
       <div className="hud" onPointerDown={(e) => e.stopPropagation()} onContextMenu={(e) => e.stopPropagation()}>
         <TopBar />
         <Tactics />

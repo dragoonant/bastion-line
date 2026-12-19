@@ -9,7 +9,7 @@ export type Targeting =
   | { kind: 'tactic'; slot: 'main' | 'sub'; mode: 'lane' | 'point' }
 /** A timing ring on screen: the player's Strike wind-up, or a brace against the AI's Strike. */
 export interface Aim { kind: 'strike' | 'brace'; slot: number; name: string; startedAt: number; duration: number; result: Timing | null }
-/** The point being aimed at: lane, position along it, sideways offset (world units, display only); `live` while a pointer drives it. */
+/** The point being aimed at: lane, position along it, sideways offset (-1..1 across the lane, display only); `live` while a pointer drives it. */
 export interface Cursor { lane: Lane; x: number; lat: number; live: boolean }
 export interface InboundMark { id: number; side: Side; lane: Lane; x: number; landsAtTick: number }
 

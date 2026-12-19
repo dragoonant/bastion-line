@@ -270,7 +270,6 @@ textarea { width: 100%; resize: none; font: 600 15px/1.3 Consolas, monospace; wo
 
 /* ---- match ---- */
 .match { position: absolute; inset: 0; overflow: hidden; background: #000; touch-action: none; }
-.match .bl-feed, .match .bl-ring, .match .bl-end, .match .bl-surge-t, .match .bl-gauge, .match .bl-hold { display: none !important; }
 .hud { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
 .hud > * { pointer-events: auto; }
 .match.held .deckrow, .match.held .tacs, .match.held .feed, .match.held .coach { opacity: .28; transition: opacity .2s; }
@@ -439,3 +438,30 @@ textarea { width: 100%; resize: none; font: 600 15px/1.3 Consolas, monospace; wo
 .zone.hot polygon { fill: rgba(242,184,28,.2); }
 .coach { left: 10px; top: 262px; transform: none; width: min(330px, 30vw); font-size: 15px; }
 @media (max-width: 1150px) { .coach { top: 250px; width: 250px; } }
+
+/* ---- scene-driven placement, unit tags, docked coach ---- */
+.zone.edge polygon { fill: none; stroke: rgba(242,184,28,.55); stroke-width: 1.5; stroke-dasharray: 10 7; }
+.zone.edge.hot polygon { fill: none; stroke: var(--signal); stroke-width: 2.5; stroke-dasharray: none; }
+.placeread { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 12px 4px; background: rgba(20,26,34,.88); box-shadow: inset 0 0 0 1px rgba(242,184,28,.6); clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); white-space: nowrap; }
+.placeread b { font: 400 18px var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--signal); }
+.placeread span { font: 700 14px var(--body); color: var(--stencil); }
+.placeread.bad b { color: #ff9a8e; } .placeread.bad { box-shadow: inset 0 0 0 1px var(--abort); }
+.inbound { position: absolute; inset: 0; z-index: 11; pointer-events: none; overflow: hidden; }
+.inb { position: absolute; left: 0; top: 0; margin-top: -34px; padding: 2px 9px; font: 700 14px var(--body); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; background: rgba(20,26,34,.85); color: var(--stencil); box-shadow: inset 0 -2px 0 var(--mine); }
+.inb-B { color: #ffd0c8; box-shadow: inset 0 -3px 0 var(--theirs); font-size: 15px; }
+.utags { position: absolute; inset: 0; z-index: 9; pointer-events: none; overflow: hidden; }
+.utag { position: absolute; left: 0; top: 0; margin-top: -16px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.ut-hp { font: 800 14px var(--body); line-height: 1; padding: 2px 6px; background: rgba(11,15,21,.82); color: var(--stencil); box-shadow: inset 0 -2px 0 var(--mine); }
+.ut-B .ut-hp { box-shadow: inset 0 -2px 0 var(--theirs); }
+.utag.sel .ut-hp { background: var(--signal); color: var(--ink); }
+.ut-ab { order: -1; pointer-events: auto; min-width: 84px; min-height: 40px; padding: 3px 9px; border: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(43,54,68,.92); color: var(--haze); font: 700 13px var(--body); letter-spacing: .03em; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); box-shadow: inset 0 0 0 1px rgba(127,142,163,.5); }
+.ut-ab span { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: uppercase; }
+.ut-ab b { display: flex; align-items: center; gap: 2px; font-size: 13px; }
+.ut-ab.on { color: var(--stencil); box-shadow: inset 0 0 0 2px var(--go); } .ut-ab.on b { color: var(--go); }
+.ut-ab:hover { background: var(--deck-2); }
+.match.aiming .utags, .match .fieldov ~ .utags { opacity: .35; }
+.coach { left: 10px; right: auto; top: auto; bottom: calc(var(--hand-h) + 44px); transform: none; width: min(300px, 26vw); padding: 10px 12px 9px; gap: 5px; font-size: 14px; line-height: 1.25; }
+.coach h4 { font-size: 15px; } .coach-pin { display: none; } .coach .btn { min-height: 40px; }
+.coach-life { height: 3px; background: rgba(0,0,0,.18); } .coach-life i { display: block; height: 100%; background: #8a5a00; transform-origin: left; animation: coachlife 8s linear forwards; }
+@keyframes coachlife { to { transform: scaleX(0); } }
+@media (max-width: 1150px) { .coach { top: auto; width: 240px; } }

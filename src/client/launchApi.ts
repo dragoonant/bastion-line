@@ -36,6 +36,18 @@ export function launchRange(s: State, side: Side, lane: Lane): LaunchRange | nul
   const a = query.launchPreview(s, side, lane, r.min).x, b = query.launchPreview(s, side, lane, r.max).x
   return a <= b ? { lo: a, hi: b, posAtLo: r.min, posAtHi: r.max } : { lo: b, hi: a, posAtLo: r.max, posAtHi: r.min }
 }
+/** The legal stretch of both lanes as fractions of the lane from the side's own Carrier line (what the scene shades), and the engage radius the engine reports. */
+export function placementRanges(s: State, side: Side): { ranges: [{ min: number; max: number }, { min: number; max: number }]; engage: number } {
+  const len = tn(s, 'field.length')
+  let engage = 0
+  const one = (lane: Lane): { min: number; max: number } => {
+    const r = query.launchRange(s, side, lane)
+    if (!(r.max >= r.min)) return { min: 0, max: 0 }
+    engage = query.launchPreview(s, side, lane, r.min).engage
+    return { min: r.min / len, max: r.max / len }
+  }
+  return { ranges: [one(0), one(1)], engage }
+}
 /** Field x to the engine's position, by reading along the engine's own range ends. */
 function posAt(r: LaunchRange, x: number): number {
   if (r.hi === r.lo) return r.posAtLo

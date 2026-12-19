@@ -13,7 +13,6 @@ import { MatchSim } from '../sim'
 import { debug, useApp } from '../store'
 import { callout, whyNot } from '../text'
 import { initialUi, useMatch, type Aim, type FeedItem, type InboundMark } from './store'
-import { LANE_HALF } from './field'
 
 /** Timing-ring feel (input skill, not rules): where the ring meets the mark and how wide each band is, as a share of the ring's run. */
 export const RING = { sweet: 0.78, perfect: 0.07, good: 0.17, strikeMs: 1300 }
@@ -24,6 +23,9 @@ export function judge(p: number): Timing {
 const MAJOR = new Set<SceneEvent['type']>(['bastionFallen', 'carrierExposed', 'surge', 'end', 'launch', 'downed'])
 const COACH_ORDER = ['brace', 'strike', 'ability', 'intercept', 'guard', 'surge', 'supply', 'launch'] as const
 type CoachId = (typeof COACH_ORDER)[number]
+/** A coach prompt stays on screen at most this long. */
+const COACH_MS = 8000
+const COACH_INFO: ReadonlySet<string> = new Set(['supply', 'guard', 'surge', 'intercept'])
 
 let current: MatchController | null = null
 export const ctl = (): MatchController | null => current
@@ -43,6 +45,7 @@ export class MatchController {
   private finished = false
   private quiet = false
   private coachShown = new Map<string, number>()
+  private coachGone = new Set<string>()
   private bastionHit = false
 
   constructor(readonly meta: MatchMeta, resume: MatchSnapshot | null) {
@@ -63,7 +66,6 @@ export class MatchController {
     h.rt.reset()
     h.rt.setEnv(this.meta.env)
     h.rt.setCamera('overview')
-    h.rt.callbacks = { onSurge: (on) => music(on ? 'surge' : 'match'), onCutIn: (on) => duck(on) }
     h.rt.pushFrame(this.adapter.frame(this.sim.state))
     useMatch.setState({ ready: true })
     this.last = performance.now()
@@ -201,8 +203,10 @@ export class MatchController {
       if (seen.includes(id) || !cond[id]) continue
       const t0 = this.coachShown.get(id) ?? now
       this.coachShown.set(id, t0)
-      // informational prompts retire themselves; the action prompts stay until the action is done
-      if ((id === 'supply' || id === 'guard' || id === 'surge' || id === 'intercept') && now - t0 > 16000) { this.markCoach(id); continue }
+      // one prompt at a time; it leaves when the player does the thing (marked where the action happens),
+      // presses "Got it", or after COACH_MS. A timed-out action prompt is only retired for this match.
+      if (this.coachGone.has(id)) continue
+      if (now - t0 > COACH_MS) { this.coachGone.add(id); if (COACH_INFO.has(id)) this.markCoach(id); continue }
       return id
     }
     return null
@@ -238,9 +242,9 @@ export class MatchController {
   }
   /** Why no launch of this slot is possible anywhere right now (null when at least one point is legal). */
   launchBlock(slot: number): string | null { return launchBlock(this.sim.state, 'A', slot, (c) => this.sim.check(c)) }
-  /** Launch a slot at a point (field x) of a lane; a point outside the legal stretch lands on its nearest end. `lat` is in world units. */
+  /** Launch a slot at a point (field x) of a lane; a point outside the legal stretch lands on its nearest end. `lat` is -1..1 across the lane (picture only). */
   launch(slot: number, lane: Lane, x: number, lat = 0): boolean {
-    const c = launchCommand(this.sim.state, 'A', slot, lane, x, lat / LANE_HALF)
+    const c = launchCommand(this.sim.state, 'A', slot, lane, x, lat)
     if (!c) { this.say(whyNot('no launch point')); return false }
     const ok = this.command(c)
     if (ok) { cue('ui.confirm'); useMatch.setState({ targeting: null }) }
