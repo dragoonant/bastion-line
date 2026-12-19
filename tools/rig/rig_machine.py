@@ -348,6 +348,22 @@ for (a, b), cs in sorted(bad.items(), key=lambda kv: -len(kv[1])):
     cs = np.array(cs)
     print(f'spanning {a} / {b}: {len(cs)} triangles, x {cs[:, 0].min():+.2f}..{cs[:, 0].max():+.2f} '
           f'y {cs[:, 1].min():+.2f}..{cs[:, 1].max():+.2f} z {cs[:, 2].min():.2f}..{cs[:, 2].max():.2f}', flush=True)
+# 'cut': [[bone, bone], ...] removes the triangles that span those two bones (limbs the shape stage fused together,
+# e.g. a claw tip welded to a thigh). It leaves a small hole instead of a sliver that stretches across the pose.
+cut = {frozenset(p) for p in spec.get('cut', [])}
+if cut:
+    import bmesh
+    doomed = [poly.index for poly in body.data.polygons
+              if any(frozenset((names[a], names[b])) in cut
+                     for a in {int(main_bone[i]) for i in poly.vertices}
+                     for b in {int(main_bone[i]) for i in poly.vertices} if a != b)]
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bm.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[bm.faces[i] for i in doomed], context='FACES_ONLY')
+    bm.to_mesh(body.data)
+    bm.free()
+    print(f'cut: removed {len(doomed)} spanning triangles', flush=True)
 body.parent = arm
 mod = body.modifiers.new('rig', 'ARMATURE')
 mod.object = arm

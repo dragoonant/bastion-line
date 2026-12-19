@@ -1,0 +1,52 @@
+{
+ "clips": [
+  {
+   "name": "idle",
+   "duration": 2
+  },
+  {
+   "name": "walk",
+   "duration": 0.833
+  },
+  {
+   "name": "jump",
+   "duration": 1.033
+  },
+  {
+   "name": "fly",
+   "duration": 0.633
+  },
+  {
+   "name": "melee",
+   "duration": 0.9
+  },
+  {
+   "name": "shoot",
+   "duration": 0.7
+  },
+  {
+   "name": "hit",
+   "duration": 0.467
+  },
+  {
+   "name": "guard",
+   "duration": 0.867
+  },
+  {
+   "name": "destroyed",
+   "duration": 1.2
+  }
+ ],
+ "triangles": 16122,
+ "bones": 16,
+ "size": [
+  1.94,
+  4,
+  3.24
+ ],
+ "min": [
+  -0.89,
+  0,
+  -1.63
+ ]
+}
