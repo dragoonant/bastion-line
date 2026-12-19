@@ -58,3 +58,31 @@ Current values: duplicate to Parts 10 / 25 / 60 / 150 / 400 and build price 40 /
 - Engine: tuning keys for match XP (`xp.win`, `xp.draw`, `xp.loss` are named in PROG-1 but are not in `tuning.json`; the client reads its own `progression.json` for now). A per-rung AI handicap would help ladder pacing.
 - Scene: a way to nudge `projectEntity('top')` above the hull bar so tags never sit on it.
 - Art: one portrait file per Operator character id (`art/operators/<character>.png`) so `ArtSlot` can pick them up like chassis images.
+
+## Follow-up pass (2026-12-19): art, HUD tags, rules gaps, ladder, driver seam, sound
+
+**Art.** Every Rig shows its chassis picture (24 chassis, 512 px WebP in `public/art/chassis/`, 716 KB, written by `python src/client/tools/build_chassis_art.py` from `art/concepts/`), every Operator a portrait from `public/art/operators/` (the alternate portrait is used for the highest-rarity printing of a character that has one, found by rarity, not by card id), and every Tactic a drawn emblem for what it does (refit, triage, supply, rally, fire mission, screen, clear, strip, shield). `src/client/art.ts` and `components/ArtSlot.tsx` are the only places that name picture files. `tests/client/art.test.ts` fails if a card has no picture.
+
+**Field tags.** `match/tagLayout.ts` places every label that rides on the field (unit hull tags, inbound countdowns) once per frame: no two overlap, none leaves the field area between the top bar and the hand. A unit shows its hull number and a small pip (lit when its ability is ready); the full ability button opens when the pointer is within 96 px or the unit is selected. Labels are hidden during a Strike or brace ring and the end sequence.
+
+**Rules gaps.**
+- Copies: the engine allows a card once per deck (DECK-2) and has no other copy limit, so the client mirrors only that. `rewards.json` `copyCap` is now 2: a second copy is kept and shown as a spare (reward tag, reveal note, workshop count), can be broken down in the workshop for its rarity's Parts, and a copy beyond the cap becomes Parts at once. A card already owned is never built again.
+- PROG-2 (Tactics open at a Commander level): implemented behind `progression.json` `tacticsUnlock.enforced`, shipped **off**, because the starter decks carry Tactics and locking them makes the first matches poorer. With the flag on, a deck launches without its Tactics below the level and launch orders says so.
+- XP: one function, `src/client/xp.ts` `matchXp(outcome)`, reads `xp.win|draw|loss` from `src/data/tuning.json` when present, else `progression.json`.
+
+**Ladder.** `data/ladder.json` now holds twelve hand-picked decks: the Rigs were chosen per Commander for a stated plan (`plan`, `planText`, shown on the dossier as "Their plan"), Operators and Tactics fitted to it, same faction throughout, 6 to 9 links on, rarer by tier. Each rung has `handicap { level, supplyPct, hullPct }`; only `level` is applied (the engine's match setup has no per-side modifier; see requests). The test checks legality, faction, at least two links and a plan for every rung.
+
+**MatchDriver.** `src/client/driver.ts`: `MatchDriver` (side, state, stats, `check`, `submit`, `run`, `onTick(state, events, prev)`, `canHold`/`frozen`, `snapshot`, `dispose`). The Strike and the brace are ordinary commands through `submit`. `MatchSim` is the local-vs-AI implementation; `MatchController` takes an optional driver as its third argument and the match screen only talks to `ctl().driver`. Known limit: the HUD still assumes the local player is side A, so a network driver must present the local player as A (or the HUD needs a side pass).
+
+**Sound.** `match/matchAudio.ts` `soundsFor(prev, state, events, memo)` is a pure function from engine events and state to cues, lines, music and the thruster loop; the controller plays its result (nothing is cued from scene animations any more). Tables are in `data/audio.json` (weapon cue by weapon kind and attacker class, status cues, Strike impact by gauge cost, Carrier alarm threshold, Operators with lines). Launch-officer lines go through the player's own queue (one at a time, stale lines dropped); routine lines are not repeated within 6 s. Operators with lines speak on launch, Strike and ability. UI cues: hover (global), back, drop, save, reward reveal by rarity, level up, Parts, craft. Settings sliders are live and give a test tone on release. `tests/client/matchAudio.test.ts` checks every cue and line the client can ask for against the manifest and plays six whole matches through the mapper.
+- Not wired: `barrier.down` has no engine event of its own (it is used for a summon going down); there is no "unit down" line for Operators (the three have launch, attack and skill lines only), so the launch officer says "Sortie down"; `vo.officer.supply_low`, `bastion1_breached`, `bastion2_breached`, `enemy_bastion_breached`, `enemy_carrier_exposed` and `own_carrier_exposed` are unused because the manifest already links a generic line to `bastion.fallen` and `carrier.exposed`.
+- No change was made inside the audio manager.
+
+**Card text.** No rendered card text says "late teens" for Joss Harrow: `src/data/cards/*.json` does not contain it. The phrase is in `docs/cards.md` (the Joss Harrow row), which belongs to the card-data owner.
+
+**Requests.**
+- Engine: per-side setup modifiers (supply regen or structure hull percentage) so `handicap.supplyPct` / `hullPct` can be applied; `xp.win|draw|loss` in `tuning.json`; an event when a barrier ends; a finer weapon kind on `hit` (the event only says ranged, melee or shield).
+- Scene: the Strike cut-in name plate and hazard wipe draw over the hand and Supply meter (shots 08, 09): keep them inside `viewInsets`; floating damage numbers can sit under the top bar; an offset option on `projectEntity`.
+- Audio: a "unit down" line for the three voiced Operators; specific Bastion and Carrier lines as separate cues instead of links if the specific lines are wanted.
+
+Screenshots 01 to 21 (22 files) were retaken at 1600x900 and all opened.

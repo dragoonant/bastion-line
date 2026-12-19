@@ -65,33 +65,44 @@ test('client screenshots', async ({ page }) => {
   await run(page, 'b.autopilot(true); b.advance(25); b.autopilot(false)')
   await shot(page, '07-mid-match', true)
 
-  // a Bastion down, with the field in view (no Strike cut-in running)
-  for (let i = 0; i < 200; i++) {
-    const down = await run<boolean>(page, 'b.autopilot(true); b.advance(1); b.autopilot(false); const s = b.state(); return !s || !!s.ended || (!s.hold && [...s.sides.A.bastions, ...s.sides.B.bastions].some((x) => x.hp <= 0))')
-    if (down) break
+  // Strike timing: the autopilot would spend the gauge itself, so the player's side only fights (no commands)
+  // until a Strike is ready; if its units are all down, the autopilot relaunches for a moment
+  let canStrike = false
+  for (let i = 0; i < 240 && !canStrike; i++) {
+    canStrike = (await page.locator('[data-testid^="strike-"].on').count()) > 0
+    if (canStrike) break
+    await run(page, i % 12 === 11 ? 'b.autopilot(true); b.advance(3); b.autopilot(false)' : 'b.advance(0.5)')
+    await page.waitForTimeout(120)
   }
-  await shot(page, '10-bastion-down', true)
-
-  // Strike timing: play on until side A can Strike, then press the button
-  for (let i = 0; i < 60; i++) {
-    if (await page.locator('[data-testid^="strike-"].on').count()) break
-    await run(page, 'b.autopilot(true); b.advance(2); b.autopilot(false)')
-    await page.waitForTimeout(300)
-  }
-  if (await page.locator('[data-testid^="strike-"].on').count()) {
-    await page.locator('[data-testid^="strike-"].on').first().click()
-    await page.waitForTimeout(450)
-    await page.screenshot({ path: `${dir}08-strike-timing${tag}.png` })
-    await page.keyboard.press('Space')
-    await page.waitForTimeout(300)
-  }
+  expect(canStrike, 'a Strike became available').toBe(true)
+  await page.locator('[data-testid^="strike-"].on').first().click()
+  await page.waitForTimeout(450)
+  expect(await run<string | null>(page, 'return b.ui().aim ? b.ui().aim.kind : null')).toBe('strike')
+  await page.screenshot({ path: `${dir}08-strike-timing${tag}.png` })
+  await page.keyboard.press('Space')
+  await page.waitForTimeout(300)
 
   // brace: step in short slices until the enemy starts a Strike hold
+  let kind: string | null = null
   for (let i = 0; i < 1500; i++) {
-    const kind = await run<string | null>(page, "b.autopilot(true); b.advance(0.1); b.autopilot(false); const k = b.ui().aim ? b.ui().aim.kind : null; if (k === 'brace') b.freeze(true); return !b.state() || b.state().ended ? 'ended' : k")
+    kind = await run<string | null>(page, "b.autopilot(true); b.advance(0.1); b.autopilot(false); const k = b.ui().aim ? b.ui().aim.kind : null; if (k === 'brace') b.freeze(true); return !b.state() || b.state().ended ? 'ended' : k")
     if (kind === 'brace' || kind === 'ended') break
   }
+  expect(kind, 'the enemy started a Strike before the match ended').toBe('brace')
   await page.screenshot({ path: `${dir}09-brace${tag}.png` })
+  await run(page, 'b.freeze(false)')
+  await page.keyboard.press('Space')
+  await page.waitForTimeout(400)
+
+  // a Bastion down, with the field in view (no Strike cut-in running)
+  let down = false
+  for (let i = 0; i < 200 && !down; i++) {
+    down = await run<boolean>(page, 'const d = () => { const s = b.state(); return !!s && !s.ended && !s.hold && [...s.sides.A.bastions, ...s.sides.B.bastions].some((x) => x.hp <= 0) }; if (d()) return true; b.autopilot(true); b.advance(1); b.autopilot(false); return d()')
+    if (await run<boolean>(page, 'return !b.state() || !!b.state().ended')) break
+  }
+  expect(down, 'a Bastion fell while the match was still running').toBe(true)
+  await shot(page, '10-bastion-down', true)
+
   await run(page, 'b.freeze(false)')
   await page.keyboard.press('Space')
 

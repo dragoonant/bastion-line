@@ -76,8 +76,10 @@ function InboundTag({ m, handle, text }: { m: InboundMark; handle: BattlefieldHa
 export function InboundMarkers({ handle }: { handle: BattlefieldHandle | null }) {
   const inbound = useMatch((m) => m.inbound)
   const s = useMatch((m) => m.state)
+  // hidden while a Strike ring or the end sequence has the screen: the camera is not on the field then
+  const busy = useMatch((m) => m.aim !== null || m.held || m.over)
   useRefresh(inbound.length > 0)
-  if (!handle || !s || inbound.length === 0) return null
+  if (!handle || !s || inbound.length === 0 || busy) return null
   const hz = tn(s, 'tick.hz')
   return (
     <div className="inbound" data-testid="inbound">

@@ -21,7 +21,7 @@ function Tag({ id, handle, className, children }: { id: string; handle: Battlefi
 
 export function UnitTags({ handle }: { handle: BattlefieldHandle | null }) {
   const s = useMatch((m) => m.state)
-  const held = useMatch((m) => m.held)
+  const held = useMatch((m) => m.held || m.aim !== null || m.over)
   const selected = useMatch((m) => m.selected)
   if (!handle || !s || held || s.ended) return null
   const hz = tn(s, 'tick.hz')

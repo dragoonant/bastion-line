@@ -119,7 +119,7 @@ export function Feed() {
 
 export function Toasts() {
   const toast = useMatch((m) => m.toast)
-  const flash = useMatch((m) => m.flash)
+  const flash = useMatch((m) => (m.aim ? null : m.flash)) // never under a Strike or brace ring
   const [shown, setShown] = useState<number | null>(null)
   const [fshown, setF] = useState<number | null>(null)
   useEffect(() => { if (!toast) return; setShown(toast.id); const t = window.setTimeout(() => setShown(null), 2400); return () => window.clearTimeout(t) }, [toast])

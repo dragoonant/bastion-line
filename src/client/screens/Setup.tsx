@@ -89,7 +89,7 @@ export function Setup() {
               <h3>{rung.commander}</h3>
               <span className="muted">{rung.title} · {FACTION_NAME[rung.faction]} · {cap(rung.handicap.level)} · {cap(rung.env)}: {ENV_NOTE[rung.env]}</span>
               <p className="quote">{rung.line}</p>
-              <p className="plan" data-testid="rung-plan"><b>Their plan</b> {rung.planText}</p>
+              <p className="plan" data-testid="rung-plan"><b>Their plan:</b> {rung.planText}</p>
               <div className="pairs small">{rungDeck(rung).sorties.map((so, i) => <Mini key={i} id={so.rig} scale={0.3} />)}</div>
               <p className="muted" data-testid="rung-links">Their links: {rungLinks(rung).join(', ') || 'none'}</p>
               {rs.why && <p className="problems" data-testid="rung-locked">{rs.why}</p>}
