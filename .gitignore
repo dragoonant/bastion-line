@@ -10,3 +10,8 @@ art/raw/
 *.token*
 .claude/settings.local.json
 art/refs/
+art/concepts/v1-tall/
+art/concepts/v2raw/
+art/concepts/v2-replaced/
+art/concepts/exp/
+art/concepts/rejected/
