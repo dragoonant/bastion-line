@@ -317,10 +317,16 @@ export class GameServer {
         if (a.p.pendingReward) { this.err(conn, 'reward', 'Pick the card you won first.', m.t); return }
         const probs = deckProblems(a.p, m.deck)
         if (probs.length) { this.err(conn, 'deck', `That deck cannot be fielded: ${probs.join('; ')}`, m.t); return }
+        // queueing again in the same queue (the client does this to turn "fill with AI" on) keeps the wait already served
+        const was = m.t === 'queue' ? this.queue.find((q) => q.account === a && q.mode === m.mode) : undefined
         this.leaveQueues(a)
         if (m.t === 'queue') {
-          this.queue.push({ account: a, mode: m.mode, deck: m.deck, fillAi: m.fillAi === true, since: this.now(), offerAfter: this.now() + this.cfg.aiFillMs, offeredAt: null })
-          conn.send({ t: 'queued', mode: m.mode, fillAi: m.fillAi === true })
+          const now = this.now()
+          const entry: QueueEntry = { account: a, mode: m.mode, deck: m.deck, fillAi: m.fillAi === true, since: was?.since ?? now, offerAfter: was?.offerAfter ?? now + this.cfg.aiFillMs, offeredAt: was?.offeredAt ?? null }
+          conn.send({ t: 'queued', mode: m.mode, fillAi: entry.fillAi })
+          // asking for the AI after the wait is over (the offer was made, or the time has passed) is accepting it: start now
+          if (entry.fillAi && (entry.offeredAt !== null || now >= entry.offerAfter)) this.startMatch('ai', entry, null)
+          else this.queue.push(entry)
         } else if (m.t === 'roomCreate') {
           let code = ''
           do { code = Array.from({ length: LIMITS.roomCodeLength }, () => ROOM_ALPHABET[randomInt(ROOM_ALPHABET.length)]).join('') } while (this.rooms.has(code))

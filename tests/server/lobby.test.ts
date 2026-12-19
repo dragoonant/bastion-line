@@ -185,3 +185,72 @@ describe('M4 server: lobby additions', () => {
     expect(configFromArgs(['--tick-ms', '0']).tickMs).toBeNull()
   })
 })
+
+describe('M4 server: accepting the AI fill starts the match at once', () => {
+  let h: Harness
+  const FILL = 700, TICK = 20
+  beforeAll(async () => { h = await startTestServer({ tickMs: TICK, maxCatchUp: 1, aiFillMs: FILL, matchmakeMs: 15 }) })
+  afterAll(async () => { await h.stop() })
+  const leave = async (a: Raw, id: string): Promise<void> => { a.send({ t: 'concede' }); await a.next('matchEnd', (e) => e.matchId === id) }
+
+  it('fillAnswer accept: matchStart arrives within about one tick, not after another wait', async () => {
+    const a = await raw(h)
+    const ra = await a.ready('concord')
+    a.send({ t: 'queue', mode: 'casual', deck: ra.deck })
+    await a.next('fillOffer')
+    const t0 = performance.now()
+    a.send({ t: 'fillAnswer', accept: true })
+    const start = await a.next('matchStart')
+    const took = performance.now() - t0
+    expect(start.mode).toBe('ai')
+    expect(took).toBeLessThan(TICK * 5)
+    // and the match is running: the first tick follows one tick later
+    await a.next('tick')
+    expect(performance.now() - t0).toBeLessThan(TICK * 10)
+    await leave(a, start.matchId)
+  })
+
+  it('queueing again with fillAi after the offer (what the client sends on "accept") starts at once and does not restart the wait', async () => {
+    const a = await raw(h)
+    const ra = await a.ready('dominion')
+    a.send({ t: 'queue', mode: 'casual', deck: ra.deck })
+    await a.next('fillOffer')
+    const i = a.msgs.length, t0 = performance.now()
+    a.send({ t: 'queue', mode: 'casual', deck: ra.deck, fillAi: true })
+    expect((await a.next('queued', () => true, i)).fillAi).toBe(true)
+    const start = await a.next('matchStart', () => true, i)
+    expect(performance.now() - t0).toBeLessThan(TICK * 5)
+    expect(start.mode).toBe('ai')
+    expect(h.server.queued).toBe(0)
+    await leave(a, start.matchId)
+  })
+
+  it('queueing again with fillAi before the wait is over keeps the time already waited', async () => {
+    const a = await raw(h)
+    const ra = await a.ready('league')
+    const t0 = performance.now()
+    a.send({ t: 'queue', mode: 'ranked', deck: ra.deck })
+    await a.next('queued')
+    await sleep(FILL / 2)
+    const i = a.msgs.length
+    a.send({ t: 'queue', mode: 'ranked', deck: ra.deck, fillAi: true })
+    await a.next('queued', () => true, i)
+    expect(h.server.queued).toBe(1)
+    const start = await a.next('matchStart', () => true, i)
+    const took = performance.now() - t0
+    expect(took).toBeGreaterThanOrEqual(FILL - 30)
+    expect(took).toBeLessThan(FILL * 1.3)
+    // a different queue is a new wait
+    await leave(a, start.matchId)
+    a.send({ t: 'queue', mode: 'casual', deck: ra.deck })
+    await a.next('fillOffer', () => true, a.msgs.length)
+    const j = a.msgs.length
+    a.send({ t: 'queue', mode: 'ranked', deck: ra.deck, fillAi: true })
+    await a.next('queued', () => true, j)
+    await sleep(FILL / 3)
+    expect(h.server.queued).toBe(1)
+    expect(a.msgs.slice(j).some((m) => m.t === 'matchStart')).toBe(false)
+    a.send({ t: 'queueCancel' })
+    await a.next('queueLeft', () => true, j)
+  })
+})
