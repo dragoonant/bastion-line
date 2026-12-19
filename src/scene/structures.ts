@@ -2,8 +2,9 @@ import * as THREE from 'three'
 import type { Faction, Lane, Side } from './types'
 import { PALETTES } from './rigs/createRigModel'
 import type { Fx } from './fx'
-import { BASTION_SCALE, clamp, damp, laneZ, R, wx } from './util'
+import { BASTION_SCALE, clamp, damp, laneZ, mergeStaticChildren, R, wx } from './util'
 import { shieldFrag, shieldVert } from './units'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 const bx = new Map<string, THREE.BufferGeometry>()
 const B = (w: number, h: number, d: number) => { const k = `${w},${h},${d}`; let g = bx.get(k); if (!g) { g = new THREE.BoxGeometry(w, h, d); bx.set(k, g) } return g }
@@ -79,6 +80,25 @@ export class StructureView {
     this.group.add(this.body)
     if (kind === 'bastion') { this.pos.set(wx(side === 'A' ? 22 : 78), 0, laneZ(lane ?? 0)); this.radius = 5 * BASTION_SCALE; this.buildBastion(); this.group.scale.setScalar(BASTION_SCALE); this.buildDome() }
     else { this.pos.set(wx(side === 'A' ? 0 : 100) + (side === 'A' ? -11.5 : 11.5), 0, 0); this.radius = 22; this.buildCarrier() }
+    // draw-call budget: fold the static parts of each hull group into one mesh per material
+    // hull lamps burn out with damage: bucket them by their burn-out threshold, one mesh per bucket
+    if (this.lamps.length) {
+      const buckets: THREE.Mesh[][] = [[], [], [], [], [], []]
+      this.lamps.forEach((l, i) => buckets[Math.min(5, Math.floor(((i * 0.137) % 1) * 6))]!.push(l))
+      this.lamps = []
+      buckets.forEach((list, bi) => {
+        if (!list.length) return
+        const parent = list[0]!.parent!, mat = list[0]!.material as THREE.Material
+        const geos = list.map((m) => { m.updateMatrix(); const g = m.geometry.clone(); g.applyMatrix4(m.matrix); return g })
+        const mesh = new THREE.Mesh(mergeGeometries(geos, false)!, mat); mesh.userData.key = bi / 6; mesh.frustumCulled = false
+        list.forEach((m) => m.removeFromParent()); parent.add(mesh); this.lamps.push(mesh)
+      })
+    }
+    const keep = new Set<THREE.Object3D>([...this.lamps, ...this.breach])
+    for (const t of this.turrets) { mergeStaticChildren(t.grp, keep); mergeStaticChildren(t.pitch, keep) }
+    mergeStaticChildren(this.body, keep)
+    if (kind === 'bastion') mergeStaticChildren(this.tower, keep)
+    else for (const s of this.sections) mergeStaticChildren(s.g, keep)
     this.group.position.copy(this.pos)
     this.body.rotation.y = side === 'A' ? 0 : Math.PI
     this.top.copy(this.pos); this.top.y = kind === 'bastion' ? 11 * BASTION_SCALE : 12
@@ -420,7 +440,7 @@ export class StructureView {
       }
     }
     // hot exhaust glow lamps flicker with hull
-    for (let i = 0; i < this.lamps.length; i++) this.lamps[i]!.visible = !((i * 0.137) % 1 > h / 100 + 0.1)
+    for (const l of this.lamps) l.visible = !((l.userData.key as number) > h / 100 + 0.1)
   }
 }
 const _p = new THREE.Vector3(), _q = new THREE.Vector3(), _a2 = new THREE.Vector3(), _b2 = new THREE.Vector3()

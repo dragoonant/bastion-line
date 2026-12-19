@@ -122,4 +122,4 @@ export interface Director {
   reset(): void
 }
 
-export type CameraPreset = 'overview' | 'lane0' | 'lane1' | 'follow' | 'horizon'
+export type CameraPreset = 'overview' | 'lane0' | 'lane1' | 'follow' | 'horizon' | 'unit'

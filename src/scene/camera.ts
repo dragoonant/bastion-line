@@ -72,6 +72,8 @@ export class CameraRig {
   readonly pos = new THREE.Vector3(-58, 38, 74)
   readonly target = new THREE.Vector3(-2, 1, 0)
   fov = 40
+  /** 'unit' preset: which way the machine faces (the camera sits in front of it, three-quarter) */
+  unitDir = 1
   /** cut-in layer */
   readonly cutPos = new THREE.Vector3(); readonly cutTarget = new THREE.Vector3(); cutFov = 34; cutW = 0
   private dp = new THREE.Vector3(); private dt = new THREE.Vector3(); private dfov = 40
@@ -99,6 +101,8 @@ export class CameraRig {
       }
       case 'horizon': // low and wide, looking across the field at the sky: the showcase for the environments
         this.dp.set(-62 + dr(3, 0.07), 10 + dr(0.8, 0.09), 50 + dr(2, 0.05)); this.dt.set(18 + dr(2, 0.04), 24, -80); this.dfov = 54; break
+      case 'unit':
+        this.dp.set(focus.x + this.unitDir * 20 + dr(1.2, 0.2), 19 + dr(0.5, 0.17), focus.z + 44 + dr(1, 0.13)); this.dt.set(focus.x + this.unitDir * 0.5, 6.2, focus.z); this.dfov = 30; break
       case 'follow':
         this.dp.set(focus.x - 24 + dr(2, 0.17), 15.5 + dr(0.8, 0.2), focus.z + 34 + dr(1.5, 0.12)); this.dt.set(focus.x + 3, 3.2, focus.z); this.dfov = 34; break
     }

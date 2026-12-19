@@ -62,3 +62,21 @@ Known gaps: the stealth ghost is subtle at lane distance; the Surge/hold bloom c
 - Strike hold: the world is dimmed (`uDark`) and desaturated, while the attacker and defender are redrawn last on render layer 1 (`SubjectPass` in `post.ts`) at normal exposure with a neutral white key and cool rim, so the model's paint reads as in the turnaround sheet.
 - Units scaled (`UNIT_SCALE` 3.3): overview machine height is about 9.6% of screen height at 16:9 (8.8 to 10.0), 9.1% at 4:3. Faction-coloured additive ground rings; damage numbers are staggered.
 - `tools/scene/shots.mjs` measures the share of pixels above 240 luminance per screenshot, prints it, and fails when a shot exceeds 12%. Latest run: worst shot is 28-ground-horizon at 1.2%; 17 = 0.1%, 34 = 0.1%, 35 = 0.0%. `--measure` re-measures existing PNGs.
+
+## Nine-model cast pass
+
+All nine animated GLBs load through `public/models/manifest.json`; no stand-in box machine is used in the demo any more (the stand-in remains only as the load fallback).
+
+| Side | Default (`?match=dominion`) | `?match=league` |
+|---|---|---|
+| A, Concord | kestrel (marksman), mistral (brawler), gannet (raider); the 5-actor script reuses mistral and gannet with a different paint step per unit | same |
+| B | flint, barbican, rampart (the Warden guarding a Bastion), flint/barbican for the extra slots | gimlet, jackal, auger (attacks A-bastion-0 from t=50, drill spinning), jackal/gimlet for extra slots |
+
+- Weapon behaviour: gannet, auger and gimlet always use `melee` (close in and lunge); the rest fire. Barbican and jackal fire from the `muzzle` socket on the chest. The Strike cut-in plays each chassis's own attack clip (`melee` or `shoot`).
+- The `guard` clip plays on rampart (or any Warden) while it holds a post, when a Strike targets it, on a brace and when a guarded Bastion deflects a shot.
+- Auger: the `drill` node is spun by the client about its local Y axis (fast while attacking, slow idle).
+- Readability: damage numbers on one target merge within 0.4 s into one number (crit wins); ground rings sit at 40% unless the unit is selected, marked, stunned or winding up a Strike; hull bars stack upward when two units are within a bar's width.
+- New camera preset `unit` and hook `__bl.focusUnit(id, flip?)` isolate one machine for the close-up shots.
+- Draw calls: static Bastion, Carrier, turret and station meshes are merged per material (`mergeStaticChildren` in `util.ts`; lamps bucketed by burn-out threshold). With nine animated units at t=26 the count fell from 401 to 232 (units 16 materials, structures 168, env 23, effects 39); triangles about 190k. CPU `updateMs` about 0.25 ms per frame (Chromium on software GL; render 1.0 to 1.6 ms there is not a GPU number).
+- Not run on a real GPU here; no chassis clip looks wrong in the scene. Known clip weaknesses from `docs/status/models.md` remain visible up close: barbican shoot is a torso recoil, rampart shoot is a shield shove, auger and gimlet shoot repeat the melee swing, mistral and flint melee is a bare punch.
+- New shots: 36 (3v3 Dominion), 37 (3v3 League), 38 to 46 (each chassis in an action pose: kestrel, mistral, gannet, rampart guarding, barbican, flint, auger drill, jackal, gimlet), 47 and 48 (Strike hold with two real models, Dominion and League).

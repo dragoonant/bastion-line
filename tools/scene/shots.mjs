@@ -63,6 +63,20 @@ const SHOTS = [
   ['33-strike-hold-braced', 61.8, 'orbit', 'overview'],
   ['34-glb-overview', 20, 'orbit', 'overview'],
   ['35-glb-strike-closeup-kestrel', 34.3, 'orbit', 'overview'],
+  // all nine real chassis (no stand-in boxes): a three-versus-three overview per demo variant, one close-up per chassis
+  ['36-cast-dominion-overview', 29, 'orbit', 'overview'],
+  ['37-cast-league-overview', 29, 'orbit', 'overview', { match: 'league' }],
+  ['38-chassis-kestrel', 14.3, 'orbit', 'unit', { unit: 'A-kestrel' }],
+  ['39-chassis-mistral', 12, 'orbit', 'unit', { unit: 'A-mistral' }],
+  ['40-chassis-gannet', 17.2, 'orbit', 'unit', { unit: 'A-swift' }],
+  ['41-chassis-rampart-guard', 55, 'orbit', 'unit', { unit: 'B-bulwark' }],
+  ['42-chassis-barbican', 14, 'orbit', 'unit', { unit: 'B-rampart' }],
+  ['43-chassis-flint', 15, 'orbit', 'unit', { unit: 'B-basalt' }],
+  ['44-chassis-auger-drill', 56, 'orbit', 'unit', { unit: 'B-bulwark', match: 'league' }],
+  ['45-chassis-jackal', 30.2, 'orbit', 'unit', { unit: 'B-jackal', match: 'league' }],
+  ['46-chassis-gimlet', 15, 'orbit', 'unit', { unit: 'B-basalt', match: 'league' }],
+  ['47-strike-hold-real-models', 34.4, 'orbit', 'overview'],
+  ['48-strike-hold-league', 60.9, 'orbit', 'overview', { match: 'league' }],
 ]
 
 const custom = arg('shot', '')
@@ -92,27 +106,39 @@ if (args.includes('--measure')) {
 let curQ = quality
 page.on('pageerror', (e) => console.log('PAGE ERROR', e.message))
 page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log('console', m.type(), m.text().slice(0, 300)) })
-await page.goto(`${url}?autoplay=0&quality=${quality}&models=${arg('models', 'glb')}`)
-await page.waitForFunction(() => window.__blReady === true, null, { timeout: 180000 })
-await page.addStyleTag({ content: '.ui,.hud{display:none!important}' })
+const pages = { dominion: page }
+let leaguePage = null
+async function openPage(pg, match) {
+  pg.on('pageerror', (e) => console.log('PAGE ERROR', e.message))
+  pg.on('console', (m) => { if (m.type() === 'error') console.log('console', m.type(), m.text().slice(0, 300)) })
+  await pg.goto(`${url}?autoplay=0&quality=${quality}&models=${arg('models', 'glb')}&match=${match}`)
+  await pg.waitForFunction(() => window.__blReady === true, null, { timeout: 180000 })
+  await pg.addStyleTag({ content: '.ui,.hud{display:none!important}' })
+  await pg.evaluate(() => document.fonts.ready)
+}
+await openPage(page, 'dominion')
 const t0 = Date.now()
-await page.evaluate(() => document.fonts.ready)
 for (const [name, t, env, cam, opt] of SHOTS) {
   if (only?.length && !only.some((o) => name.includes(o))) continue
   const s = Date.now()
   const w = opt?.w ?? 1600, h = opt?.h ?? 900, q = opt?.quality ?? quality
-  await page.setViewportSize({ width: w, height: h })
-  if (q !== curQ) { await page.evaluate((qq) => window.__bl.setQuality(qq), q); curQ = q }
-  await page.evaluate(([e, c]) => { window.__bl.setEnv(e); window.__bl.setCamera(c) }, [env, cam])
-  await page.evaluate((tt) => window.__bl.seek(tt), t)
-  await page.evaluate(() => window.__bl.renderNow())
-  await page.evaluate(() => window.__bl.renderNow())
-  const png = await page.screenshot({ path: resolve(outDir, `${name}.png`) })
+  let pg = page
+  if (opt?.match === 'league') { if (!leaguePage) { leaguePage = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 }); await openPage(leaguePage, 'league') } pg = leaguePage }
+  await pg.setViewportSize({ width: w, height: h })
+  if (q !== curQ) { await pg.evaluate((qq) => window.__bl.setQuality(qq), q); curQ = q }
+  await pg.evaluate(([e, c]) => { window.__bl.setEnv(e); window.__bl.setCamera(c) }, [env, cam])
+  await pg.evaluate((tt) => window.__bl.seek(tt), t)
+  if (opt?.unit) await pg.evaluate(([id, f]) => window.__bl.focusUnit(id, f), [opt.unit, opt.flip ?? 1])
+  await pg.evaluate(() => window.__bl.renderNow())
+  await pg.evaluate(() => window.__bl.renderNow())
+  const png = await pg.screenshot({ path: resolve(outDir, `${name}.png`) })
   const share = await overShare(png)
   if (share > LIMIT) bright.push(name)
   console.log(`${name} t=${t} ${env}/${cam} ${(Date.now() - s) / 1000}s over240=${(share * 100).toFixed(1)}%${share > LIMIT ? '  FAIL' : ''}`)
 }
 const info = await page.evaluate(() => window.__bl.info())
+const bench = await page.evaluate(() => window.__bl.bench(30))
+console.log('bench (software GL; update ms is real CPU)', JSON.stringify(bench))
 console.log('renderer info', JSON.stringify(info), `total ${(Date.now() - t0) / 1000}s`)
 await browser.close()
 if (bright.length) console.log('OVER-BRIGHT (>12% of pixels above 240):', bright.join(', '))

@@ -28,6 +28,7 @@ const blobTexture = () => blobTex ??= canvasTex(64, 64, (g, w, h) => {
 })
 const shieldGeo = new THREE.SphereGeometry(3.4, 24, 16)
 export const LEAP_SECONDS = 1.0
+const MELEE_KIT = new Set(['gannet', 'auger', 'gimlet'])
 const ringGeo = new THREE.RingGeometry(2.7 * US, 3.0 * US, 48)
 let reticle: THREE.CanvasTexture | null = null
 /** the mark reticle: broken rings, corner brackets and a cross-hair, drawn once and tinted per use */
@@ -70,7 +71,7 @@ export class UnitView {
   private phase: number
   private time = 0
   private shield: THREE.Mesh; private shieldMat: THREE.ShaderMaterial; private rip: THREE.Vector4[] = []; private ripI = 0
-  private blob: THREE.Mesh
+  blob: THREE.Mesh
   private trailT = 0
   private strafeAmp: number
   private shieldBlend = 0
@@ -90,7 +91,7 @@ export class UnitView {
 
   constructor(s: SceneSortie, provider: ModelProvider) {
     this.id = s.id; this.side = s.side; this.cls = s.class; this.faction = s.faction; this.chassis = s.chassis; this.lane = s.lane
-    this.model = provider.create(s.chassis, s.faction, s.class)
+    this.model = provider.create(s.chassis, s.faction, s.class, s.id)
     this.phase = (hashStr(s.id) % 628) / 100
     this.strafeAmp = this.cls === 'brawler' ? 0 : this.cls === 'marksman' ? 1.4 : 2.0
     this.model.root.scale.setScalar(UNIT_SCALE)
@@ -148,7 +149,9 @@ export class UnitView {
   }
 
   /** render layer 1 = the Strike subjects (see Post) */
-  setSubject(on: boolean): void { this.root.traverse((o) => { if (on && !(o as THREE.Sprite).isSprite) o.layers.enable(1); else o.layers.disable(1) }) }
+  focused = false
+  setSubject(on: boolean): void { this.focused = on; this.setSubjectLayers(on) }
+  private setSubjectLayers(on: boolean): void { this.root.traverse((o) => { if (on && !(o as THREE.Sprite).isSprite) o.layers.enable(1); else o.layers.disable(1) }) }
 
   attach(parent: THREE.Object3D): void { parent.add(this.root); parent.add(this.blob) }
   detach(): void { this.root.removeFromParent(); this.blob.removeFromParent() }
@@ -191,7 +194,12 @@ export class UnitView {
   }
   setShieldBoost(): void { this.shieldBlend = 1 }
 
+  /** melee-kit chassis (blades, drill, lance) always close in and use the melee clip */
+  get meleeKit(): boolean { return MELEE_KIT.has(this.chassis) }
+  kickGuard(): void { this.model.play?.('guard'); this.guardCd = 2.6 }
+  guardCd = 0
   kickAttack(weapon: 'melee' | 'ranged'): void {
+    if (this.meleeKit) weapon = 'melee'
     this.model.play?.(weapon === 'melee' ? 'melee' : 'shoot')
     if (weapon === 'melee') this.lunge = 1; else this.recoil = 1
     this.raise = 1
@@ -341,6 +349,12 @@ export class UnitView {
       fx.ring(_v.set(this.pos.x, 0.2, this.pos.z), 0x7fe6ff, 2 * US, 9 * US, 0.5, 0.9); fx.glow(this.chest, 12, 0.5, 1.0, 1.4, 0.3, 0.9); fx.sparks(this.chest, 26, 0.5, 1.1, 1.6, 12, 0.7, 0.24); this.flashV = 1
     }
     this.wasStealth = this.stealth
+    // rings sit at 40% unless the unit is locked on (strike subject, marked, taunted, stunned)
+    const ringTarget = this.focused || this.marked || this.state === 'stunned' || this.state === 'strikeWindup' ? 0.95 : 0.4
+    const rm = this.ring.material as THREE.MeshBasicMaterial; rm.opacity = damp(rm.opacity, ringTarget, 8, dt)
+    // a Warden holding a line raises its guard now and then
+    this.guardCd -= dt
+    if (this.doctrine === 'warden' && this.state !== 'moving' && this.guardCd <= 0) this.kickGuard()
     this.ring.position.y = -this.pos.y + 0.14; this.ring.visible = this.relocFade > 0.2 && this.stealthK < 0.6
     this.markK = damp(this.markK, this.marked ? 1 : 0, 10, dt)
     this.markSprite.visible = this.markK > 0.02

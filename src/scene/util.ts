@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Lane, Side } from './types'
 
 /** The 100-unit field maps to FIELD_LEN world units along X; lanes sit at +-LANE_Z. */
@@ -53,4 +54,30 @@ export function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext
   if (srgb) t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = 4
   return t
+}
+
+/**
+ * Draw-call budget: merge the static meshes that are direct children of `group` into one mesh per material.
+ * Meshes in `keep`, hidden meshes and meshes with children stay as they are (animated parts, breach plates, lamps).
+ * Geometries are cloned, so the shared geometry caches are untouched; materials are shared, so palette changes still work.
+ */
+export function mergeStaticChildren(group: THREE.Object3D, keep: ReadonlySet<THREE.Object3D> = new Set()): number {
+  const byMat = new Map<THREE.Material, THREE.Mesh[]>()
+  for (const c of group.children) {
+    const m = c as THREE.Mesh
+    if (!m.isMesh || keep.has(m) || !m.visible || m.children.length || Array.isArray(m.material) || (m as unknown as THREE.InstancedMesh).isInstancedMesh) continue
+    let a = byMat.get(m.material); if (!a) byMat.set(m.material, a = []); a.push(m)
+  }
+  let saved = 0
+  for (const [mat, list] of byMat) {
+    if (list.length < 2) continue
+    const geos = list.map((m) => { m.updateMatrix(); const g = m.geometry.clone(); g.applyMatrix4(m.matrix); return g })
+    const merged = mergeGeometries(geos, false)
+    for (const g of geos) g.dispose()
+    if (!merged) continue
+    const out = new THREE.Mesh(merged, mat); out.renderOrder = list[0]!.renderOrder; out.frustumCulled = false
+    for (const m of list) m.removeFromParent()
+    group.add(out); saved += list.length - 1
+  }
+  return saved
 }

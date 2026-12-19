@@ -5,9 +5,10 @@ import './fonts/fonts.css'
 import { Battlefield, type BattlefieldHandle } from './Battlefield'
 import type { CameraPreset, Env, QualityTier } from './types'
 import type { ModelProvider } from './rigs/modelProvider'
-import { DEMO_DURATION, eventsBetween, frameAt, FRAME_DT } from './demo/script'
+import { DEMO_DURATION, eventsBetween, frameAt, FRAME_DT, setMatch } from './demo/script'
 
 const params = new URLSearchParams(location.search)
+if (params.get('match') === 'league') setMatch('league')
 const autoplay = params.get('autoplay') !== '0'
 const perf = params.get('perf') === 'hud'
 
@@ -61,7 +62,7 @@ async function loadProvider(): Promise<void> {
     const { createGlbProvider, loadManifest } = await import('./rigs/glbProvider')
     const urls = await loadManifest()
     if (!urls.kestrel) { const r = await fetch('/models/kestrel.glb', { method: 'HEAD' }); if (r.ok) urls.kestrel = '/models/kestrel.glb' }
-    if (Object.keys(urls).length) provider = await createGlbProvider(urls, { factionFallback: { concord: 'kestrel' } })
+    if (Object.keys(urls).length) provider = await createGlbProvider(urls, {})
   } catch { /* stand-ins */ }
 }
 
@@ -91,6 +92,7 @@ function App() {
       renderNow: () => { h.rt.overlay.update(0, h.rt.camera); h.renderNow() },
       setEnv: (e: Env) => { p.env = e; h.rt.setEnv(e); setEnv(e) },
       setCamera: (c: CameraPreset) => { h.rt.setCamera(c); setCam(c) },
+      focusUnit: (id: string, flip = 1) => { h.rt.focusUnit(id, flip); setCam('unit') },
       setQuality: (q: QualityTier) => { h.rt.setQuality(q); setQuality(q) },
       /** CPU cost of the scene update and of a render call (software GL here, so the render figure is only a ratio) */
       bench: (n: number) => {
@@ -99,6 +101,7 @@ function App() {
         return { updateMs: u / n, renderMs: r / n }
       },
       measure: () => h.rt.measure(),
+      drawStats: () => h.rt.drawStats(),
       info: () => ({ ...h.rt.info, ...h.frameMs() }),
       duration: DEMO_DURATION,
       get t() { return p.t },

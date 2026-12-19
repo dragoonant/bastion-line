@@ -131,6 +131,16 @@ export class SceneRuntime implements Director {
 
   // ---- public API -------------------------------------------------------------
   setCamera(p: CameraPreset): void { this.rig.preset = p }
+  private unitFocus = ''
+  /** close-up camera on one machine (the 'unit' preset) */
+  private unitFlip = 1
+  focusUnit(id: string, flip = 1): void {
+    this.unitFlip = flip; this.unitFocus = id; this.rig.preset = 'unit'
+    const fu = this.units.get(id)
+    if (fu) { this.focus.set(fu.pos.x, 0, fu.pos.z); this.rig.unitDir = dirOf(fu.side) * this.unitFlip }
+    for (const o of this.units.values()) { o.root.visible = o === fu; o.blob.visible = o === fu }
+    this.rig.desired(this.timeAbs, this.focus, this.laneFocus); this.rig.snap(); this.placeCamera()
+  }
   setEnv(e: Env | null): void { this.envOverride = e; if (e) this.switchEnv(e) }
   setQuality(t: QualityTier): void {
     this.q = QUALITY[t]; this.fx.setQuality(this.q); this.post.setQuality(this.q)
@@ -362,8 +372,8 @@ export class SceneRuntime implements Director {
     if (tgt instanceof UnitView) {
       tgt.flashV = 1
       if (tgt.shieldPct > 0.5 && src) tgt.shieldRipple(src)
-      this.overlay.number(tgt.top, crit ? `${amount}!` : String(amount), crit ? 'crit' : 'dmg', this.numScale(tgt.top))
-    } else if (tgt) this.overlay.number(tgt.top, String(amount), crit ? 'crit' : 'dmg', this.numScale(tgt.top))
+      this.overlay.number(tgt.top, crit ? `${amount}!` : String(amount), crit ? 'crit' : 'dmg', this.numScale(tgt.top), tgt.id)
+    } else if (tgt) this.overlay.number(tgt.top, String(amount), crit ? 'crit' : 'dmg', this.numScale(tgt.top), tgt.id)
     if (crit) { fx.shake = Math.max(fx.shake, 0.35); fx.chroma = Math.max(fx.chroma, 0.55); fx.glow(pos, 4.5, 1.6, 1.2, 0.5, 0.16, 0.9) }
   }
 
@@ -425,6 +435,7 @@ export class SceneRuntime implements Director {
     if (su instanceof UnitView) su.kickAttack(weapon); else su?.kickAttack()
     if (deflected && s.kind === 'bastion') {
       // GUARD-1: the Warden's cover turns the shot aside on the dome
+      for (const g of this.units.values()) if (g.doctrine === 'warden' && g.side === s.side && g.guardCd <= 0.2) g.kickGuard()
       const p = s.domePoint(from, new THREE.Vector3()), n = s.domeN.clone()
       const cc: RGB = su ? this.col(su) : [1, 0.8, 0.4]
       const land = () => {
@@ -444,7 +455,7 @@ export class SceneRuntime implements Director {
     const c: RGB = su ? this.col(su) : [1, 0.8, 0.4]
     const fire = () => {
       s.hit(fx, amount, from); fx.smallBurst(p, 1.7, 0.85, 0.3, 1.6)
-      this.overlay.number(new THREE.Vector3(p.x, p.y + 2.5, p.z), String(amount), crit ? 'crit' : 'dmg', this.numScale(p))
+      this.overlay.number(new THREE.Vector3(p.x, p.y + 2.5, p.z), String(amount), crit ? 'crit' : 'dmg', this.numScale(p), tgtId)
       if (crit) fx.shake = Math.max(fx.shake, 0.25)
       if (s.kind === 'carrier' && !s.exposed) fx.ring(new THREE.Vector3(p.x, p.y, p.z), GLOW_COLORS[s.side === 'A' ? 'concord' : 'dominion'], 1, 6, 0.4, 0.5)
     }
@@ -507,7 +518,7 @@ export class SceneRuntime implements Director {
         for (let i = 0; i < 4; i++) fx.after(i * 0.12, () => fx.ring(new THREE.Vector3(u.pos.x, 0, u.pos.z), 0x6dffa6, 2, 11, 0.7, 0.7))
         break
       case 'shield':
-        u.setShieldBoost(); u.shieldRipple(v2.set(u.pos.x + 5, 0, u.pos.z)); u.shieldRipple(v2.set(u.pos.x - 5, 0, u.pos.z + 3))
+        u.kickGuard(); u.setShieldBoost(); u.shieldRipple(v2.set(u.pos.x + 5, 0, u.pos.z)); u.shieldRipple(v2.set(u.pos.x - 5, 0, u.pos.z + 3))
         fx.ring(v2.set(u.pos.x, 0, u.pos.z), gc, 1.5, 9, 0.7, 0.9); fx.glow(u.chest, 9, c[0] * 0.8, c[1] * 0.8, c[2] * 0.8, 0.3, 0.7)
         fx.sparks(u.chest, 24, c[0], c[1], c[2], 9, 0.6, 0.14)
         break
@@ -623,6 +634,7 @@ export class SceneRuntime implements Director {
     this.cut = { ...NO_CUT(), phase: 'windup', src, tgt, name, shape, targets, hold }
     this.callbacks.onCutIn?.(true)
     this.cutSub = u ? `${u.cls} sortie` : ''
+    this.units.get(tgt)?.kickGuard()
   }
   /** the defender's brace result lands during the hold: the ring freezes with its verdict */
   private doBrace(timing: 'miss' | 'good' | 'perfect'): void {
@@ -631,6 +643,7 @@ export class SceneRuntime implements Director {
     c.braceRes = timing === 'perfect' ? 'PERFECT' : timing === 'good' ? 'GOOD' : 'MISS'
     c.braceColor = timing === 'miss' ? '#ff6a5a' : timing === 'perfect' ? '#8ff2ff' : '#bfe9ff'
     const tu = this.units.get(c.tgt)
+    if (tu && timing !== 'miss') tu.kickGuard()
     if (tu && timing !== 'miss') { tu.setShieldBoost(); tu.shieldRipple(v1.set(tu.pos.x - dirOf(tu.side) * 4, tu.pos.y + 2, tu.pos.z)) }
     this.fx.ring(v2.set(tu?.pos.x ?? 0, 0.3, tu?.pos.z ?? 0), 0x7fe6ff, 2, 11, 0.5, 0.9)
   }
@@ -665,7 +678,7 @@ export class SceneRuntime implements Director {
     const from = su ? su.muzzleWorld(new THREE.Vector3()).clone() : target.clone().add(new THREE.Vector3(-10, 0, 0))
     const strong = braced ? 0.6 : timing === 'perfect' ? 1.4 : timing === 'good' ? 1.15 : 1
     const cls = su?.cls ?? 'marksman'
-    if (su) su.kickAttack(cls === 'brawler' ? 'melee' : 'ranged')
+    if (su) su.kickAttack(su.meleeKit || cls === 'brawler' ? 'melee' : 'ranged')
     if (cls === 'marksman') {
       fx.beam(from, target, c[0] * 1.3, c[1] * 1.3, c[2] * 1.3, 1.0 * strong, 0.85)
       fx.streaks.add({ a0: from.clone().setY(0.15), b0: target.clone().setY(0.15), width: 1.6, life: 1.0, r: 1.5, g: 0.6, b: 0.15, hold: 0.4, alpha: 0.5 })
@@ -854,6 +867,13 @@ export class SceneRuntime implements Director {
     fog.density = L.fogDensity * (1 - this.dimK * 0.3)
     if (this.surgeLight > 0.01) fog.color.setRGB(((L.fogColor >> 16) & 255) / 255 + 0.06 * surgeP * this.surgeLight, ((L.fogColor >> 8) & 255) / 255, (L.fogColor & 255) / 255)
     else fog.color.setHex(L.fogColor)
+    if (this.rig.preset === 'unit') {
+      const fu = this.units.get(this.unitFocus)
+      if (fu) { this.focus.set(fu.pos.x, 0, fu.pos.z); this.rig.unitDir = dirOf(fu.side) * this.unitFlip }
+      if (fu) for (const o of this.units.values()) if (o !== fu) { o.root.visible = false; o.blob.visible = false }
+      this.cutKey.position.copy(this.camera.position).add(v3.set(0, 4, 0)); this.cutKey.intensity = 22
+      this.cutRim.position.set(this.focus.x - this.rig.unitDir * 12, 12, this.focus.z - 12); this.cutRim.intensity = 26
+    }
     this.rig.desired(this.timeAbs, this.focus, this.laneFocus); this.rig.step(dt)
     this.updateBeat(dt)
     this.placeCamera()
@@ -936,6 +956,18 @@ export class SceneRuntime implements Director {
     return { programs: i.programs?.length ?? 0, geometries: i.memory.geometries, textures: i.memory.textures, calls: i.render.calls, triangles: i.render.triangles }
   }
   unitCount(): number { return this.units.size }
+  /** visible renderable objects by owner (units, structures, environment, effects), for draw-call budgeting */
+  drawStats(): Record<string, number> {
+    const out: Record<string, number> = {}
+    const count = (o: THREE.Object3D, key: string) => o.traverseVisible((x) => { const m = x as THREE.Mesh; if (m.isMesh || (x as THREE.Points).isPoints || (x as THREE.Line).isLine) out[key] = (out[key] ?? 0) + (Array.isArray(m.material) ? m.material.length : 1) })
+    for (const u of this.units.values()) if (u.root.visible) count(u.root, 'units')
+    for (const s of this.structs.values()) count(s.group, 'S-' + s.id)
+    for (const c of this.scene.children) {
+      if (c === this.envs[this.envName]?.group) count(c, 'env')
+      else if (![...this.units.values()].some((u) => u.root === c || u.blob === c) && ![...this.structs.values()].some((s) => s.group === c)) count(c, 'other')
+    }
+    return out
+  }
 
   /** screen-space numbers for tests: how tall machines are (fraction of the screen height), whether the key structures are in frame */
   measure(): { machinePct: { id: string; pct: number }[]; key: { minX: number; maxX: number; minY: number; maxY: number }; units?: { id: string; x: number; y: number; z: number; stealth: boolean; marked: boolean; flash: number }[] } {

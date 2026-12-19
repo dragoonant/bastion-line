@@ -30,7 +30,7 @@ const A = (o: Partial<Actor> & Pick<Actor, 'id' | 'cls' | 'lane' | 'chassis' | '
 const B = (o: Partial<Actor> & Pick<Actor, 'id' | 'cls' | 'lane' | 'chassis' | 'launch' | 'hp' | 'path'>): Actor =>
   ({ side: 'B', faction: 'dominion', doctrine: 'hunter', ...o })
 
-const ACTORS: Actor[] = [
+const BASE: Actor[] = [
   A({ id: 'A-kestrel', cls: 'marksman', lane: 1, chassis: 'kestrel', launch: 2, hp: 2200, path: [[2, 6], [8, 38], [90, 38]], gauge: [[2, 0], [33, 100], [33.05, 0], [90, 70]], shield: [[0, 0]] }),
   A({ id: 'A-mistral', cls: 'brawler', lane: 0, chassis: 'mistral', launch: 3, hp: 3600, path: [[3, 6], [9, 49], [20.5, 49], [24, 62], [31, 62], [32.5, 69], [47, 69], [49, 96], [90, 96]], gauge: [[3, 0], [60, 60], [90, 60]] }),
   A({ id: 'A-swift', cls: 'raider', lane: 1, chassis: 'swift', launch: 9, down: 68, hp: 1800, path: [[9, 6], [15, 50], [90, 50]] }),
@@ -43,6 +43,32 @@ const ACTORS: Actor[] = [
   B({ id: 'B-bulwark', cls: 'brawler', lane: 1, chassis: 'bulwark', launch: 6, hp: 3200, doctrine: 'warden', path: [[6, 94], [9, 72], [90, 72]] }),
   B({ id: 'B-magpie', cls: 'brawler', lane: 0, chassis: 'magpie', launch: 36, down: 76, hp: 1900, faction: 'league', path: [[36, 94], [41, 60], [47, 32], [50, 30], [90, 30]] }),
 ]
+
+/** casting: every actor gets a real chassis, its class and its faction palette (no stand-in box machines) */
+export type Match = 'dominion' | 'league'
+const CLASS_OF: Record<string, RigClass> = { kestrel: 'marksman', mistral: 'brawler', gannet: 'raider', rampart: 'brawler', barbican: 'marksman', flint: 'marksman', auger: 'brawler', jackal: 'raider', gimlet: 'raider' }
+/** chassis whose kit is a melee weapon: they close in and use the melee clip */
+const MELEE_KIT = new Set(['gannet', 'auger', 'gimlet'])
+const CAST: Record<string, Record<Match, string>> = {
+  'A-kestrel': { dominion: 'kestrel', league: 'kestrel' }, 'A-mistral': { dominion: 'mistral', league: 'mistral' }, 'A-swift': { dominion: 'gannet', league: 'gannet' },
+  'A-aegis': { dominion: 'mistral', league: 'mistral' }, 'A-wraith': { dominion: 'gannet', league: 'gannet' },
+  'B-basalt': { dominion: 'flint', league: 'gimlet' }, 'B-rampart': { dominion: 'barbican', league: 'jackal' }, 'B-jackal': { dominion: 'flint', league: 'jackal' },
+  'B-auger': { dominion: 'barbican', league: 'gimlet' }, 'B-bulwark': { dominion: 'rampart', league: 'auger' }, 'B-magpie': { dominion: 'rampart', league: 'auger' },
+}
+function cast(m: Match): Actor[] {
+  return BASE.map((a) => {
+    const chassis = CAST[a.id]![m]
+    return { ...a, chassis, cls: CLASS_OF[chassis]!, faction: a.side === 'A' ? 'concord' : m }
+  })
+}
+let ACTORS: Actor[] = cast('dominion')
+export let match: Match = 'dominion'
+export function setMatch(m: Match): void { match = m; ACTORS = cast(m); DEMO_EVENTS = buildEvents() }
+/** a shooter with a melee kit swings, everything else fires; structures and deployables keep the scripted weapon */
+const weaponFor = (src: string, scripted: 'melee' | 'ranged' | undefined): 'melee' | 'ranged' | undefined => {
+  const a = ACTORS.find((x) => x.id === src)
+  return a ? (MELEE_KIT.has(a.chassis) ? 'melee' : 'ranged') : scripted
+}
 
 const DUELS: Duel[] = [
   { src: 'A-mistral', tgt: 'B-basalt', t0: 9.4, t1: 20, every: 0.8, amount: 215, weapon: 'melee' },
@@ -126,7 +152,7 @@ function buildEvents(): SceneEvent[] {
       n++
       const crit = n % (d.critEvery ?? 6) === 0
       const base = Math.round(d.amount * (0.9 + rnd() * 0.2))
-      ev.push({ type: 'hit', t: +t.toFixed(2), source: d.src, target: d.tgt, amount: crit ? Math.round(base * 1.5) : base, crit, weapon: d.weapon ?? (Math.abs(xOf(d.src, t) - xOf(d.tgt, t)) < 6 ? 'melee' : 'ranged') })
+      ev.push({ type: 'hit', t: +t.toFixed(2), source: d.src, target: d.tgt, amount: crit ? Math.round(base * 1.5) : base, crit, weapon: weaponFor(d.src, d.weapon) ?? (Math.abs(xOf(d.src, t) - xOf(d.tgt, t)) < 6 ? 'melee' : 'ranged') })
     }
   }
   for (const d of SDUELS) {
@@ -139,7 +165,7 @@ function buildEvents(): SceneEvent[] {
       const crit = (i + 1) % (d.critEvery ?? 8) === 0
       const amt = last ? d.total - acc : per
       acc += amt
-      ev.push({ type: 'structureHit', t, source: d.src, target: d.tgt, amount: amt, crit, weapon: d.weapon, deflected: d.deflected })
+      ev.push({ type: 'structureHit', t, source: d.src, target: d.tgt, amount: amt, crit, weapon: weaponFor(d.src, d.weapon) ?? d.weapon, deflected: d.deflected })
     })
   }
   for (const ab of ABILITIES) ev.push({ type: 'ability', t: ab.t, source: ab.src, name: ab.name, kind: ab.kind, point: ab.point, targets: ab.targets, to: ab.to, toLane: ab.toLane, seconds: ab.seconds, deploy: ab.deploy })
@@ -169,7 +195,7 @@ function buildEvents(): SceneEvent[] {
   return ev
 }
 
-export const DEMO_EVENTS: SceneEvent[] = buildEvents()
+export let DEMO_EVENTS: SceneEvent[] = buildEvents()
 
 const HP_OF = new Map(ACTORS.map((a) => [a.id, a.hp]))
 const STRUCT_HP: Record<string, number> = { bastion: 3000, carrier: 6000 }

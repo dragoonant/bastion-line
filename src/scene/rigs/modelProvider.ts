@@ -24,11 +24,12 @@ export interface RigModel {
   /** locomotion: true while the machine is travelling (fly clip), false when holding (idle clip) */
   setLocomotion?(moving: boolean): void
   /** one-shot clips that return to the base loop; 'destroyed' stays */
-  play?(clip: 'shoot' | 'melee' | 'hit' | 'jump' | 'destroyed'): void
+  play?(clip: 'shoot' | 'melee' | 'hit' | 'jump' | 'guard' | 'destroyed'): void
 }
 
 export interface ModelProvider {
   /** true when this provider has a dedicated model for the chassis (else the fallback is used) */
   has(chassis: string): boolean
-  create(chassis: string, faction: Faction, cls: RigClass): RigModel
+  /** `seed` (the unit id) gives two units of one chassis a slightly different paint step */
+  create(chassis: string, faction: Faction, cls: RigClass, seed?: string): RigModel
 }

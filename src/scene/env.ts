@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Env } from './types'
 import type { Billboards, Streaks } from './particles'
-import { canvasTex, LANE_Z, R, Rng, wx } from './util'
+import { canvasTex, LANE_Z, mergeStaticChildren, R, Rng, wx } from './util'
 import { glowDisc, horizonLayer } from './horizon'
 import type { QualitySettings } from './quality'
 
@@ -292,6 +292,7 @@ function buildOrbit(q: QualitySettings): EnvInstance {
     const wheel = new THREE.Mesh(new THREE.TorusGeometry(16, 1.6, 6, 28), stationMat); wheel.rotation.y = Math.PI / 2; st.add(wheel)
     for (let k = 0; k < 8; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.8, 32, 0.8), stationMat); sp.rotation.x = (k / 8) * Math.PI; st.add(sp) }
     for (let k = 0; k < 16; k++) { const w = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.8), winMat); const a = (k / 16) * Math.PI * 2; w.position.set(0, Math.cos(a) * 16, Math.sin(a) * 16); st.add(w) }
+    mergeStaticChildren(st)
     group.add(st)
   }
   // drifting debris

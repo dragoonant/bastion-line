@@ -51,7 +51,7 @@ const CSS = `
 `
 
 export type NumKind = 'dmg' | 'crit' | 'heal' | 'block' | 'big'
-interface Num { el: HTMLDivElement; on: boolean; t: number; life: number; p: THREE.Vector3; vy: number; vx: number; kind: NumKind; sc: number }
+interface Num { key: string; val: number; el: HTMLDivElement; on: boolean; t: number; life: number; p: THREE.Vector3; vy: number; vx: number; kind: NumKind; sc: number }
 interface BarEl { el: HTMLDivElement; hull: HTMLDivElement; sh: HTMLDivElement; gg: HTMLDivElement; tick: HTMLDivElement; used: boolean }
 interface Call { el: HTMLDivElement; t: number }
 
@@ -90,7 +90,7 @@ export class Overlay {
     this.root = document.createElement('div'); this.root.className = 'bl-ov'; host.appendChild(this.root)
     for (let i = 0; i < 28; i++) {
       const el = document.createElement('div'); el.className = 'bl-num'; this.root.appendChild(el)
-      this.nums.push({ el, on: false, t: 0, life: 1, p: new THREE.Vector3(), vy: 3, vx: 0, kind: 'dmg', sc: 1 })
+      this.nums.push({ key: '', val: 0, el, on: false, t: 0, life: 1, p: new THREE.Vector3(), vy: 3, vx: 0, kind: 'dmg', sc: 1 })
     }
     this.feed = document.createElement('div'); this.feed.className = 'bl-feed'; this.root.appendChild(this.feed)
     this.ci = document.createElement('div'); this.ci.className = 'bl-ci'; this.root.appendChild(this.ci)
@@ -123,10 +123,23 @@ export class Overlay {
 
   resize(w: number, h: number): void { this.w = w; this.h = h }
 
-  number(p: THREE.Vector3, text: string, kind: NumKind, scale = 1): void {
+  /** damage numbers with the same `key` (the target) inside 0.4 s merge into one running total */
+  number(p: THREE.Vector3, text: string, kind: NumKind, scale = 1, key = ''): void {
+    const amt = parseInt(text, 10)
+    if (key && (kind === 'dmg' || kind === 'crit') && Number.isFinite(amt)) {
+      for (const o of this.nums) {
+        if (o.on && o.key === key && o.t < 0.4 && (o.kind === 'dmg' || o.kind === 'crit')) {
+          o.val += amt
+          if (kind === 'crit' && o.kind !== 'crit') { o.kind = 'crit'; o.sc = scale }
+          o.el.className = 'bl-num ' + o.kind; o.el.textContent = o.kind === 'crit' ? `${o.val}!` : String(o.val)
+          o.t = Math.min(o.t, 0.1); o.life = Math.max(o.life, o.kind === 'crit' ? 1.3 : 0.95); o.p.copy(p).y += 0
+          return
+        }
+      }
+    }
     let n = this.nums.find((x) => !x.on)
     if (!n) n = this.nums.reduce((a, b) => (a.t > b.t ? a : b))
-    n.on = true; n.t = 0; n.kind = kind; n.sc = scale; n.life = kind === 'big' ? 1.6 : kind === 'crit' ? 1.3 : 0.95
+    n.on = true; n.t = 0; n.key = key; n.val = Number.isFinite(amt) ? amt : 0; n.kind = kind; n.sc = scale; n.life = kind === 'big' ? 1.6 : kind === 'crit' ? 1.3 : 0.95
     n.p.copy(p)
     // stagger: a number landing near a live one is pushed up and sideways so they never stack
     let k = 0
@@ -155,7 +168,16 @@ export class Overlay {
     b.used = true
     _v.copy(top).project(camera)
     if (_v.z > 1 || !this.barsVisible) { b.el.style.display = 'none'; return }
-    const x = (_v.x * 0.5 + 0.5) * this.w, y = (-_v.y * 0.5 + 0.5) * this.h
+    const x = (_v.x * 0.5 + 0.5) * this.w
+    let y = (-_v.y * 0.5 + 0.5) * this.h
+    // bars within one bar's width of each other stack upward instead of overlapping
+    const bw = 54 * scale, bh = 15 * scale
+    for (let pass = 0; pass < 6; pass++) {
+      let hit = false
+      for (let i = 0; i < this.placed.length; i += 2) if (Math.abs(this.placed[i]! - x) < bw && Math.abs(this.placed[i + 1]! - y) < bh) { y = this.placed[i + 1]! - bh; hit = true }
+      if (!hit) break
+    }
+    this.placed.push(x, y)
     b.el.style.display = 'block'
     b.el.style.transform = `translate(${(x - 27 * scale).toFixed(1)}px,${y.toFixed(1)}px) scale(${scale.toFixed(2)})`
     b.hull.style.width = `${Math.max(0, Math.min(100, hull)).toFixed(0)}%`
@@ -163,7 +185,8 @@ export class Overlay {
     b.sh.style.width = `${Math.max(0, Math.min(100, shield)).toFixed(0)}%`; b.sh.style.display = shield > 0.5 ? 'block' : 'none'
     b.gg.style.width = `${Math.max(0, Math.min(100, gauge)).toFixed(0)}%`; b.gg.className = gauge >= 99.5 ? 'gg full' : 'gg'
   }
-  beginBars(): void { for (const b of this.bars.values()) b.used = false }
+  private placed: number[] = []
+  beginBars(): void { this.placed.length = 0; for (const b of this.bars.values()) b.used = false }
   endBars(): void { for (const [id, b] of this.bars) if (!b.used) { b.el.remove(); this.bars.delete(id) } }
 
   setSurge(on: boolean, time: number): void {

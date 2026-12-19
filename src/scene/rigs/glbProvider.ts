@@ -54,18 +54,18 @@ export async function createGlbProvider(urls: Record<string, string>, opt: GlbOp
     loaded.has(chassis) ? chassis : (opt.factionFallback?.[faction] && loaded.has(opt.factionFallback[faction]!) ? opt.factionFallback[faction]! : null)
   return {
     has: (c) => loaded.has(c),
-    create(chassis: string, faction: Faction, cls: RigClass): RigModel {
+    create(chassis: string, faction: Faction, cls: RigClass, seed?: string): RigModel {
       const key = pick(chassis, faction)
       const src = key ? loaded.get(key) : undefined
       if (!src) return createRigModel(chassis, faction, cls)
-      return buildGlbModel(src, chassis, faction)
+      return buildGlbModel(src, chassis, faction, seed)
     },
   }
 }
 
 const findClip = (clips: THREE.AnimationClip[], name: string) => clips.find((c) => c.name.toLowerCase() === name) ?? clips.find((c) => c.name.toLowerCase().includes(name))
 
-function buildGlbModel(src: Loaded, chassis: string, faction: Faction): RigModel {
+function buildGlbModel(src: Loaded, chassis: string, faction: Faction, seed?: string): RigModel {
   const root = new THREE.Group()
   const inst = SkeletonUtils.clone(src.scene)
   const scale = 4 / src.height
@@ -73,7 +73,8 @@ function buildGlbModel(src: Loaded, chassis: string, faction: Faction): RigModel
   root.add(inst)
   // own materials per instance (flash, tint) with a hue/lightness step per chassis name so a shared GLB still reads as different machines
   const h = hashStr(chassis)
-  const dh = ((h % 13) - 6) / 6 * 0.05, dl = (((h >> 5) % 9) - 4) / 4 * 0.06
+  const hs = seed ? hashStr(seed) : 0
+  const dh = ((h % 13) - 6) / 6 * 0.05 + (((hs % 7) - 3) / 3) * 0.012, dl = (((h >> 5) % 9) - 4) / 4 * 0.06 + (((hs >> 4) % 5) - 2) / 2 * 0.02
   const mats: THREE.MeshStandardMaterial[] = []
   inst.traverse((o) => {
     const m = o as THREE.Mesh
@@ -99,7 +100,11 @@ function buildGlbModel(src: Loaded, chassis: string, faction: Faction): RigModel
   // animation: base loop (idle / fly) plus one-shots that return to it
   const mixer = new THREE.AnimationMixer(inst)
   const act = (name: string) => { const c = findClip(src.clips, name); return c ? mixer.clipAction(c) : null }
-  const A = { idle: act('idle'), fly: act('fly') ?? act('walk'), jump: act('jump'), melee: act('melee'), shoot: act('shoot'), hit: act('hit'), destroyed: act('destroyed') }
+  const A = { idle: act('idle'), fly: act('fly') ?? act('walk'), jump: act('jump'), melee: act('melee'), shoot: act('shoot'), hit: act('hit'), guard: act('guard'), destroyed: act('destroyed') }
+  // auger: the drill is one rigid node lying along the drill axis; spin it about its own length after the mixer has posed it
+  const drill = inst.getObjectByName('drill')
+  let spin = 0, spinV = 5, spinBoost = 0
+  const spinQ = new THREE.Quaternion(), spinAxis = new THREE.Vector3(0, 1, 0)
   let cur: THREE.AnimationAction | null = null
   let base: THREE.AnimationAction | null = A.idle
   let moving = false, dead = false
@@ -109,13 +114,16 @@ function buildGlbModel(src: Loaded, chassis: string, faction: Faction): RigModel
     cur?.fadeOut(t)
     cur = a
   }
-  for (const k of ['melee', 'shoot', 'hit', 'jump', 'destroyed'] as const) { const a = A[k]; if (a) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true } }
+  for (const k of ['melee', 'shoot', 'hit', 'jump', 'guard', 'destroyed'] as const) { const a = A[k]; if (a) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true } }
   mixer.addEventListener('finished', () => { if (!dead) fadeTo(base, 0.15) })
   fadeTo(base, 0)
   mixer.update(Math.random() * 0.8)
   return {
     root, height: 4, muzzle, armR: new THREE.Group(), armL: new THREE.Group(), head: new THREE.Group(), nozzles,
-    update(dt: number) { mixer.update(dt) },
+    update(dt: number) {
+      mixer.update(dt)
+      if (drill) { spinBoost = Math.max(0, spinBoost - dt); spinV = (cur === A.melee || cur === A.shoot ? 34 : moving ? 14 : 7) + spinBoost * 10; spin += spinV * dt; spinQ.setFromAxisAngle(spinAxis, spin); drill.quaternion.multiply(spinQ) }
+    },
     setLocomotion(m: boolean) {
       if (m === moving) return
       moving = m; base = m ? (A.fly ?? A.idle) : A.idle
@@ -126,6 +134,7 @@ function buildGlbModel(src: Loaded, chassis: string, faction: Faction): RigModel
       if (dead) return
       const a = A[clip]; if (!a) return
       if (clip === 'destroyed') dead = true
+      if (drill && (clip === 'melee' || clip === 'shoot')) spinBoost = 0.9
       fadeTo(a, clip === 'hit' ? 0.05 : 0.08)
     },
     setFlash(v: number) { for (const m of mats) { m.emissive.setRGB(v, v * 0.92, v * 0.8); m.emissiveIntensity = v > 0.01 ? 0.55 : (m.userData.baseEI ?? 0) } },
