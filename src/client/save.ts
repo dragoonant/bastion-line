@@ -1,12 +1,15 @@
 // Save and Continue (D19, rule 22). One versioned envelope under `bl-save`: commander, decks, selected deck,
 // settings, match history and the snapshot of a match in progress. Never silent: an unreadable save is
-// set aside under `bl-save-corrupt` and the player is told.
+// set aside under `bl-save-corrupt` and the player is told. Version 3 adds the reward loop: the collection
+// (owned copies per card), Parts, the reward generator state, a reward waiting to be picked, ladder progress and XP.
 import type { Deck, Env, State } from '../engine'
+import startersJson from '../data/cards/starters.json'
+import progressionJson from './data/progression.json'
 import type { MatchStats } from './stats'
 
 export const SAVE_KEY = 'bl-save'
 export const CORRUPT_KEY = 'bl-save-corrupt'
-export const SAVE_VERSION = 2
+export const SAVE_VERSION = 3
 
 export type Quality = 'high' | 'medium' | 'low'
 export type AiLevel = 'easy' | 'normal' | 'hard'
@@ -14,8 +17,8 @@ export interface Settings { quality: Quality; master: number; music: number; eff
 export interface DraftSortie { rig?: string; operator?: string }
 export interface DeckDraft { sorties: DraftSortie[]; tactics: { main?: string; sub?: string } }
 export interface SavedDeck { id: string; name: string; draft: DeckDraft }
-export interface HistoryEntry { at: number; result: 'win' | 'loss' | 'draw'; reason: string; env: Env; level: AiLevel; deck: string; seconds: number }
-export interface MatchMeta { seed: number; env: Env; level: AiLevel; deckId: string; deckName: string; deckA: Deck; deckB: Deck; enemyName: string }
+export interface HistoryEntry { at: number; result: 'win' | 'loss' | 'draw'; reason: string; env: Env; level: AiLevel; deck: string; seconds: number; enemy?: string; rung?: string }
+export interface MatchMeta { seed: number; env: Env; level: AiLevel; deckId: string; deckName: string; deckA: Deck; deckB: Deck; enemyName: string; /** the ladder rung being fought, when it is a campaign match */ rung?: string }
 export interface MatchSnapshot { engine: string; meta: MatchMeta; state: State; aiRng: number[]; stats: MatchStats; savedAt: number }
 export interface SaveData {
   v: typeof SAVE_VERSION
@@ -28,7 +31,17 @@ export interface SaveData {
   coachSeen: string[]
   coachOff: boolean
   match: MatchSnapshot | null
+  /** owned copies by card id */
+  collection: Record<string, number>
+  parts: number
+  /** state of the seeded reward generator: advanced once per match, so a reload cannot reroll */
+  rewardRng: number
+  /** a won match's card faces, kept until the Commander picks one */
+  pendingReward: PendingReward | null
+  ladder: { cleared: number }
+  xp: number
 }
+export interface PendingReward { options: string[]; at: number; enemy: string }
 
 export const SLOTS = 5
 export const emptyDraft = (): DeckDraft => ({ sorties: Array.from({ length: SLOTS }, () => ({})), tactics: {} })
@@ -47,6 +60,7 @@ export const deckFromDraft = (d: DeckDraft): Deck => ({
 export const defaultSettings = (): Settings => ({ quality: 'high', master: 0.8, music: 0.6, effects: 0.8, reducedMotion: false, colourSafe: false })
 export const freshSave = (): SaveData => ({
   v: SAVE_VERSION, commander: '', starter: null, decks: [], selectedDeck: null, settings: defaultSettings(), history: [], coachSeen: [], coachOff: false, match: null,
+  collection: {}, parts: 0, rewardRng: 0, pendingReward: null, ladder: { cleared: 0 }, xp: 0,
 })
 
 type Obj = Record<string, unknown>
@@ -66,8 +80,35 @@ const MIGRATIONS: Record<number, (old: Obj) => Obj> = {
       coachSeen: [], coachOff: old.coachDone === true,
     }
   },
+  // v2 (milestone M2) had no collection: the Commander could use the cards of all three starter decks.
+  // Those cards, and any card already in a saved deck, become the collection; XP is rebuilt from the match history.
+  2: (old) => {
+    const collection: Record<string, number> = {}
+    const own = (id: unknown): void => { if (typeof id === 'string' && id) collection[id] = 1 }
+    const fromDeck = (d: unknown): void => {
+      if (!isObj(d)) return
+      if (Array.isArray(d.sorties)) for (const so of d.sorties) if (isObj(so)) { own(so.rig); own(so.operator) }
+      if (isObj(d.tactics)) { own(d.tactics.main); own(d.tactics.sub) }
+    }
+    for (const d of Object.values(startersJson as unknown as Obj)) fromDeck(d)
+    for (const d of Array.isArray(old.decks) ? old.decks : []) if (isObj(d)) fromDeck(d.draft)
+    const history = (Array.isArray(old.history) ? old.history : []).filter(isObj)
+    const xpOf: Record<string, number> = progressionJson.xp
+    let seed = 2166136261
+    for (const ch of `${str(old.commander)}|${history.length}|${history.map((h) => h.at).join(',')}`) { seed ^= ch.charCodeAt(0); seed = Math.imul(seed, 16777619) }
+    return {
+      ...old, v: 3, collection, parts: 0, rewardRng: seed >>> 0, pendingReward: null, ladder: { cleared: 0 },
+      xp: history.reduce((a, h) => a + (xpOf[str(h.result)] ?? 0), 0),
+    }
+  },
 }
 
+const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0)
+function cleanCollection(v: unknown): Record<string, number> {
+  const out: Record<string, number> = {}
+  if (isObj(v)) for (const [id, n] of Object.entries(v)) if (count(n) > 0) out[id] = count(n)
+  return out
+}
 function cleanDraft(v: unknown): DeckDraft {
   const out = emptyDraft()
   if (!isObj(v)) return out
@@ -108,6 +149,13 @@ export function migrate(raw: unknown): SaveData {
     coachSeen: (Array.isArray(o.coachSeen) ? o.coachSeen : []).filter((x): x is string => typeof x === 'string'),
     coachOff: o.coachOff === true,
     match: m,
+    collection: cleanCollection(o.collection),
+    parts: count(o.parts),
+    rewardRng: count(o.rewardRng) >>> 0,
+    pendingReward: isObj(o.pendingReward) && Array.isArray(o.pendingReward.options) && o.pendingReward.options.length > 0 && o.pendingReward.options.every((x) => typeof x === 'string')
+      ? { options: o.pendingReward.options as string[], at: count(o.pendingReward.at), enemy: str(o.pendingReward.enemy) } : null,
+    ladder: { cleared: isObj(o.ladder) ? count(o.ladder.cleared) : 0 },
+    xp: count(o.xp),
   }
 }
 

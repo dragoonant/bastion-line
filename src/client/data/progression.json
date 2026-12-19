@@ -1,0 +1,20 @@
+{
+  "_doc": "Commander progression (spec PROG-1, PROG-2, client side). 'xp' is the match XP by outcome (PROG-1). A level needs level.base + level.step * (level - 1) XP on top of the one before, up to level.max. 'deckSlots.base' named decks are open from the start; each 'deckSlot' unlock adds one. 'title' unlocks are cosmetic ranks shown beside the Commander's name. Ladder tiers open at the level given in ladder.json (tiers[].needLevel).",
+  "xp": { "win": 20, "draw": 15, "loss": 10 },
+  "level": { "base": 30, "step": 10, "max": 20 },
+  "deckSlots": { "base": 3 },
+  "unlocks": [
+    { "level": 1, "kind": "title", "name": "Deck Cadet" },
+    { "level": 2, "kind": "deckSlot" },
+    { "level": 3, "kind": "title", "name": "Flight Lead" },
+    { "level": 4, "kind": "deckSlot" },
+    { "level": 5, "kind": "title", "name": "Wing Commander" },
+    { "level": 6, "kind": "deckSlot" },
+    { "level": 8, "kind": "title", "name": "Line Captain" },
+    { "level": 9, "kind": "deckSlot" },
+    { "level": 12, "kind": "title", "name": "Bastion Marshal" },
+    { "level": 13, "kind": "deckSlot" },
+    { "level": 16, "kind": "title", "name": "Fleet Warden" },
+    { "level": 20, "kind": "title", "name": "Admiral of the Line" }
+  ]
+}

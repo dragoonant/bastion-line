@@ -1,0 +1,15 @@
+{
+  "_doc": "Match rewards (PLAN D6). Everything is earned by playing: there are no purchases. 'odds' are relative weights per card rarity for one rolled card, by match outcome (a win rolls 'winChoices' different cards and the Commander keeps one; a loss or a draw rolls one). 'copyCap' is how many copies of a card the collection keeps (a deck can field a card once): a copy beyond it is turned into Parts worth 'partsForDuplicate' of its rarity. 'craftCost' is the Parts price to build any card of that rarity. 'concedeMinSeconds': a match conceded sooner than this gives no card. 'firstClear' is the one-time bonus for beating a ladder Commander for the first time.",
+  "version": 1,
+  "winChoices": 3,
+  "copyCap": 1,
+  "concedeMinSeconds": 45,
+  "odds": {
+    "win": { "line": 46, "veteran": 32, "elite": 14, "ace": 6, "legend": 2 },
+    "draw": { "line": 58, "veteran": 29, "elite": 9, "ace": 3, "legend": 1 },
+    "loss": { "line": 64, "veteran": 26, "elite": 7, "ace": 2.5, "legend": 0.5 }
+  },
+  "partsForDuplicate": { "line": 10, "veteran": 25, "elite": 60, "ace": 150, "legend": 400 },
+  "craftCost": { "line": 40, "veteran": 100, "elite": 240, "ace": 600, "legend": 1600 },
+  "firstClear": { "parts": 40, "xp": 10 }
+}
