@@ -48,6 +48,21 @@ Each faction keeps its light colour and one trim colour on all three chassis; bo
 | auger | League | crimson 50%, gunmetal 40%, orange 10% (standard livery) |
 | jackal | League | charcoal gunmetal 65%, crimson 25% (helmet, chest centre, shoulder slabs), orange 10% |
 | gimlet | League | burnt orange 55%, gunmetal 35%, crimson 10% (helmet crown, knee plates); hazard stripes black on orange |
+| harrier | Concord | ink navy 55%, white vanes and chest 35%, gold 10% |
+| tern | Concord | pale ice-blue grey 60%, white 25%, cobalt bands 10%, gold 5% |
+| zephyr | Concord | warm ivory 50%, gold 30%, cobalt halo ring and bands 20% |
+| albatross | Concord | white upper body 50%, cobalt lower body and wings 40%, gold 10% |
+| kestrel-zero | Concord | unpainted primer grey-white 85%, one cobalt chest stripe 5%, gold 5%, bare steel 5% |
+| basalt | Dominion | slate stone-grey 65%, dark green 20%, bone 5%, brass 10% |
+| redoubt | Dominion | russet brown 55%, dark green 30% (hood, shield), brass 15% |
+| scarp | Dominion | charcoal-green 55%, bone diagonal stripes 30%, brass 15% |
+| granite | Dominion | warm rose-pink granite grey 60%, dark green 25% (fists, forearms), brass 15% |
+| tarn-wall | Dominion | dark green 50%, bone 25%, polished brass 25% |
+| mattock | League | rust crimson-brown 45%, gunmetal 35%, orange hazard 20% |
+| weasel | League | patchwork crimson 35%, gunmetal 35%, bare steel 20%, orange 10% |
+| cutworm | League | bright scarlet 60%, gunmetal 25%, orange rack bands 15% |
+| rivet | League | steel blue-grey 55%, crimson 30%, orange 15% |
+| deepbore | League | dark maroon 45%, gunmetal 35%, orange bands 20% |
 
 Lights stay: Concord cyan, Dominion amber, League magenta visor.
 

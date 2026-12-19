@@ -61,3 +61,25 @@ The previous auger and gimlet (round dome helmet, single round lens, centre fin,
 
 ## Pass 6: liveries (6 generations, 43 runs in total)
 Edit wording, one machine per request, same chat: "Start from your latest image of the <description>. Keep the machine's shape, pose, proportions, details, base, background and framing exactly the same. Change only the paint colours as follows: <colours as percentages of painted area>; <unchanged lights>. Keep the matte painted finish with light weathering." All six came back with identical shape, pose, weapons and framing; no retry needed. Schemes are in the Liveries table of `docs/figures.md`. Raw files: `v2raw/mistral-blue.png`, `gannet-teal.png`, `barbican-sand.png`, `flint-olive.png`, `jackal-charcoal.png`, `gimlet-orange.png`. Previous single-livery files: `v3-single-livery/`. Note: flint olive is the closest pair to rampart's dark green (helmet and shoulders stay dark green), and gimlet burnt orange reads rust brown beside auger's crimson.
+
+## Pass 7: the other 15 chassis (21 generations, 68 runs in total, 2026-12-19)
+Briefs are in `briefs.md`. Every first prompt stated the corrected proportions (head unit with crest 35%, helmet one third, as wide as and taller than the chest plate, legs one head long, shoulders 1.8 head-widths), named an accepted same-faction image as the finish reference, gave the design and the livery percentages, and the arms-30-degrees pose with weapon clearances. Raw files in `v2raw/`; crops via `tools/art/crop-concepts.py`. Head share = head with crest or antennae / total height, measured by eye from pixel rows.
+
+| slug | gens | head share | notes |
+|---|---|---|---|
+| harrier | 1 | ~34% | rifle clear; wire launchers read as small forearm boxes |
+| tern | 2 | ~35% with hat (helmet ~25%) | second request did not shrink the sensor disc; accepted `tern.png`; drone rack behind the right shoulder, rifle clear |
+| zephyr | 1 | ~36% | halo ring behind the back, clear of the head |
+| albatross | 1 | ~34% | winged binders clear; shield gauntlets out |
+| kestrel-zero | 2 | ~35% | first try cloned tern; second: vanes, rail rifle, bare frame at waist (open frame is modest) |
+| basalt | 1 | ~34% | brass-capped fists clear of legs |
+| redoubt | 2 | ~35% | shield moved clear of the shoulder on the retry |
+| scarp | 1 | ~34% | knife on right forearm, autocannon clear |
+| granite | 2 | ~33% | first try cloned basalt; rounded domes and layered skirt on the retry |
+| tarn-wall | 1 | ~36% | shield tall and held to the left, its edge meets the hand but is clear of shoulder and body; stacked plates read as banded pauldrons only |
+| mattock | 1 | ~30% | at the minimum; hammer fist clear |
+| weasel | 1 | ~34% | hip grapple launcher small |
+| cutworm | 2 | ~34% | first try cloned weasel; retry is clean scarlet with an eight-tube rack on the right shoulder |
+| rivet | 2 | ~33% | first try cloned weasel body; retry has a boxier chest, claw clear of leg |
+| deepbore | 1 | ~33% | drill clear of legs; body shares the League frame with weasel and rivet |
+Lessons: first-prompt measurements and a named reference worked for 9 of 15; Gemini clones the previous body when the reference chat image is a near match, so ask for a "clearly different build" and name which images to differ from. League bodies remain a shared frame; weapon and livery carry the difference. Rejected duplicates (`tern2`, `kestrel-zero`, `redoubt`, `granite`, `cutworm`, `rivet`) stay in `v2raw/`.

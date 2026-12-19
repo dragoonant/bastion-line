@@ -1,6 +1,6 @@
 # Art log
 
-Budget: about 100 Gemini image runs (PLAN D16). Used so far: **47**.
+Budget: about 100 Gemini image runs (PLAN D16). Used so far: **68**.
 
 | Date | Runs | What | Where | Notes |
 |---|---|---|---|---|
@@ -16,3 +16,4 @@ Budget: about 100 Gemini image runs (PLAN D16). Used so far: **47**.
 
 ## How images are saved
 Chrome refuses file uploads from this repo and `fetch()` on the image `blob:` URL fails, so: draw the generated `<img>` to a canvas and click a temporary download link (`tools/art/save-gemini-image.js`, then `await window.__saveImg('name.png')`); the file lands in `%USERPROFILE%/Downloads` at 1344 x 756 and is moved into the repo. Contact sheets: `tools/art/contact.py`.
+| 2026-12-19 | 21 | Rig-pose concepts for the other 15 chassis (harrier, tern x2, zephyr, albatross, kestrel-zero x2, basalt, redoubt x2, scarp, granite x2, tarn-wall, mattock, weasel, cutworm x2, rivet x2, deepbore) | `art/concepts/` (`briefs.md`, `prompts.md`, 24-up `contact.png`) | Same rig chat, first-prompt livery + corrected proportions; 9 of 15 landed in one try. Raw wide images in `v2raw/`. |

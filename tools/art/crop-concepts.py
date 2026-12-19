@@ -7,6 +7,12 @@ src = {
     "kestrel": "v2raw/kestrel.png", "mistral": "v2raw/mistral-blue.png", "gannet": "v2raw/gannet-teal.png",
     "rampart": "v2raw/rampart2.png", "barbican": "v2raw/barbican-sand.png", "flint": "v2raw/flint-olive.png",
     "auger": "v2raw/auger5.png", "jackal": "v2raw/jackal-charcoal.png", "gimlet": "v2raw/gimlet-orange.png",
+    "harrier": "v2raw/harrier.png", "tern": "v2raw/tern.png", "zephyr": "v2raw/zephyr.png",
+    "albatross": "v2raw/albatross.png", "kestrel-zero": "v2raw/kestrel-zero2.png",
+    "basalt": "v2raw/basalt.png", "redoubt": "v2raw/redoubt2.png", "scarp": "v2raw/scarp.png",
+    "granite": "v2raw/granite2.png", "tarn-wall": "v2raw/tarn-wall.png",
+    "mattock": "v2raw/mattock.png", "weasel": "v2raw/weasel.png", "cutworm": "v2raw/cutworm2.png",
+    "rivet": "v2raw/rivet2.png", "deepbore": "v2raw/deepbore.png",
 }
 for slug, f in src.items():
     im = Image.open(os.path.join(root, f)).convert("RGB")
