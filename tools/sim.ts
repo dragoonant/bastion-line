@@ -1,4 +1,4 @@
-// npm run sim -- --games N [--seed S] [--a normal --b random] [--decks fixture|starters|random] [--env ground] [--roles] [--tune k=v,k=v]
+// npm run sim -- --games N [--seed S] [--a normal --b random] [--decks fixture|starters|random|mirror] [--env ground] [--roles] [--tune k=v,k=v]
 import { advance, checkInvariants, createMatch, hashState, replay, seedRng, tn, view } from '../src/engine'
 import type { Deck, Env, GameEvent, Setup, Side, State } from '../src/engine'
 import { guarded } from '../src/engine/core'
@@ -55,8 +55,8 @@ const ENVS: Env[] = ['orbit', 'ground', 'storm', 'deep']
 
 export function runSim(o: SimOpts) {
   const real = loadRealCards()
-  const useReal = (o.decks === 'starters' || o.decks === 'random') && real
-  if ((o.decks === 'starters' || o.decks === 'random') && !real) console.log('warning: real card files missing, falling back to fixtures')
+  const useReal = (o.decks === 'starters' || o.decks === 'random' || o.decks === 'mirror') && real
+  if ((o.decks === 'starters' || o.decks === 'random' || o.decks === 'mirror') && !real) console.log('warning: real card files missing, falling back to fixtures')
   const db = useReal ? real!.db : fixtureDb
   const swap = o.a !== o.b
   const wins = { A: 0, B: 0, draw: 0 }
@@ -71,6 +71,7 @@ export function runSim(o: SimOpts) {
     let dA: Deck, dB: Deck
     if (o.deckA && o.deckB) { dA = o.deckA; dB = o.deckB }
     else if (o.decks === 'random' && useReal) { dA = randomDeck(db, deckRng); dB = randomDeck(db, deckRng) }
+    else if (o.decks === 'mirror' && useReal) { dA = randomDeck(db, deckRng); dB = dA }
     else if (o.decks === 'starters' && useReal && starterKeys.length) { dA = real!.starters![starterKeys[g % starterKeys.length]!]!; dB = real!.starters![starterKeys[Math.floor(g / starterKeys.length) % starterKeys.length]!]! }
     else { dA = fixtureDecks[0]!; dB = fixtureDecks[0]! }
     const env: Env = o.env === 'cycle' ? ENVS[g % 4]! : o.env

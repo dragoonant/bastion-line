@@ -1,6 +1,7 @@
 // AI-1..4: pure AI outside the engine core. Reads only the (viewed) state and returns commands plus its own RNG state.
 import { checkCommand, legalCommands, POINTS } from './commands'
 import { aliasPos, atPost, bastionX, carrierX, guarded, inert, lanes, launchRange, onField, postX, refX, refLane, roleMult, snapPos, structureInFront } from './core'
+import { planLaunch } from './plan'
 import { sfc32Next } from './rng'
 import { strikeTargets } from './strike'
 import { tn } from './tuning'
@@ -297,7 +298,8 @@ export function aiCommands(view: State, side: Side, d: Difficulty, rngIn: number
   const noise = tn(view, `ai.${d}.noise`) / 4
   out.push(...strikes(view, side, d, rng))
   out.push(...relocations(view, side, d))
-  out.push(...launches(view, side, d, rng, noise))
+  if (tn(view, `ai.${d}.plan`) > 0) { const c = planLaunch(view, side, tn(view, `ai.${d}.planTicks`), d === 'hard' ? 1 : 0.5, () => sfc32Next(rng)); if (c) out.push(c) }
+  else out.push(...launches(view, side, d, rng, noise))
   out.push(...abilities(view, side, d))
   out.push(...tactics(view, side, d))
   return { commands: out, rngState: rng }

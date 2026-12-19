@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { aiCommands, advance, checkInvariants, createMatch, hashState, replay, view } from '../../src/engine'
 import type { State } from '../../src/engine'
+import { checkCommand } from '../../src/engine'
 import { playMatch, runSim } from '../../tools/sim'
 import { DECK_SIM, fixtureSetup } from '../fixtures/cards'
 import { simSetup } from '../../tools/lib'
@@ -68,10 +69,35 @@ describe('AI', () => {
     // a harder AI times better: hard's perfect rate beats normal's beats easy's
     expect(table('hard')[0]!).toBeGreaterThan(table('normal')[0]!); expect(table('normal')[0]!).toBeGreaterThan(table('easy')[0]!)
   })
-  it('AI-4 gate (relaxed after LAUNCH-7 free placement, see RULING AI-4b): normal beats the random bot at least 80% of 200 scaled-fixture matches, hard beats normal over 50%', () => {
-    expect(wins('normal', 'random', 200, 1)).toBeGreaterThanOrEqual(0.8)
-    expect(wins('hard', 'normal', 200, 5000)).toBeGreaterThan(0.5)
-  }, 120000)
+  it('AI-4 gate: normal beats the random bot at least 95% of 200 fixture matches, hard beats normal over 60%', () => {
+    expect(wins('normal', 'random', 200, 1)).toBeGreaterThanOrEqual(0.95)
+    expect(wins('hard', 'normal', 200, 5000)).toBeGreaterThan(0.6)
+  }, 240000)
+  it('AI-5 lookahead launches are legal, deterministic and answer pressure: with enemy Hunters in lane 1 and none in lane 0, normal and hard launch into lane 1', () => {
+    for (const d of ['normal', 'hard'] as const) {
+      let lane1 = 0, total = 0
+      for (let seed = 1; seed <= 6; seed++) {
+        const s = createMatch(simSetup({ seed, decks: { A: DECK_SIM, B: DECK_SIM } })); sup(s, 'A', 15)
+        put(s, 'B', 1, { x: 40, lane: 1 }); put(s, 'B', 2, { x: 46, lane: 1 }); put(s, 'B', 4, { x: 52, lane: 1 })
+        const v = view(s, 'A'), before = JSON.stringify(v)
+        const o = aiCommands(v, 'A', d, seedRng(seed)), o2 = aiCommands(v, 'A', d, seedRng(seed))
+        expect(JSON.stringify(o)).toBe(JSON.stringify(o2)); expect(JSON.stringify(v)).toBe(before)
+        for (const c of o.commands) { expect(checkCommand(s, 'A', c)).toBeNull(); if (c.type === 'launch') { total++; if (c.lane === 1) lane1++ } }
+      }
+      expect(total).toBeGreaterThan(0); expect(lane1 / total).toBeGreaterThanOrEqual(0.6)
+    }
+  })
+  it('AI-5 the planner holds the supply when no launch helps and never launches into an illegal position', () => {
+    const s = createMatch(simSetup({ seed: 2, decks: { A: DECK_SIM, B: DECK_SIM } })); sup(s, 'A', 0)
+    expect(aiCommands(view(s, 'A'), 'A', 'hard', seedRng(1)).commands.filter((c) => c.type === 'launch')).toEqual([])
+  })
+  it('AI-6 levels: easy is beaten by normal at 70-80% (the test allows noise: 60-90%), and a decision costs well under 100 ms on hard', () => {
+    let w = 0
+    for (let i = 0; i < 100; i++) { const swap = i % 2 === 1; const r = playMatch(simSetup({ seed: 900 + i, decks: { A: DECK_SIM, B: DECK_SIM } }), swap ? 'easy' : 'normal', swap ? 'normal' : 'easy', 900 + i, false); if (r.winner === (swap ? 'B' : 'A')) w++ }
+    expect(w / 100).toBeGreaterThanOrEqual(0.6); expect(w / 100).toBeLessThanOrEqual(0.9)
+    const s = createMatch(simSetup({ seed: 3, decks: { A: DECK_SIM, B: DECK_SIM } })); sup(s, 'A', 15)
+    const t0 = performance.now(); for (let i = 0; i < 10; i++) aiCommands(view(s, 'A'), 'A', 'hard', seedRng(i)); expect((performance.now() - t0) / 10).toBeLessThan(100)
+  }, 240000)
   it('DOC-7 side balance: mirrored decks and equal AIs give side A 45-55% (the full 1000-match gate runs in npm run sim)', () => {
     const r = runSim({ games: 300, seed: 11, a: 'normal', b: 'normal', decks: 'fixture', env: 'cycle', quiet: true })
     expect(r.failed).toBe(0)
