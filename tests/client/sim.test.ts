@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { db, starters, starterIds } from '../../src/client/data'
 import { MatchSim } from '../../src/client/sim'
+import { localDriver, resumeLocalDriver, type MatchDriver } from '../../src/client/driver'
 import { SceneAdapter, bastionId, carrierId, sortieId } from '../../src/client/sceneAdapter'
 import { hashState, legalCommands, type Setup } from '../../src/engine'
 
@@ -89,5 +90,29 @@ describe('engine to scene adapter', () => {
     sim.advanceSeconds(400)
     expect(sim.ended).toBe(true)
     for (const t of ['launch', 'hit', 'structureHit', 'downed', 'strikeStart', 'strike', 'end']) expect(types.has(t), t).toBe(true)
+  })
+})
+
+describe('match driver seam', () => {
+  it('the local driver takes commands in and gives state and events out, tick by tick', () => {
+    const d: MatchDriver = localDriver(setup(8), 'normal', 4)
+    expect(d.side).toBe('A'); expect(d.canHold).toBe(true)
+    let ticks = 0, lastPrev = d.state
+    d.onTick = (state, events, prev) => { ticks++; expect(prev).toBe(lastPrev); expect(Array.isArray(events)).toBe(true); lastPrev = state }
+    expect(d.run(0.5) + d.run(0.5)).toBe(d.hz); expect(ticks).toBe(d.hz); expect(d.state).toBe(lastPrev)
+    // an illegal command is refused with the engine's reason and nothing is queued; brace is a plain command too
+    expect(typeof d.submit({ type: 'brace', timing: 'good' })).toBe('string')
+    expect(d.check({ type: 'strike', slot: 0, timing: 'good' })).not.toBeNull()
+    d.frozen = true; expect(d.run(1)).toBe(0); d.frozen = false
+  })
+  it('a snapshot resumes to the same match', () => {
+    const a = localDriver(setup(8), 'hard', 4)
+    a.advanceSeconds(12)
+    const snap = a.snapshot()
+    expect(snap).not.toBeNull()
+    const b = resumeLocalDriver(JSON.parse(JSON.stringify(snap)) as NonNullable<typeof snap>, 'hard')
+    a.advanceSeconds(20); b.advanceSeconds(20)
+    expect(hashState(b.state)).toBe(hashState(a.state))
+    a.dispose(); expect(a.onTick).toBeNull()
   })
 })

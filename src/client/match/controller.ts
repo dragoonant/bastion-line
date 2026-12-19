@@ -9,7 +9,7 @@ import { db } from '../data'
 import { inboundOf, launchBlock, launchCommand, launchRange } from '../launchApi'
 import type { MatchMeta, MatchSnapshot } from '../save'
 import { SceneAdapter } from '../sceneAdapter'
-import { MatchSim } from '../sim'
+import { localDriver, resumeLocalDriver, type MatchDriver } from '../driver'
 import { debug, useApp } from '../store'
 import { callout, whyNot } from '../text'
 import { initialUi, useMatch, type Aim, type FeedItem, type InboundMark } from './store'
@@ -31,7 +31,8 @@ let current: MatchController | null = null
 export const ctl = (): MatchController | null => current
 
 export class MatchController {
-  readonly sim: MatchSim
+  /** whatever runs the match: the local AI match by default, or a driver handed in (network play) */
+  readonly driver: MatchDriver
   readonly adapter = new SceneAdapter(db)
   handle: BattlefieldHandle | null = null
   private inbound: InboundMark[] = []
@@ -48,13 +49,13 @@ export class MatchController {
   private coachGone = new Set<string>()
   private bastionHit = false
 
-  constructor(readonly meta: MatchMeta, resume: MatchSnapshot | null) {
+  constructor(readonly meta: MatchMeta, resume: MatchSnapshot | null, driver?: MatchDriver) {
     const setup: Setup = { seed: meta.seed, env: meta.env, decks: { A: meta.deckA, B: meta.deckB }, cards: db }
-    this.sim = resume ? new MatchSim(resume.state, meta.level, resume.aiRng, resume.stats) : MatchSim.start(setup, meta.level, (meta.seed ^ 0x9e3779b9) >>> 0)
-    this.sim.speed = debug.speed
-    this.sim.autopilot = debug.autoplay
-    this.sim.onTick = this.onTick
-    useMatch.setState({ ...initialUi(), state: this.sim.state })
+    this.driver = driver ?? (resume ? resumeLocalDriver(resume, meta.level) : localDriver(setup, meta.level, (meta.seed ^ 0x9e3779b9) >>> 0))
+    this.driver.speed = debug.speed
+    this.driver.autopilot = debug.autoplay
+    this.driver.onTick = this.onTick
+    useMatch.setState({ ...initialUi(), state: this.driver.state })
     current = this
     music('match')
     if (!resume) this.saveSnapshot()
@@ -66,7 +67,7 @@ export class MatchController {
     h.rt.reset()
     h.rt.setEnv(this.meta.env)
     h.rt.setCamera('overview')
-    h.rt.pushFrame(this.adapter.frame(this.sim.state))
+    h.rt.pushFrame(this.adapter.frame(this.driver.state))
     useMatch.setState({ ready: true })
     this.last = performance.now()
     window.clearInterval(this.timer)
@@ -78,20 +79,20 @@ export class MatchController {
     window.clearInterval(this.timer); window.clearTimeout(this.aimTimer); window.clearTimeout(this.endTimer)
     document.removeEventListener('visibilitychange', this.onVisibility)
     window.removeEventListener('blur', this.onBlur)
-    this.sim.onTick = null
+    this.driver.dispose()
     if (current === this) current = null
     this.handle = null
   }
-  private onVisibility = (): void => { this.last = performance.now(); if (document.hidden && !this.sim.ended && !this.finished) this.saveSnapshot() }
+  private onVisibility = (): void => { this.last = performance.now(); if (document.hidden && !this.driver.ended && !this.finished) this.saveSnapshot() }
   private onBlur = (): void => { if (useMatch.getState().targeting?.kind === 'launch') { /* keep the armed card */ } }
   private loop = (): void => {
     const now = performance.now()
     const dt = (now - this.last) / 1000
     this.last = now
     if (document.hidden) return // the match waits while the tab is hidden
-    this.sim.run(dt)
+    this.driver.run(dt)
   }
-  private fast(): boolean { return this.sim.speed > 3 || this.quiet }
+  private fast(): boolean { return this.driver.speed > 3 || this.quiet }
 
   // ---- one engine tick ------------------------------------------------------------
   private onTick = (state: State, events: GameEvent[]): void => {
@@ -124,8 +125,8 @@ export class MatchController {
         case 'hold': {
           cue('strike.windup')
           if (!mine) {
-            const ticks = typeof e.ticks === 'number' ? e.ticks : tn(state, 'strike.windup') * this.sim.hz
-            aim = { kind: 'brace', slot: typeof e.slot === 'number' ? e.slot : 0, name: String(e.name ?? 'Strike'), startedAt: performance.now(), duration: (ticks / this.sim.hz) * 1000 / this.sim.speed, result: null }
+            const ticks = typeof e.ticks === 'number' ? e.ticks : tn(state, 'strike.windup') * this.driver.hz
+            aim = { kind: 'brace', slot: typeof e.slot === 'number' ? e.slot : 0, name: String(e.name ?? 'Strike'), startedAt: performance.now(), duration: (ticks / this.driver.hz) * 1000 / this.driver.speed, result: null }
             cue('brace.prompt')
           } else if (mine) this.markCoach('strike')
           break
@@ -167,31 +168,32 @@ export class MatchController {
     this.endTimer = window.setTimeout(() => this.finish(false), wait)
   }
   private finish(conceded: boolean): void {
-    const s = this.sim.state
+    const s = this.driver.state
     const ended = s.ended ?? { winner: 'B' as const, reason: 'gauge' as const, gauges: { A: query.gauge(s, 'A'), B: query.gauge(s, 'B') } }
-    useApp.getState().finishMatch({ ended, meta: this.meta, stats: this.sim.stats, seconds: Math.round(s.clock / this.sim.hz), conceded, hz: this.sim.hz })
+    useApp.getState().finishMatch({ ended, meta: this.meta, stats: this.driver.stats, seconds: Math.round(s.clock / this.driver.hz), conceded, hz: this.driver.hz })
   }
   /** Skip the end sequence (click on the end banner). */
   skipEnd(): void { if (this.finished) { window.clearTimeout(this.endTimer); this.finish(false) } }
-  concede(): void { this.finished = true; window.clearTimeout(this.endTimer); this.sim.frozen = true; this.finish(true) }
+  concede(): void { this.finished = true; window.clearTimeout(this.endTimer); this.driver.frozen = true; this.finish(true) }
 
   saveSnapshot(): void {
-    if (this.sim.ended || this.finished) return
-    useApp.getState().snapshot({ engine: ENGINE_VERSION, meta: this.meta, state: this.sim.state, aiRng: this.sim.aiRng.slice(), stats: this.sim.stats, savedAt: Date.now() })
+    if (this.driver.ended || this.finished) return
+    const snap = this.driver.snapshot()
+    if (snap) useApp.getState().snapshot({ engine: ENGINE_VERSION, meta: this.meta, ...snap, savedAt: Date.now() })
   }
 
   // ---- coach ------------------------------------------------------------------------
   private markCoach(id: CoachId): void { if (!useApp.getState().save.coachSeen.includes(id)) useApp.getState().coachSeen(id) }
   private pickCoach(s: State): string | null {
     const app = useApp.getState()
-    if (app.save.coachOff || debug.nocoach || this.sim.autopilot || s.ended) return null
+    if (app.save.coachOff || debug.nocoach || this.driver.autopilot || s.ended) return null
     const seen = app.save.coachSeen
     const a = s.sides.A
     const fielded = a.sorties.filter((u) => u.status === 'field' && u.transit === 0)
     const cond: Record<CoachId, boolean> = {
       brace: !!s.hold && s.hold.side === 'B',
       strike: !s.hold && fielded.some((u) => query.strikePreview(s, 'A', u.slot, 'good').legal),
-      ability: !s.hold && fielded.some((u) => u.def.ability?.mode === 'manual' && this.sim.check(u.def.ability.targeting === 'self' || u.def.ability.targeting === 'lock' ? { type: 'ability', slot: u.slot } : { type: 'ability', slot: u.slot, point: u.x, lane: u.lane }) === null),
+      ability: !s.hold && fielded.some((u) => u.def.ability?.mode === 'manual' && this.driver.check(u.def.ability.targeting === 'self' || u.def.ability.targeting === 'lock' ? { type: 'ability', slot: u.slot } : { type: 'ability', slot: u.slot, point: u.x, lane: u.lane }) === null),
       intercept: a.launched && this.inbound.some((m) => m.side === 'B') && a.sorties.some((u) => u.status === 'ready'),
       guard: this.bastionHit || a.sorties.some((u) => u.status === 'field' && u.def.doctrine === 'warden'),
       surge: s.surge,
@@ -211,21 +213,21 @@ export class MatchController {
     }
     return null
   }
-  dismissCoach(id: string): void { useApp.getState().coachSeen(id); useMatch.setState({ coach: this.pickCoach(this.sim.state) }) }
+  dismissCoach(id: string): void { useApp.getState().coachSeen(id); useMatch.setState({ coach: this.pickCoach(this.driver.state) }) }
 
   // ---- player input -----------------------------------------------------------------
   private say(text: string): void { useMatch.setState({ toast: { id: this.nextId++, text } }); cue('ui.deny') }
   /** Sends a command if the engine accepts it now; otherwise shows the engine's reason in words. */
   command(c: Command): boolean {
-    const why = this.sim.submit(c)
+    const why = this.driver.submit(c)
     if (why !== null) { this.say(whyNot(why)); return false }
     return true
   }
   cancel(): void { useMatch.setState({ targeting: null }) }
   /** Number key or card click: arm a ready card for launch, or select a fielded unit. */
   arm(slot: number): void {
-    const u = this.sim.state.sides.A.sorties[slot]
-    if (!u || this.sim.ended) return
+    const u = this.driver.state.sides.A.sorties[slot]
+    if (!u || this.driver.ended) return
     const ui = useMatch.getState()
     if (u.status === 'ready') {
       if (ui.targeting?.kind === 'launch' && ui.targeting.slot === slot) { useMatch.setState({ targeting: null }); return }
@@ -233,29 +235,29 @@ export class MatchController {
       if (why) { this.say(whyNot(why)); return }
       cue('ui.arm')
       const cur = ui.cursor
-      const lane: Lane = launchRange(this.sim.state, 'A', cur.lane) ? cur.lane : cur.lane === 0 ? 1 : 0
-      const r = launchRange(this.sim.state, 'A', lane)
+      const lane: Lane = launchRange(this.driver.state, 'A', cur.lane) ? cur.lane : cur.lane === 0 ? 1 : 0
+      const r = launchRange(this.driver.state, 'A', lane)
       useMatch.setState({ targeting: { kind: 'launch', slot }, selected: null, cursor: { lane, x: r ? (r.lo + r.hi) / 2 : cur.x, lat: 0, live: false } })
     } else if (u.status === 'field') {
       useMatch.setState({ selected: ui.selected === slot ? null : slot, targeting: null })
     } else this.say(`${u.def.rigName} is under repair.`)
   }
   /** Why no launch of this slot is possible anywhere right now (null when at least one point is legal). */
-  launchBlock(slot: number): string | null { return launchBlock(this.sim.state, 'A', slot, (c) => this.sim.check(c)) }
+  launchBlock(slot: number): string | null { return launchBlock(this.driver.state, 'A', slot, (c) => this.driver.check(c)) }
   /** Launch a slot at a point (field x) of a lane; a point outside the legal stretch lands on its nearest end. `lat` is -1..1 across the lane (picture only). */
   launch(slot: number, lane: Lane, x: number, lat = 0): boolean {
-    const c = launchCommand(this.sim.state, 'A', slot, lane, x, lat)
+    const c = launchCommand(this.driver.state, 'A', slot, lane, x, lat)
     if (!c) { this.say(whyNot('no launch point')); return false }
     const ok = this.command(c)
     if (ok) { cue('ui.confirm'); useMatch.setState({ targeting: null }) }
     return ok
   }
   ability(slot: number): void {
-    const u = this.sim.state.sides.A.sorties[slot]
+    const u = this.driver.state.sides.A.sorties[slot]
     const ab = u?.def.ability
     if (!u || !ab) { this.say(whyNot('no ability')); return }
     if (ab.mode === 'manual' && (ab.targeting === 'point' || ab.targeting === 'anywhere')) {
-      const probe = this.sim.check({ type: 'ability', slot, point: u.x, lane: u.lane })
+      const probe = this.driver.check({ type: 'ability', slot, point: u.x, lane: u.lane })
       if (probe !== null && probe !== 'point out of range') { this.say(whyNot(probe)); return }
       useMatch.setState({ targeting: { kind: 'ability', slot, mode: ab.targeting }, cursor: { lane: u.lane, x: Math.round(u.x), lat: 0, live: false } })
       return
@@ -263,10 +265,10 @@ export class MatchController {
     this.command({ type: 'ability', slot })
   }
   tactic(slot: 'main' | 'sub'): void {
-    const t = this.sim.state.sides.A.tactics.find((x) => x.slot === slot)
+    const t = this.driver.state.sides.A.tactics.find((x) => x.slot === slot)
     if (!t) return
     if (t.used) { this.say(whyNot('tactic used')); return }
-    if (this.sim.state.hold) { this.say(whyNot('match held')); return }
+    if (this.driver.state.hold) { this.say(whyNot('match held')); return }
     if (t.target === 'none') { if (this.command({ type: 'tactic', slot })) cue('ui.confirm'); return }
     useMatch.setState({ targeting: { kind: 'tactic', slot, mode: t.target }, selected: null })
   }
@@ -275,7 +277,7 @@ export class MatchController {
   pick(lane: Lane, x: number, lat = 0): void {
     const t = useMatch.getState().targeting
     if (!t) return
-    const point = Math.max(0, Math.min(tn(this.sim.state, 'field.length'), Math.round(x)))
+    const point = Math.max(0, Math.min(tn(this.driver.state, 'field.length'), Math.round(x)))
     if (t.kind === 'launch') { this.launch(t.slot, lane, x, lat); return }
     const c: Command = t.kind === 'ability'
       ? (t.mode === 'point' ? { type: 'ability', slot: t.slot, point } : { type: 'ability', slot: t.slot, point, lane })
@@ -285,12 +287,12 @@ export class MatchController {
   // ---- Strike and brace timing --------------------------------------------------------
   /** Strike button: the client holds the field for the wind-up ring; the press sets the timing the engine receives. */
   beginStrike(slot: number): void {
-    if (useMatch.getState().aim || this.sim.ended) return
-    const u = this.sim.state.sides.A.sorties[slot]
-    const why = this.sim.check({ type: 'strike', slot, timing: 'good' })
+    if (useMatch.getState().aim || this.driver.ended) return
+    const u = this.driver.state.sides.A.sorties[slot]
+    const why = this.driver.check({ type: 'strike', slot, timing: 'good' })
     if (!u || why !== null) { this.say(whyNot(why ?? 'sortie not on field')); return }
     cue('strike.windup')
-    this.sim.frozen = true
+    this.driver.frozen = true
     const aim: Aim = { kind: 'strike', slot, name: u.def.strike.name, startedAt: performance.now(), duration: RING.strikeMs, result: null }
     useMatch.setState({ aim, targeting: null })
     this.aimTimer = window.setTimeout(() => this.resolveStrike('miss'), RING.strikeMs + 40)
@@ -299,7 +301,7 @@ export class MatchController {
     const aim = useMatch.getState().aim
     if (!aim || aim.kind !== 'strike' || aim.result) return
     window.clearTimeout(this.aimTimer)
-    this.sim.frozen = this.pausedByUser
+    this.driver.frozen = this.pausedByUser
     const ok = this.command({ type: 'strike', slot: aim.slot, timing })
     useMatch.setState({ aim: ok ? { ...aim, result: timing } : null })
     if (ok) this.aimTimer = window.setTimeout(() => { const a = useMatch.getState().aim; if (a && a.kind === 'strike') useMatch.setState({ aim: null }) }, 900)
@@ -311,22 +313,22 @@ export class MatchController {
     const p = (performance.now() - aim.startedAt) / aim.duration
     const timing = judge(p)
     if (aim.kind === 'strike') { this.resolveStrike(timing); return true }
-    const ok = this.sim.submit({ type: 'brace', timing }) === null
+    const ok = this.driver.submit({ type: 'brace', timing }) === null
     if (ok) { cue(`brace.${timing}`); useMatch.setState({ aim: { ...aim, result: timing } }) }
     return true
   }
   cancelAim(): void {
     const aim = useMatch.getState().aim
-    if (aim?.kind === 'strike' && !aim.result) { window.clearTimeout(this.aimTimer); this.sim.frozen = this.pausedByUser; useMatch.setState({ aim: null }) }
+    if (aim?.kind === 'strike' && !aim.result) { window.clearTimeout(this.aimTimer); this.driver.frozen = this.pausedByUser; useMatch.setState({ aim: null }) }
   }
   /** S key: Strike with the selected unit, else the first unit whose Strike is legal. */
   strikeKey(): void {
     if (this.press()) return
-    const s = this.sim.state
+    const s = this.driver.state
     const sel = useMatch.getState().selected
     const order = [...(sel !== null ? [sel] : []), ...s.sides.A.sorties.map((u) => u.slot)]
-    const slot = order.find((i) => this.sim.check({ type: 'strike', slot: i, timing: 'good' }) === null)
-    if (slot === undefined) { this.say(whyNot(this.sim.check({ type: 'strike', slot: sel ?? 0, timing: 'good' }) ?? 'no target')); return }
+    const slot = order.find((i) => this.driver.check({ type: 'strike', slot: i, timing: 'good' }) === null)
+    if (slot === undefined) { this.say(whyNot(this.driver.check({ type: 'strike', slot: sel ?? 0, timing: 'good' }) ?? 'no target')); return }
     this.beginStrike(slot)
   }
 
@@ -335,7 +337,7 @@ export class MatchController {
     if (this.finished) return
     this.cancelAim()
     this.pausedByUser = on
-    this.sim.frozen = on
+    this.driver.frozen = on
     this.handle?.setPaused(on)
     this.last = performance.now()
     useMatch.setState({ paused: on, targeting: null })
@@ -344,9 +346,9 @@ export class MatchController {
   /** Debug: run match time at once without playing the scene effects, then show the result. */
   advance(seconds: number): number {
     this.quiet = true
-    const n = this.sim.advanceSeconds(seconds)
+    const n = this.driver.advanceSeconds(seconds)
     this.quiet = false
-    const s = this.sim.state
+    const s = this.driver.state
     this.handle?.rt.pushFrame(this.adapter.frame(s))
     useMatch.setState({ state: s, feed: this.feed.slice(), held: s.hold !== null, coach: this.pickCoach(s) })
     return n

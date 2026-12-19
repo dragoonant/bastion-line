@@ -21,11 +21,11 @@ export function App() {
   useEffect(() => {
     // debug hooks for tests and screenshots
     window.__blc = {
-      state: () => ctl()?.sim.state ?? null,
+      state: () => ctl()?.driver.state ?? null,
       advance: (sec: number) => ctl()?.advance(sec) ?? 0,
-      autopilot: (on: boolean) => { const c = ctl(); if (c) c.sim.autopilot = on },
-      speed: (n: number) => { const c = ctl(); if (c) c.sim.speed = n },
-      freeze: (on: boolean) => { const c = ctl(); if (c) c.sim.frozen = on },
+      autopilot: (on: boolean) => { const c = ctl(); if (c) c.driver.autopilot = on },
+      speed: (n: number) => { const c = ctl(); if (c) c.driver.speed = n },
+      freeze: (on: boolean) => { const c = ctl(); if (c) c.driver.frozen = on },
       screen: () => useApp.getState().screen,
       save: () => useApp.getState().save,
       ui: () => useMatch.getState(),

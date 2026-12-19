@@ -13,6 +13,7 @@ import { FieldOverlay, InboundMarkers, sceneCallbacks, TOUCH_LIFT, usePlacementS
 import { screenToField } from './field'
 import { sortieId } from '../sceneAdapter'
 import { UnitTags } from './UnitTags'
+import { runTagLayout } from './tagLayout'
 import { DragGhost, Hand } from './Hand'
 import { Coach, EndBanner, Feed, PauseMenu, StrikeGauge, SupplyGauge, Tactics, TimingRing, Toasts, TopBar } from './Hud'
 import { loadModels } from './models'
@@ -61,6 +62,14 @@ export function MatchScreen() {
     window.addEventListener('resize', later)
     return () => { ro.disconnect(); cancelAnimationFrame(raf); window.removeEventListener('resize', later) }
   }, [ready])
+  // tags on the field are stacked each frame inside the field area (the window minus the HUD)
+  const insetsRef = useRef(insets)
+  insetsRef.current = insets
+  useEffect(() => {
+    const host = hostRef.current
+    if (!host || !handle) return
+    return runTagLayout(host, () => ({ left: 6, top: insetsRef.current.top + 4, right: host.clientWidth - 6, bottom: host.clientHeight - insetsRef.current.bottom - 4 }))
+  }, [handle])
   const placement = usePlacementSpec()
   // the client HUD draws the feed, the end banner, the rings, the gauges and the Surge call: the scene's copies are off
   const sceneHud = useMemo(() => ({ callouts: false, endBanner: false, strikeRings: false, gauges: false, surgeText: false }), [])
@@ -126,7 +135,7 @@ export function MatchScreen() {
       // aiming: Q/E (or up/down) pick the lane, left/right move the point along it
       if (ui.targeting && (k === 'q' || k === 'e' || e.key.startsWith('Arrow'))) {
         e.preventDefault()
-        const st = c.sim.state
+        const st = c.driver.state
         const isLaunch = ui.targeting.kind === 'launch'
         let lane = ui.cursor.lane, x = ui.cursor.x
         if (k === 'q' || e.key === 'ArrowUp') lane = 0

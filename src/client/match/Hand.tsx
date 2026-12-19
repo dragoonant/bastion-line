@@ -28,9 +28,9 @@ function HandCard({ s, slot, onDrop }: { s: State; slot: number; onDrop: (slot: 
   const c = ctl()
   const cant = st.status === 'ready' && c ? c.launchBlock(slot) : null
   const ab = u.def.ability
-  const abWhy = st.status === 'field' && ab?.mode === 'manual' && c ? c.sim.check(ab.targeting === 'self' || ab.targeting === 'lock' ? { type: 'ability', slot } : { type: 'ability', slot, point: Math.round(u.x), lane: u.lane }) : null
+  const abWhy = st.status === 'field' && ab?.mode === 'manual' && c ? c.driver.check(ab.targeting === 'self' || ab.targeting === 'lock' ? { type: 'ability', slot } : { type: 'ability', slot, point: Math.round(u.x), lane: u.lane }) : null
   const abReady = abWhy === null || abWhy === 'point out of range'
-  const strikeOk = st.status === 'field' && !!c && c.sim.check({ type: 'strike', slot, timing: 'good' }) === null
+  const strikeOk = st.status === 'field' && !!c && c.driver.check({ type: 'strike', slot, timing: 'good' }) === null
   const gauge = query.strikeGauge(s, 'A')
 
   const down = (e: React.PointerEvent) => {

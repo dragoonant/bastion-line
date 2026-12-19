@@ -1,0 +1,48 @@
+// The seam between the match screen and whatever runs the match. The match screen, HUD and controller talk only
+// to a MatchDriver: player inputs go in as engine commands (launch, ability, Tactic, relocate, the Strike with
+// its timing, the brace with its timing), and engine state plus the events of each tick come out through onTick.
+// The local match against the AI (MatchSim in sim.ts) is one implementation; a network driver can be another
+// without touching the match screen: it would forward submit() to a server and call onTick with each
+// authoritative tick it receives.
+import type { Command, Difficulty, GameEvent, Setup, Side, State } from '../engine'
+import { MatchSim } from './sim'
+import type { MatchStats } from './stats'
+
+export type TickListener = (state: State, events: GameEvent[], prev: State) => void
+
+/** What a local driver needs to be rebuilt after a reload. */
+export interface DriverSnapshot { state: State; aiRng: number[]; stats: MatchStats }
+
+export interface MatchDriver {
+  /** the side this client plays */
+  readonly side: Side
+  /** latest known engine state (authoritative for a local driver, last received for a network one) */
+  readonly state: State
+  /** running match statistics folded from the event log */
+  readonly stats: MatchStats
+  readonly hz: number
+  readonly ended: boolean
+  /** called once per engine tick with the new state, that tick's events and the state before it */
+  onTick: TickListener | null
+  /** the engine's verdict on a command right now (null = would be accepted); never changes anything */
+  check(c: Command): string | null
+  /** send a player command: returns the rejection reason, or null when it was queued for the next tick.
+   *  The Strike hold and the brace are ordinary commands: { type: 'strike', slot, timing } and { type: 'brace', timing }. */
+  submit(c: Command): string | null
+  /** feed real elapsed seconds (render loop); returns the ticks that ran */
+  run(dtSeconds: number): number
+  /** true when this driver may stop the clock (pause menu, the local Strike wind-up); a network driver says false and ignores `frozen` */
+  readonly canHold: boolean
+  frozen: boolean
+  /** debug only; drivers that cannot honour these keep 1 / false / 0 */
+  speed: number
+  autopilot: boolean
+  advanceSeconds(seconds: number): number
+  /** state to resume from after a reload, or null when the driver cannot resume (a network match rejoins instead) */
+  snapshot(): DriverSnapshot | null
+  dispose(): void
+}
+
+/** The local match against the AI: the player is side A, the AI plays side B on its own RNG state. */
+export const localDriver = (setup: Setup, level: Difficulty, aiSeed: number): MatchDriver => MatchSim.start(setup, level, aiSeed)
+export const resumeLocalDriver = (snap: DriverSnapshot, level: Difficulty): MatchDriver => new MatchSim(snap.state, level, snap.aiRng, snap.stats)

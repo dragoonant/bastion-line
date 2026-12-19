@@ -16,6 +16,8 @@ import { ctl } from './controller'
 import { bandPolygon, fieldToScreen, screenToField } from './field'
 import { useDrag } from './Hand'
 import { useMatch } from './store'
+import type { InboundMark } from './store'
+import { registerTag } from './tagLayout'
 
 const LANES: Lane[] = [0, 1]
 /** Touch drags aim above the finger so the ghost is not under it. */
@@ -62,6 +64,13 @@ export function usePlacementSpec(): PlacementSpec | null {
   }, [key])
 }
 
+function InboundTag({ m, handle, text }: { m: InboundMark; handle: BattlefieldHandle; text: string }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  // above the landing ring; enemy countdowns keep their place before anything else (priority)
+  useEffect(() => { const el = ref.current; if (!el) return; return registerTag(`inbound:${m.id}`, el, () => { const p = fieldToScreen(handle, m.lane, m.x); return { x: p.x, y: p.y - 30, visible: true } }, m.side === 'B' ? 5 : 3) }, [m.id, m.lane, m.x, m.side, handle])
+  return <span ref={ref} className={`inb inb-${m.side}`} data-testid={`inbound-${m.side}`} style={{ visibility: 'hidden' }}>{text}</span>
+}
+
 /** Countdown callouts for every unit in flight; the scene draws the landing rings themselves. Never takes input. */
 export function InboundMarkers({ handle }: { handle: BattlefieldHandle | null }) {
   const inbound = useMatch((m) => m.inbound)
@@ -72,9 +81,8 @@ export function InboundMarkers({ handle }: { handle: BattlefieldHandle | null })
   return (
     <div className="inbound" data-testid="inbound">
       {inbound.map((m) => {
-        const c = fieldToScreen(handle, m.lane, m.x)
         const left = Math.max(0, (m.landsAtTick - s.tick) / hz)
-        return <span key={m.id} className={`inb inb-${m.side}`} data-testid={`inbound-${m.side}`} style={{ transform: `translate(${c.x.toFixed(1)}px,${c.y.toFixed(1)}px) translate(-50%,-100%)` }}>{m.side === 'A' ? 'Landing' : 'Enemy inbound'} {left.toFixed(1)} s</span>
+        return <InboundTag key={m.id} m={m} handle={handle} text={`${m.side === 'A' ? 'Landing' : 'Enemy inbound'} ${left.toFixed(1)} s`} />
       })}
     </div>
   )
@@ -99,7 +107,7 @@ export function FieldOverlay({ handle, host, placement }: { handle: BattlefieldH
   const c = ctl()
   const ranges = s && isLaunch ? LANES.map((lane) => launchRange(s, 'A', lane)) : []
   const lane: Lane = ranges[cursor.lane] ? cursor.lane : ranges[0] ? 0 : 1
-  const land = s && c && targeting?.kind === 'launch' ? landing(s, 'A', targeting.slot, lane, cursor.x, (cmd) => c.sim.check(cmd)) : null
+  const land = s && c && targeting?.kind === 'launch' ? landing(s, 'A', targeting.slot, lane, cursor.x, (cmd) => c.driver.check(cmd)) : null
   const landX = land?.x ?? null
   const lat = cursor.live ? cursor.lat : 0
   // the scene ghost stands on the engine's landing point for the cursor
