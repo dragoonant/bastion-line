@@ -8,33 +8,27 @@
     "rarity": "line",
     "doctrine": "hunter",
     "cost": 1,
-    "hp": 120,
-    "melee": 9,
-    "ranged": 16,
-    "speed": 16,
+    "flavor": "I was only here to test the thing.",
+    "hp": 300,
+    "melee": 23,
+    "ranged": 40,
+    "speed": 40,
     "skill": {
       "name": "First In",
-      "text": "On launch: Gain 20 Strike gauge.",
+      "text": "On launch: Gain 0.4 Strike segments.",
       "trigger": "onLaunch",
       "effects": [
         {
-          "type": "gauge",
-          "area": "self",
-          "amount": 20
+          "type": "strikeGauge",
+          "amount": 0.4
         }
       ]
     },
-    "link": {
-      "name": "Zero's Pilot",
-      "when": {
-        "sameSortie": "kestrel-zero"
-      },
-      "stats": {
-        "ranged": 10,
-        "speed": 5
-      }
-    },
-    "flavor": "I was only here to test the thing."
+    "links": [
+      "concord-second",
+      "ilya-varen-kestrel"
+    ],
+    "signature": "kestrel-zero"
   },
   {
     "id": "O1-002",
@@ -45,34 +39,30 @@
     "rarity": "line",
     "doctrine": "breacher",
     "cost": 2,
-    "hp": 210,
-    "melee": 30,
-    "ranged": 8,
-    "speed": 22,
+    "flavor": "Straight line, no prayers.",
+    "hp": 525,
+    "melee": 75,
+    "ranged": 20,
+    "speed": 55,
     "skill": {
       "name": "Clean Run",
-      "text": "On launch: This Sortie gets melee x1.2 for 6 s.",
+      "text": "On launch: This Sortie: melee, medium boon, for 20 s.",
       "trigger": "onLaunch",
       "effects": [
         {
           "type": "buff",
           "area": "self",
           "stat": "melee",
-          "mult": 1.2,
-          "seconds": 6
+          "seconds": 20,
+          "tier": "medium",
+          "kind": "boon"
         }
       ]
     },
-    "link": {
-      "name": "Rail Wing",
-      "when": {
-        "partner": "livia-corvane"
-      },
-      "stats": {
-        "melee": 6
-      }
-    },
-    "flavor": "Straight line, no prayers."
+    "links": [
+      "concord-second",
+      "livia-corvane-maren-solvik"
+    ]
   },
   {
     "id": "O1-003",
@@ -83,37 +73,30 @@
     "rarity": "line",
     "doctrine": "warden",
     "cost": 2,
-    "hp": 320,
-    "melee": 9,
-    "ranged": 19,
-    "speed": 21,
+    "flavor": "I do not move. You can go around.",
+    "hp": 800,
+    "melee": 23,
+    "ranged": 48,
+    "speed": 53,
     "skill": {
       "name": "Steady Post",
-      "text": "While at its post: This Sortie gets damage taken x0.85 for 2 s.",
+      "text": "While at its post: This Sortie: damage taken, medium boon, for 20 s.",
       "trigger": "guarding",
       "effects": [
         {
           "type": "buff",
           "area": "self",
           "stat": "damageTaken",
-          "mult": 0.85,
-          "seconds": 2
+          "seconds": 20,
+          "tier": "medium",
+          "kind": "boon"
         }
       ]
     },
-    "link": {
-      "name": "Steady Fleet",
-      "when": {
-        "factionCount": {
-          "faction": "concord",
-          "min": 3
-        }
-      },
-      "stats": {
-        "hp": 6
-      }
-    },
-    "flavor": "I do not move. You can go around."
+    "links": [
+      "concord-second",
+      "livia-corvane-maren-solvik"
+    ]
   },
   {
     "id": "O1-004",
@@ -124,23 +107,26 @@
     "rarity": "line",
     "doctrine": "hunter",
     "cost": 2,
-    "hp": 190,
-    "melee": 14,
-    "ranged": 25,
-    "speed": 25,
+    "flavor": "Count them after.",
+    "hp": 475,
+    "melee": 35,
+    "ranged": 63,
+    "speed": 63,
     "skill": {
       "name": "Quick Eyes",
-      "text": "When this Sortie downs an enemy: Gain 25 Strike gauge.",
+      "text": "When this Sortie downs an enemy: Gain 0.5 Strike segments.",
       "trigger": "onKill",
       "effects": [
         {
-          "type": "gauge",
-          "area": "self",
-          "amount": 25
+          "type": "strikeGauge",
+          "amount": 0.5
         }
       ]
     },
-    "flavor": "Count them after."
+    "links": [
+      "concord-second",
+      "mistral-thora-ekdal"
+    ]
   },
   {
     "id": "O1-005",
@@ -151,10 +137,11 @@
     "rarity": "line",
     "doctrine": "breacher",
     "cost": 1,
-    "hp": 140,
-    "melee": 19,
-    "ranged": 5,
-    "speed": 14,
+    "flavor": "A door is only a promise.",
+    "hp": 350,
+    "melee": 48,
+    "ranged": 13,
+    "speed": 35,
     "skill": {
       "name": "Hull Cutter",
       "text": "On launch: Deal 100 damage to the enemy structure in front.",
@@ -167,7 +154,9 @@
         }
       ]
     },
-    "flavor": "A door is only a promise."
+    "links": [
+      "concord-second"
+    ]
   },
   {
     "id": "O1-006",
@@ -178,10 +167,11 @@
     "rarity": "veteran",
     "doctrine": "breacher",
     "cost": 2,
-    "hp": 230,
-    "melee": 32,
-    "ranged": 9,
-    "speed": 24,
+    "flavor": "The rail runs one way.",
+    "hp": 575,
+    "melee": 80,
+    "ranged": 23,
+    "speed": 60,
     "skill": {
       "name": "Rail Breach",
       "text": "On launch: Deal 150 damage to the enemy structure in front.",
@@ -194,7 +184,10 @@
         }
       ]
     },
-    "flavor": "The rail runs one way."
+    "links": [
+      "concord-second",
+      "livia-corvane-maren-solvik"
+    ]
   },
   {
     "id": "O1-007",
@@ -205,34 +198,30 @@
     "rarity": "veteran",
     "doctrine": "warden",
     "cost": 3,
-    "hp": 460,
-    "melee": 13,
-    "ranged": 28,
-    "speed": 31,
+    "flavor": "Everyone behind me goes home.",
+    "hp": 1150,
+    "melee": 33,
+    "ranged": 70,
+    "speed": 78,
     "skill": {
       "name": "Shield Dome",
-      "text": "While at its post: Allied Sorties in the lane get damage taken x0.9 for 2 s.",
+      "text": "While at its post: Friendly Sorties in the lane: damage taken, small boon, for 20 s.",
       "trigger": "guarding",
       "effects": [
         {
           "type": "buff",
           "area": "laneAllies",
           "stat": "damageTaken",
-          "mult": 0.9,
-          "seconds": 2
+          "seconds": 20,
+          "tier": "small",
+          "kind": "boon"
         }
       ]
     },
-    "link": {
-      "name": "Dome and Rail",
-      "when": {
-        "partner": "maren-solvik"
-      },
-      "stats": {
-        "hp": 6
-      }
-    },
-    "flavor": "Everyone behind me goes home."
+    "links": [
+      "concord-second",
+      "livia-corvane-maren-solvik"
+    ]
   },
   {
     "id": "O1-008",
@@ -243,25 +232,29 @@
     "rarity": "veteran",
     "doctrine": "breacher",
     "cost": 3,
-    "hp": 310,
-    "melee": 43,
-    "ranged": 12,
-    "speed": 33,
+    "flavor": "Late is only another word for decisive.",
+    "hp": 775,
+    "melee": 108,
+    "ranged": 30,
+    "speed": 83,
     "skill": {
       "name": "Flank Cut",
-      "text": "When Surge begins: This Sortie gets melee x1.3 for 8 s.",
+      "text": "When Surge begins: This Sortie: melee, large boon, for 20 s.",
       "trigger": "surge",
       "effects": [
         {
           "type": "buff",
           "area": "self",
           "stat": "melee",
-          "mult": 1.3,
-          "seconds": 8
+          "seconds": 20,
+          "tier": "large",
+          "kind": "boon"
         }
       ]
     },
-    "flavor": "Late is only another word for decisive."
+    "links": [
+      "concord-first"
+    ]
   },
   {
     "id": "O1-009",
@@ -272,22 +265,22 @@
     "rarity": "veteran",
     "doctrine": "hunter",
     "cost": 2,
-    "hp": 200,
-    "melee": 15,
-    "ranged": 27,
-    "speed": 27,
+    "flavor": "No one is gone until I stop looking.",
+    "hp": 500,
+    "melee": 38,
+    "ranged": 68,
+    "speed": 68,
     "skill": {
       "name": "Call Back",
-      "text": "When an allied Sortie in the lane is downed: Gain 30 Strike gauge. Give this Sortie a 150 shield for 4 s. Shorten the repair of downed allied Sorties by 5 s.",
+      "text": "When a friendly Sortie in the lane is downed: Gain 0.6 Strike segments. Give this Sortie a barrier of 150 for 4 s. Downed friendly Sorties return 5 s sooner.",
       "trigger": "allyDowned",
       "effects": [
         {
-          "type": "gauge",
-          "area": "self",
-          "amount": 30
+          "type": "strikeGauge",
+          "amount": 0.6
         },
         {
-          "type": "shield",
+          "type": "barrier",
           "area": "self",
           "amount": 150,
           "seconds": 4
@@ -299,16 +292,10 @@
         }
       ]
     },
-    "link": {
-      "name": "Wingleader",
-      "when": {
-        "partner": "kestrel"
-      },
-      "stats": {
-        "speed": 6
-      }
-    },
-    "flavor": "No one is gone until I stop looking."
+    "links": [
+      "concord-first",
+      "kestrel-selene-arkos"
+    ]
   },
   {
     "id": "O1-010",
@@ -319,19 +306,20 @@
     "rarity": "elite",
     "doctrine": "hunter",
     "cost": 2,
-    "hp": 220,
-    "melee": 16,
-    "ranged": 29,
-    "speed": 29,
+    "flavor": "It gets faster when it hurts.",
+    "hp": 550,
+    "melee": 40,
+    "ranged": 73,
+    "speed": 73,
     "skill": {
       "name": "Zero Lock",
-      "text": "Once, when hull falls below 50%: Give this Sortie a 250 shield for 6 s. This Sortie gets speed x1.4 for 6 s.",
+      "text": "When hull falls below 50%: Give this Sortie a barrier of 250 for 6 s. This Sortie: speed, large boon, for 20 s.",
       "trigger": "hullBelow",
       "value": 50,
       "once": true,
       "effects": [
         {
-          "type": "shield",
+          "type": "barrier",
           "area": "self",
           "amount": 250,
           "seconds": 6
@@ -340,22 +328,17 @@
           "type": "buff",
           "area": "self",
           "stat": "speed",
-          "mult": 1.4,
-          "seconds": 6
+          "seconds": 20,
+          "tier": "large",
+          "kind": "boon"
         }
       ]
     },
-    "link": {
-      "name": "Zero's Pilot",
-      "when": {
-        "sameSortie": "kestrel-zero"
-      },
-      "stats": {
-        "ranged": 8,
-        "speed": 6
-      }
-    },
-    "flavor": "It gets faster when it hurts."
+    "links": [
+      "concord-second",
+      "ilya-varen-kestrel"
+    ],
+    "signature": "kestrel-zero"
   },
   {
     "id": "O1-011",
@@ -366,37 +349,30 @@
     "rarity": "elite",
     "doctrine": "hunter",
     "cost": 3,
-    "hp": 300,
-    "melee": 22,
-    "ranged": 38,
-    "speed": 40,
+    "flavor": "Form up. Look sharp.",
+    "hp": 750,
+    "melee": 55,
+    "ranged": 95,
+    "speed": 100,
     "skill": {
       "name": "Squadron Call",
-      "text": "On launch: Allied Sorties in the lane get ranged x1.2 for 6 s.",
+      "text": "On launch: Friendly Sorties in the lane: ranged, medium boon, for 20 s.",
       "trigger": "onLaunch",
       "effects": [
         {
           "type": "buff",
           "area": "laneAllies",
           "stat": "ranged",
-          "mult": 1.2,
-          "seconds": 6
+          "seconds": 20,
+          "tier": "medium",
+          "kind": "boon"
         }
       ]
     },
-    "link": {
-      "name": "Wing Tactics",
-      "when": {
-        "factionCount": {
-          "faction": "concord",
-          "min": 4
-        }
-      },
-      "stats": {
-        "ranged": 6
-      }
-    },
-    "flavor": "Form up. Look sharp."
+    "links": [
+      "concord-second",
+      "mistral-thora-ekdal"
+    ]
   },
   {
     "id": "O1-012",
@@ -407,13 +383,14 @@
     "rarity": "ace",
     "doctrine": "breacher",
     "cost": 3,
-    "hp": 360,
-    "melee": 51,
-    "ranged": 14,
-    "speed": 38,
+    "flavor": "The rail is mine now.",
+    "hp": 900,
+    "melee": 128,
+    "ranged": 35,
+    "speed": 95,
     "skill": {
       "name": "Rail Ace",
-      "text": "On launch: Deal 300 damage to the enemy structure in front. This Sortie gets melee x1.3 for 8 s.",
+      "text": "On launch: Deal 300 damage to the enemy structure in front. This Sortie: melee, large boon, for 20 s.",
       "trigger": "onLaunch",
       "effects": [
         {
@@ -425,12 +402,16 @@
           "type": "buff",
           "area": "self",
           "stat": "melee",
-          "mult": 1.3,
-          "seconds": 8
+          "seconds": 20,
+          "tier": "large",
+          "kind": "boon"
         }
       ]
     },
-    "flavor": "The rail is mine now."
+    "links": [
+      "concord-second",
+      "livia-corvane-maren-solvik"
+    ]
   },
   {
     "id": "O1-013",
@@ -441,13 +422,14 @@
     "rarity": "legend",
     "doctrine": "hunter",
     "cost": 3,
-    "hp": 350,
-    "melee": 26,
-    "ranged": 47,
-    "speed": 47,
+    "flavor": "I came back for the foundry, and the rest of you.",
+    "hp": 875,
+    "melee": 65,
+    "ranged": 118,
+    "speed": 118,
     "skill": {
       "name": "Foundry Nine",
-      "text": "When Surge begins: This Sortie gets ranged x1.5 for 10 s. This Sortie gets speed x1.3 for 10 s. Gain 50 Strike gauge.",
+      "text": "When Surge begins: This Sortie: ranged, large boon, for 20 s. This Sortie: speed, large boon, for 20 s. Gain 1 Strike segment.",
       "trigger": "surge",
       "once": true,
       "effects": [
@@ -455,35 +437,29 @@
           "type": "buff",
           "area": "self",
           "stat": "ranged",
-          "mult": 1.5,
-          "seconds": 10
+          "seconds": 20,
+          "tier": "large",
+          "kind": "boon"
         },
         {
           "type": "buff",
           "area": "self",
           "stat": "speed",
-          "mult": 1.3,
-          "seconds": 10
+          "seconds": 20,
+          "tier": "large",
+          "kind": "boon"
         },
         {
-          "type": "gauge",
-          "area": "self",
-          "amount": 50
+          "type": "strikeGauge",
+          "amount": 1
         }
       ]
     },
-    "link": {
-      "name": "Zero's Pilot",
-      "when": {
-        "sameSortie": "kestrel-zero"
-      },
-      "stats": {
-        "ranged": 14,
-        "melee": 8,
-        "speed": 8
-      }
-    },
-    "flavor": "I came back for the foundry, and the rest of you."
+    "links": [
+      "concord-second",
+      "ilya-varen-kestrel"
+    ],
+    "signature": "kestrel-zero"
   },
   {
     "id": "O1-014",
@@ -494,13 +470,14 @@
     "rarity": "line",
     "doctrine": "hunter",
     "cost": 1,
-    "hp": 120,
-    "melee": 9,
-    "ranged": 16,
-    "speed": 16,
+    "flavor": "Conscription made me. Habit keeps me.",
+    "hp": 300,
+    "melee": 23,
+    "ranged": 40,
+    "speed": 40,
     "skill": {
       "name": "Hard Draft",
-      "text": "When this Sortie downs an enemy: Restore 120 hull to this Sortie.",
+      "text": "When this Sortie downs an enemy: Heal this Sortie for 120.",
       "trigger": "onKill",
       "effects": [
         {
@@ -510,7 +487,11 @@
         }
       ]
     },
-    "flavor": "Conscription made me. Habit keeps me."
+    "links": [
+      "dominion-first",
+      "bohdan-krall-granite"
+    ],
+    "signature": "granite"
   },
   {
     "id": "O1-015",
@@ -521,10 +502,11 @@
     "rarity": "line",
     "doctrine": "breacher",
     "cost": 2,
-    "hp": 210,
-    "melee": 30,
-    "ranged": 8,
-    "speed": 22,
+    "flavor": "Walls are for opening.",
+    "hp": 525,
+    "melee": 75,
+    "ranged": 20,
+    "speed": 55,
     "skill": {
       "name": "Cutting Torch",
       "text": "On launch: Deal 120 damage to the enemy structure in front.",
@@ -537,7 +519,10 @@
         }
       ]
     },
-    "flavor": "Walls are for opening."
+    "links": [
+      "dominion-first",
+      "flint-katarina-voss"
+    ]
   },
   {
     "id": "O1-016",
@@ -548,37 +533,30 @@
     "rarity": "line",
     "doctrine": "warden",
     "cost": 2,
-    "hp": 320,
-    "melee": 9,
-    "ranged": 19,
-    "speed": 21,
+    "flavor": "The ground is mine. Ask politely.",
+    "hp": 800,
+    "melee": 23,
+    "ranged": 48,
+    "speed": 53,
     "skill": {
       "name": "Dig In",
-      "text": "While at its post: This Sortie gets damage taken x0.8 for 2 s.",
+      "text": "While at its post: This Sortie: damage taken, medium boon, for 20 s.",
       "trigger": "guarding",
       "effects": [
         {
           "type": "buff",
           "area": "self",
           "stat": "damageTaken",
-          "mult": 0.8,
-          "seconds": 2
+          "seconds": 20,
+          "tier": "medium",
+          "kind": "boon"
         }
       ]
     },
-    "link": {
-      "name": "Garrison Drill",
-      "when": {
-        "factionCount": {
-          "faction": "dominion",
-          "min": 3
-        }
-      },
-      "stats": {
-        "hp": 6
-      }
-    },
-    "flavor": "The ground is mine. Ask politely."
+    "links": [
+      "dominion-second",
+      "odalys-brandt-wenzel-hroch"
+    ]
   },
   {
     "id": "O1-017",
@@ -589,13 +567,14 @@
     "rarity": "line",
     "doctrine": "hunter",
     "cost": 2,
-    "hp": 190,
-    "melee": 14,
-    "ranged": 25,
-    "speed": 25,
+    "flavor": "Habit is what is left after fear.",
+    "hp": 475,
+    "melee": 35,
+    "ranged": 63,
+    "speed": 63,
     "skill": {
       "name": "Iron Habit",
-      "text": "Once, when hull falls below 40%: Restore 200 hull to this Sortie.",
+      "text": "When hull falls below 40%: Heal this Sortie for 200.",
       "trigger": "hullBelow",
       "value": 40,
       "once": true,
@@ -607,7 +586,9 @@
         }
       ]
     },
-    "flavor": "Habit is what is left after fear."
+    "links": [
+      "dominion-first"
+    ]
   },
   {
     "id": "O1-018",
@@ -618,34 +599,30 @@
     "rarity": "veteran",
     "doctrine": "warden",
     "cost": 2,
-    "hp": 340,
-    "melee": 10,
-    "ranged": 20,
-    "speed": 23,
+    "flavor": "Hold. Then hold some more.",
+    "hp": 850,
+    "melee": 25,
+    "ranged": 50,
+    "speed": 58,
     "skill": {
       "name": "Hold Fast",
-      "text": "While at its post: Allied Sorties in the lane get damage taken x0.9 for 2 s.",
+      "text": "While at its post: Friendly Sorties in the lane: damage taken, small boon, for 20 s.",
       "trigger": "guarding",
       "effects": [
         {
           "type": "buff",
           "area": "laneAllies",
           "stat": "damageTaken",
-          "mult": 0.9,
-          "seconds": 2
+          "seconds": 20,
+          "tier": "small",
+          "kind": "boon"
         }
       ]
     },
-    "link": {
-      "name": "Sergeant and Colonel",
-      "when": {
-        "partner": "odalys-brandt"
-      },
-      "stats": {
-        "hp": 6
-      }
-    },
-    "flavor": "Hold. Then hold some more."
+    "links": [
+      "dominion-second",
+      "odalys-brandt-wenzel-hroch"
+    ]
   },
   {
     "id": "O1-019",
@@ -656,34 +633,31 @@
     "rarity": "veteran",
     "doctrine": "warden",
     "cost": 3,
-    "hp": 460,
-    "melee": 13,
-    "ranged": 28,
-    "speed": 31,
+    "flavor": "I have not lost a Bastion, and I have not started.",
+    "hp": 1150,
+    "melee": 33,
+    "ranged": 70,
+    "speed": 78,
     "skill": {
       "name": "Never Lost",
-      "text": "When a friendly Bastion falls: All allied Sorties get damage taken x0.8 for 8 s.",
+      "text": "When a friendly Bastion falls: All friendly Sorties: damage taken, medium boon, for 20 s.",
       "trigger": "bastionLost",
       "effects": [
         {
           "type": "buff",
           "area": "allAllies",
           "stat": "damageTaken",
-          "mult": 0.8,
-          "seconds": 8
+          "seconds": 20,
+          "tier": "medium",
+          "kind": "boon"
         }
       ]
     },
-    "link": {
-      "name": "Her Wall",
-      "when": {
-        "partner": "rampart"
-      },
-      "stats": {
-        "hp": 6
-      }
-    },
-    "flavor": "I have not lost a Bastion, and I have not started."
+    "links": [
+      "dominion-second",
+      "odalys-brandt-redoubt"
+    ],
+    "signature": "tarn-wall"
   },
   {
     "id": "O1-020",
@@ -694,13 +668,14 @@
     "rarity": "veteran",
     "doctrine": "hunter",
     "cost": 2,
-    "hp": 200,
-    "melee": 15,
-    "ranged": 27,
-    "speed": 27,
+    "flavor": "Heads down. Not mine.",
+    "hp": 500,
+    "melee": 38,
+    "ranged": 68,
+    "speed": 68,
     "skill": {
       "name": "Suppressing Fire",
-      "text": "On launch: Enemy Sorties within 10 get speed x0.85 for 5 s.",
+      "text": "On launch: Enemy Sorties within 10 of the point: speed, medium hex, for 20 s.",
       "trigger": "onLaunch",
       "effects": [
         {
@@ -709,12 +684,17 @@
           "team": "enemy",
           "radius": 10,
           "stat": "speed",
-          "mult": 0.85,
-          "seconds": 5
+          "seconds": 20,
+          "tier": "medium",
+          "kind": "hex"
         }
       ]
     },
-    "flavor": "Heads down. Not mine."
+    "links": [
+      "dominion-first",
+      "bohdan-krall-granite"
+    ],
+    "signature": "granite"
   },
   {
     "id": "O1-021",
@@ -725,10 +705,11 @@
     "rarity": "veteran",
     "doctrine": "breacher",
     "cost": 2,
-    "hp": 230,
-    "melee": 32,
-    "ranged": 9,
-    "speed": 24,
+    "flavor": "When the clock tightens, I do not.",
+    "hp": 575,
+    "melee": 80,
+    "ranged": 23,
+    "speed": 60,
     "skill": {
       "name": "Sapper Team",
       "text": "When Surge begins: Deal 250 damage to the enemy structure in front.",
@@ -741,7 +722,9 @@
         }
       ]
     },
-    "flavor": "When the clock tightens, I do not."
+    "links": [
+      "dominion-first"
+    ]
   },
   {
     "id": "O1-022",
@@ -752,17 +735,18 @@
     "rarity": "veteran",
     "doctrine": "breacher",
     "cost": 3,
-    "hp": 310,
-    "melee": 43,
-    "ranged": 12,
-    "speed": 33,
+    "flavor": "Replace the lost wall, brick by brick.",
+    "hp": 775,
+    "melee": 108,
+    "ranged": 30,
+    "speed": 83,
     "skill": {
       "name": "Reinforce",
-      "text": "When an allied Sortie in the lane is downed: Give this Sortie a 250 shield for 6 s. Shorten the repair of downed allied Sorties by 6 s.",
+      "text": "When a friendly Sortie in the lane is downed: Give this Sortie a barrier of 250 for 6 s. Downed friendly Sorties return 6 s sooner.",
       "trigger": "allyDowned",
       "effects": [
         {
-          "type": "shield",
+          "type": "barrier",
           "area": "self",
           "amount": 250,
           "seconds": 6
@@ -774,7 +758,9 @@
         }
       ]
     },
-    "flavor": "Replace the lost wall, brick by brick."
+    "links": [
+      "dominion-first"
+    ]
   },
   {
     "id": "O1-023",
@@ -785,13 +771,14 @@
     "rarity": "elite",
     "doctrine": "hunter",
     "cost": 3,
-    "hp": 300,
-    "melee": 22,
-    "ranged": 38,
-    "speed": 40,
+    "flavor": "I know where they are. I always do.",
+    "hp": 750,
+    "melee": 55,
+    "ranged": 95,
+    "speed": 100,
     "skill": {
       "name": "Counter-Battery",
-      "text": "When this Sortie downs an enemy: Deal 200 damage to enemy Sorties within 6.",
+      "text": "When this Sortie downs an enemy: Deal 200 damage to enemy Sorties within 6 of the point.",
       "trigger": "onKill",
       "effects": [
         {
@@ -803,17 +790,11 @@
         }
       ]
     },
-    "link": {
-      "name": "Fortress Pair",
-      "when": {
-        "sameSortie": "granite"
-      },
-      "stats": {
-        "hp": 6,
-        "ranged": 5
-      }
-    },
-    "flavor": "I know where they are. I always do."
+    "links": [
+      "dominion-first",
+      "bohdan-krall-granite"
+    ],
+    "signature": "granite"
   },
   {
     "id": "O1-024",
@@ -824,10 +805,11 @@
     "rarity": "elite",
     "doctrine": "breacher",
     "cost": 3,
-    "hp": 330,
-    "melee": 47,
-    "ranged": 13,
-    "speed": 35,
+    "flavor": "Walls like to be pushed from below.",
+    "hp": 825,
+    "melee": 118,
+    "ranged": 33,
+    "speed": 88,
     "skill": {
       "name": "Undermine",
       "text": "On launch: Deal 400 damage to the enemy structure in front.",
@@ -840,7 +822,10 @@
         }
       ]
     },
-    "flavor": "Walls like to be pushed from below."
+    "links": [
+      "dominion-first",
+      "flint-katarina-voss"
+    ]
   },
   {
     "id": "O1-025",
@@ -851,42 +836,39 @@
     "rarity": "ace",
     "doctrine": "warden",
     "cost": 3,
-    "hp": 540,
-    "melee": 16,
-    "ranged": 32,
-    "speed": 36,
+    "flavor": "Not one step. Not today.",
+    "hp": 1350,
+    "melee": 40,
+    "ranged": 80,
+    "speed": 90,
     "skill": {
       "name": "Wall of Tarn Deep",
-      "text": "While at its post: This Sortie gets damage taken x0.7 for 2 s. This Sortie gets ranged x1.2 for 2 s.",
+      "text": "While at its post: This Sortie: damage taken, large boon, for 20 s. This Sortie: ranged, medium boon, for 20 s.",
       "trigger": "guarding",
       "effects": [
         {
           "type": "buff",
           "area": "self",
           "stat": "damageTaken",
-          "mult": 0.7,
-          "seconds": 2
+          "seconds": 20,
+          "tier": "large",
+          "kind": "boon"
         },
         {
           "type": "buff",
           "area": "self",
           "stat": "ranged",
-          "mult": 1.2,
-          "seconds": 2
+          "seconds": 20,
+          "tier": "medium",
+          "kind": "boon"
         }
       ]
     },
-    "link": {
-      "name": "Her Wall",
-      "when": {
-        "partner": "rampart"
-      },
-      "stats": {
-        "hp": 8,
-        "melee": 6
-      }
-    },
-    "flavor": "Not one step. Not today."
+    "links": [
+      "dominion-second",
+      "odalys-brandt-redoubt"
+    ],
+    "signature": "tarn-wall"
   },
   {
     "id": "O1-026",
@@ -897,18 +879,19 @@
     "rarity": "legend",
     "doctrine": "warden",
     "cost": 3,
-    "hp": 590,
-    "melee": 17,
-    "ranged": 36,
-    "speed": 39,
+    "flavor": "If it falls, I fall with it, and so do you.",
+    "hp": 1475,
+    "melee": 43,
+    "ranged": 90,
+    "speed": 98,
     "skill": {
       "name": "Not One Step",
-      "text": "When a friendly Bastion falls: Give all allied Sorties a 400 shield for 8 s. All allied Sorties get damage taken x0.75 for 10 s.",
+      "text": "When a friendly Bastion falls: Give all friendly Sorties a barrier of 400 for 8 s. All friendly Sorties: damage taken, large boon, for 20 s.",
       "trigger": "bastionLost",
       "once": true,
       "effects": [
         {
-          "type": "shield",
+          "type": "barrier",
           "area": "allAllies",
           "amount": 400,
           "seconds": 8
@@ -917,23 +900,17 @@
           "type": "buff",
           "area": "allAllies",
           "stat": "damageTaken",
-          "mult": 0.75,
-          "seconds": 10
+          "seconds": 20,
+          "tier": "large",
+          "kind": "boon"
         }
       ]
     },
-    "link": {
-      "name": "Wall of Tarn Deep",
-      "when": {
-        "sameSortie": "tarn-wall"
-      },
-      "stats": {
-        "hp": 12,
-        "melee": 8,
-        "ranged": 8
-      }
-    },
-    "flavor": "If it falls, I fall with it, and so do you."
+    "links": [
+      "dominion-second",
+      "odalys-brandt-redoubt"
+    ],
+    "signature": "tarn-wall"
   },
   {
     "id": "O1-027",
@@ -944,10 +921,11 @@
     "rarity": "line",
     "doctrine": "breacher",
     "cost": 2,
-    "hp": 210,
-    "melee": 30,
-    "ranged": 8,
-    "speed": 22,
+    "flavor": "Everything is for sale. Including you.",
+    "hp": 525,
+    "melee": 75,
+    "ranged": 20,
+    "speed": 55,
     "skill": {
       "name": "Sticky Fingers",
       "text": "On launch: Gain 1 Supply.",
@@ -960,16 +938,11 @@
         }
       ]
     },
-    "link": {
-      "name": "Quick Hands",
-      "when": {
-        "sameSortie": "weasel"
-      },
-      "stats": {
-        "speed": 6
-      }
-    },
-    "flavor": "Everything is for sale. Including you."
+    "links": [
+      "league-first",
+      "renko-tal-weasel"
+    ],
+    "signature": "weasel"
   },
   {
     "id": "O1-028",
@@ -980,25 +953,30 @@
     "rarity": "line",
     "doctrine": "hunter",
     "cost": 1,
-    "hp": 120,
-    "melee": 9,
-    "ranged": 16,
-    "speed": 16,
+    "flavor": "Small fish, big appetite.",
+    "hp": 300,
+    "melee": 23,
+    "ranged": 40,
+    "speed": 40,
     "skill": {
       "name": "Scrap Rush",
-      "text": "When this Sortie downs an enemy: This Sortie gets speed x1.3 for 4 s.",
+      "text": "When this Sortie downs an enemy: This Sortie: speed, large boon, for 20 s.",
       "trigger": "onKill",
       "effects": [
         {
           "type": "buff",
           "area": "self",
           "stat": "speed",
-          "mult": 1.3,
-          "seconds": 4
+          "seconds": 20,
+          "tier": "large",
+          "kind": "boon"
         }
       ]
     },
-    "flavor": "Small fish, big appetite."
+    "links": [
+      "league-first",
+      "joss-harrow-pim-ottoway"
+    ]
   },
   {
     "id": "O1-029",
@@ -1009,32 +987,39 @@
     "rarity": "line",
     "doctrine": "hunter",
     "cost": 2,
-    "hp": 190,
-    "melee": 14,
-    "ranged": 25,
-    "speed": 25,
+    "flavor": "Light it, point it, leave it.",
+    "hp": 475,
+    "melee": 35,
+    "ranged": 63,
+    "speed": 63,
     "skill": {
       "name": "Hot Start",
-      "text": "On launch: This Sortie gets melee x1.2 for 5 s. This Sortie gets speed x1.2 for 5 s.",
+      "text": "On launch: This Sortie: melee, medium boon, for 20 s. This Sortie: speed, medium boon, for 20 s.",
       "trigger": "onLaunch",
       "effects": [
         {
           "type": "buff",
           "area": "self",
           "stat": "melee",
-          "mult": 1.2,
-          "seconds": 5
+          "seconds": 20,
+          "tier": "medium",
+          "kind": "boon"
         },
         {
           "type": "buff",
           "area": "self",
           "stat": "speed",
-          "mult": 1.2,
-          "seconds": 5
+          "seconds": 20,
+          "tier": "medium",
+          "kind": "boon"
         }
       ]
     },
-    "flavor": "Light it, point it, leave it."
+    "links": [
+      "league-second",
+      "auger-vey-marrick"
+    ],
+    "signature": "auger"
   },
   {
     "id": "O1-030",
@@ -1045,37 +1030,29 @@
     "rarity": "line",
     "doctrine": "warden",
     "cost": 2,
-    "hp": 320,
-    "melee": 9,
-    "ranged": 19,
-    "speed": 21,
+    "flavor": "It was broken when I got it. Now it is mine.",
+    "hp": 800,
+    "melee": 23,
+    "ranged": 48,
+    "speed": 53,
     "skill": {
       "name": "Jury Rig",
-      "text": "While at its post: This Sortie gets attack interval x0.9 for 2 s.",
+      "text": "While at its post: This Sortie: attack rate, small boon, for 20 s.",
       "trigger": "guarding",
       "effects": [
         {
           "type": "buff",
           "area": "self",
-          "stat": "interval",
-          "mult": 0.9,
-          "seconds": 2
+          "stat": "rate",
+          "seconds": 20,
+          "tier": "small",
+          "kind": "boon"
         }
       ]
     },
-    "link": {
-      "name": "Scrap Guild",
-      "when": {
-        "factionCount": {
-          "faction": "league",
-          "min": 3
-        }
-      },
-      "stats": {
-        "hp": 6
-      }
-    },
-    "flavor": "It was broken when I got it. Now it is mine."
+    "links": [
+      "league-second"
+    ]
   },
   {
     "id": "O1-031",
@@ -1086,13 +1063,14 @@
     "rarity": "veteran",
     "doctrine": "hunter",
     "cost": 2,
-    "hp": 200,
-    "melee": 15,
-    "ranged": 27,
-    "speed": 27,
+    "flavor": "If they want me, they have to run.",
+    "hp": 500,
+    "melee": 38,
+    "ranged": 68,
+    "speed": 68,
     "skill": {
       "name": "Sprat's Gambit",
-      "text": "Once, when hull falls below 50%: This Sortie gets speed x1.5 for 6 s. Gain 40 Strike gauge.",
+      "text": "When hull falls below 50%: This Sortie: speed, large boon, for 20 s. Gain 0.8 Strike segments.",
       "trigger": "hullBelow",
       "value": 50,
       "once": true,
@@ -1101,17 +1079,20 @@
           "type": "buff",
           "area": "self",
           "stat": "speed",
-          "mult": 1.5,
-          "seconds": 6
+          "seconds": 20,
+          "tier": "large",
+          "kind": "boon"
         },
         {
-          "type": "gauge",
-          "area": "self",
-          "amount": 40
+          "type": "strikeGauge",
+          "amount": 0.8
         }
       ]
     },
-    "flavor": "If they want me, they have to run."
+    "links": [
+      "league-first",
+      "joss-harrow-pim-ottoway"
+    ]
   },
   {
     "id": "O1-032",
@@ -1122,10 +1103,11 @@
     "rarity": "veteran",
     "doctrine": "breacher",
     "cost": 2,
-    "hp": 230,
-    "melee": 32,
-    "ranged": 9,
-    "speed": 24,
+    "flavor": "I count to three. Sometimes two.",
+    "hp": 575,
+    "melee": 80,
+    "ranged": 23,
+    "speed": 60,
     "skill": {
       "name": "Short Fuse",
       "text": "On launch: Deal 180 damage to the enemy structure in front.",
@@ -1138,7 +1120,9 @@
         }
       ]
     },
-    "flavor": "I count to three. Sometimes two."
+    "links": [
+      "league-second"
+    ]
   },
   {
     "id": "O1-033",
@@ -1149,39 +1133,34 @@
     "rarity": "veteran",
     "doctrine": "warden",
     "cost": 2,
-    "hp": 340,
-    "melee": 10,
-    "ranged": 20,
-    "speed": 23,
+    "flavor": "Sacrifice is a move like any other.",
+    "hp": 850,
+    "melee": 25,
+    "ranged": 50,
+    "speed": 58,
     "skill": {
       "name": "Rook's Gambit",
-      "text": "When an allied Sortie in the lane is downed: This Sortie gets ranged x1.3 for 6 s. Gain 25 Strike gauge.",
+      "text": "When a friendly Sortie in the lane is downed: This Sortie: ranged, large boon, for 20 s. Gain 0.5 Strike segments.",
       "trigger": "allyDowned",
       "effects": [
         {
           "type": "buff",
           "area": "self",
           "stat": "ranged",
-          "mult": 1.3,
-          "seconds": 6
+          "seconds": 20,
+          "tier": "large",
+          "kind": "boon"
         },
         {
-          "type": "gauge",
-          "area": "self",
-          "amount": 25
+          "type": "strikeGauge",
+          "amount": 0.5
         }
       ]
     },
-    "link": {
-      "name": "Rook and Pawn",
-      "when": {
-        "partner": "joss-harrow"
-      },
-      "stats": {
-        "ranged": 6
-      }
-    },
-    "flavor": "Sacrifice is a move like any other."
+    "links": [
+      "league-second",
+      "joss-harrow-pim-ottoway"
+    ]
   },
   {
     "id": "O1-034",
@@ -1192,25 +1171,29 @@
     "rarity": "veteran",
     "doctrine": "hunter",
     "cost": 3,
-    "hp": 280,
-    "melee": 21,
-    "ranged": 35,
-    "speed": 37,
+    "flavor": "Look at me. Not at the others.",
+    "hp": 700,
+    "melee": 53,
+    "ranged": 88,
+    "speed": 93,
     "skill": {
       "name": "Flare Marker",
-      "text": "On launch: Enemy Sorties in the lane get damage taken x1.15 for 6 s.",
+      "text": "On launch: Enemy Sorties in the lane: damage taken, medium hex, for 20 s.",
       "trigger": "onLaunch",
       "effects": [
         {
           "type": "buff",
           "area": "laneEnemies",
           "stat": "damageTaken",
-          "mult": 1.15,
-          "seconds": 6
+          "seconds": 20,
+          "tier": "medium",
+          "kind": "hex"
         }
       ]
     },
-    "flavor": "Look at me. Not at the others."
+    "links": [
+      "league-first"
+    ]
   },
   {
     "id": "O1-035",
@@ -1221,21 +1204,23 @@
     "rarity": "elite",
     "doctrine": "breacher",
     "cost": 3,
-    "hp": 330,
-    "melee": 47,
-    "ranged": 13,
-    "speed": 35,
+    "flavor": "Now it burns. Now it all burns.",
+    "hp": 825,
+    "melee": 118,
+    "ranged": 33,
+    "speed": 88,
     "skill": {
       "name": "Burn Bright",
-      "text": "When Surge begins: This Sortie gets melee x1.5 for 8 s. Deal 300 damage to the enemy structure in front.",
+      "text": "When Surge begins: This Sortie: melee, large boon, for 20 s. Deal 300 damage to the enemy structure in front.",
       "trigger": "surge",
       "effects": [
         {
           "type": "buff",
           "area": "self",
           "stat": "melee",
-          "mult": 1.5,
-          "seconds": 8
+          "seconds": 20,
+          "tier": "large",
+          "kind": "boon"
         },
         {
           "type": "damage",
@@ -1244,16 +1229,11 @@
         }
       ]
     },
-    "link": {
-      "name": "Deep Shift",
-      "when": {
-        "sameSortie": "auger"
-      },
-      "stats": {
-        "melee": 8
-      }
-    },
-    "flavor": "Now it burns. Now it all burns."
+    "links": [
+      "league-second",
+      "auger-vey-marrick"
+    ],
+    "signature": "auger"
   },
   {
     "id": "O1-036",
@@ -1264,37 +1244,29 @@
     "rarity": "elite",
     "doctrine": "warden",
     "cost": 3,
-    "hp": 500,
-    "melee": 14,
-    "ranged": 30,
-    "speed": 33,
+    "flavor": "Follow the light. It leads somewhere.",
+    "hp": 1250,
+    "melee": 35,
+    "ranged": 75,
+    "speed": 83,
     "skill": {
       "name": "Lantern Light",
-      "text": "While at its post: Allied Sorties in the lane get ranged x1.2 for 2 s.",
+      "text": "While at its post: Friendly Sorties in the lane: ranged, medium boon, for 20 s.",
       "trigger": "guarding",
       "effects": [
         {
           "type": "buff",
           "area": "laneAllies",
           "stat": "ranged",
-          "mult": 1.2,
-          "seconds": 2
+          "seconds": 20,
+          "tier": "medium",
+          "kind": "boon"
         }
       ]
     },
-    "link": {
-      "name": "Light Chain",
-      "when": {
-        "factionCount": {
-          "faction": "league",
-          "min": 4
-        }
-      },
-      "stats": {
-        "ranged": 6
-      }
-    },
-    "flavor": "Follow the light. It leads somewhere."
+    "links": [
+      "league-first"
+    ]
   },
   {
     "id": "O1-037",
@@ -1305,10 +1277,11 @@
     "rarity": "ace",
     "doctrine": "breacher",
     "cost": 3,
-    "hp": 360,
-    "melee": 51,
-    "ranged": 14,
-    "speed": 38,
+    "flavor": "Both sides paid. Both sides get a delivery.",
+    "hp": 900,
+    "melee": 128,
+    "ranged": 35,
+    "speed": 95,
     "skill": {
       "name": "Double Contract",
       "text": "On launch: Gain 2 Supply. Deal 250 damage to the enemy structure in front.",
@@ -1326,16 +1299,11 @@
         }
       ]
     },
-    "link": {
-      "name": "Broker's Fleet",
-      "when": {
-        "partner": "cutworm"
-      },
-      "stats": {
-        "melee": 8
-      }
-    },
-    "flavor": "Both sides paid. Both sides get a delivery."
+    "links": [
+      "league-first",
+      "renko-tal-weasel"
+    ],
+    "signature": "weasel"
   },
   {
     "id": "O1-038",
@@ -1346,30 +1314,34 @@
     "rarity": "ace",
     "doctrine": "hunter",
     "cost": 3,
-    "hp": 320,
-    "melee": 24,
-    "ranged": 42,
-    "speed": 43,
+    "flavor": "You were playing checkers.",
+    "hp": 800,
+    "melee": 60,
+    "ranged": 105,
+    "speed": 108,
     "skill": {
       "name": "Checkmate",
-      "text": "When this Sortie downs an enemy: Gain 50 Strike gauge. This Sortie gets ranged x1.4 for 6 s.",
+      "text": "When this Sortie downs an enemy: Gain 1 Strike segment. This Sortie: ranged, large boon, for 20 s.",
       "trigger": "onKill",
       "effects": [
         {
-          "type": "gauge",
-          "area": "self",
-          "amount": 50
+          "type": "strikeGauge",
+          "amount": 1
         },
         {
           "type": "buff",
           "area": "self",
           "stat": "ranged",
-          "mult": 1.4,
-          "seconds": 6
+          "seconds": 20,
+          "tier": "large",
+          "kind": "boon"
         }
       ]
     },
-    "flavor": "You were playing checkers."
+    "links": [
+      "league-second",
+      "joss-harrow-pim-ottoway"
+    ]
   },
   {
     "id": "O1-039",
@@ -1380,13 +1352,14 @@
     "rarity": "legend",
     "doctrine": "breacher",
     "cost": 3,
-    "hp": 390,
-    "melee": 55,
-    "ranged": 16,
-    "speed": 42,
+    "flavor": "The price just went up. Then it went away.",
+    "hp": 975,
+    "melee": 138,
+    "ranged": 40,
+    "speed": 105,
     "skill": {
       "name": "The Last Offer",
-      "text": "When a friendly Bastion falls: Gain 3 Supply. All allied Sorties get melee x1.3 for 10 s. All allied Sorties get speed x1.2 for 10 s.",
+      "text": "When a friendly Bastion falls: Gain 3 Supply. All friendly Sorties: melee, large boon, for 20 s. All friendly Sorties: speed, medium boon, for 20 s.",
       "trigger": "bastionLost",
       "once": true,
       "effects": [
@@ -1399,28 +1372,24 @@
           "type": "buff",
           "area": "allAllies",
           "stat": "melee",
-          "mult": 1.3,
-          "seconds": 10
+          "seconds": 20,
+          "tier": "large",
+          "kind": "boon"
         },
         {
           "type": "buff",
           "area": "allAllies",
           "stat": "speed",
-          "mult": 1.2,
-          "seconds": 10
+          "seconds": 20,
+          "tier": "medium",
+          "kind": "boon"
         }
       ]
     },
-    "link": {
-      "name": "Deepest Contract",
-      "when": {
-        "partner": "deepbore"
-      },
-      "stats": {
-        "melee": 10,
-        "hp": 8
-      }
-    },
-    "flavor": "The price just went up. Then it went away."
+    "links": [
+      "league-first",
+      "renko-tal-weasel"
+    ],
+    "signature": "weasel"
   }
 ]

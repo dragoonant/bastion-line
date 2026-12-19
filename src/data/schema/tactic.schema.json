@@ -7,16 +7,19 @@
     "id",
     "name",
     "rarity",
+    "slot",
     "target",
+    "text",
     "effects"
   ],
   "properties": {
     "id": {
       "type": "string",
-      "pattern": "^T\\d+-\\d{3}$|^[A-Z]+\\d+$"
+      "pattern": "^T1-\\d{3}$"
     },
     "set": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 1
     },
     "name": {
       "type": "string",
@@ -31,6 +34,12 @@
         "legend"
       ]
     },
+    "slot": {
+      "enum": [
+        "main",
+        "sub"
+      ]
+    },
     "target": {
       "enum": [
         "none",
@@ -38,21 +47,48 @@
         "point"
       ]
     },
+    "requiresLink": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
     "text": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "effects": {
       "type": "array",
-      "minItems": 1,
       "items": {
         "$ref": "#/$defs/effect"
-      }
+      },
+      "minItems": 1
     },
     "flavor": {
       "type": "string"
     }
   },
   "$defs": {
+    "weapon": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "range"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "melee",
+            "ranged",
+            "shield"
+          ]
+        },
+        "range": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        }
+      }
+    },
     "effect": {
       "type": "object",
       "required": [
@@ -64,13 +100,44 @@
           "enum": [
             "damage",
             "heal",
-            "shield",
             "buff",
             "stun",
             "supply",
-            "gauge",
             "push",
-            "repairTime"
+            "repairTime",
+            "strikeHit",
+            "blast",
+            "cone",
+            "line",
+            "shell",
+            "barrage",
+            "leap",
+            "taunt",
+            "mark",
+            "stealth",
+            "duel",
+            "summon",
+            "weaponBreak",
+            "strip",
+            "cleanse",
+            "undying",
+            "berserk",
+            "barrier",
+            "slowField",
+            "poise",
+            "ram",
+            "revenge",
+            "repairExtend",
+            "modeSwap",
+            "salvo",
+            "escalate",
+            "strikeGauge",
+            "discount",
+            "structureShield",
+            "abilityBoost",
+            "transform",
+            "aptitudePower",
+            "killGrowth"
           ]
         },
         "area": {
@@ -94,7 +161,8 @@
         },
         "radius": {
           "type": "number",
-          "exclusiveMinimum": 0
+          "minimum": 0,
+          "maximum": 100
         },
         "amount": {
           "type": "number",
@@ -102,7 +170,8 @@
         },
         "seconds": {
           "type": "number",
-          "exclusiveMinimum": 0
+          "minimum": 0,
+          "maximum": 120
         },
         "stat": {
           "enum": [
@@ -110,86 +179,107 @@
             "ranged",
             "speed",
             "damageTaken",
-            "interval"
+            "rate",
+            "strikePower",
+            "structureDamage"
           ]
+        },
+        "tier": {
+          "enum": [
+            "small",
+            "medium",
+            "large"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "boon",
+            "hex",
+            "fixed"
+          ]
+        },
+        "down": {
+          "type": "boolean"
         },
         "mult": {
           "type": "number",
-          "exclusiveMinimum": 0
+          "minimum": 0,
+          "maximum": 20
         },
         "distance": {
           "type": "number",
-          "exclusiveMinimum": 0
-        }
-      }
-    },
-    "link": {
-      "type": "object",
-      "required": [
-        "name",
-        "when",
-        "stats"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "name": {
-          "type": "string",
-          "minLength": 1
+          "minimum": 0,
+          "maximum": 100
         },
-        "when": {
-          "type": "object",
-          "minProperties": 1,
-          "maxProperties": 1,
-          "additionalProperties": false,
-          "properties": {
-            "factionCount": {
-              "type": "object",
-              "required": [
-                "faction",
-                "min"
-              ],
-              "additionalProperties": false,
-              "properties": {
-                "faction": {
-                  "enum": [
-                    "concord",
-                    "dominion",
-                    "league"
-                  ]
-                },
-                "min": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 5
-                }
-              }
-            },
-            "partner": {
-              "type": "string"
-            },
-            "sameSortie": {
-              "type": "string"
+        "length": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "delay": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "stun": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "unit": {
+          "enum": [
+            "drone",
+            "turret"
+          ]
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "hull": {
+          "type": "number",
+          "minimum": 1
+        },
+        "attack": {
+          "type": "number",
+          "minimum": 0
+        },
+        "range": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "weapon": {
+          "$ref": "#/$defs/weapon"
+        },
+        "levels": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/effect"
             }
           }
         },
-        "stats": {
-          "type": "object",
-          "minProperties": 1,
-          "additionalProperties": false,
-          "properties": {
-            "hp": {
-              "type": "number"
-            },
-            "melee": {
-              "type": "number"
-            },
-            "ranged": {
-              "type": "number"
-            },
-            "speed": {
-              "type": "number"
-            }
-          }
+        "what": {
+          "enum": [
+            "ability",
+            "launch"
+          ]
+        },
+        "uses": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "alwaysCrit": {
+          "type": "boolean"
+        },
+        "onlyIfHexed": {
+          "type": "boolean"
         }
       }
     }

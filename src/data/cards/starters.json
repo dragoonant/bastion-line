@@ -22,10 +22,10 @@
         "operator": "O1-003"
       }
     ],
-    "tactics": [
-      "T1-003",
-      "T1-002"
-    ]
+    "tactics": {
+      "main": "T1-003",
+      "sub": "T1-002"
+    }
   },
   "dominion": {
     "sorties": [
@@ -50,10 +50,10 @@
         "operator": "O1-027"
       }
     ],
-    "tactics": [
-      "T1-001",
-      "T1-002"
-    ]
+    "tactics": {
+      "main": "T1-001",
+      "sub": "T1-002"
+    }
   },
   "league": {
     "sorties": [
@@ -78,9 +78,8 @@
         "operator": "O1-030"
       }
     ],
-    "tactics": [
-      "T1-003",
-      "T1-001"
-    ]
+    "tactics": {
+      "main": "T1-003"
+    }
   }
 }

@@ -5,7 +5,7 @@
     "name": "Field Repair",
     "rarity": "line",
     "target": "lane",
-    "text": "Restore 250 hull to allied Sorties in the lane.",
+    "text": "Heal friendly Sorties in the lane for 250.",
     "effects": [
       {
         "type": "heal",
@@ -13,7 +13,8 @@
         "amount": 250
       }
     ],
-    "flavor": "Parts are cheaper than pilots."
+    "flavor": "Parts are cheaper than pilots.",
+    "slot": "main"
   },
   {
     "id": "T1-002",
@@ -29,7 +30,8 @@
         "amount": 4
       }
     ],
-    "flavor": "Somebody left the crates open."
+    "flavor": "Somebody left the crates open.",
+    "slot": "sub"
   },
   {
     "id": "T1-003",
@@ -47,7 +49,8 @@
         "amount": 220
       }
     ],
-    "flavor": "A little light, a lot of noise."
+    "flavor": "A little light, a lot of noise.",
+    "slot": "main"
   },
   {
     "id": "T1-004",
@@ -65,7 +68,8 @@
         "amount": 350
       }
     ],
-    "flavor": "The Girdle only fires it when it is sure."
+    "flavor": "The Girdle only fires it when it is sure.",
+    "slot": "sub"
   },
   {
     "id": "T1-005",
@@ -73,7 +77,7 @@
     "name": "Shock Net",
     "rarity": "veteran",
     "target": "lane",
-    "text": "Stun enemy Sorties in the lane for 2 s. Enemy Sorties in the lane get speed x0.7 for 5 s.",
+    "text": "Stun enemy Sorties in the lane for 2 s. Enemy Sorties in the lane: speed, large hex, for 20 s.",
     "effects": [
       {
         "type": "stun",
@@ -84,11 +88,13 @@
         "type": "buff",
         "area": "laneEnemies",
         "stat": "speed",
-        "mult": 0.7,
-        "seconds": 5
+        "seconds": 20,
+        "tier": "large",
+        "kind": "hex"
       }
     ],
-    "flavor": "A net of coil-wire the width of a lane."
+    "flavor": "A net of coil-wire the width of a lane.",
+    "slot": "main"
   },
   {
     "id": "T1-006",
@@ -96,7 +102,7 @@
     "name": "Rapid Refit",
     "rarity": "veteran",
     "target": "none",
-    "text": "Shorten the repair of downed allied Sorties by 15 s. Give all allied Sorties 25 Strike gauge.",
+    "text": "Downed friendly Sorties return 15 s sooner. Gain 0.5 Strike segments.",
     "effects": [
       {
         "type": "repairTime",
@@ -104,12 +110,12 @@
         "seconds": 15
       },
       {
-        "type": "gauge",
-        "area": "allAllies",
-        "amount": 25
+        "type": "strikeGauge",
+        "amount": 0.5
       }
     ],
-    "flavor": "Hands in the bay, hands on the line."
+    "flavor": "Hands in the bay, hands on the line.",
+    "slot": "sub"
   },
   {
     "id": "T1-007",
@@ -117,16 +123,17 @@
     "name": "Hold the Line",
     "rarity": "elite",
     "target": "none",
-    "text": "Give all allied Sorties a 350 shield for 8 s.",
+    "text": "Give all friendly Sorties a barrier of 350 for 8 s.",
     "effects": [
       {
-        "type": "shield",
+        "type": "barrier",
         "area": "allAllies",
         "amount": 350,
         "seconds": 8
       }
     ],
-    "flavor": "Order of the day: nobody goes backwards."
+    "flavor": "Order of the day: nobody goes backwards.",
+    "slot": "main"
   },
   {
     "id": "T1-008",
@@ -147,6 +154,7 @@
         "distance": 10
       }
     ],
-    "flavor": "One word from the Commander, and the wall is somebody else's problem."
+    "flavor": "One word from the Commander, and the wall is somebody else's problem.",
+    "slot": "sub"
   }
 ]
