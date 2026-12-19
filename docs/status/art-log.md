@@ -1,6 +1,6 @@
 # Art log
 
-Budget: about 100 Gemini image runs (PLAN D16). Used so far: **68**.
+Budget: about 100 Gemini image runs (PLAN D16). Used so far: **81**.
 
 | Date | Runs | What | Where | Notes |
 |---|---|---|---|---|
@@ -17,3 +17,5 @@ Budget: about 100 Gemini image runs (PLAN D16). Used so far: **68**.
 ## How images are saved
 Chrome refuses file uploads from this repo and `fetch()` on the image `blob:` URL fails, so: draw the generated `<img>` to a canvas and click a temporary download link (`tools/art/save-gemini-image.js`, then `await window.__saveImg('name.png')`); the file lands in `%USERPROFILE%/Downloads` at 1344 x 756 and is moved into the repo. Contact sheets: `tools/art/contact.py`.
 | 2026-12-19 | 21 | Rig-pose concepts for the other 15 chassis (harrier, tern x2, zephyr, albatross, kestrel-zero x2, basalt, redoubt x2, scarp, granite x2, tarn-wall, mattock, weasel, cutworm x2, rivet x2, deepbore) | `art/concepts/` (`briefs.md`, `prompts.md`, 24-up `contact.png`) | Same rig chat, first-prompt livery + corrected proportions; 9 of 15 landed in one try. Raw wide images in `v2raw/`. |
+| 2026-12-19 | 3 | Card art phase 1: six action Rig panels (2 gens: 6-up sheet, then a 2-panel fix for mistral and rampart) and six story Operator panels (1 gen) | `art/cards/` (`sheets/`, `rigs/`, `operators/`, `contact.png`), prompts in `art/prompts.md` | Rig sheet 1248x832, 2-panel redo 1344x756, Operator sheet 1344x756; cut panels are only about 400x360 to 666x756 px. Awaiting owner approval before phase 2. |
+| 2026-12-19 | 10 | Card art phase 2: Operator redo in the finer painted webtoon look (2 variations), three more Operator sheets, four more Rig action sheets (kestrel, kestrel-zero fixed in the last), plus one Gemini no-op retry | `art/cards/` (`sheets/`, `rigs/`, `operators/`, `contact.png`), exported to `public/art/cards/` | 24 Rigs + 23 Operator illustrations; cut images are about 400 px. Notes in `art/prompts.md`. |

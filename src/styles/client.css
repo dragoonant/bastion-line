@@ -123,6 +123,7 @@ textarea { width: 100%; resize: none; font: 600 15px/1.3 Consolas, monospace; wo
 .card .art { position: absolute; left: 26px; top: 11px; right: 11px; height: 148px; clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); }
 .art { overflow: hidden; background: #cfc9b8; display: grid; place-items: center; }
 .art-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; mix-blend-mode: multiply; display: block; }
+.art-photo.art-illus img { mix-blend-mode: normal; object-position: 50% 40%; }
 .art-emblem { background: linear-gradient(160deg, color-mix(in srgb, var(--fc) 70%, #000), color-mix(in srgb, var(--fc) 30%, #10151c)); color: var(--fc2); }
 .art-emblem::after, .art-op::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(135deg, rgba(255,255,255,.05) 0 10px, transparent 10px 20px); }
 .art-mark { opacity: .85; }

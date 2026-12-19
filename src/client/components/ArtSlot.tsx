@@ -1,7 +1,7 @@
 // The one place card pictures come from. Rigs show their chassis concept image, Operators their portrait, and
 // Tactics a drawn order emblem for what the order does. A Rig or Operator without a picture file falls back to
 // a faction emblem or a silhouette. To change art, change this component (or art.ts) and nothing else.
-import { chassisArt, operatorArt } from '../art'
+import { chassisArt, operatorArt, operatorIllustration, rigIllustration } from '../art'
 import { callsign } from '../text'
 import type { AnyCard } from '../data'
 import type { OperatorCard, RigCard, TacticCard } from '../../engine'
@@ -38,6 +38,8 @@ function TacticGlyph({ kind }: { kind: Emblem }) {
 
 export function ArtSlot({ card }: { card: AnyCard }) {
   if (isRig(card)) {
+    const illus = rigIllustration(card.chassis)
+    if (illus) return <div className="art art-photo art-illus"><img src={illus} alt="" draggable={false} loading="lazy" /></div>
     const url = chassisArt(card.chassis)
     if (url) return <div className="art art-photo"><img src={url} alt="" draggable={false} loading="lazy" /></div>
     return (
@@ -49,6 +51,8 @@ export function ArtSlot({ card }: { card: AnyCard }) {
     )
   }
   if (isOperator(card)) {
+    const illus = operatorIllustration(card)
+    if (illus) return <div className={`art art-photo art-illus art-portrait f-${card.faction}`}><img src={illus} alt="" draggable={false} loading="lazy" /><span className="art-call">{callsign(card.name)}</span></div>
     const url = operatorArt(card)
     if (url) return <div className={`art art-photo art-portrait f-${card.faction}`}><img src={url} alt="" draggable={false} loading="lazy" /><span className="art-call">{callsign(card.name)}</span></div>
     return (
