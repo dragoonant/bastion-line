@@ -1,0 +1,359 @@
+{
+ "chassis": {
+  "kestrel": [
+   "Slim 11 m raider; broad shoulder binders with swept wing vanes; white with cobalt trim and pale gold edges; cyan visor slit; energy rifle and a wrist blade of light."
+  ],
+  "kestrel-zero": [
+   "Prototype Kestrel, matte unpainted white with a single cobalt stripe; oversized thruster vanes folded high; bare cables at the waist; cyan lights; a long rail rifle."
+  ],
+  "mistral": [
+   "Tall slim marksman; narrow torso, long forearms, swept sensor crest; white and cobalt, gold stripe on the crest; cyan lens; long energy rifle held two-handed."
+  ],
+  "gannet": [
+   "Compact brawler; thick shoulder binders shaped like folded wings; white, cobalt shoulders, gold knuckles; cyan glow at the elbow vents; paired blades of light."
+  ],
+  "harrier": [
+   "Lean raider, forward-leaning stance; long calf thrusters; cobalt body with white vanes; small sensor crest; wrist-mounted wire launchers and a short rifle."
+  ],
+  "tern": [
+   "Marksman with a wide, flat sensor hat; thin limbs; white with cobalt bands and cyan lights; folding drone rack on the back; slim long-barrel rifle."
+  ],
+  "zephyr": [
+   "Round-shouldered support marksman; wide cobalt shield-vane ring around the back like a halo; white body, gold trim; cyan emitters on the palms; compact rifle."
+  ],
+  "albatross": [
+   "Heavy brawler, 15 m; enormous winged binders spread behind the shoulders; white with cobalt panels, pale gold trim; cyan lights along the wing edges; shield gauntlets."
+  ],
+  "rampart": [
+   "Slab-armoured brawler; round shoulder domes, heavy skirt plates; dark green with bone-white chevrons; brass trim, amber single-lens sensor; tower shield on the left arm."
+  ],
+  "basalt": [
+   "Short, wide brawler built from dark stone-coloured slabs; round domed head with one amber lens; dark green and bone-white; brass fists, no ranged weapon."
+  ],
+  "barbican": [
+   "Marksman with a gate-like front plate; one shoulder carries a short howitzer; dark green, bone-white stripes, brass vents; amber lens, heavy skirt."
+  ],
+  "flint": [
+   "Light raider, narrow skirt and small shoulder domes; dark green with bone-white edges; amber lens; autocannon in one hand, pouch of mines at the hip."
+  ],
+  "redoubt": [
+   "Tower-shield marksman; a tall shield on the left arm taller than the head; dark green, brass trim, bone-white numerals; amber lens; rifle on the right."
+  ],
+  "scarp": [
+   "Sloped, angular raider; wedge-shaped armour plates like a hillside; dark green with bone-white diagonal stripes; amber lens; short autocannon and knife."
+  ],
+  "granite": [
+   "Heavy brawler; broad shoulder domes, thick leg armour, layered skirt; dark green with bone-white lower legs; brass seams, amber lens; two large armoured fists."
+  ],
+  "tarn-wall": [
+   "Fifteen metre fortress brawler; stacked shield plates over the shoulders and chest, brass banding; dark green, bone-white crest; one amber lens; tower shield taller than the machine."
+  ],
+  "auger": [
+   "Asymmetric brawler; one oversized drill arm, the other arm normal; crimson with gunmetal frame, hazard orange stripes; exposed cable bundles; magenta lights."
+  ],
+  "jackal": [
+   "Lean raider on digitigrade legs; crimson body, gunmetal frame, hazard orange tail fins; magenta eye strip; twin short blades and a grapple on the shoulder."
+  ],
+  "gimlet": [
+   "Marksman with an overlong needle lance on one arm; narrow body, exposed gunmetal frame; crimson and hazard orange; magenta scope; cable bundle to the back pack."
+  ],
+  "mattock": [
+   "Brawler with one oversized hammer-arm; squat body, welded salvage plating; crimson, gunmetal, orange hazard paint; magenta lights; no head crest."
+  ],
+  "weasel": [
+   "Small, quick raider with long forearms; patchwork crimson and gunmetal plating; hazard orange stripes on the legs; magenta lens; a grapple launcher at the hip."
+  ],
+  "cutworm": [
+   "Marksman with a large missile rack across one shoulder; the other shoulder bare; crimson body, gunmetal frame, orange hazard bands; magenta lights; cable bundles."
+  ],
+  "rivet": [
+   "Stocky brawler covered in welded plates and visible rivets; crimson and gunmetal; hazard orange welding scars; one large claw arm; magenta lens."
+  ],
+  "deepbore": [
+   "Fifteen metre siege brawler; huge drill arm almost as long as the machine, slim opposite arm; crimson, gunmetal frame, orange hazard bands; magenta lights; cable bundles."
+  ]
+ },
+ "characters": {
+  "ilya-varen": [
+   "Ilya Varen",
+   "concord",
+   "early 20s",
+   "Wiry, short dark hair, cobalt flight suit with a test-pilot badge.",
+   "Quick, dry, a little self-mocking."
+  ],
+  "maren-solvik": [
+   "Maren Solvik",
+   "concord",
+   "late 20s",
+   "Tall, pale hair tied back, rail-gate crew jacket.",
+   "Clipped and calm, never raises her voice."
+  ],
+  "livia-corvane": [
+   "Livia Corvane",
+   "concord",
+   "mid 40s",
+   "Broad shoulders, silver-streaked braid, warden's white cloak.",
+   "Warm, low, immovable."
+  ],
+  "thora-ekdal": [
+   "Thora Ekdal",
+   "concord",
+   "early 30s",
+   "Freckled, cropped red hair, scuffed scout jacket.",
+   "Fast, bright, impatient."
+  ],
+  "caius-merrow": [
+   "Caius Merrow",
+   "concord",
+   "late 30s",
+   "Stocky, shaved head, dockyard overalls.",
+   "Gruff, practical, fond of puns."
+  ],
+  "orrin-halvard": [
+   "Orrin Halvard",
+   "concord",
+   "early 50s",
+   "Lean, grey stubble, old reservist flight coat.",
+   "Slow, grave, unexpectedly funny."
+  ],
+  "selene-arkos": [
+   "Selene Arkos",
+   "concord",
+   "late 20s",
+   "Dark curls under a rescue-crew cap, orange armband.",
+   "Gentle, stubborn, steady."
+  ],
+  "odalys-brandt": [
+   "Colonel Odalys Brandt",
+   "dominion",
+   "mid 50s",
+   "Tall, iron-grey hair cut short, dark green greatcoat with brass buttons.",
+   "Calm, flat and absolute."
+  ],
+  "bohdan-krall": [
+   "Bohdan Krall",
+   "dominion",
+   "late 20s",
+   "Heavy build, close beard, conscript's dark green jacket.",
+   "Weary, blunt, loyal."
+  ],
+  "katarina-voss": [
+   "Katarina Voss",
+   "dominion",
+   "early 30s",
+   "Short dark hair, welder's goggles on her forehead, scorched sleeves.",
+   "Brisk, sarcastic."
+  ],
+  "wenzel-hroch": [
+   "Wenzel Hroch",
+   "dominion",
+   "mid 40s",
+   "Thick moustache, weathered face, sergeant's stripes.",
+   "Gravelly, unhurried."
+  ],
+  "mirek-stahl": [
+   "Mirek Stahl",
+   "dominion",
+   "early 50s",
+   "Thin, hollow-eyed, medals pinned under a worn coat.",
+   "Quiet, almost a whisper."
+  ],
+  "gerda-lindt": [
+   "Gerda Lindt",
+   "dominion",
+   "mid 30s",
+   "Compact, blonde braid, sapper's harness and a timer at the wrist.",
+   "Precise, cheerful about danger."
+  ],
+  "dagmar-ostrow": [
+   "Dagmar Ostrow",
+   "dominion",
+   "late 40s",
+   "Broad, rolled sleeves, foundry apron over her uniform.",
+   "Brusque, motherly."
+  ],
+  "renko-tal": [
+   "\"Magpie\" Renko Tal",
+   "league",
+   "early 40s",
+   "Slim, sharp grin, crimson jacket with a hundred pockets and glittering pins.",
+   "Smooth, amused, always selling."
+  ],
+  "joss-harrow": [
+   "\"Sprat\" Joss Harrow",
+   "league",
+   "late teens",
+   "Skinny, grease-stained, oversized salvager's coat.",
+   "Cocky, fast-talking."
+  ],
+  "vey-marrick": [
+   "\"Cinder\" Vey Marrick",
+   "league",
+   "late 30s",
+   "Burn scars along one jaw, cropped hair, fire-crew coveralls.",
+   "Slow, rasping, dry."
+  ],
+  "hask-brennan": [
+   "\"Tinker\" Hask Brennan",
+   "league",
+   "late 50s",
+   "Grey beard, goggles, tool belt over a patched crimson coat.",
+   "Mumbling, cheerful."
+  ],
+  "dura-quill": [
+   "\"Fuse\" Dura Quill",
+   "league",
+   "early 20s",
+   "Short and wiry, singed hair, bandolier of charges.",
+   "Excited, loud."
+  ],
+  "pim-ottoway": [
+   "\"Rook\" Pim Ottoway",
+   "league",
+   "mid 30s",
+   "Neat, spectacles, gunmetal coat, a board-game piece on a chain.",
+   "Measured, polite, merciless."
+  ],
+  "nan-sable": [
+   "\"Lantern\" Nan Sable",
+   "league",
+   "early 30s",
+   "Tall, shaved sides, signal lamp on the shoulder, hazard orange scarf.",
+   "Rich, warm, theatrical."
+  ]
+ },
+ "rigFlavor": {
+  "Kestrel": "First off the rail, last to be caught.",
+  "Mistral": "She reads the wind before she reads the target.",
+  "Gannet": "Fold the vanes, fall, and mean it.",
+  "Harrier": "Low and loud over the Foundry Nine flats.",
+  "Tern": "Long patrols, longer memories.",
+  "Zephyr": "It shields the line the way a coat shields a shoulder.",
+  "Kestrel Lancer": "The blade of light is the second thing they see.",
+  "Mistral Gale": "Every squall has a front, and she is it.",
+  "Harrier Talon": "The wire sings before the wing arrives.",
+  "Tern Longshot": "She has never missed a target she could see.",
+  "Albatross": "Eleven metres of patience with a spread of wings.",
+  "Gannet Diver": "It drops from orbit and the ground takes the news.",
+  "Zephyr Halo": "Inside the ring, the war is somebody else's.",
+  "Albatross Mantle": "The Bastion stands because it stands over it.",
+  "Mistral Tempest": "The storm over Ilse learned its manners from her.",
+  "Albatross Aegis": "When the Aegis opens, nothing on this line is lost.",
+  "Kestrel Zero": "Built to be fast enough that the war could not catch it.",
+  "Rampart": "Where it stands, the map stops.",
+  "Basalt": "Cut from the cliff it was built to defend.",
+  "Barbican": "The gate that shouts back.",
+  "Flint": "Small sparks start the long fires.",
+  "Redoubt": "A tower with legs, and a good reason to use them.",
+  "Scarp": "The slope comes down on whoever is under it.",
+  "Basalt Ram": "Gates are only walls that have not met it yet.",
+  "Barbican Heavy": "Three kilometres of range, and no patience left.",
+  "Flint Sapper": "It carries the quiet kind of thunder.",
+  "Redoubt Guard": "Orders carry farther when they are heavy.",
+  "Scarp Courser": "It runs the ridge so the howitzers know where to look.",
+  "Granite": "Hit it all day. It keeps count for you.",
+  "Barbican Siegebreaker": "Every fortress is somebody else's problem until it meets this.",
+  "Granite Bulwark": "It holds the door, and the door holds the house.",
+  "Rampart Sentinel": "Posted at dusk, still standing at dawn.",
+  "Scarp Marshal": "The slope obeys, and so does everything on it.",
+  "Tarn Wall": "They counted the dead at Tarn Deep, and none were on this side.",
+  "Auger": "It was built to open mountains. It is not fussy.",
+  "Jackal": "Never alone for long, never fair.",
+  "Gimlet": "Fine work, rough hands, no apologies.",
+  "Mattock": "A mining tool with a grudge and a long handle.",
+  "Weasel": "You only notice it after the pockets are empty.",
+  "Jackal Prowler": "The dust hides it until the last second.",
+  "Gimlet Longbore": "Aim is a thing you can rent.",
+  "Mattock Breaker": "Where it swings, the line changes.",
+  "Weasel Cutpurse": "Their supply line is her pantry.",
+  "Cutworm": "Sixteen tubes, no manners.",
+  "Rivet": "Whatever breaks, it welds shut, then keeps going.",
+  "Auger Hardrock": "It has never found rock it respects.",
+  "Gimlet Hellbore": "One bright needle, one dark afternoon.",
+  "Cutworm Swarm": "They stopped counting the missiles. Then they stopped counting.",
+  "Jackal Packlord": "The pack follows whoever pays the best, and eats the best.",
+  "Deepbore": "There is a bottom to everything. It has not found one yet."
+ },
+ "opFlavor": {
+  "Ilya Varen, Test Operator": "I was only here to test the thing.",
+  "Maren Solvik": "Straight line, no prayers.",
+  "Livia Corvane": "I do not move. You can go around.",
+  "Thora Ekdal": "Count them after.",
+  "Caius Merrow": "A door is only a promise.",
+  "Maren Solvik, Rail Captain": "The rail runs one way.",
+  "Livia Corvane, Dome Marshal": "Everyone behind me goes home.",
+  "Orrin Halvard": "Late is only another word for decisive.",
+  "Selene Arkos": "No one is gone until I stop looking.",
+  "Ilya Varen, Zero Runner": "It gets faster when it hurts.",
+  "Thora Ekdal, Squadron Lead": "Form up. Look sharp.",
+  "Maren Solvik, Ace of the Rail": "The rail is mine now.",
+  "Ilya Varen, The Zero Returns": "I came back for the foundry, and the rest of you.",
+  "Bohdan Krall": "Conscription made me. Habit keeps me.",
+  "Katarina Voss": "Walls are for opening.",
+  "Wenzel Hroch": "The ground is mine. Ask politely.",
+  "Mirek Stahl": "Habit is what is left after fear.",
+  "Wenzel Hroch, Line Sergeant": "Hold. Then hold some more.",
+  "Odalys Brandt, Warden of Tarn": "I have not lost a Bastion, and I have not started.",
+  "Bohdan Krall, Gun Sergeant": "Heads down. Not mine.",
+  "Gerda Lindt": "When the clock tightens, I do not.",
+  "Dagmar Ostrow": "Replace the lost wall, brick by brick.",
+  "Bohdan Krall, Gun Captain": "I know where they are. I always do.",
+  "Katarina Voss, Tunnel Chief": "Walls like to be pushed from below.",
+  "Odalys Brandt, the Wall": "Not one step. Not today.",
+  "Odalys Brandt, Last Bastion": "If it falls, I fall with it, and so do you.",
+  "\"Magpie\" Renko Tal": "Everything is for sale. Including you.",
+  "\"Sprat\" Joss Harrow": "Small fish, big appetite.",
+  "\"Cinder\" Vey Marrick": "Light it, point it, leave it.",
+  "\"Tinker\" Hask Brennan": "It was broken when I got it. Now it is mine.",
+  "\"Sprat\" Joss Harrow, Runner": "If they want me, they have to run.",
+  "\"Fuse\" Dura Quill": "I count to three. Sometimes two.",
+  "\"Rook\" Pim Ottoway": "Sacrifice is a move like any other.",
+  "\"Lantern\" Nan Sable": "Look at me. Not at the others.",
+  "\"Cinder\" Vey Marrick, Burnout": "Now it burns. Now it all burns.",
+  "\"Lantern\" Nan Sable, Beacon": "Follow the light. It leads somewhere.",
+  "\"Magpie\" Renko Tal, Contract Broker": "Both sides paid. Both sides get a delivery.",
+  "\"Rook\" Pim Ottoway, Checkmate": "You were playing checkers.",
+  "\"Magpie\" Renko Tal, Last Offer": "The price just went up. Then it went away."
+ },
+ "opBeat": {
+  "Ilya Varen, Test Operator": "A test Operator in the wrong hangar on the day Foundry Nine falls.",
+  "Maren Solvik": "Rail-gate runner, noted for never reporting a scratch.",
+  "Livia Corvane": "Gate warden of the inner ring, forty years of rotations in her father's record.",
+  "Thora Ekdal": "Scout pilot from the Skerry outposts, quick to find the next target.",
+  "Caius Merrow": "Dockyard engineer turned pilot, treats every armour plate as a puzzle.",
+  "Maren Solvik, Rail Captain": "Promoted after holding the Ninth Rail Gate for a night and a day.",
+  "Livia Corvane, Dome Marshal": "Marshals the dome over Foundry Nine's last intact bay.",
+  "Orrin Halvard": "A reservist who flies best when everything has already gone wrong.",
+  "Selene Arkos": "Search-and-recovery pilot who refuses to log a wingmate as lost.",
+  "Ilya Varen, Zero Runner": "Cut off behind the lines, he learns what Kestrel Zero was built for.",
+  "Thora Ekdal, Squadron Lead": "Leads the first counter-sortie out of the Skerry docks.",
+  "Maren Solvik, Ace of the Rail": "Takes the Dominion's rail gate in a single, remarkably tidy pass.",
+  "Ilya Varen, The Zero Returns": "Retakes Foundry Nine with a machine that was built to run away.",
+  "Bohdan Krall": "Conscript gunner from the northern shield, steady and unwilling.",
+  "Katarina Voss": "Combat engineer who has torn open the Girdle's oldest gates.",
+  "Wenzel Hroch": "Garrison sergeant who digs trenches with a machine's fists.",
+  "Mirek Stahl": "Veteran of three campaigns, forty days of silence, and a worn-out manual.",
+  "Wenzel Hroch, Line Sergeant": "Promoted when the line ahead of his broke and his did not.",
+  "Odalys Brandt, Warden of Tarn": "The Colonel takes the garrison at Tarn Deep and refuses to retire it.",
+  "Bohdan Krall, Gun Sergeant": "Promoted for pinning an entire Concord wing behind one ridge.",
+  "Gerda Lindt": "Sapper-captain who times every charge to the last minute.",
+  "Dagmar Ostrow": "Foundry foreman drafted into the line, still rebuilding as she fights.",
+  "Bohdan Krall, Gun Captain": "Takes command of the northern gun line when his captain falls.",
+  "Katarina Voss, Tunnel Chief": "Digs under the Girdle's shield wall to open the way.",
+  "Odalys Brandt, the Wall": "Colonel Brandt becomes the Wall of Tarn Deep, and tells no one why.",
+  "Odalys Brandt, Last Bastion": "The last Bastion on the northern shield, and the Colonel will not leave it.",
+  "\"Magpie\" Renko Tal": "Siege Rig dealer who sells to anyone with credit.",
+  "\"Sprat\" Joss Harrow": "A teenage salvager who is already faster than his clan's elders.",
+  "\"Cinder\" Vey Marrick": "Fire-crew veteran who crossed to the League after a refinery fire.",
+  "\"Tinker\" Hask Brennan": "Wrench-and-wire mechanic who holds a post better than a bastion.",
+  "\"Sprat\" Joss Harrow, Runner": "The boy who stole a Carrier's supply manifest by running past it.",
+  "\"Fuse\" Dura Quill": "Demolition clan's youngest, who trusts the bang more than the plan.",
+  "\"Rook\" Pim Ottoway": "A privateer tactician who treats every loss as an opening.",
+  "\"Lantern\" Nan Sable": "Signal-flyer for the outer clans, famous for lighting up targets in the dark.",
+  "\"Cinder\" Vey Marrick, Burnout": "Burns his last fuel to open a Bastion when the surge hits.",
+  "\"Lantern\" Nan Sable, Beacon": "Anchors a lane for the outer clans with a floodlit machine.",
+  "\"Magpie\" Renko Tal, Contract Broker": "Sells her siege Rigs to both fronts and delivers them in the same hour.",
+  "\"Rook\" Pim Ottoway, Checkmate": "A tactician at the height of her game, who plays the war like a board.",
+  "\"Magpie\" Renko Tal, Last Offer": "The day one side stopped paying, and she stopped selling."
+ }
+}

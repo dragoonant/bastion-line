@@ -2,159 +2,255 @@
   {
     "id": "T1-001",
     "set": 1,
-    "name": "Field Repair",
+    "name": "Rapid Refit",
     "rarity": "line",
-    "target": "lane",
-    "text": "Heal friendly Sorties in the lane for 250.",
+    "slot": "main",
+    "target": "none",
+    "text": "Shorten the repair of downed friendly Sorties by 25 s.",
     "effects": [
       {
-        "type": "heal",
-        "area": "laneAllies",
-        "amount": 250
+        "type": "repairTime",
+        "seconds": 25
       }
     ],
-    "flavor": "Parts are cheaper than pilots.",
-    "slot": "main"
+    "flavor": "Hands in the bay, hands on the line."
   },
   {
     "id": "T1-002",
     "set": 1,
-    "name": "Supply Cache",
+    "name": "Field Triage",
     "rarity": "line",
+    "slot": "main",
     "target": "none",
-    "text": "Gain 4 Supply.",
+    "text": "Restore 400 hull to all friendly Sorties. Gain 1 Strike segment.",
     "effects": [
       {
-        "type": "supply",
-        "area": "self",
-        "amount": 4
+        "type": "heal",
+        "area": "allAllies",
+        "amount": 400
+      },
+      {
+        "type": "strikeGauge",
+        "amount": 1
       }
     ],
-    "flavor": "Somebody left the crates open.",
-    "slot": "sub"
+    "flavor": "Parts are cheaper than pilots."
   },
   {
     "id": "T1-003",
     "set": 1,
-    "name": "Flare Barrage",
+    "name": "Cache Drop",
     "rarity": "line",
-    "target": "point",
-    "text": "Deal 220 damage to enemy Sorties within 8 of the point.",
+    "slot": "sub",
+    "target": "none",
+    "text": "Gain 5 Supply.",
     "effects": [
       {
-        "type": "damage",
-        "area": "radius",
-        "team": "enemy",
-        "radius": 8,
-        "amount": 220
+        "type": "supply",
+        "amount": 5
       }
     ],
-    "flavor": "A little light, a lot of noise.",
-    "slot": "main"
+    "flavor": "Somebody left the crates open."
   },
   {
     "id": "T1-004",
     "set": 1,
-    "name": "Orbital Lance",
-    "rarity": "veteran",
-    "target": "point",
-    "text": "Deal 350 damage to enemy Sorties within 10 of the point.",
+    "name": "Rally Cry",
+    "rarity": "line",
+    "slot": "sub",
+    "target": "none",
+    "text": "Raise melee of all friendly Sorties by a large amount for 20 s. Raise ranged of all friendly Sorties by a large amount for 20 s.",
     "effects": [
       {
-        "type": "damage",
-        "area": "radius",
-        "team": "enemy",
-        "radius": 10,
-        "amount": 350
+        "type": "buff",
+        "area": "allAllies",
+        "stat": "melee",
+        "tier": "large",
+        "kind": "boon",
+        "seconds": 20
+      },
+      {
+        "type": "buff",
+        "area": "allAllies",
+        "stat": "ranged",
+        "tier": "large",
+        "kind": "boon",
+        "seconds": 20
       }
     ],
-    "flavor": "The Girdle only fires it when it is sure.",
-    "slot": "sub"
+    "flavor": "Order of the day: nobody goes backwards."
   },
   {
     "id": "T1-005",
     "set": 1,
-    "name": "Shock Net",
+    "name": "Orbital Lance",
     "rarity": "veteran",
-    "target": "lane",
-    "text": "Stun enemy Sorties in the lane for 2 s. Enemy Sorties in the lane: speed, large hex, for 20 s.",
+    "slot": "main",
+    "target": "point",
+    "text": "Barrage the chosen point from off the map: radius 10 takes 600 damage.",
     "effects": [
       {
-        "type": "stun",
-        "area": "laneEnemies",
-        "seconds": 2
-      },
-      {
-        "type": "buff",
-        "area": "laneEnemies",
-        "stat": "speed",
-        "seconds": 20,
-        "tier": "large",
-        "kind": "hex"
+        "type": "barrage",
+        "radius": 10,
+        "amount": 600
       }
     ],
-    "flavor": "A net of coil-wire the width of a lane.",
-    "slot": "main"
+    "flavor": "The Girdle only fires it when it is sure."
   },
   {
     "id": "T1-006",
     "set": 1,
-    "name": "Rapid Refit",
+    "name": "Wing Surge",
     "rarity": "veteran",
+    "slot": "main",
     "target": "none",
-    "text": "Downed friendly Sorties return 15 s sooner. Gain 0.5 Strike segments.",
+    "requiresLink": "vane-flight",
+    "text": "Gain 4 Supply. Gain 2 Strike segments.",
     "effects": [
       {
-        "type": "repairTime",
-        "area": "allAllies",
-        "seconds": 15
+        "type": "supply",
+        "amount": 4
+      },
+      {
+        "type": "strikeGauge",
+        "amount": 2
+      }
+    ],
+    "flavor": "The whole wing breathes in at once."
+  },
+  {
+    "id": "T1-007",
+    "set": 1,
+    "name": "Smoke Wall",
+    "rarity": "veteran",
+    "slot": "sub",
+    "target": "point",
+    "text": "Lay a slow field (radius 10, 20 s): enemies inside are slowed by a medium amount. Lower melee of enemy Sorties within 10 of the point by a large amount for 20 s.",
+    "effects": [
+      {
+        "type": "slowField",
+        "radius": 10,
+        "seconds": 20,
+        "tier": "medium"
+      },
+      {
+        "type": "buff",
+        "area": "radius",
+        "stat": "melee",
+        "tier": "large",
+        "kind": "hex",
+        "seconds": 20,
+        "team": "enemy",
+        "radius": 10
+      }
+    ],
+    "flavor": "A wall of grey the width of a lane."
+  },
+  {
+    "id": "T1-008",
+    "set": 1,
+    "name": "Cleansing Flare",
+    "rarity": "veteran",
+    "slot": "sub",
+    "target": "none",
+    "text": "Remove every hex from all friendly Sorties. Gain 0.5 Strike segments.",
+    "effects": [
+      {
+        "type": "cleanse",
+        "area": "allAllies"
       },
       {
         "type": "strikeGauge",
         "amount": 0.5
       }
     ],
-    "flavor": "Hands in the bay, hands on the line.",
-    "slot": "sub"
+    "flavor": "Burn the static off the line."
   },
   {
-    "id": "T1-007",
+    "id": "T1-009",
     "set": 1,
-    "name": "Hold the Line",
+    "name": "Stripping Pulse",
     "rarity": "elite",
+    "slot": "main",
     "target": "none",
-    "text": "Give all friendly Sorties a barrier of 350 for 8 s.",
+    "text": "Remove every boon from all enemy Sorties. Gain 1 Strike segment.",
     "effects": [
+      {
+        "type": "strip",
+        "area": "allEnemies"
+      },
+      {
+        "type": "strikeGauge",
+        "amount": 1
+      }
+    ],
+    "flavor": "Every borrowed advantage, called in at once."
+  },
+  {
+    "id": "T1-010",
+    "set": 1,
+    "name": "Dome Lock",
+    "rarity": "elite",
+    "slot": "main",
+    "target": "none",
+    "requiresLink": "two-wardens",
+    "text": "Friendly structures take 0.3 times damage for 20 s. Give all friendly Sorties a barrier of 300 for 20 s (absorbs damage and blocks new hexes). Gain 2 Strike segments.",
+    "effects": [
+      {
+        "type": "structureShield",
+        "mult": 0.3,
+        "seconds": 20
+      },
       {
         "type": "barrier",
         "area": "allAllies",
-        "amount": 350,
-        "seconds": 8
-      }
-    ],
-    "flavor": "Order of the day: nobody goes backwards.",
-    "slot": "main"
-  },
-  {
-    "id": "T1-008",
-    "set": 1,
-    "name": "Breaker Salvo",
-    "rarity": "elite",
-    "target": "lane",
-    "text": "Deal 800 damage to the enemy structure in front. Push enemy Sorties in the lane back 10.",
-    "effects": [
-      {
-        "type": "damage",
-        "area": "enemyStructure",
-        "amount": 800
+        "amount": 300,
+        "seconds": 20
       },
       {
-        "type": "push",
-        "area": "laneEnemies",
-        "distance": 10
+        "type": "strikeGauge",
+        "amount": 2
       }
     ],
-    "flavor": "One word from the Commander, and the wall is somebody else's problem.",
-    "slot": "sub"
+    "flavor": "Two Wardens, one dome, no way through."
+  },
+  {
+    "id": "T1-011",
+    "set": 1,
+    "name": "Bulwark Pulse",
+    "rarity": "elite",
+    "slot": "sub",
+    "target": "none",
+    "text": "Friendly structures take 0.3 times damage for 12 s.",
+    "effects": [
+      {
+        "type": "structureShield",
+        "mult": 0.3,
+        "seconds": 12
+      }
+    ],
+    "flavor": "For twelve seconds the walls forget how to break."
+  },
+  {
+    "id": "T1-012",
+    "set": 1,
+    "name": "Emergency Recall",
+    "rarity": "elite",
+    "slot": "sub",
+    "target": "none",
+    "text": "Shorten the repair of downed friendly Sorties by 30 s. Your next 2 launches cost 1 less.",
+    "effects": [
+      {
+        "type": "repairTime",
+        "seconds": 30
+      },
+      {
+        "type": "discount",
+        "what": "launch",
+        "amount": 1,
+        "uses": 2
+      }
+    ],
+    "flavor": "One word from the Commander, and the fallen launch again."
   }
 ]

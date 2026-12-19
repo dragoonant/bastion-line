@@ -8,16 +8,15 @@
     "rarity": "line",
     "class": "raider",
     "cost": 3,
-    "hp": 780,
-    "melee": 53,
-    "ranged": 53,
-    "speed": 92,
-    "flavor": "First off the rail, last to be caught.",
+    "hp": 650,
+    "melee": 36,
+    "ranged": 51,
+    "speed": 76,
     "aptitude": {
       "orbit": "A",
       "ground": "B",
       "storm": "B",
-      "deep": "B"
+      "deep": "C"
     },
     "weapons": {
       "main": {
@@ -31,33 +30,34 @@
     },
     "ability": {
       "name": "Vane Burst",
-      "text": "This Sortie: speed, large boon, for 20 s.",
+      "text": "Raise speed of this Sortie by a large amount for 20 s.",
       "mode": "manual",
       "targeting": "self",
       "cost": 2,
-      "cooldown": 12,
+      "cooldown": 30,
       "effects": [
         {
           "type": "buff",
           "area": "self",
           "stat": "speed",
-          "seconds": 20,
           "tier": "large",
-          "kind": "boon"
+          "kind": "boon",
+          "seconds": 20
         }
       ]
     },
     "strike": {
       "name": "Falling Feather",
-      "text": "Power 1280.",
+      "text": "Strike: 2 segments, single target, power 1220.",
       "cost": 2,
       "shape": "single",
-      "power": 1280
+      "power": 1220
     },
     "links": [
-      "concord-second",
-      "ilya-varen-kestrel"
-    ]
+      "vane-flight",
+      "prototype"
+    ],
+    "flavor": "First off the rail, last to be caught."
   },
   {
     "id": "R1-002",
@@ -68,67 +68,45 @@
     "rarity": "line",
     "class": "marksman",
     "cost": 2,
-    "hp": 500,
+    "hp": 540,
     "melee": 20,
-    "ranged": 87,
-    "speed": 47,
-    "flavor": "She reads the wind before she reads the target.",
+    "ranged": 65,
+    "speed": 42,
     "aptitude": {
       "orbit": "A",
       "ground": "B",
       "storm": "C",
-      "deep": "B"
+      "deep": "C"
     },
     "weapons": {
       "main": {
         "kind": "ranged",
         "range": 4
-      },
-      "sub": {
-        "kind": "melee",
-        "range": 1
       }
-    },
-    "ability": {
-      "name": "Sighting Pass",
-      "text": "This Sortie: ranged, large boon, for 20 s.",
-      "mode": "manual",
-      "targeting": "self",
-      "cost": 2,
-      "cooldown": 14,
-      "effects": [
-        {
-          "type": "buff",
-          "area": "self",
-          "stat": "ranged",
-          "seconds": 20,
-          "tier": "large",
-          "kind": "boon"
-        }
-      ]
     },
     "strike": {
       "name": "Cold Front",
-      "text": "Power 1760. The target: speed, large hex, for 20 s.",
+      "text": "Strike: 2 segments, single target, power 1440. Lower speed of the target by a medium amount for 20 s.",
       "cost": 2,
       "shape": "single",
-      "power": 1760,
+      "power": 1440,
       "effects": [
         {
           "type": "buff",
           "area": "target",
           "stat": "speed",
-          "seconds": 20,
-          "tier": "large",
-          "kind": "hex"
+          "tier": "medium",
+          "kind": "hex",
+          "seconds": 20
         }
       ]
     },
     "links": [
-      "concord-second",
-      "mistral-thora-ekdal"
+      "skerry-wing",
+      "marksmen"
     ],
-    "signature": "thora-ekdal"
+    "signature": "thora-ekdal",
+    "flavor": "She reads the wind before she reads the target."
   },
   {
     "id": "R1-003",
@@ -139,52 +117,56 @@
     "rarity": "line",
     "class": "brawler",
     "cost": 3,
-    "hp": 870,
-    "melee": 88,
-    "ranged": 32,
-    "speed": 46,
-    "flavor": "Fold the vanes, fall, and mean it.",
+    "hp": 720,
+    "melee": 72,
+    "ranged": 27,
+    "speed": 38,
     "aptitude": {
       "orbit": "A",
       "ground": "C",
       "storm": "B",
-      "deep": "B"
+      "deep": "C"
     },
     "weapons": {
       "main": {
         "kind": "melee",
         "range": 1
+      },
+      "sub": {
+        "kind": "ranged",
+        "range": 2
       }
     },
     "ability": {
       "name": "Plunge",
-      "text": "Deal 220 damage to enemy Sorties within 6 of the point.",
+      "text": "Blast around the target (radius 6) for 2 attacks of damage. Range 1.",
       "mode": "manual",
-      "targeting": "point",
+      "targeting": "lock",
       "cost": 3,
-      "cooldown": 15,
-      "range": 4,
+      "cooldown": 30,
+      "range": 1,
       "effects": [
         {
-          "type": "damage",
-          "area": "radius",
-          "team": "enemy",
+          "type": "blast",
           "radius": 6,
-          "amount": 220
+          "mult": 2
         }
       ]
     },
     "strike": {
       "name": "Diver's Edge",
-      "text": "Power 2120.",
-      "cost": 2,
-      "shape": "single",
-      "power": 2120
+      "text": "Strike: 3 segments, area on the target, radius 5, power 1470.",
+      "cost": 3,
+      "shape": "areaTarget",
+      "power": 1470,
+      "radius": 5
     },
     "links": [
-      "concord-first",
-      "gannet-harrier"
-    ]
+      "vane-flight",
+      "heavy-frames"
+    ],
+    "signature": "caius-merrow",
+    "flavor": "Fold the vanes, fall, and mean it."
   },
   {
     "id": "R1-004",
@@ -195,16 +177,15 @@
     "rarity": "line",
     "class": "raider",
     "cost": 2,
-    "hp": 610,
-    "melee": 41,
-    "ranged": 42,
-    "speed": 72,
-    "flavor": "Low and loud over the Foundry Nine flats.",
+    "hp": 540,
+    "melee": 30,
+    "ranged": 44,
+    "speed": 64,
     "aptitude": {
       "orbit": "B",
       "ground": "A",
       "storm": "C",
-      "deep": "B"
+      "deep": "C"
     },
     "weapons": {
       "main": {
@@ -216,35 +197,19 @@
         "range": 1
       }
     },
-    "ability": {
-      "name": "Chaff Trail",
-      "text": "Enemy Sorties in the lane: ranged, medium hex, for 20 s.",
-      "mode": "manual",
-      "targeting": "self",
-      "cost": 2,
-      "cooldown": 12,
-      "effects": [
-        {
-          "type": "buff",
-          "area": "laneEnemies",
-          "stat": "ranged",
-          "seconds": 20,
-          "tier": "medium",
-          "kind": "hex"
-        }
-      ]
-    },
     "strike": {
       "name": "Talon Rake",
-      "text": "Power 1000.",
+      "text": "Strike: 2 segments, single target, power 1060.",
       "cost": 2,
       "shape": "single",
-      "power": 1000
+      "power": 1060
     },
     "links": [
-      "concord-first",
-      "gannet-harrier"
-    ]
+      "rail-gate",
+      "scouts"
+    ],
+    "signature": "maren-solvik",
+    "flavor": "Low and loud over the Foundry Nine flats."
   },
   {
     "id": "R1-005",
@@ -255,52 +220,54 @@
     "rarity": "line",
     "class": "marksman",
     "cost": 3,
-    "hp": 620,
-    "melee": 23,
-    "ranged": 115,
-    "speed": 60,
-    "flavor": "Long patrols, longer memories.",
+    "hp": 700,
+    "melee": 20,
+    "ranged": 76,
+    "speed": 49,
     "aptitude": {
       "orbit": "B",
       "ground": "C",
       "storm": "A",
-      "deep": "B"
+      "deep": "C"
     },
     "weapons": {
       "main": {
         "kind": "ranged",
-        "range": 4
-      },
-      "sub": {
-        "kind": "melee",
-        "range": 1
+        "range": 3
       }
     },
     "ability": {
-      "name": "Relay Lock",
-      "text": "Gain 0.4 Strike segments.",
+      "name": "Drone Rack",
+      "text": "Summon 2 drones (hull 300, attack 25, range 2) for 40 s.",
       "mode": "manual",
       "targeting": "self",
-      "cost": 2,
-      "cooldown": 14,
+      "cost": 3,
+      "cooldown": 30,
       "effects": [
         {
-          "type": "strikeGauge",
-          "amount": 0.4
+          "type": "summon",
+          "unit": "drone",
+          "count": 2,
+          "hull": 300,
+          "attack": 25,
+          "range": 2,
+          "seconds": 40
         }
       ]
     },
     "strike": {
       "name": "Longreach",
-      "text": "Power 2760.",
+      "text": "Strike: 2 segments, single target, power 1820.",
       "cost": 2,
       "shape": "single",
-      "power": 2760
+      "power": 1820
     },
     "links": [
-      "concord-first",
-      "tern-tern"
-    ]
+      "skerry-wing",
+      "marksmen"
+    ],
+    "signature": "orrin-halvard",
+    "flavor": "Long patrols, longer memories."
   },
   {
     "id": "R1-006",
@@ -311,49 +278,49 @@
     "rarity": "line",
     "class": "marksman",
     "cost": 2,
-    "hp": 560,
+    "hp": 610,
     "melee": 20,
-    "ranged": 81,
-    "speed": 47,
-    "flavor": "It shields the line the way a coat shields a shoulder.",
+    "ranged": 58,
+    "speed": 42,
     "aptitude": {
       "orbit": "A",
       "ground": "C",
       "storm": "B",
-      "deep": "B"
+      "deep": "C"
     },
     "weapons": {
       "main": {
         "kind": "ranged",
-        "range": 4
+        "range": 3
       },
       "sub": {
-        "kind": "melee",
+        "kind": "shield",
         "range": 1
       }
     },
     "ability": {
       "name": "Veil Wind",
-      "text": "Give friendly Sorties in the lane a barrier of 200 for 6 s.",
+      "text": "Restore 300 hull to friendly Sorties within 12.",
       "mode": "manual",
       "targeting": "self",
-      "cost": 2,
-      "cooldown": 16,
+      "cost": 3,
+      "cooldown": 30,
       "effects": [
         {
-          "type": "barrier",
-          "area": "laneAllies",
-          "amount": 200,
-          "seconds": 6
+          "type": "heal",
+          "area": "radius",
+          "team": "ally",
+          "radius": 12,
+          "amount": 300
         }
       ]
     },
     "strike": {
       "name": "Soft Gale",
-      "text": "Power 1640. Push the target back 6.",
+      "text": "Strike: 2 segments, single target, power 1280. Push the target back 6.",
       "cost": 2,
       "shape": "single",
-      "power": 1640,
+      "power": 1280,
       "effects": [
         {
           "type": "push",
@@ -363,9 +330,11 @@
       ]
     },
     "links": [
-      "concord-second",
-      "albatross-zephyr"
-    ]
+      "foundry-guard",
+      "marksmen"
+    ],
+    "signature": "selene-arkos",
+    "flavor": "It shields the line the way a coat shields a shoulder."
   },
   {
     "id": "R1-007",
@@ -376,63 +345,54 @@
     "rarity": "veteran",
     "class": "raider",
     "cost": 4,
-    "hp": 1020,
-    "melee": 73,
-    "ranged": 72,
+    "hp": 880,
+    "melee": 80,
+    "ranged": 52,
     "speed": 110,
-    "flavor": "The blade of light is the second thing they see.",
     "aptitude": {
       "orbit": "A",
       "ground": "B",
       "storm": "B",
-      "deep": "B"
+      "deep": "C"
     },
     "weapons": {
       "main": {
-        "kind": "ranged",
+        "kind": "melee",
         "range": 2
       },
       "sub": {
-        "kind": "melee",
-        "range": 1
+        "kind": "ranged",
+        "range": 2
       }
     },
     "ability": {
-      "name": "Lance Dive",
-      "text": "Deal 220 damage to enemy Sorties within 7 of the point.",
+      "name": "Lancer's Challenge",
+      "text": "Duel the target for 20 s: only the two of them can hurt each other. Range 2.",
       "mode": "manual",
-      "targeting": "point",
+      "targeting": "lock",
       "cost": 3,
-      "cooldown": 14,
-      "range": 4,
+      "cooldown": 30,
+      "range": 2,
       "effects": [
         {
-          "type": "damage",
-          "area": "radius",
-          "team": "enemy",
-          "radius": 7,
-          "amount": 220
+          "type": "duel",
+          "area": "target",
+          "seconds": 20
         }
       ]
     },
     "strike": {
       "name": "Lance of Light",
-      "text": "Power 1600. Stun the target for 1.5 s.",
-      "cost": 2,
-      "shape": "single",
-      "power": 1600,
-      "effects": [
-        {
-          "type": "stun",
-          "area": "target",
-          "seconds": 1.5
-        }
-      ]
+      "text": "Strike: 3 segments, piercing line, power 1630.",
+      "cost": 3,
+      "shape": "line",
+      "power": 1630
     },
     "links": [
-      "concord-second",
-      "ilya-varen-kestrel"
-    ]
+      "vane-flight",
+      "veterans"
+    ],
+    "flavor": "The blade of light is the second thing they see."
   },
   {
     "id": "R1-008",
@@ -443,16 +403,15 @@
     "rarity": "veteran",
     "class": "marksman",
     "cost": 3,
-    "hp": 670,
-    "melee": 25,
-    "ranged": 124,
-    "speed": 65,
-    "flavor": "Every squall has a front, and she is it.",
+    "hp": 640,
+    "melee": 24,
+    "ranged": 119,
+    "speed": 62,
     "aptitude": {
       "orbit": "B",
       "ground": "C",
       "storm": "A",
-      "deep": "B"
+      "deep": "C"
     },
     "weapons": {
       "main": {
@@ -466,41 +425,34 @@
     },
     "ability": {
       "name": "Squall Line",
-      "text": "Enemy Sorties in the lane: speed, large hex, for 20 s.",
+      "text": "Lay a slow field (radius 8, 30 s): enemies inside are slowed by a medium amount. Range 4.",
       "mode": "manual",
-      "targeting": "self",
-      "cost": 3,
-      "cooldown": 16,
+      "targeting": "lock",
+      "cost": 4,
+      "cooldown": 30,
+      "range": 4,
       "effects": [
         {
-          "type": "buff",
-          "area": "laneEnemies",
-          "stat": "speed",
-          "seconds": 20,
-          "tier": "large",
-          "kind": "hex"
+          "type": "slowField",
+          "radius": 8,
+          "seconds": 30,
+          "tier": "medium"
         }
       ]
     },
     "strike": {
       "name": "Gale Volley",
-      "text": "Power 2720. Push the target back 8.",
-      "cost": 2,
-      "shape": "single",
-      "power": 2720,
-      "effects": [
-        {
-          "type": "push",
-          "area": "target",
-          "distance": 8
-        }
-      ]
+      "text": "Strike: 3 segments, cone, power 2430.",
+      "cost": 3,
+      "shape": "cone",
+      "power": 2430
     },
     "links": [
-      "concord-second",
-      "mistral-thora-ekdal"
+      "skerry-wing",
+      "marksmen"
     ],
-    "signature": "thora-ekdal"
+    "signature": "thora-ekdal",
+    "flavor": "Every squall has a front, and she is it."
   },
   {
     "id": "R1-009",
@@ -511,16 +463,15 @@
     "rarity": "veteran",
     "class": "raider",
     "cost": 3,
-    "hp": 840,
-    "melee": 57,
-    "ranged": 58,
-    "speed": 99,
-    "flavor": "The wire sings before the wing arrives.",
+    "hp": 810,
+    "melee": 45,
+    "ranged": 64,
+    "speed": 95,
     "aptitude": {
       "orbit": "B",
       "ground": "A",
       "storm": "B",
-      "deep": "B"
+      "deep": "C"
     },
     "weapons": {
       "main": {
@@ -533,34 +484,32 @@
       }
     },
     "ability": {
-      "name": "Snare Wire",
-      "text": "Stun enemy Sorties within 5 of the point for 1.5 s.",
-      "mode": "manual",
-      "targeting": "point",
-      "cost": 2,
-      "cooldown": 12,
-      "range": 4,
+      "name": "Low Pass",
+      "text": "On launch: Stealth for 20 s (ends when this Sortie takes damage).",
+      "mode": "onLaunch",
+      "targeting": "self",
+      "cost": 0,
+      "cooldown": 0,
       "effects": [
         {
-          "type": "stun",
-          "area": "radius",
-          "team": "enemy",
-          "radius": 5,
-          "seconds": 1.5
+          "type": "stealth",
+          "seconds": 20
         }
       ]
     },
     "strike": {
       "name": "Hooked Pass",
-      "text": "Power 1520.",
+      "text": "Strike: 2 segments, single target, power 1540.",
       "cost": 2,
       "shape": "single",
-      "power": 1520
+      "power": 1540
     },
     "links": [
-      "concord-first",
-      "gannet-harrier"
-    ]
+      "rail-gate",
+      "scouts"
+    ],
+    "signature": "maren-solvik",
+    "flavor": "The wire sings before the wing arrives."
   },
   {
     "id": "R1-010",
@@ -571,64 +520,52 @@
     "rarity": "veteran",
     "class": "marksman",
     "cost": 4,
-    "hp": 930,
-    "melee": 30,
-    "ranged": 140,
-    "speed": 79,
-    "flavor": "She has never missed a target she could see.",
+    "hp": 850,
+    "melee": 20,
+    "ranged": 134,
+    "speed": 72,
     "aptitude": {
       "orbit": "A",
       "ground": "A",
       "storm": "C",
-      "deep": "B"
+      "deep": "C"
     },
     "weapons": {
       "main": {
         "kind": "ranged",
         "range": 4
-      },
-      "sub": {
-        "kind": "melee",
-        "range": 1
       }
     },
     "ability": {
-      "name": "Overwatch",
-      "text": "This Sortie: ranged, large boon, for 20 s. This Sortie: attack rate, small boon, for 20 s.",
+      "name": "Rail Lens",
+      "text": "Switch the main weapon to ranged range 4 until downed (cannot be undone).",
       "mode": "manual",
       "targeting": "self",
-      "cost": 3,
-      "cooldown": 18,
+      "cost": 4,
+      "cooldown": 30,
       "effects": [
         {
-          "type": "buff",
-          "area": "self",
-          "stat": "ranged",
-          "seconds": 20,
-          "tier": "large",
-          "kind": "boon"
-        },
-        {
-          "type": "buff",
-          "area": "self",
-          "stat": "rate",
-          "seconds": 20,
-          "tier": "small",
-          "kind": "boon"
+          "type": "modeSwap",
+          "weapon": {
+            "kind": "ranged",
+            "range": 4
+          }
         }
       ]
     },
     "strike": {
       "name": "Far Horizon",
-      "text": "Power 3640.",
-      "cost": 2,
-      "shape": "single",
-      "power": 3640
+      "text": "Strike: 3 segments, piercing line, power 2730.",
+      "cost": 3,
+      "shape": "line",
+      "power": 2730
     },
     "links": [
-      "concord-first",
-      "tern-tern"
-    ]
+      "skerry-wing",
+      "marksmen"
+    ],
+    "signature": "orrin-halvard",
+    "flavor": "She has never missed a target she could see."
   },
   {
     "id": "R1-011",
@@ -639,67 +576,65 @@
     "rarity": "veteran",
     "class": "brawler",
     "cost": 4,
-    "hp": 1210,
-    "melee": 109,
-    "ranged": 42,
-    "speed": 60,
-    "flavor": "Eleven metres of patience with a spread of wings.",
+    "hp": 1370,
+    "melee": 91,
+    "ranged": 20,
+    "speed": 55,
     "aptitude": {
       "orbit": "A",
       "ground": "B",
       "storm": "C",
-      "deep": "B"
+      "deep": "C"
     },
     "weapons": {
       "main": {
         "kind": "melee",
+        "range": 2
+      },
+      "sub": {
+        "kind": "shield",
         "range": 1
       }
     },
     "ability": {
       "name": "Wing Wall",
-      "text": "Give this Sortie a barrier of 300 for 6 s. This Sortie: damage taken, medium boon, for 20 s.",
+      "text": "Give this Sortie a barrier of 400 for 20 s (absorbs damage and blocks new hexes).",
       "mode": "manual",
       "targeting": "self",
       "cost": 3,
-      "cooldown": 18,
+      "cooldown": 30,
       "effects": [
         {
           "type": "barrier",
           "area": "self",
-          "amount": 300,
-          "seconds": 6
-        },
-        {
-          "type": "buff",
-          "area": "self",
-          "stat": "damageTaken",
-          "seconds": 20,
-          "tier": "medium",
-          "kind": "boon"
+          "amount": 400,
+          "seconds": 20
         }
       ]
     },
     "strike": {
       "name": "Long Shadow",
-      "text": "Power 2400. Push enemy Sorties within 8 of the point back 6.",
-      "cost": 2,
-      "shape": "single",
-      "power": 2400,
+      "text": "Strike: 3 segments, area around itself, radius 6, power 1710. Push enemy Sorties within 6 back 6.",
+      "cost": 3,
+      "shape": "areaSelf",
+      "power": 1710,
+      "radius": 6,
       "effects": [
         {
           "type": "push",
           "area": "radius",
           "team": "enemy",
-          "radius": 8,
+          "radius": 6,
           "distance": 6
         }
       ]
     },
     "links": [
-      "concord-first",
-      "albatross-gannet"
-    ]
+      "foundry-guard",
+      "heavy-frames"
+    ],
+    "signature": "livia-corvane",
+    "flavor": "Eleven metres of patience with a spread of wings."
   },
   {
     "id": "R1-012",
@@ -709,12 +644,11 @@
     "faction": "concord",
     "rarity": "elite",
     "class": "brawler",
-    "cost": 4,
+    "cost": 3,
     "hp": 1200,
-    "melee": 127,
+    "melee": 126,
     "ranged": 45,
     "speed": 65,
-    "flavor": "It drops from orbit and the ground takes the news.",
     "aptitude": {
       "orbit": "S",
       "ground": "B",
@@ -725,51 +659,46 @@
       "main": {
         "kind": "melee",
         "range": 1
+      },
+      "sub": {
+        "kind": "ranged",
+        "range": 2
       }
     },
     "ability": {
       "name": "Dive Crash",
-      "text": "Deal 405 damage to enemy Sorties within 8 of the point. Stun enemy Sorties within 8 of the point for 1 s.",
+      "text": "Leap to the chosen point in any lane and land for 3 attacks of damage in radius 6.",
       "mode": "manual",
-      "targeting": "point",
-      "cost": 3,
-      "cooldown": 16,
-      "range": 4,
+      "targeting": "anywhere",
+      "cost": 5,
+      "cooldown": 30,
       "effects": [
         {
-          "type": "damage",
-          "area": "radius",
-          "team": "enemy",
-          "radius": 8,
-          "amount": 405
-        },
-        {
-          "type": "stun",
-          "area": "radius",
-          "team": "enemy",
-          "radius": 8,
-          "seconds": 1
+          "type": "leap",
+          "radius": 6,
+          "mult": 3
         }
       ]
     },
     "strike": {
       "name": "Breakwater Fall",
-      "text": "Power 3000. Push the target back 10.",
-      "cost": 2,
-      "shape": "single",
-      "power": 3000,
+      "text": "Strike: 3 segments, area on the target, radius 6, power 2360. Power scales with this Rig's aptitude for the environment.",
+      "cost": 3,
+      "shape": "areaTarget",
+      "power": 2360,
+      "radius": 6,
       "effects": [
         {
-          "type": "push",
-          "area": "target",
-          "distance": 10
+          "type": "aptitudePower"
         }
       ]
     },
     "links": [
-      "concord-first",
-      "gannet-harrier"
-    ]
+      "vane-flight",
+      "prototype"
+    ],
+    "signature": "caius-merrow",
+    "flavor": "It drops from orbit and the ground takes the news."
   },
   {
     "id": "R1-013",
@@ -779,68 +708,72 @@
     "faction": "concord",
     "rarity": "elite",
     "class": "marksman",
-    "cost": 4,
-    "hp": 1110,
-    "melee": 32,
-    "ranged": 140,
-    "speed": 84,
-    "flavor": "Inside the ring, the war is somebody else's.",
+    "cost": 2,
+    "hp": 1010,
+    "melee": 20,
+    "ranged": 116,
+    "speed": 71,
     "aptitude": {
       "orbit": "A",
       "ground": "C",
       "storm": "B",
-      "deep": "B"
+      "deep": "C"
     },
     "weapons": {
       "main": {
         "kind": "ranged",
-        "range": 4
+        "range": 3
       },
       "sub": {
-        "kind": "melee",
+        "kind": "shield",
         "range": 1
       }
     },
     "ability": {
       "name": "Halo Field",
-      "text": "Give friendly Sorties in the lane a barrier of 350 for 8 s. Heal friendly Sorties in the lane for 200.",
+      "text": "Remove every hex from friendly Sorties within 14. Give friendly Sorties within 14 a barrier of 300 for 20 s (absorbs damage and blocks new hexes).",
       "mode": "manual",
       "targeting": "self",
-      "cost": 3,
-      "cooldown": 18,
+      "cost": 4,
+      "cooldown": 30,
       "effects": [
         {
-          "type": "barrier",
-          "area": "laneAllies",
-          "amount": 350,
-          "seconds": 8
+          "type": "cleanse",
+          "area": "radius",
+          "team": "ally",
+          "radius": 14
         },
         {
-          "type": "heal",
-          "area": "laneAllies",
-          "amount": 200
+          "type": "barrier",
+          "area": "radius",
+          "team": "ally",
+          "radius": 14,
+          "amount": 300,
+          "seconds": 20
         }
       ]
     },
     "strike": {
       "name": "Ring of Clear Air",
-      "text": "Power 3320. Give this Sortie a barrier of 250 for 5 s.",
-      "cost": 2,
-      "shape": "single",
-      "power": 3320,
+      "text": "Strike: 3 segments, area around itself, radius 8, power 2180. Restore 300 hull to this Sortie.",
+      "cost": 3,
+      "shape": "areaSelf",
+      "power": 2180,
+      "radius": 8,
       "effects": [
         {
-          "type": "barrier",
+          "type": "heal",
           "area": "self",
-          "amount": 250,
-          "seconds": 5
+          "amount": 300
         }
       ]
     },
     "links": [
-      "concord-second",
-      "albatross-zephyr"
-    ]
+      "foundry-guard",
+      "prototype"
+    ],
+    "signature": "selene-arkos",
+    "flavor": "Inside the ring, the war is somebody else's."
   },
   {
     "id": "R1-014",
@@ -851,21 +784,20 @@
     "rarity": "elite",
     "class": "brawler",
     "cost": 5,
-    "hp": 1530,
-    "melee": 137,
-    "ranged": 54,
-    "speed": 77,
-    "flavor": "The Bastion stands because it stands over it.",
+    "hp": 2120,
+    "melee": 151,
+    "ranged": 20,
+    "speed": 85,
     "aptitude": {
       "orbit": "A",
       "ground": "A",
       "storm": "B",
-      "deep": "B"
+      "deep": "C"
     },
     "weapons": {
       "main": {
         "kind": "melee",
-        "range": 1
+        "range": 2
       },
       "sub": {
         "kind": "shield",
@@ -874,43 +806,44 @@
     },
     "ability": {
       "name": "Mantle Drop",
-      "text": "Friendly structures take 30% less damage for 12 s. Give friendly Sorties in the lane a barrier of 200 for 6 s.",
+      "text": "Taunt: enemies within 12 lock this Sortie for 25 s. Give this Sortie a barrier of 500 for 20 s (absorbs damage and blocks new hexes).",
       "mode": "manual",
       "targeting": "self",
-      "cost": 3,
-      "cooldown": 20,
+      "cost": 4,
+      "cooldown": 30,
       "effects": [
         {
-          "type": "structureShield",
-          "mult": 0.7,
-          "seconds": 12
+          "type": "taunt",
+          "radius": 12,
+          "seconds": 25
         },
         {
           "type": "barrier",
-          "area": "laneAllies",
-          "amount": 200,
-          "seconds": 6
+          "area": "self",
+          "amount": 500,
+          "seconds": 20
         }
       ]
     },
     "strike": {
       "name": "Mantle Slam",
-      "text": "Power 3240. Stun the target for 1.5 s.",
+      "text": "Strike: 2 segments, single target, power 3330. Remove every boon from the target.",
       "cost": 2,
       "shape": "single",
-      "power": 3240,
+      "power": 3330,
       "effects": [
         {
-          "type": "stun",
-          "area": "target",
-          "seconds": 1.5
+          "type": "strip",
+          "area": "target"
         }
       ]
     },
     "links": [
-      "concord-first",
-      "albatross-gannet"
-    ]
+      "foundry-guard",
+      "heavy-frames"
+    ],
+    "signature": "livia-corvane",
+    "flavor": "The Bastion stands because it stands over it."
   },
   {
     "id": "R1-015",
@@ -921,16 +854,15 @@
     "rarity": "ace",
     "class": "marksman",
     "cost": 4,
-    "hp": 1320,
-    "melee": 35,
-    "ranged": 140,
-    "speed": 92,
-    "flavor": "The storm over Ilse learned its manners from her.",
+    "hp": 1560,
+    "melee": 46,
+    "ranged": 200,
+    "speed": 120,
     "aptitude": {
       "orbit": "B",
       "ground": "C",
       "storm": "S",
-      "deep": "B"
+      "deep": "C"
     },
     "weapons": {
       "main": {
@@ -944,46 +876,38 @@
     },
     "ability": {
       "name": "Tempest Array",
-      "text": "Deal 310 damage to enemy Sorties in the lane. Enemy Sorties in the lane: speed, large hex, for 20 s.",
+      "text": "Fire a salvo: a cone of length 20 for 6 attacks of damage, then the main weapon is spent until downed. Range 4.",
       "mode": "manual",
-      "targeting": "self",
-      "cost": 4,
-      "cooldown": 22,
+      "targeting": "lock",
+      "cost": 5,
+      "cooldown": 30,
+      "range": 4,
       "effects": [
         {
-          "type": "damage",
-          "area": "laneEnemies",
-          "amount": 310
-        },
-        {
-          "type": "buff",
-          "area": "laneEnemies",
-          "stat": "speed",
-          "seconds": 20,
-          "tier": "large",
-          "kind": "hex"
+          "type": "salvo",
+          "length": 20,
+          "mult": 6
         }
       ]
     },
     "strike": {
       "name": "Eye of the Storm",
-      "text": "Power 3600. Stun the target for 2 s.",
-      "cost": 2,
-      "shape": "single",
-      "power": 3600,
+      "text": "Strike: 4 segments, cone, power 5300. Power scales with this Rig's aptitude for the environment.",
+      "cost": 4,
+      "shape": "cone",
+      "power": 5300,
       "effects": [
         {
-          "type": "stun",
-          "area": "target",
-          "seconds": 2
+          "type": "aptitudePower"
         }
       ]
     },
     "links": [
-      "concord-second",
-      "mistral-thora-ekdal"
+      "skerry-wing",
+      "marksmen"
     ],
-    "signature": "thora-ekdal"
+    "signature": "thora-ekdal",
+    "flavor": "The storm over Ilse learned its manners from her."
   },
   {
     "id": "R1-016",
@@ -994,15 +918,212 @@
     "rarity": "ace",
     "class": "brawler",
     "cost": 5,
-    "hp": 1760,
-    "melee": 140,
-    "ranged": 58,
-    "speed": 83,
-    "flavor": "When the Aegis opens, nothing on this line is lost.",
+    "hp": 2600,
+    "melee": 193,
+    "ranged": 20,
+    "speed": 105,
     "aptitude": {
       "orbit": "A",
       "ground": "A",
       "storm": "B",
+      "deep": "C"
+    },
+    "weapons": {
+      "main": {
+        "kind": "melee",
+        "range": 2
+      },
+      "sub": {
+        "kind": "shield",
+        "range": 1
+      }
+    },
+    "ability": {
+      "name": "Aegis Fan",
+      "text": "Sweep a cone of length 12 for 3 attacks of damage. Friendly structures take 0.5 times damage for 12 s. Range 2.",
+      "mode": "manual",
+      "targeting": "lock",
+      "cost": 5,
+      "cooldown": 30,
+      "range": 2,
+      "effects": [
+        {
+          "type": "cone",
+          "length": 12,
+          "mult": 3
+        },
+        {
+          "type": "structureShield",
+          "mult": 0.5,
+          "seconds": 12
+        }
+      ]
+    },
+    "strike": {
+      "name": "Aegis Crush",
+      "text": "Strike: 3 segments, area around itself, radius 8, power 3620. Stun enemy Sorties within 8 for 1.5 s.",
+      "cost": 3,
+      "shape": "areaSelf",
+      "power": 3620,
+      "radius": 8,
+      "effects": [
+        {
+          "type": "stun",
+          "area": "radius",
+          "team": "enemy",
+          "radius": 8,
+          "seconds": 1.5
+        }
+      ]
+    },
+    "links": [
+      "foundry-guard",
+      "heavy-frames"
+    ],
+    "signature": "livia-corvane",
+    "flavor": "When the Aegis opens, nothing on this line is lost."
+  },
+  {
+    "id": "R1-017",
+    "set": 1,
+    "name": "Kestrel Zero",
+    "chassis": "kestrel-zero",
+    "faction": "concord",
+    "rarity": "legend",
+    "class": "raider",
+    "cost": 4,
+    "hp": 2030,
+    "melee": 96,
+    "ranged": 147,
+    "speed": 120,
+    "aptitude": {
+      "orbit": "S",
+      "ground": "A",
+      "storm": "B",
+      "deep": "B"
+    },
+    "weapons": {
+      "main": {
+        "kind": "ranged",
+        "range": 3
+      },
+      "sub": {
+        "kind": "melee",
+        "range": 1
+      }
+    },
+    "ability": {
+      "name": "Zero Drive",
+      "text": "Use 1: Raise speed of this Sortie by a large amount for 30 s. Use 2: Raise speed of this Sortie by a large amount for 30 s; Raise ranged of this Sortie by a large amount for 30 s. Use 3 and later: Raise speed of this Sortie by a large amount for 30 s; Raise ranged of this Sortie by a large amount for 30 s; Gain 1 Strike segment..",
+      "mode": "manual",
+      "targeting": "self",
+      "cost": 4,
+      "cooldown": 30,
+      "effects": [
+        {
+          "type": "escalate",
+          "levels": [
+            [
+              {
+                "type": "buff",
+                "area": "self",
+                "stat": "speed",
+                "tier": "large",
+                "kind": "boon",
+                "seconds": 30
+              }
+            ],
+            [
+              {
+                "type": "buff",
+                "area": "self",
+                "stat": "speed",
+                "tier": "large",
+                "kind": "boon",
+                "seconds": 30
+              },
+              {
+                "type": "buff",
+                "area": "self",
+                "stat": "ranged",
+                "tier": "large",
+                "kind": "boon",
+                "seconds": 30
+              }
+            ],
+            [
+              {
+                "type": "buff",
+                "area": "self",
+                "stat": "speed",
+                "tier": "large",
+                "kind": "boon",
+                "seconds": 30
+              },
+              {
+                "type": "buff",
+                "area": "self",
+                "stat": "ranged",
+                "tier": "large",
+                "kind": "boon",
+                "seconds": 30
+              },
+              {
+                "type": "strikeGauge",
+                "amount": 1
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    "strike": {
+      "name": "Zero Point",
+      "text": "Strike: 4 segments, single target, power 3890. Transform until downed: all stats up a large amount. Raise speed of this Sortie by a medium amount for 30 s.",
+      "cost": 4,
+      "shape": "single",
+      "power": 3890,
+      "signatureName": "Zero Point: Running Hot",
+      "cutIn": "Ilya: Zero, run clean. Run clean.",
+      "effects": [
+        {
+          "type": "transform",
+          "tier": "large"
+        },
+        {
+          "type": "buff",
+          "area": "self",
+          "stat": "speed",
+          "tier": "medium",
+          "kind": "boon",
+          "seconds": 30
+        }
+      ]
+    },
+    "links": [
+      "vane-flight",
+      "prototype"
+    ],
+    "signature": "ilya-varen",
+    "flavor": "Built to be fast enough that the war could not catch it."
+  },
+  {
+    "id": "R1-018",
+    "set": 1,
+    "name": "Rampart",
+    "chassis": "rampart",
+    "faction": "dominion",
+    "rarity": "line",
+    "class": "brawler",
+    "cost": 4,
+    "hp": 1100,
+    "melee": 68,
+    "ranged": 20,
+    "speed": 44,
+    "aptitude": {
+      "orbit": "B",
+      "ground": "A",
+      "storm": "C",
       "deep": "B"
     },
     "weapons": {
@@ -1015,189 +1136,19 @@
         "range": 1
       }
     },
-    "ability": {
-      "name": "Aegis Dome",
-      "text": "Give friendly Sorties in the lane a barrier of 450 for 8 s. Friendly Sorties in the lane: damage taken, medium boon, for 20 s.",
-      "mode": "manual",
-      "targeting": "self",
-      "cost": 4,
-      "cooldown": 24,
-      "effects": [
-        {
-          "type": "barrier",
-          "area": "laneAllies",
-          "amount": 450,
-          "seconds": 8
-        },
-        {
-          "type": "buff",
-          "area": "laneAllies",
-          "stat": "damageTaken",
-          "seconds": 20,
-          "tier": "medium",
-          "kind": "boon"
-        }
-      ]
-    },
-    "strike": {
-      "name": "Aegis Crush",
-      "text": "Power 3600. Push enemy Sorties within 8 of the point back 8.",
-      "cost": 2,
-      "shape": "single",
-      "power": 3600,
-      "effects": [
-        {
-          "type": "push",
-          "area": "radius",
-          "team": "enemy",
-          "radius": 8,
-          "distance": 8
-        }
-      ]
-    },
-    "links": [
-      "concord-first",
-      "albatross-gannet"
-    ]
-  },
-  {
-    "id": "R1-017",
-    "set": 1,
-    "name": "Kestrel Zero",
-    "chassis": "kestrel-zero",
-    "faction": "concord",
-    "rarity": "legend",
-    "class": "raider",
-    "cost": 5,
-    "hp": 1820,
-    "melee": 109,
-    "ranged": 109,
-    "speed": 110,
-    "flavor": "Built to be fast enough that the war could not catch it.",
-    "aptitude": {
-      "orbit": "S",
-      "ground": "A",
-      "storm": "B",
-      "deep": "B"
-    },
-    "weapons": {
-      "main": {
-        "kind": "ranged",
-        "range": 2
-      },
-      "sub": {
-        "kind": "melee",
-        "range": 1
-      }
-    },
-    "ability": {
-      "name": "Zero Drive",
-      "text": "This Sortie: speed, large boon, for 20 s. This Sortie: melee, large boon, for 20 s. Gain 1 Strike segment.",
-      "mode": "manual",
-      "targeting": "self",
-      "cost": 4,
-      "cooldown": 20,
-      "effects": [
-        {
-          "type": "buff",
-          "area": "self",
-          "stat": "speed",
-          "seconds": 20,
-          "tier": "large",
-          "kind": "boon"
-        },
-        {
-          "type": "buff",
-          "area": "self",
-          "stat": "melee",
-          "seconds": 20,
-          "tier": "large",
-          "kind": "boon"
-        },
-        {
-          "type": "strikeGauge",
-          "amount": 1
-        }
-      ]
-    },
-    "strike": {
-      "name": "Zero Point",
-      "text": "Power 3080. Stun the target for 2 s. Push the target back 12.",
-      "cost": 2,
-      "shape": "single",
-      "power": 3080,
-      "effects": [
-        {
-          "type": "stun",
-          "area": "target",
-          "seconds": 2
-        },
-        {
-          "type": "push",
-          "area": "target",
-          "distance": 12
-        }
-      ]
-    },
-    "links": [
-      "concord-first",
-      "ilya-varen-kestrel-zero"
-    ],
-    "signature": "ilya-varen"
-  },
-  {
-    "id": "R1-018",
-    "set": 1,
-    "name": "Rampart",
-    "chassis": "rampart",
-    "faction": "dominion",
-    "rarity": "line",
-    "class": "brawler",
-    "cost": 3,
-    "hp": 920,
-    "melee": 83,
-    "ranged": 32,
-    "speed": 46,
-    "flavor": "Where it stands, the map stops.",
-    "aptitude": {
-      "orbit": "B",
-      "ground": "A",
-      "storm": "C",
-      "deep": "B"
-    },
-    "weapons": {
-      "main": {
-        "kind": "melee",
-        "range": 1
-      }
-    },
-    "ability": {
-      "name": "Brace",
-      "text": "Give this Sortie a barrier of 200 for 6 s.",
-      "mode": "manual",
-      "targeting": "self",
-      "cost": 2,
-      "cooldown": 14,
-      "effects": [
-        {
-          "type": "barrier",
-          "area": "self",
-          "amount": 200,
-          "seconds": 6
-        }
-      ]
-    },
     "strike": {
       "name": "Slab Slam",
-      "text": "Power 2000.",
+      "text": "Strike: 2 segments, single target, power 1630.",
       "cost": 2,
       "shape": "single",
-      "power": 2000
+      "power": 1630
     },
     "links": [
-      "dominion-first",
-      "odalys-brandt-rampart"
-    ]
+      "tarn-garrison",
+      "heavy-frames"
+    ],
+    "signature": "wenzel-hroch",
+    "flavor": "Where it stands, the map stops."
   },
   {
     "id": "R1-019",
@@ -1208,11 +1159,10 @@
     "rarity": "line",
     "class": "brawler",
     "cost": 2,
-    "hp": 720,
-    "melee": 65,
-    "ranged": 25,
-    "speed": 36,
-    "flavor": "Cut from the cliff it was built to defend.",
+    "hp": 800,
+    "melee": 44,
+    "ranged": 20,
+    "speed": 32,
     "aptitude": {
       "orbit": "C",
       "ground": "A",
@@ -1225,34 +1175,18 @@
         "range": 1
       }
     },
-    "ability": {
-      "name": "Hard Point",
-      "text": "This Sortie: damage taken, large boon, for 20 s.",
-      "mode": "manual",
-      "targeting": "self",
-      "cost": 2,
-      "cooldown": 12,
-      "effects": [
-        {
-          "type": "buff",
-          "area": "self",
-          "stat": "damageTaken",
-          "seconds": 20,
-          "tier": "large",
-          "kind": "boon"
-        }
-      ]
-    },
     "strike": {
       "name": "Column Drop",
-      "text": "Power 1560.",
+      "text": "Strike: 2 segments, single target, power 1060.",
       "cost": 2,
       "shape": "single",
-      "power": 1560
+      "power": 1060
     },
     "links": [
-      "dominion-first"
-    ]
+      "quarry-corps",
+      "heavy-frames"
+    ],
+    "flavor": "Cut from the cliff it was built to defend."
   },
   {
     "id": "R1-020",
@@ -1262,12 +1196,11 @@
     "faction": "dominion",
     "rarity": "line",
     "class": "marksman",
-    "cost": 3,
-    "hp": 620,
-    "melee": 23,
-    "ranged": 115,
-    "speed": 60,
-    "flavor": "The gate that shouts back.",
+    "cost": 5,
+    "hp": 850,
+    "melee": 20,
+    "ranged": 113,
+    "speed": 65,
     "aptitude": {
       "orbit": "B",
       "ground": "A",
@@ -1278,41 +1211,39 @@
       "main": {
         "kind": "ranged",
         "range": 4
-      },
-      "sub": {
-        "kind": "melee",
-        "range": 1
       }
     },
     "ability": {
-      "name": "Howitzer Salvo",
-      "text": "Deal 345 damage to enemy Sorties within 8 of the point.",
+      "name": "Mortar Shell",
+      "text": "Shell the chosen point: after 3 s, radius 6 takes 3 attacks of damage. Range 4.",
       "mode": "manual",
       "targeting": "point",
       "cost": 3,
-      "cooldown": 16,
+      "cooldown": 30,
       "range": 4,
       "effects": [
         {
-          "type": "damage",
-          "area": "radius",
-          "team": "enemy",
-          "radius": 8,
-          "amount": 345
+          "type": "shell",
+          "radius": 6,
+          "mult": 3,
+          "delay": 3
         }
       ]
     },
     "strike": {
       "name": "Mortar Round",
-      "text": "Power 2760.",
-      "cost": 2,
-      "shape": "single",
-      "power": 2760
+      "text": "Strike: 3 segments, area on the target, radius 6, power 2310.",
+      "cost": 3,
+      "shape": "areaTarget",
+      "power": 2310,
+      "radius": 6
     },
     "links": [
-      "dominion-second",
-      "barbican-redoubt"
-    ]
+      "northern-guns",
+      "marksmen"
+    ],
+    "signature": "bohdan-krall",
+    "flavor": "The gate that shouts back."
   },
   {
     "id": "R1-021",
@@ -1323,11 +1254,10 @@
     "rarity": "line",
     "class": "raider",
     "cost": 2,
-    "hp": 610,
-    "melee": 41,
-    "ranged": 42,
-    "speed": 72,
-    "flavor": "Small sparks start the long fires.",
+    "hp": 540,
+    "melee": 30,
+    "ranged": 44,
+    "speed": 64,
     "aptitude": {
       "orbit": "B",
       "ground": "A",
@@ -1344,36 +1274,19 @@
         "range": 1
       }
     },
-    "ability": {
-      "name": "Mine Layer",
-      "text": "Stun enemy Sorties within 4 of the point for 1.5 s.",
-      "mode": "manual",
-      "targeting": "point",
-      "cost": 2,
-      "cooldown": 14,
-      "range": 4,
-      "effects": [
-        {
-          "type": "stun",
-          "area": "radius",
-          "team": "enemy",
-          "radius": 4,
-          "seconds": 1.5
-        }
-      ]
-    },
     "strike": {
       "name": "Flint Edge",
-      "text": "Power 1000.",
+      "text": "Strike: 2 segments, single target, power 1060.",
       "cost": 2,
       "shape": "single",
-      "power": 1000
+      "power": 1060
     },
     "links": [
-      "dominion-first",
-      "flint-katarina-voss"
+      "sapper-companies",
+      "scouts"
     ],
-    "signature": "katarina-voss"
+    "signature": "katarina-voss",
+    "flavor": "Small sparks start the long fires."
   },
   {
     "id": "R1-022",
@@ -1384,11 +1297,10 @@
     "rarity": "line",
     "class": "marksman",
     "cost": 3,
-    "hp": 690,
-    "melee": 23,
-    "ranged": 108,
-    "speed": 60,
-    "flavor": "A tower with legs, and a good reason to use them.",
+    "hp": 700,
+    "melee": 20,
+    "ranged": 76,
+    "speed": 49,
     "aptitude": {
       "orbit": "B",
       "ground": "A",
@@ -1398,47 +1310,56 @@
     "weapons": {
       "main": {
         "kind": "ranged",
-        "range": 4
+        "range": 3
       },
       "sub": {
-        "kind": "melee",
+        "kind": "shield",
         "range": 1
       }
     },
     "ability": {
       "name": "Tower Shield",
-      "text": "Give friendly Sorties in the lane a barrier of 220 for 6 s.",
+      "text": "Give friendly Sorties within 10 a barrier of 300 for 20 s (absorbs damage and blocks new hexes).",
       "mode": "manual",
       "targeting": "self",
-      "cost": 2,
-      "cooldown": 16,
+      "cost": 3,
+      "cooldown": 30,
       "effects": [
         {
           "type": "barrier",
-          "area": "laneAllies",
-          "amount": 220,
-          "seconds": 6
+          "area": "radius",
+          "team": "ally",
+          "radius": 10,
+          "amount": 300,
+          "seconds": 20
         }
       ]
     },
     "strike": {
       "name": "Shield Bash",
-      "text": "Power 2200. Push the target back 6.",
+      "text": "Strike: 2 segments, single target, power 1680. Push the target back 6. Deal 120 damage to the target.",
       "cost": 2,
       "shape": "single",
-      "power": 2200,
+      "power": 1680,
       "effects": [
         {
           "type": "push",
           "area": "target",
           "distance": 6
+        },
+        {
+          "type": "damage",
+          "area": "target",
+          "amount": 120
         }
       ]
     },
     "links": [
-      "dominion-first",
-      "barbican-redoubt"
-    ]
+      "northern-guns",
+      "marksmen"
+    ],
+    "signature": "mirek-stahl",
+    "flavor": "A tower with legs, and a good reason to use them."
   },
   {
     "id": "R1-023",
@@ -1449,16 +1370,15 @@
     "rarity": "line",
     "class": "raider",
     "cost": 3,
-    "hp": 780,
-    "melee": 53,
-    "ranged": 53,
-    "speed": 92,
-    "flavor": "The slope comes down on whoever is under it.",
+    "hp": 650,
+    "melee": 36,
+    "ranged": 51,
+    "speed": 76,
     "aptitude": {
       "orbit": "C",
       "ground": "B",
       "storm": "A",
-      "deep": "B"
+      "deep": "C"
     },
     "weapons": {
       "main": {
@@ -1470,34 +1390,19 @@
         "range": 1
       }
     },
-    "ability": {
-      "name": "Scree Slide",
-      "text": "Enemy Sorties in the lane: speed, medium hex, for 20 s.",
-      "mode": "manual",
-      "targeting": "self",
-      "cost": 2,
-      "cooldown": 12,
-      "effects": [
-        {
-          "type": "buff",
-          "area": "laneEnemies",
-          "stat": "speed",
-          "seconds": 20,
-          "tier": "medium",
-          "kind": "hex"
-        }
-      ]
-    },
     "strike": {
       "name": "Rockfall",
-      "text": "Power 1280.",
+      "text": "Strike: 2 segments, single target, power 1220.",
       "cost": 2,
       "shape": "single",
-      "power": 1280
+      "power": 1220
     },
     "links": [
-      "dominion-first"
-    ]
+      "sapper-companies",
+      "scouts"
+    ],
+    "signature": "gerda-lindt",
+    "flavor": "The slope comes down on whoever is under it."
   },
   {
     "id": "R1-024",
@@ -1508,11 +1413,10 @@
     "rarity": "veteran",
     "class": "brawler",
     "cost": 3,
-    "hp": 920,
-    "melee": 96,
-    "ranged": 35,
-    "speed": 50,
-    "flavor": "Gates are only walls that have not met it yet.",
+    "hp": 1110,
+    "melee": 83,
+    "ranged": 20,
+    "speed": 48,
     "aptitude": {
       "orbit": "C",
       "ground": "A",
@@ -1527,36 +1431,27 @@
     },
     "ability": {
       "name": "Ramming Speed",
-      "text": "This Sortie: melee, large boon, for 20 s. This Sortie: speed, large boon, for 20 s.",
+      "text": "Ram the target back 10 and stun it for 1.5 s. Range 1.",
       "mode": "manual",
-      "targeting": "self",
+      "targeting": "lock",
       "cost": 3,
-      "cooldown": 16,
+      "cooldown": 30,
+      "range": 1,
       "effects": [
         {
-          "type": "buff",
-          "area": "self",
-          "stat": "melee",
-          "seconds": 20,
-          "tier": "large",
-          "kind": "boon"
-        },
-        {
-          "type": "buff",
-          "area": "self",
-          "stat": "speed",
-          "seconds": 20,
-          "tier": "large",
-          "kind": "boon"
+          "type": "ram",
+          "area": "target",
+          "distance": 10,
+          "stun": 1.5
         }
       ]
     },
     "strike": {
       "name": "Ram Strike",
-      "text": "Power 2120. Stun the target for 1 s.",
+      "text": "Strike: 2 segments, single target, power 1830. Stun the target for 1 s.",
       "cost": 2,
       "shape": "single",
-      "power": 2120,
+      "power": 1830,
       "effects": [
         {
           "type": "stun",
@@ -1566,8 +1461,10 @@
       ]
     },
     "links": [
-      "dominion-first"
-    ]
+      "quarry-corps",
+      "heavy-frames"
+    ],
+    "flavor": "Gates are only walls that have not met it yet."
   },
   {
     "id": "R1-025",
@@ -1578,11 +1475,10 @@
     "rarity": "veteran",
     "class": "marksman",
     "cost": 4,
-    "hp": 930,
-    "melee": 30,
-    "ranged": 140,
-    "speed": 79,
-    "flavor": "Three kilometres of range, and no patience left.",
+    "hp": 880,
+    "melee": 20,
+    "ranged": 131,
+    "speed": 72,
     "aptitude": {
       "orbit": "C",
       "ground": "A",
@@ -1593,50 +1489,39 @@
       "main": {
         "kind": "ranged",
         "range": 4
-      },
-      "sub": {
-        "kind": "melee",
-        "range": 1
       }
     },
     "ability": {
-      "name": "Barrage",
-      "text": "Deal 490 damage to enemy Sorties within 9 of the point.",
+      "name": "Heavy Shell",
+      "text": "Shell the chosen point: after 3 s, radius 8 takes 4 attacks of damage. Range 4.",
       "mode": "manual",
       "targeting": "point",
       "cost": 4,
-      "cooldown": 20,
+      "cooldown": 30,
       "range": 4,
       "effects": [
         {
-          "type": "damage",
-          "area": "radius",
-          "team": "enemy",
-          "radius": 9,
-          "amount": 490
+          "type": "shell",
+          "radius": 8,
+          "mult": 4,
+          "delay": 3
         }
       ]
     },
     "strike": {
-      "name": "Heavy Shell",
-      "text": "Power 3080. Deal 210 damage to enemy Sorties within 5 of the point.",
-      "cost": 2,
-      "shape": "single",
-      "power": 3080,
-      "effects": [
-        {
-          "type": "damage",
-          "area": "radius",
-          "team": "enemy",
-          "radius": 5,
-          "amount": 210
-        }
-      ]
+      "name": "Heavy Round",
+      "text": "Strike: 3 segments, area on the target, radius 7, power 2670.",
+      "cost": 3,
+      "shape": "areaTarget",
+      "power": 2670,
+      "radius": 7
     },
     "links": [
-      "dominion-second",
-      "barbican-redoubt"
-    ]
+      "northern-guns",
+      "marksmen"
+    ],
+    "signature": "bohdan-krall",
+    "flavor": "Three kilometres of range, and no patience left."
   },
   {
     "id": "R1-026",
@@ -1647,11 +1532,10 @@
     "rarity": "veteran",
     "class": "raider",
     "cost": 3,
-    "hp": 840,
-    "melee": 57,
-    "ranged": 58,
-    "speed": 99,
-    "flavor": "It carries the quiet kind of thunder.",
+    "hp": 810,
+    "melee": 45,
+    "ranged": 64,
+    "speed": 95,
     "aptitude": {
       "orbit": "B",
       "ground": "A",
@@ -1669,32 +1553,34 @@
       }
     },
     "ability": {
-      "name": "Breach Charge",
-      "text": "Deal 205 damage to the enemy structure in front.",
+      "name": "Breach Line",
+      "text": "Fire a piercing line of length 14 for 3 attacks of damage. Range 2.",
       "mode": "manual",
-      "targeting": "self",
+      "targeting": "lock",
       "cost": 3,
-      "cooldown": 15,
+      "cooldown": 30,
+      "range": 2,
       "effects": [
         {
-          "type": "damage",
-          "area": "enemyStructure",
-          "amount": 205
+          "type": "line",
+          "length": 14,
+          "mult": 3
         }
       ]
     },
     "strike": {
       "name": "Sapper's Kiss",
-      "text": "Power 1520.",
-      "cost": 2,
-      "shape": "single",
-      "power": 1520
+      "text": "Strike: 3 segments, piercing line, power 1310.",
+      "cost": 3,
+      "shape": "line",
+      "power": 1310
     },
     "links": [
-      "dominion-first",
-      "flint-katarina-voss"
+      "sapper-companies",
+      "scouts"
     ],
-    "signature": "katarina-voss"
+    "signature": "katarina-voss",
+    "flavor": "It carries the quiet kind of thunder."
   },
   {
     "id": "R1-027",
@@ -1705,11 +1591,10 @@
     "rarity": "veteran",
     "class": "marksman",
     "cost": 3,
-    "hp": 720,
-    "melee": 25,
-    "ranged": 119,
-    "speed": 65,
-    "flavor": "Orders carry farther when they are heavy.",
+    "hp": 860,
+    "melee": 20,
+    "ranged": 101,
+    "speed": 62,
     "aptitude": {
       "orbit": "B",
       "ground": "A",
@@ -1719,39 +1604,43 @@
     "weapons": {
       "main": {
         "kind": "ranged",
-        "range": 4
+        "range": 3
       },
       "sub": {
-        "kind": "melee",
+        "kind": "shield",
         "range": 1
       }
     },
     "ability": {
       "name": "Rally Guard",
-      "text": "Heal friendly Sorties in the lane for 250.",
+      "text": "Restore 350 hull to friendly Sorties within 14.",
       "mode": "manual",
       "targeting": "self",
       "cost": 3,
-      "cooldown": 18,
+      "cooldown": 30,
       "effects": [
         {
           "type": "heal",
-          "area": "laneAllies",
-          "amount": 250
+          "area": "radius",
+          "team": "ally",
+          "radius": 14,
+          "amount": 350
         }
       ]
     },
     "strike": {
       "name": "Lockstep",
-      "text": "Power 3080.",
+      "text": "Strike: 2 segments, single target, power 2420.",
       "cost": 2,
       "shape": "single",
-      "power": 3080
+      "power": 2420
     },
     "links": [
-      "dominion-first",
-      "barbican-redoubt"
-    ]
+      "northern-guns",
+      "veterans"
+    ],
+    "signature": "mirek-stahl",
+    "flavor": "Orders carry farther when they are heavy."
   },
   {
     "id": "R1-028",
@@ -1761,12 +1650,11 @@
     "faction": "dominion",
     "rarity": "veteran",
     "class": "raider",
-    "cost": 3,
-    "hp": 840,
-    "melee": 57,
-    "ranged": 58,
-    "speed": 99,
-    "flavor": "It runs the ridge so the howitzers know where to look.",
+    "cost": 2,
+    "hp": 680,
+    "melee": 38,
+    "ranged": 54,
+    "speed": 80,
     "aptitude": {
       "orbit": "B",
       "ground": "A",
@@ -1776,7 +1664,7 @@
     "weapons": {
       "main": {
         "kind": "ranged",
-        "range": 2
+        "range": 3
       },
       "sub": {
         "kind": "melee",
@@ -1784,29 +1672,35 @@
       }
     },
     "ability": {
-      "name": "Fast Relay",
-      "text": "Gain 0.6 Strike segments.",
+      "name": "Rifle Mode",
+      "text": "Switch the main weapon to ranged range 3 until downed (cannot be undone).",
       "mode": "manual",
       "targeting": "self",
-      "cost": 2,
-      "cooldown": 14,
+      "cost": 3,
+      "cooldown": 30,
       "effects": [
         {
-          "type": "strikeGauge",
-          "amount": 0.6
+          "type": "modeSwap",
+          "weapon": {
+            "kind": "ranged",
+            "range": 3
+          }
         }
       ]
     },
     "strike": {
       "name": "Courser's Lance",
-      "text": "Power 1520.",
+      "text": "Strike: 2 segments, single target, power 1300.",
       "cost": 2,
       "shape": "single",
-      "power": 1520
+      "power": 1300
     },
     "links": [
-      "dominion-first"
-    ]
+      "sapper-companies",
+      "scouts"
+    ],
+    "signature": "gerda-lindt",
+    "flavor": "It runs the ridge so the howitzers know where to look."
   },
   {
     "id": "R1-029",
@@ -1817,11 +1711,10 @@
     "rarity": "veteran",
     "class": "brawler",
     "cost": 4,
-    "hp": 1270,
-    "melee": 103,
-    "ranged": 42,
-    "speed": 60,
-    "flavor": "Hit it all day. It keeps count for you.",
+    "hp": 1420,
+    "melee": 86,
+    "ranged": 20,
+    "speed": 55,
     "aptitude": {
       "orbit": "C",
       "ground": "A",
@@ -1832,48 +1725,52 @@
       "main": {
         "kind": "melee",
         "range": 1
+      },
+      "sub": {
+        "kind": "shield",
+        "range": 1
       }
     },
     "ability": {
       "name": "Stone Skin",
-      "text": "Give this Sortie a barrier of 350 for 8 s. Heal this Sortie for 150.",
+      "text": "Hull cannot fall below 1 for 8 s. Restore 200 hull to this Sortie.",
       "mode": "manual",
       "targeting": "self",
       "cost": 3,
-      "cooldown": 18,
+      "cooldown": 30,
       "effects": [
         {
-          "type": "barrier",
-          "area": "self",
-          "amount": 350,
+          "type": "undying",
           "seconds": 8
         },
         {
           "type": "heal",
           "area": "self",
-          "amount": 150
+          "amount": 200
         }
       ]
     },
     "strike": {
       "name": "Granite Fist",
-      "text": "Power 2280. Stun the target for 1.5 s.",
+      "text": "Strike: 2 segments, single target, power 1900. Ram the target back 6 and stun it for 1 s.",
       "cost": 2,
       "shape": "single",
-      "power": 2280,
+      "power": 1900,
       "effects": [
         {
-          "type": "stun",
+          "type": "ram",
           "area": "target",
-          "seconds": 1.5
+          "distance": 6,
+          "stun": 1
         }
       ]
     },
     "links": [
-      "dominion-second",
-      "bohdan-krall-granite"
+      "quarry-corps",
+      "heavy-frames"
     ],
-    "signature": "bohdan-krall"
+    "signature": "dagmar-ostrow",
+    "flavor": "Hit it all day. It keeps count for you."
   },
   {
     "id": "R1-030",
@@ -1883,17 +1780,16 @@
     "faction": "dominion",
     "rarity": "elite",
     "class": "marksman",
-    "cost": 4,
-    "hp": 1110,
+    "cost": 3,
+    "hp": 780,
     "melee": 32,
-    "ranged": 140,
+    "ranged": 171,
     "speed": 84,
-    "flavor": "Every fortress is somebody else's problem until it meets this.",
     "aptitude": {
       "orbit": "B",
       "ground": "S",
       "storm": "C",
-      "deep": "B"
+      "deep": "A"
     },
     "weapons": {
       "main": {
@@ -1906,38 +1802,39 @@
       }
     },
     "ability": {
-      "name": "Siege Fire",
-      "text": "Deal 560 damage to the enemy structure in front.",
+      "name": "Wallsplitter Barrage",
+      "text": "Barrage the chosen point from off the map: radius 8 takes 700 damage.",
       "mode": "manual",
-      "targeting": "self",
-      "cost": 3,
-      "cooldown": 18,
+      "targeting": "anywhere",
+      "cost": 5,
+      "cooldown": 30,
       "effects": [
         {
-          "type": "damage",
-          "area": "enemyStructure",
-          "amount": 560
+          "type": "barrage",
+          "radius": 8,
+          "amount": 700
         }
       ]
     },
     "strike": {
       "name": "Wallsplitter",
-      "text": "Power 3320. Push the target back 8.",
-      "cost": 2,
-      "shape": "single",
-      "power": 3320,
+      "text": "Strike: 3 segments, piercing line, power 3210. Power grows by a small amount for each enemy this Sortie has downed (up to 5).",
+      "cost": 3,
+      "shape": "line",
+      "power": 3210,
       "effects": [
         {
-          "type": "push",
-          "area": "target",
-          "distance": 8
+          "type": "killGrowth",
+          "tier": "small"
         }
       ]
     },
     "links": [
-      "dominion-second",
-      "barbican-redoubt"
-    ]
+      "northern-guns",
+      "prototype"
+    ],
+    "signature": "bohdan-krall",
+    "flavor": "Every fortress is somebody else's problem until it meets this."
   },
   {
     "id": "R1-031",
@@ -1947,22 +1844,21 @@
     "faction": "dominion",
     "rarity": "elite",
     "class": "brawler",
-    "cost": 5,
-    "hp": 1610,
-    "melee": 129,
-    "ranged": 54,
-    "speed": 77,
-    "flavor": "It holds the door, and the door holds the house.",
+    "cost": 4,
+    "hp": 1940,
+    "melee": 123,
+    "ranged": 20,
+    "speed": 75,
     "aptitude": {
       "orbit": "C",
       "ground": "S",
       "storm": "B",
-      "deep": "B"
+      "deep": "A"
     },
     "weapons": {
       "main": {
         "kind": "melee",
-        "range": 1
+        "range": 2
       },
       "sub": {
         "kind": "shield",
@@ -1971,46 +1867,44 @@
     },
     "ability": {
       "name": "Fortify",
-      "text": "Friendly structures take 30% less damage for 12 s. Give friendly Sorties in the lane a barrier of 250 for 8 s.",
+      "text": "Taunt: enemies within 14 lock this Sortie for 25 s. Ignore flinch and push for 25 s.",
       "mode": "manual",
       "targeting": "self",
       "cost": 4,
-      "cooldown": 22,
+      "cooldown": 30,
       "effects": [
         {
-          "type": "structureShield",
-          "mult": 0.7,
-          "seconds": 12
+          "type": "taunt",
+          "radius": 14,
+          "seconds": 25
         },
         {
-          "type": "barrier",
-          "area": "laneAllies",
-          "amount": 250,
-          "seconds": 8
+          "type": "poise",
+          "seconds": 25
         }
       ]
     },
     "strike": {
       "name": "Bulwark Charge",
-      "text": "Power 3040. Push enemy Sorties within 7 of the point back 8.",
-      "cost": 2,
-      "shape": "single",
-      "power": 3040,
+      "text": "Strike: 3 segments, area around itself, radius 8, power 2310. Restore 400 hull to this Sortie.",
+      "cost": 3,
+      "shape": "areaSelf",
+      "power": 2310,
+      "radius": 8,
       "effects": [
         {
-          "type": "push",
-          "area": "radius",
-          "team": "enemy",
-          "radius": 7,
-          "distance": 8
+          "type": "heal",
+          "area": "self",
+          "amount": 400
         }
       ]
     },
     "links": [
-      "dominion-second",
-      "bohdan-krall-granite"
+      "quarry-corps",
+      "heavy-frames"
     ],
-    "signature": "bohdan-krall"
+    "signature": "dagmar-ostrow",
+    "flavor": "It holds the door, and the door holds the house."
   },
   {
     "id": "R1-032",
@@ -2020,17 +1914,16 @@
     "faction": "dominion",
     "rarity": "ace",
     "class": "brawler",
-    "cost": 4,
-    "hp": 1340,
-    "melee": 134,
-    "ranged": 49,
-    "speed": 71,
-    "flavor": "Posted at dusk, still standing at dawn.",
+    "cost": 3,
+    "hp": 1910,
+    "melee": 148,
+    "ranged": 20,
+    "speed": 80,
     "aptitude": {
       "orbit": "B",
       "ground": "S",
       "storm": "C",
-      "deep": "B"
+      "deep": "A"
     },
     "weapons": {
       "main": {
@@ -2043,46 +1936,50 @@
       }
     },
     "ability": {
-      "name": "Sentinel Wall",
-      "text": "Friendly Sorties in the lane: damage taken, large boon, for 20 s. Heal friendly Sorties in the lane for 200.",
+      "name": "Last Measure",
+      "text": "Hull cannot fall below 1 for 6 s. Hit the target for up to 6 attacks of damage, rising as hull falls. Range 1.",
       "mode": "manual",
-      "targeting": "self",
-      "cost": 3,
-      "cooldown": 20,
+      "targeting": "lock",
+      "cost": 4,
+      "cooldown": 30,
+      "range": 1,
       "effects": [
         {
-          "type": "buff",
-          "area": "laneAllies",
-          "stat": "damageTaken",
-          "seconds": 20,
-          "tier": "large",
-          "kind": "boon"
+          "type": "undying",
+          "seconds": 6
         },
         {
-          "type": "heal",
-          "area": "laneAllies",
-          "amount": 200
+          "type": "revenge",
+          "area": "target",
+          "mult": 6
         }
       ]
     },
     "strike": {
       "name": "Sentinel's Verdict",
-      "text": "Power 3440. Stun the target for 2 s.",
+      "text": "Strike: 2 segments, single target, power 3270. Duel the target for 20 s: only the two of them can hurt each other. Hit the target for up to 3 attacks of damage, rising as hull falls.",
       "cost": 2,
       "shape": "single",
-      "power": 3440,
+      "power": 3270,
       "effects": [
         {
-          "type": "stun",
+          "type": "duel",
           "area": "target",
-          "seconds": 2
+          "seconds": 20
+        },
+        {
+          "type": "revenge",
+          "area": "target",
+          "mult": 3
         }
       ]
     },
     "links": [
-      "dominion-first",
-      "odalys-brandt-rampart"
-    ]
+      "tarn-garrison",
+      "veterans"
+    ],
+    "signature": "wenzel-hroch",
+    "flavor": "Posted at dusk, still standing at dawn."
   },
   {
     "id": "R1-033",
@@ -2093,11 +1990,10 @@
     "rarity": "ace",
     "class": "raider",
     "cost": 4,
-    "hp": 1360,
-    "melee": 81,
-    "ranged": 81,
-    "speed": 110,
-    "flavor": "The slope obeys, and so does everything on it.",
+    "hp": 1890,
+    "melee": 88,
+    "ranged": 125,
+    "speed": 120,
     "aptitude": {
       "orbit": "B",
       "ground": "A",
@@ -2116,49 +2012,56 @@
     },
     "ability": {
       "name": "Command Charge",
-      "text": "Friendly Sorties in the lane: melee, large boon, for 20 s. Friendly Sorties in the lane: speed, large boon, for 20 s.",
+      "text": "Mark the target for 30 s: friendly Sorties in the lane focus it and it takes a large amount more damage. Raise melee of friendly Sorties in the lane by a medium amount for 30 s. Range 3.",
       "mode": "manual",
-      "targeting": "self",
-      "cost": 3,
-      "cooldown": 20,
+      "targeting": "lock",
+      "cost": 4,
+      "cooldown": 30,
+      "range": 3,
       "effects": [
         {
-          "type": "buff",
-          "area": "laneAllies",
-          "stat": "melee",
-          "seconds": 20,
-          "tier": "large",
-          "kind": "boon"
+          "type": "mark",
+          "area": "target",
+          "seconds": 30,
+          "tier": "large"
         },
         {
           "type": "buff",
           "area": "laneAllies",
-          "stat": "speed",
-          "seconds": 20,
-          "tier": "large",
-          "kind": "boon"
+          "stat": "melee",
+          "tier": "medium",
+          "kind": "boon",
+          "seconds": 30
         }
       ]
     },
     "strike": {
       "name": "Marshal's Baton",
-      "text": "Power 2080. Push enemy Sorties within 8 of the point back 7.",
-      "cost": 2,
+      "text": "Strike: 4 segments, single target, power 3310. Power grows by a small amount for each enemy this Sortie has downed (up to 5). Raise melee of this Sortie by a medium amount for 30 s.",
+      "cost": 4,
       "shape": "single",
-      "power": 2080,
+      "power": 3310,
       "effects": [
         {
-          "type": "push",
-          "area": "radius",
-          "team": "enemy",
-          "radius": 8,
-          "distance": 7
+          "type": "killGrowth",
+          "tier": "small"
+        },
+        {
+          "type": "buff",
+          "area": "self",
+          "stat": "melee",
+          "tier": "medium",
+          "kind": "boon",
+          "seconds": 30
         }
       ]
     },
     "links": [
-      "dominion-first"
-    ]
+      "sapper-companies",
+      "veterans"
+    ],
+    "signature": "gerda-lindt",
+    "flavor": "The slope obeys, and so does everything on it."
   },
   {
     "id": "R1-034",
@@ -2169,21 +2072,20 @@
     "rarity": "legend",
     "class": "brawler",
     "cost": 5,
-    "hp": 2060,
-    "melee": 140,
-    "ranged": 64,
-    "speed": 91,
-    "flavor": "They counted the dead at Tarn Deep, and none were on this side.",
+    "hp": 2600,
+    "melee": 200,
+    "ranged": 58,
+    "speed": 115,
     "aptitude": {
       "orbit": "B",
       "ground": "S",
       "storm": "C",
-      "deep": "B"
+      "deep": "A"
     },
     "weapons": {
       "main": {
         "kind": "melee",
-        "range": 1
+        "range": 2
       },
       "sub": {
         "kind": "shield",
@@ -2192,61 +2094,56 @@
     },
     "ability": {
       "name": "Hold at Tarn",
-      "text": "Friendly Sorties in the lane: damage taken, large boon, for 20 s. Friendly structures take 30% less damage for 12 s. Give friendly Sorties in the lane a barrier of 400 for 10 s.",
+      "text": "Friendly structures take 0.5 times damage for 20 s. Give friendly Sorties in the lane a barrier of 500 for 30 s (absorbs damage and blocks new hexes).",
       "mode": "manual",
       "targeting": "self",
-      "cost": 4,
-      "cooldown": 25,
+      "cost": 5,
+      "cooldown": 30,
       "effects": [
         {
-          "type": "buff",
-          "area": "laneAllies",
-          "stat": "damageTaken",
-          "seconds": 20,
-          "tier": "large",
-          "kind": "boon"
-        },
-        {
           "type": "structureShield",
-          "mult": 0.7,
-          "seconds": 12
+          "mult": 0.5,
+          "seconds": 20
         },
         {
           "type": "barrier",
           "area": "laneAllies",
-          "amount": 400,
-          "seconds": 10
+          "amount": 500,
+          "seconds": 30
         }
       ]
     },
     "strike": {
       "name": "Last Wall",
-      "text": "Power 3960. Stun enemy Sorties within 8 of the point for 2 s. Push enemy Sorties within 8 of the point back 10.",
-      "cost": 2,
-      "shape": "single",
-      "power": 3960,
+      "text": "Strike: 4 segments, area around itself, radius 10, power 5300. Restore 600 hull to this Sortie. Cut damage taken by this Sortie by a large amount for 30 s.",
+      "cost": 4,
+      "shape": "areaSelf",
+      "power": 5300,
+      "radius": 10,
+      "signatureName": "Last Wall: Tarn Deep",
+      "cutIn": "Brandt: Not one step.",
       "effects": [
         {
-          "type": "stun",
-          "area": "radius",
-          "team": "enemy",
-          "radius": 8,
-          "seconds": 2
+          "type": "heal",
+          "area": "self",
+          "amount": 600
         },
         {
-          "type": "push",
-          "area": "radius",
-          "team": "enemy",
-          "radius": 8,
-          "distance": 10
+          "type": "buff",
+          "area": "self",
+          "stat": "damageTaken",
+          "tier": "large",
+          "kind": "boon",
+          "seconds": 30
         }
       ]
     },
     "links": [
-      "dominion-second",
-      "odalys-brandt-tarn-wall"
+      "tarn-garrison",
+      "rivals-contract"
     ],
-    "signature": "odalys-brandt"
+    "signature": "odalys-brandt",
+    "flavor": "They counted the dead at Tarn Deep, and none were on this side."
   },
   {
     "id": "R1-035",
@@ -2257,16 +2154,15 @@
     "rarity": "line",
     "class": "brawler",
     "cost": 3,
-    "hp": 850,
-    "melee": 90,
-    "ranged": 32,
-    "speed": 46,
-    "flavor": "It was built to open mountains. It is not fussy.",
+    "hp": 890,
+    "melee": 62,
+    "ranged": 20,
+    "speed": 38,
     "aptitude": {
       "orbit": "C",
       "ground": "B",
       "storm": "A",
-      "deep": "B"
+      "deep": "A"
     },
     "weapons": {
       "main": {
@@ -2276,31 +2172,35 @@
     },
     "ability": {
       "name": "Bore In",
-      "text": "Deal 225 damage to the enemy structure in front.",
-      "mode": "manual",
+      "text": "On launch: Raise structure damage of this Sortie by a medium amount for 40 s.",
+      "mode": "onLaunch",
       "targeting": "self",
-      "cost": 2,
-      "cooldown": 12,
+      "cost": 0,
+      "cooldown": 0,
       "effects": [
         {
-          "type": "damage",
-          "area": "enemyStructure",
-          "amount": 225
+          "type": "buff",
+          "area": "self",
+          "stat": "structureDamage",
+          "tier": "medium",
+          "kind": "boon",
+          "seconds": 40
         }
       ]
     },
     "strike": {
       "name": "Drill Bite",
-      "text": "Power 2160.",
+      "text": "Strike: 2 segments, single target, power 1490.",
       "cost": 2,
       "shape": "single",
-      "power": 2160
+      "power": 1490
     },
     "links": [
-      "league-second",
-      "auger-vey-marrick"
+      "deepcut-clan",
+      "heavy-frames"
     ],
-    "signature": "vey-marrick"
+    "signature": "vey-marrick",
+    "flavor": "It was built to open mountains. It is not fussy."
   },
   {
     "id": "R1-036",
@@ -2311,16 +2211,151 @@
     "rarity": "line",
     "class": "raider",
     "cost": 2,
-    "hp": 610,
-    "melee": 41,
-    "ranged": 42,
-    "speed": 72,
-    "flavor": "Never alone for long, never fair.",
+    "hp": 540,
+    "melee": 44,
+    "ranged": 30,
+    "speed": 64,
     "aptitude": {
       "orbit": "B",
       "ground": "C",
       "storm": "A",
-      "deep": "B"
+      "deep": "A"
+    },
+    "weapons": {
+      "main": {
+        "kind": "melee",
+        "range": 1
+      },
+      "sub": {
+        "kind": "ranged",
+        "range": 2
+      }
+    },
+    "strike": {
+      "name": "Snap Bite",
+      "text": "Strike: 2 segments, single target, power 1060.",
+      "cost": 2,
+      "shape": "single",
+      "power": 1060
+    },
+    "links": [
+      "pack-company",
+      "scouts"
+    ],
+    "signature": "nan-sable",
+    "flavor": "Never alone for long, never fair."
+  },
+  {
+    "id": "R1-037",
+    "set": 1,
+    "name": "Gimlet",
+    "chassis": "gimlet",
+    "faction": "league",
+    "rarity": "line",
+    "class": "marksman",
+    "cost": 3,
+    "hp": 650,
+    "melee": 20,
+    "ranged": 81,
+    "speed": 49,
+    "aptitude": {
+      "orbit": "C",
+      "ground": "B",
+      "storm": "A",
+      "deep": "A"
+    },
+    "weapons": {
+      "main": {
+        "kind": "ranged",
+        "range": 4
+      }
+    },
+    "ability": {
+      "name": "Needle Lance",
+      "text": "Hit the target again for 1.5 attacks of damage. Range 4.",
+      "mode": "manual",
+      "targeting": "lock",
+      "cost": 3,
+      "cooldown": 30,
+      "range": 4,
+      "effects": [
+        {
+          "type": "strikeHit",
+          "area": "target",
+          "mult": 1.5
+        }
+      ]
+    },
+    "strike": {
+      "name": "Pin Shot",
+      "text": "Strike: 2 segments, single target, power 1940.",
+      "cost": 2,
+      "shape": "single",
+      "power": 1940
+    },
+    "links": [
+      "outer-lights",
+      "marksmen"
+    ],
+    "signature": "pim-ottoway",
+    "flavor": "Fine work, rough hands, no apologies."
+  },
+  {
+    "id": "R1-038",
+    "set": 1,
+    "name": "Mattock",
+    "chassis": "mattock",
+    "faction": "league",
+    "rarity": "line",
+    "class": "brawler",
+    "cost": 4,
+    "hp": 1100,
+    "melee": 68,
+    "ranged": 20,
+    "speed": 44,
+    "aptitude": {
+      "orbit": "C",
+      "ground": "B",
+      "storm": "A",
+      "deep": "A"
+    },
+    "weapons": {
+      "main": {
+        "kind": "melee",
+        "range": 2
+      }
+    },
+    "strike": {
+      "name": "Haymaker",
+      "text": "Strike: 2 segments, single target, power 1630.",
+      "cost": 2,
+      "shape": "single",
+      "power": 1630
+    },
+    "links": [
+      "deepcut-clan",
+      "heavy-frames"
+    ],
+    "flavor": "A mining tool with a grudge and a long handle."
+  },
+  {
+    "id": "R1-039",
+    "set": 1,
+    "name": "Weasel",
+    "chassis": "weasel",
+    "faction": "league",
+    "rarity": "line",
+    "class": "raider",
+    "cost": 3,
+    "hp": 650,
+    "melee": 36,
+    "ranged": 51,
+    "speed": 76,
+    "aptitude": {
+      "orbit": "B",
+      "ground": "B",
+      "storm": "A",
+      "deep": "A"
     },
     "weapons": {
       "main": {
@@ -2332,169 +2367,240 @@
         "range": 1
       }
     },
-    "ability": {
-      "name": "Pack Hunt",
-      "text": "This Sortie: melee, large boon, for 20 s.",
-      "mode": "manual",
-      "targeting": "self",
+    "strike": {
+      "name": "Quick Knife",
+      "text": "Strike: 2 segments, single target, power 1220.",
       "cost": 2,
-      "cooldown": 12,
+      "shape": "single",
+      "power": 1220
+    },
+    "links": [
+      "pack-company",
+      "scouts"
+    ],
+    "signature": "joss-harrow",
+    "flavor": "You only notice it after the pockets are empty."
+  },
+  {
+    "id": "R1-040",
+    "set": 1,
+    "name": "Jackal Prowler",
+    "chassis": "jackal",
+    "faction": "league",
+    "rarity": "veteran",
+    "class": "raider",
+    "cost": 3,
+    "hp": 760,
+    "melee": 69,
+    "ranged": 45,
+    "speed": 95,
+    "aptitude": {
+      "orbit": "B",
+      "ground": "C",
+      "storm": "A",
+      "deep": "A"
+    },
+    "weapons": {
+      "main": {
+        "kind": "melee",
+        "range": 1
+      },
+      "sub": {
+        "kind": "ranged",
+        "range": 2
+      }
+    },
+    "ability": {
+      "name": "Hamstring",
+      "text": "Break the main weapon of the target for 20 s. Finisher: if the target carries a hex, hit it for 3 attacks of damage, always a critical hit. Range 1.",
+      "mode": "manual",
+      "targeting": "lock",
+      "cost": 3,
+      "cooldown": 30,
+      "range": 1,
       "effects": [
         {
-          "type": "buff",
-          "area": "self",
-          "stat": "melee",
-          "seconds": 20,
-          "tier": "large",
-          "kind": "boon"
+          "type": "weaponBreak",
+          "area": "target",
+          "seconds": 20
+        },
+        {
+          "type": "strikeHit",
+          "area": "target",
+          "onlyIfHexed": true,
+          "alwaysCrit": true,
+          "mult": 3
         }
       ]
     },
     "strike": {
-      "name": "Snap Bite",
-      "text": "Power 1000.",
+      "name": "Night Bite",
+      "text": "Strike: 2 segments, single target, power 1520. Lower speed of the target by a medium amount for 20 s.",
       "cost": 2,
       "shape": "single",
-      "power": 1000
+      "power": 1520,
+      "effects": [
+        {
+          "type": "buff",
+          "area": "target",
+          "stat": "speed",
+          "tier": "medium",
+          "kind": "hex",
+          "seconds": 20
+        }
+      ]
     },
     "links": [
-      "league-second",
-      "jackal-weasel"
-    ]
+      "pack-company",
+      "scouts"
+    ],
+    "signature": "nan-sable",
+    "flavor": "The dust hides it until the last second."
   },
   {
-    "id": "R1-037",
+    "id": "R1-041",
     "set": 1,
-    "name": "Gimlet",
+    "name": "Gimlet Longbore",
     "chassis": "gimlet",
     "faction": "league",
-    "rarity": "line",
+    "rarity": "veteran",
     "class": "marksman",
     "cost": 3,
-    "hp": 620,
-    "melee": 23,
-    "ranged": 115,
-    "speed": 60,
-    "flavor": "Fine work, rough hands, no apologies.",
+    "hp": 810,
+    "melee": 20,
+    "ranged": 106,
+    "speed": 62,
     "aptitude": {
       "orbit": "C",
       "ground": "B",
       "storm": "A",
-      "deep": "B"
+      "deep": "A"
     },
     "weapons": {
       "main": {
         "kind": "ranged",
         "range": 4
-      },
-      "sub": {
-        "kind": "melee",
-        "range": 1
       }
     },
     "ability": {
-      "name": "Needle Lance",
-      "text": "Deal 290 damage to enemy Sorties within 4 of the point.",
+      "name": "Spotter Beam",
+      "text": "Mark the target for 30 s: friendly Sorties in the lane focus it and it takes a medium amount more damage. Finisher: if the target carries a hex, hit it for 2 attacks of damage, always a critical hit. Range 4.",
       "mode": "manual",
-      "targeting": "point",
-      "cost": 2,
-      "cooldown": 14,
+      "targeting": "lock",
+      "cost": 4,
+      "cooldown": 30,
       "range": 4,
       "effects": [
         {
-          "type": "damage",
-          "area": "radius",
-          "team": "enemy",
-          "radius": 4,
-          "amount": 290
+          "type": "mark",
+          "area": "target",
+          "seconds": 30,
+          "tier": "medium"
+        },
+        {
+          "type": "strikeHit",
+          "area": "target",
+          "onlyIfHexed": true,
+          "alwaysCrit": true,
+          "mult": 2
         }
       ]
     },
     "strike": {
-      "name": "Pin Shot",
-      "text": "Power 2760.",
+      "name": "Long Bore",
+      "text": "Strike: 2 segments, single target, power 2540.",
       "cost": 2,
       "shape": "single",
-      "power": 2760
+      "power": 2540
     },
     "links": [
-      "league-second"
-    ]
+      "outer-lights",
+      "marksmen"
+    ],
+    "signature": "pim-ottoway",
+    "flavor": "Aim is a thing you can rent."
   },
   {
-    "id": "R1-038",
+    "id": "R1-042",
     "set": 1,
-    "name": "Mattock",
+    "name": "Mattock Breaker",
     "chassis": "mattock",
     "faction": "league",
-    "rarity": "line",
+    "rarity": "veteran",
     "class": "brawler",
-    "cost": 2,
-    "hp": 720,
-    "melee": 65,
-    "ranged": 25,
-    "speed": 36,
-    "flavor": "A mining tool with a grudge and a long handle.",
+    "cost": 4,
+    "hp": 1310,
+    "melee": 97,
+    "ranged": 20,
+    "speed": 55,
     "aptitude": {
       "orbit": "C",
       "ground": "B",
       "storm": "A",
-      "deep": "B"
+      "deep": "A"
     },
     "weapons": {
       "main": {
         "kind": "melee",
-        "range": 1
+        "range": 2
       }
     },
     "ability": {
-      "name": "Swing Wide",
-      "text": "Deal 165 damage to enemy Sorties within 5 of the point.",
+      "name": "Pit Brawl",
+      "text": "Sweep a cone of length 8 for 3 attacks of damage. An enemy downed by this hit repairs 10 s longer. Range 2.",
       "mode": "manual",
-      "targeting": "point",
-      "cost": 2,
-      "cooldown": 12,
-      "range": 4,
+      "targeting": "lock",
+      "cost": 3,
+      "cooldown": 30,
+      "range": 2,
       "effects": [
         {
-          "type": "damage",
-          "area": "radius",
-          "team": "enemy",
-          "radius": 5,
-          "amount": 165
+          "type": "cone",
+          "length": 8,
+          "mult": 3
+        },
+        {
+          "type": "repairExtend",
+          "seconds": 10
         }
       ]
     },
     "strike": {
-      "name": "Haymaker",
-      "text": "Power 1560.",
-      "cost": 2,
-      "shape": "single",
-      "power": 1560
+      "name": "Breaker Blow",
+      "text": "Strike: 3 segments, cone, power 1820. Berserk until downed: attack up a large amount, no dodge or guard, next repair 10 s longer.",
+      "cost": 3,
+      "shape": "cone",
+      "power": 1820,
+      "effects": [
+        {
+          "type": "berserk"
+        }
+      ]
     },
     "links": [
-      "league-first"
-    ]
+      "deepcut-clan",
+      "salvagers"
+    ],
+    "flavor": "Where it swings, the line changes."
   },
   {
-    "id": "R1-039",
+    "id": "R1-043",
     "set": 1,
-    "name": "Weasel",
+    "name": "Weasel Cutpurse",
     "chassis": "weasel",
     "faction": "league",
-    "rarity": "line",
+    "rarity": "veteran",
     "class": "raider",
     "cost": 3,
-    "hp": 780,
-    "melee": 53,
-    "ranged": 53,
-    "speed": 92,
-    "flavor": "You only notice it after the pockets are empty.",
+    "hp": 810,
+    "melee": 45,
+    "ranged": 64,
+    "speed": 95,
     "aptitude": {
       "orbit": "B",
-      "ground": "B",
+      "ground": "C",
       "storm": "A",
-      "deep": "B"
+      "deep": "A"
     },
     "weapons": {
       "main": {
@@ -2508,302 +2614,31 @@
     },
     "ability": {
       "name": "Slip Away",
-      "text": "This Sortie: speed, large boon, for 20 s. This Sortie: damage taken, medium boon, for 20 s.",
-      "mode": "manual",
+      "text": "On launch: Stealth for 20 s (ends when this Sortie takes damage).",
+      "mode": "onLaunch",
       "targeting": "self",
-      "cost": 2,
-      "cooldown": 14,
+      "cost": 0,
+      "cooldown": 0,
       "effects": [
         {
-          "type": "buff",
-          "area": "self",
-          "stat": "speed",
-          "seconds": 20,
-          "tier": "large",
-          "kind": "boon"
-        },
-        {
-          "type": "buff",
-          "area": "self",
-          "stat": "damageTaken",
-          "seconds": 20,
-          "tier": "medium",
-          "kind": "boon"
-        }
-      ]
-    },
-    "strike": {
-      "name": "Quick Knife",
-      "text": "Power 1280.",
-      "cost": 2,
-      "shape": "single",
-      "power": 1280
-    },
-    "links": [
-      "league-first",
-      "jackal-weasel"
-    ],
-    "signature": "renko-tal"
-  },
-  {
-    "id": "R1-040",
-    "set": 1,
-    "name": "Jackal Prowler",
-    "chassis": "jackal",
-    "faction": "league",
-    "rarity": "veteran",
-    "class": "raider",
-    "cost": 3,
-    "hp": 790,
-    "melee": 60,
-    "ranged": 60,
-    "speed": 99,
-    "flavor": "The dust hides it until the last second.",
-    "aptitude": {
-      "orbit": "B",
-      "ground": "C",
-      "storm": "A",
-      "deep": "B"
-    },
-    "weapons": {
-      "main": {
-        "kind": "ranged",
-        "range": 2
-      },
-      "sub": {
-        "kind": "melee",
-        "range": 1
-      }
-    },
-    "ability": {
-      "name": "Ambush",
-      "text": "This Sortie: ranged, large boon, for 20 s. Gain 0.4 Strike segments.",
-      "mode": "manual",
-      "targeting": "self",
-      "cost": 3,
-      "cooldown": 16,
-      "effects": [
-        {
-          "type": "buff",
-          "area": "self",
-          "stat": "ranged",
-          "seconds": 20,
-          "tier": "large",
-          "kind": "boon"
-        },
-        {
-          "type": "strikeGauge",
-          "amount": 0.4
-        }
-      ]
-    },
-    "strike": {
-      "name": "Night Bite",
-      "text": "Power 1320. The target: speed, large hex, for 20 s.",
-      "cost": 2,
-      "shape": "single",
-      "power": 1320,
-      "effects": [
-        {
-          "type": "buff",
-          "area": "target",
-          "stat": "speed",
-          "seconds": 20,
-          "tier": "large",
-          "kind": "hex"
-        }
-      ]
-    },
-    "links": [
-      "league-second",
-      "jackal-weasel"
-    ]
-  },
-  {
-    "id": "R1-041",
-    "set": 1,
-    "name": "Gimlet Longbore",
-    "chassis": "gimlet",
-    "faction": "league",
-    "rarity": "veteran",
-    "class": "marksman",
-    "cost": 3,
-    "hp": 670,
-    "melee": 25,
-    "ranged": 124,
-    "speed": 65,
-    "flavor": "Aim is a thing you can rent.",
-    "aptitude": {
-      "orbit": "C",
-      "ground": "B",
-      "storm": "A",
-      "deep": "B"
-    },
-    "weapons": {
-      "main": {
-        "kind": "ranged",
-        "range": 4
-      },
-      "sub": {
-        "kind": "melee",
-        "range": 1
-      }
-    },
-    "ability": {
-      "name": "Spotter Beam",
-      "text": "Enemy Sorties in the lane: damage taken, medium hex, for 20 s.",
-      "mode": "manual",
-      "targeting": "self",
-      "cost": 2,
-      "cooldown": 14,
-      "effects": [
-        {
-          "type": "buff",
-          "area": "laneEnemies",
-          "stat": "damageTaken",
-          "seconds": 20,
-          "tier": "medium",
-          "kind": "hex"
-        }
-      ]
-    },
-    "strike": {
-      "name": "Long Bore",
-      "text": "Power 3200.",
-      "cost": 2,
-      "shape": "single",
-      "power": 3200
-    },
-    "links": [
-      "league-second"
-    ]
-  },
-  {
-    "id": "R1-042",
-    "set": 1,
-    "name": "Mattock Breaker",
-    "chassis": "mattock",
-    "faction": "league",
-    "rarity": "veteran",
-    "class": "brawler",
-    "cost": 4,
-    "hp": 1150,
-    "melee": 115,
-    "ranged": 42,
-    "speed": 60,
-    "flavor": "Where it swings, the line changes.",
-    "aptitude": {
-      "orbit": "C",
-      "ground": "B",
-      "storm": "A",
-      "deep": "B"
-    },
-    "weapons": {
-      "main": {
-        "kind": "melee",
-        "range": 1
-      }
-    },
-    "ability": {
-      "name": "Charge Pack",
-      "text": "Deal 345 damage to enemy Sorties within 6 of the point. Push enemy Sorties within 6 of the point back 8.",
-      "mode": "manual",
-      "targeting": "point",
-      "cost": 3,
-      "cooldown": 16,
-      "range": 4,
-      "effects": [
-        {
-          "type": "damage",
-          "area": "radius",
-          "team": "enemy",
-          "radius": 6,
-          "amount": 345
-        },
-        {
-          "type": "push",
-          "area": "radius",
-          "team": "enemy",
-          "radius": 6,
-          "distance": 8
-        }
-      ]
-    },
-    "strike": {
-      "name": "Breaker Blow",
-      "text": "Power 2520. Stun the target for 1 s.",
-      "cost": 2,
-      "shape": "single",
-      "power": 2520,
-      "effects": [
-        {
-          "type": "stun",
-          "area": "target",
-          "seconds": 1
-        }
-      ]
-    },
-    "links": [
-      "league-first"
-    ]
-  },
-  {
-    "id": "R1-043",
-    "set": 1,
-    "name": "Weasel Cutpurse",
-    "chassis": "weasel",
-    "faction": "league",
-    "rarity": "veteran",
-    "class": "raider",
-    "cost": 3,
-    "hp": 840,
-    "melee": 57,
-    "ranged": 58,
-    "speed": 99,
-    "flavor": "Their supply line is her pantry.",
-    "aptitude": {
-      "orbit": "B",
-      "ground": "C",
-      "storm": "A",
-      "deep": "B"
-    },
-    "weapons": {
-      "main": {
-        "kind": "ranged",
-        "range": 2
-      },
-      "sub": {
-        "kind": "melee",
-        "range": 1
-      }
-    },
-    "ability": {
-      "name": "Lift Supplies",
-      "text": "Gain 3 Supply.",
-      "mode": "manual",
-      "targeting": "self",
-      "cost": 1,
-      "cooldown": 16,
-      "effects": [
-        {
-          "type": "supply",
-          "area": "self",
-          "amount": 3
+          "type": "stealth",
+          "seconds": 20
         }
       ]
     },
     "strike": {
       "name": "Cut and Run",
-      "text": "Power 1520.",
+      "text": "Strike: 2 segments, single target, power 1540.",
       "cost": 2,
       "shape": "single",
-      "power": 1520
+      "power": 1540
     },
     "links": [
-      "league-first",
-      "jackal-weasel"
+      "pack-company",
+      "salvagers"
     ],
-    "signature": "renko-tal"
+    "signature": "joss-harrow",
+    "flavor": "Their supply line is her pantry."
   },
   {
     "id": "R1-044",
@@ -2814,56 +2649,55 @@
     "rarity": "veteran",
     "class": "marksman",
     "cost": 3,
-    "hp": 620,
-    "melee": 25,
-    "ranged": 129,
-    "speed": 65,
-    "flavor": "Sixteen tubes, no manners.",
+    "hp": 760,
+    "melee": 20,
+    "ranged": 111,
+    "speed": 62,
     "aptitude": {
       "orbit": "B",
       "ground": "C",
       "storm": "A",
-      "deep": "B"
+      "deep": "A"
     },
     "weapons": {
       "main": {
         "kind": "ranged",
         "range": 4
-      },
-      "sub": {
-        "kind": "melee",
-        "range": 1
       }
     },
     "ability": {
-      "name": "Rack Salvo",
-      "text": "Deal 415 damage to enemy Sorties within 7 of the point.",
+      "name": "Rack Emplacement",
+      "text": "Summon 1 turret (hull 600, attack 45, range 3) for 40 s.",
       "mode": "manual",
-      "targeting": "point",
+      "targeting": "self",
       "cost": 3,
-      "cooldown": 16,
-      "range": 4,
+      "cooldown": 30,
       "effects": [
         {
-          "type": "damage",
-          "area": "radius",
-          "team": "enemy",
-          "radius": 7,
-          "amount": 415
+          "type": "summon",
+          "unit": "turret",
+          "count": 1,
+          "hull": 600,
+          "attack": 45,
+          "range": 3,
+          "seconds": 40
         }
       ]
     },
     "strike": {
       "name": "Cutworm Barrage",
-      "text": "Power 3360.",
-      "cost": 2,
-      "shape": "single",
-      "power": 3360
+      "text": "Strike: 3 segments, area on the target, radius 6, power 2260.",
+      "cost": 3,
+      "shape": "areaTarget",
+      "power": 2260,
+      "radius": 6
     },
     "links": [
-      "league-first",
-      "cutworm-rivet"
-    ]
+      "scrap-guild",
+      "marksmen"
+    ],
+    "signature": "dura-quill",
+    "flavor": "Sixteen tubes, no manners."
   },
   {
     "id": "R1-045",
@@ -2873,17 +2707,16 @@
     "faction": "league",
     "rarity": "veteran",
     "class": "brawler",
-    "cost": 3,
-    "hp": 1070,
-    "melee": 81,
-    "ranged": 35,
-    "speed": 50,
-    "flavor": "Whatever breaks, it welds shut, then keeps going.",
+    "cost": 2,
+    "hp": 1060,
+    "melee": 54,
+    "ranged": 20,
+    "speed": 40,
     "aptitude": {
       "orbit": "C",
       "ground": "B",
       "storm": "A",
-      "deep": "B"
+      "deep": "A"
     },
     "weapons": {
       "main": {
@@ -2893,45 +2726,48 @@
     },
     "ability": {
       "name": "Weld Up",
-      "text": "Heal this Sortie for 250. Downed friendly Sorties return 5 s sooner.",
+      "text": "Restore 250 hull to friendly Sorties within 10. Shorten the repair of downed friendly Sorties by 6 s.",
       "mode": "manual",
       "targeting": "self",
-      "cost": 3,
-      "cooldown": 14,
+      "cost": 2,
+      "cooldown": 30,
       "effects": [
         {
           "type": "heal",
-          "area": "self",
+          "area": "radius",
+          "team": "ally",
+          "radius": 10,
           "amount": 250
         },
         {
           "type": "repairTime",
-          "area": "allAllies",
-          "seconds": 5
+          "seconds": 6
         }
       ]
     },
     "strike": {
       "name": "Rivet Gun",
-      "text": "Power 1800. The target: speed, medium hex, for 20 s.",
+      "text": "Strike: 2 segments, single target, power 1190. Lower speed of the target by a small amount for 20 s.",
       "cost": 2,
       "shape": "single",
-      "power": 1800,
+      "power": 1190,
       "effects": [
         {
           "type": "buff",
           "area": "target",
           "stat": "speed",
-          "seconds": 20,
-          "tier": "medium",
-          "kind": "hex"
+          "tier": "small",
+          "kind": "hex",
+          "seconds": 20
         }
       ]
     },
     "links": [
-      "league-second",
-      "cutworm-rivet"
-    ]
+      "scrap-guild",
+      "salvagers"
+    ],
+    "signature": "hask-brennan",
+    "flavor": "Whatever breaks, it welds shut, then keeps going."
   },
   {
     "id": "R1-046",
@@ -2941,17 +2777,16 @@
     "faction": "league",
     "rarity": "elite",
     "class": "brawler",
-    "cost": 4,
-    "hp": 1200,
-    "melee": 127,
-    "ranged": 45,
+    "cost": 3,
+    "hp": 1510,
+    "melee": 120,
+    "ranged": 20,
     "speed": 65,
-    "flavor": "It has never found rock it respects.",
     "aptitude": {
       "orbit": "C",
       "ground": "B",
       "storm": "S",
-      "deep": "B"
+      "deep": "A"
     },
     "weapons": {
       "main": {
@@ -2961,25 +2796,23 @@
     },
     "ability": {
       "name": "Hard Rock",
-      "text": "Deal 535 damage to the enemy structure in front.",
+      "text": "Berserk until downed: attack up a large amount, no dodge or guard, next repair 10 s longer.",
       "mode": "manual",
       "targeting": "self",
       "cost": 3,
-      "cooldown": 18,
+      "cooldown": 30,
       "effects": [
         {
-          "type": "damage",
-          "area": "enemyStructure",
-          "amount": 535
+          "type": "berserk"
         }
       ]
     },
     "strike": {
       "name": "Core Sample",
-      "text": "Power 3000. Stun the target for 1.5 s.",
+      "text": "Strike: 2 segments, single target, power 2650. Stun the target for 1.5 s.",
       "cost": 2,
       "shape": "single",
-      "power": 3000,
+      "power": 2650,
       "effects": [
         {
           "type": "stun",
@@ -2989,10 +2822,11 @@
       ]
     },
     "links": [
-      "league-second",
-      "auger-vey-marrick"
+      "deepcut-clan",
+      "veterans"
     ],
-    "signature": "vey-marrick"
+    "signature": "vey-marrick",
+    "flavor": "It has never found rock it respects."
   },
   {
     "id": "R1-047",
@@ -3003,16 +2837,15 @@
     "rarity": "elite",
     "class": "marksman",
     "cost": 4,
-    "hp": 1110,
-    "melee": 32,
-    "ranged": 140,
-    "speed": 84,
-    "flavor": "One bright needle, one dark afternoon.",
+    "hp": 940,
+    "melee": 37,
+    "ranged": 195,
+    "speed": 97,
     "aptitude": {
       "orbit": "B",
       "ground": "C",
       "storm": "S",
-      "deep": "B"
+      "deep": "A"
     },
     "weapons": {
       "main": {
@@ -3026,41 +2859,40 @@
     },
     "ability": {
       "name": "Hellbore",
-      "text": "Deal 350 damage to enemy Sorties in the lane. Stun enemy Sorties in the lane for 1.5 s.",
+      "text": "Fire a salvo: a cone of length 24 for 5 attacks of damage, then the main weapon is spent until downed. Range 4.",
       "mode": "manual",
-      "targeting": "self",
+      "targeting": "lock",
       "cost": 4,
-      "cooldown": 20,
+      "cooldown": 30,
+      "range": 4,
       "effects": [
         {
-          "type": "damage",
-          "area": "laneEnemies",
-          "amount": 350
-        },
-        {
-          "type": "stun",
-          "area": "laneEnemies",
-          "seconds": 1.5
+          "type": "salvo",
+          "length": 24,
+          "mult": 5
         }
       ]
     },
     "strike": {
       "name": "Pinned Down",
-      "text": "Power 3320. Push the target back 8.",
-      "cost": 2,
-      "shape": "single",
-      "power": 3320,
+      "text": "Strike: 3 segments, piercing line, power 3660. Break the main weapon of the target for 20 s.",
+      "cost": 3,
+      "shape": "line",
+      "power": 3660,
       "effects": [
         {
-          "type": "push",
+          "type": "weaponBreak",
           "area": "target",
-          "distance": 8
+          "seconds": 20
         }
       ]
     },
     "links": [
-      "league-second"
-    ]
+      "outer-lights",
+      "prototype"
+    ],
+    "signature": "pim-ottoway",
+    "flavor": "One bright needle, one dark afternoon."
   },
   {
     "id": "R1-048",
@@ -3070,62 +2902,67 @@
     "faction": "league",
     "rarity": "elite",
     "class": "marksman",
-    "cost": 4,
-    "hp": 1110,
-    "melee": 32,
-    "ranged": 140,
-    "speed": 84,
-    "flavor": "They stopped counting the missiles. Then they stopped counting.",
+    "cost": 2,
+    "hp": 870,
+    "melee": 20,
+    "ranged": 130,
+    "speed": 71,
     "aptitude": {
       "orbit": "C",
       "ground": "B",
       "storm": "A",
-      "deep": "B"
+      "deep": "A"
     },
     "weapons": {
       "main": {
         "kind": "ranged",
         "range": 4
-      },
-      "sub": {
-        "kind": "melee",
-        "range": 1
       }
     },
     "ability": {
       "name": "Swarm Rack",
-      "text": "Deal 490 damage to enemy Sorties within 8 of the point. Enemy Sorties within 8 of the point: speed, large hex, for 20 s.",
+      "text": "Use 1: Blast around the target (radius 6) for 2 attacks of damage. Use 2: Blast around the target (radius 8) for 3 attacks of damage. Use 3 and later: Barrage the chosen point from off the map: radius 10 takes 500 damage.. Range 4.",
       "mode": "manual",
-      "targeting": "point",
-      "cost": 3,
-      "cooldown": 18,
+      "targeting": "lock",
+      "cost": 4,
+      "cooldown": 30,
       "range": 4,
       "effects": [
         {
-          "type": "damage",
-          "area": "radius",
-          "team": "enemy",
-          "radius": 8,
-          "amount": 490
-        },
-        {
-          "type": "buff",
-          "area": "radius",
-          "team": "enemy",
-          "radius": 8,
-          "stat": "speed",
-          "seconds": 20,
-          "tier": "large",
-          "kind": "hex"
+          "type": "escalate",
+          "levels": [
+            [
+              {
+                "type": "blast",
+                "radius": 6,
+                "mult": 2
+              }
+            ],
+            [
+              {
+                "type": "blast",
+                "radius": 8,
+                "mult": 3
+              }
+            ],
+            [
+              {
+                "type": "barrage",
+                "radius": 10,
+                "amount": 500
+              }
+            ]
+          ]
         }
       ]
     },
     "strike": {
       "name": "Swarm Cloud",
-      "text": "Power 3320. Push enemy Sorties within 8 of the point back 6.",
-      "cost": 2,
-      "shape": "single",
-      "power": 3320,
+      "text": "Strike: 3 segments, area on the target, radius 8, power 2440. Push enemy Sorties within 8 of the target back 6.",
+      "cost": 3,
+      "shape": "areaTarget",
+      "power": 2440,
+      "radius": 8,
       "effects": [
         {
           "type": "push",
@@ -3137,9 +2974,11 @@
       ]
     },
     "links": [
-      "league-first",
-      "cutworm-rivet"
-    ]
+      "scrap-guild",
+      "marksmen"
+    ],
+    "signature": "dura-quill",
+    "flavor": "They stopped counting the missiles. Then they stopped counting."
   },
   {
     "id": "R1-049",
@@ -3150,75 +2989,68 @@
     "rarity": "ace",
     "class": "raider",
     "cost": 4,
-    "hp": 1280,
-    "melee": 85,
-    "ranged": 85,
-    "speed": 110,
-    "flavor": "The pack follows whoever pays the best, and eats the best.",
+    "hp": 1800,
+    "melee": 134,
+    "ranged": 88,
+    "speed": 120,
     "aptitude": {
       "orbit": "B",
       "ground": "C",
       "storm": "S",
-      "deep": "B"
+      "deep": "A"
     },
     "weapons": {
       "main": {
-        "kind": "ranged",
-        "range": 2
-      },
-      "sub": {
         "kind": "melee",
         "range": 1
+      },
+      "sub": {
+        "kind": "ranged",
+        "range": 2
       }
     },
     "ability": {
-      "name": "Packlord's Call",
-      "text": "Friendly Sorties in the lane: melee, large boon, for 20 s. Friendly Sorties in the lane: speed, large boon, for 20 s. Gain 0.5 Strike segments.",
+      "name": "Pounce",
+      "text": "Leap to the chosen point in any lane and land for 3 attacks of damage in radius 6. Raise melee of this Sortie by a large amount for 30 s.",
       "mode": "manual",
-      "targeting": "self",
-      "cost": 3,
-      "cooldown": 20,
+      "targeting": "anywhere",
+      "cost": 5,
+      "cooldown": 30,
       "effects": [
         {
+          "type": "leap",
+          "radius": 6,
+          "mult": 3
+        },
+        {
           "type": "buff",
-          "area": "laneAllies",
+          "area": "self",
           "stat": "melee",
-          "seconds": 20,
           "tier": "large",
-          "kind": "boon"
-        },
-        {
-          "type": "buff",
-          "area": "laneAllies",
-          "stat": "speed",
-          "seconds": 20,
-          "tier": "large",
-          "kind": "boon"
-        },
-        {
-          "type": "strikeGauge",
-          "amount": 0.5
+          "kind": "boon",
+          "seconds": 30
         }
       ]
     },
     "strike": {
       "name": "Alpha Strike",
-      "text": "Power 2200. Stun the target for 2 s.",
+      "text": "Strike: 2 segments, single target, power 2960. Power grows by a small amount for each enemy this Sortie has downed (up to 5).",
       "cost": 2,
       "shape": "single",
-      "power": 2200,
+      "power": 2960,
       "effects": [
         {
-          "type": "stun",
-          "area": "target",
-          "seconds": 2
+          "type": "killGrowth",
+          "tier": "small"
         }
       ]
     },
     "links": [
-      "league-second",
-      "jackal-weasel"
-    ]
+      "pack-company",
+      "veterans"
+    ],
+    "signature": "nan-sable",
+    "flavor": "The pack follows whoever pays the best, and eats the best."
   },
   {
     "id": "R1-050",
@@ -3228,67 +3060,71 @@
     "faction": "league",
     "rarity": "legend",
     "class": "brawler",
-    "cost": 5,
-    "hp": 2060,
-    "melee": 140,
-    "ranged": 64,
-    "speed": 91,
-    "flavor": "There is a bottom to everything. It has not found one yet.",
+    "cost": 4,
+    "hp": 2370,
+    "melee": 198,
+    "ranged": 20,
+    "speed": 101,
     "aptitude": {
       "orbit": "B",
       "ground": "B",
       "storm": "S",
-      "deep": "B"
+      "deep": "A"
     },
     "weapons": {
       "main": {
         "kind": "melee",
-        "range": 1
-      },
-      "sub": {
-        "kind": "shield",
-        "range": 1
+        "range": 2
       }
     },
     "ability": {
       "name": "Deep Breach",
-      "text": "Deal 700 damage to the enemy structure in front. Deal 420 damage to enemy Sorties within 8 of the point.",
+      "text": "Raise structure damage of this Sortie by a large amount for 30 s. Hit the target again for 5 attacks of damage. An enemy downed by this hit repairs 15 s longer. Range 2.",
       "mode": "manual",
-      "targeting": "self",
+      "targeting": "lock",
       "cost": 4,
-      "cooldown": 25,
+      "cooldown": 30,
+      "range": 2,
       "effects": [
         {
-          "type": "damage",
-          "area": "enemyStructure",
-          "amount": 700
+          "type": "buff",
+          "area": "self",
+          "stat": "structureDamage",
+          "tier": "large",
+          "kind": "boon",
+          "seconds": 30
         },
         {
-          "type": "damage",
-          "area": "radius",
-          "team": "enemy",
-          "radius": 8,
-          "amount": 420
+          "type": "strikeHit",
+          "area": "target",
+          "mult": 5
+        },
+        {
+          "type": "repairExtend",
+          "seconds": 15
         }
       ]
     },
     "strike": {
       "name": "Bottomless",
-      "text": "Power 3960. Deal 420 damage to the enemy structure in front.",
-      "cost": 2,
-      "shape": "single",
-      "power": 3960,
+      "text": "Strike: 4 segments, piercing line, power 5250. Transform until downed: all stats up a large amount.",
+      "cost": 4,
+      "shape": "line",
+      "power": 5250,
+      "signatureName": "Bottomless: Final Price",
+      "cutIn": "Magpie: Close the contract.",
       "effects": [
         {
-          "type": "damage",
-          "area": "enemyStructure",
-          "amount": 420
+          "type": "transform",
+          "tier": "large"
         }
       ]
     },
     "links": [
-      "league-second",
-      "deepbore-renko-tal"
-    ]
+      "deepcut-clan",
+      "rivals-contract"
+    ],
+    "signature": "renko-tal",
+    "flavor": "There is a bottom to everything. It has not found one yet."
   }
 ]

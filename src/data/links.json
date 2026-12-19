@@ -1,7 +1,7 @@
 {
   "tags": {
-    "concord-first": {
-      "name": "Aurel Vanguard",
+    "vane-flight": {
+      "name": "Vane Flight",
       "kind": "banner",
       "faction": "concord",
       "threshold": 3,
@@ -13,8 +13,21 @@
         }
       ]
     },
-    "concord-second": {
-      "name": "Aurel Escort",
+    "skerry-wing": {
+      "name": "Skerry Wing",
+      "kind": "banner",
+      "faction": "concord",
+      "threshold": 3,
+      "text": "Cards of this banner: ranged one small tier up while 3 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "ranged",
+          "tier": "small"
+        }
+      ]
+    },
+    "foundry-guard": {
+      "name": "Foundry Guard",
       "kind": "banner",
       "faction": "concord",
       "threshold": 3,
@@ -26,25 +39,25 @@
         }
       ]
     },
-    "dominion-first": {
-      "name": "Karst Wall",
+    "rail-gate": {
+      "name": "Rail Gate Crews",
       "kind": "banner",
-      "faction": "dominion",
-      "threshold": 3,
-      "text": "Cards of this banner: speed one small tier up while 3 or more in the deck carry it.",
+      "faction": "concord",
+      "threshold": 2,
+      "text": "Cards of this banner: melee one small tier up while 2 or more in the deck carry it.",
       "effects": [
         {
-          "stat": "speed",
+          "stat": "melee",
           "tier": "small"
         }
       ]
     },
-    "dominion-second": {
-      "name": "Karst Reserve",
+    "tarn-garrison": {
+      "name": "Tarn Garrison",
       "kind": "banner",
       "faction": "dominion",
-      "threshold": 3,
-      "text": "Cards of this banner: hull one small tier up while 3 or more in the deck carry it.",
+      "threshold": 2,
+      "text": "Cards of this banner: hull one small tier up while 2 or more in the deck carry it.",
       "effects": [
         {
           "stat": "hp",
@@ -52,8 +65,60 @@
         }
       ]
     },
-    "league-first": {
-      "name": "Vesper Raiders",
+    "northern-guns": {
+      "name": "Northern Gun Line",
+      "kind": "banner",
+      "faction": "dominion",
+      "threshold": 3,
+      "text": "Cards of this banner: ranged one small tier up while 3 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "ranged",
+          "tier": "small"
+        }
+      ]
+    },
+    "quarry-corps": {
+      "name": "Quarry Corps",
+      "kind": "banner",
+      "faction": "dominion",
+      "threshold": 3,
+      "text": "Cards of this banner: melee one small tier up while 3 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "melee",
+          "tier": "small"
+        }
+      ]
+    },
+    "sapper-companies": {
+      "name": "Sapper Companies",
+      "kind": "banner",
+      "faction": "dominion",
+      "threshold": 2,
+      "text": "Cards of this banner: melee one small tier up while 2 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "melee",
+          "tier": "small"
+        }
+      ]
+    },
+    "deepcut-clan": {
+      "name": "Deepcut Clan",
+      "kind": "banner",
+      "faction": "league",
+      "threshold": 3,
+      "text": "Cards of this banner: melee one small tier up while 3 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "melee",
+          "tier": "small"
+        }
+      ]
+    },
+    "pack-company": {
+      "name": "Pack Company",
       "kind": "banner",
       "faction": "league",
       "threshold": 3,
@@ -65,8 +130,8 @@
         }
       ]
     },
-    "league-second": {
-      "name": "Vesper Salvagers",
+    "scrap-guild": {
+      "name": "Scrap Guild",
       "kind": "banner",
       "faction": "league",
       "threshold": 3,
@@ -78,23 +143,12 @@
         }
       ]
     },
-    "gannet-harrier": {
-      "name": "Dive Pair",
-      "kind": "trait",
-      "threshold": 2,
-      "text": "Cards of this link: melee small tier up while 2 or more in the deck carry it.",
-      "effects": [
-        {
-          "stat": "melee",
-          "tier": "small"
-        }
-      ]
-    },
-    "tern-tern": {
-      "name": "Spotter Link",
-      "kind": "trait",
-      "threshold": 2,
-      "text": "Cards of this link: ranged small tier up while 2 or more in the deck carry it.",
+    "outer-lights": {
+      "name": "Outer Lights",
+      "kind": "banner",
+      "faction": "league",
+      "threshold": 3,
+      "text": "Cards of this banner: ranged one small tier up while 3 or more in the deck carry it.",
       "effects": [
         {
           "stat": "ranged",
@@ -102,87 +156,35 @@
         }
       ]
     },
-    "ilya-varen-kestrel": {
-      "name": "Sworn Wing",
+    "prototype": {
+      "name": "Prototype",
       "kind": "trait",
       "threshold": 2,
-      "text": "Cards of this link: ranged small tier up, melee small tier up while 2 or more in the deck carry it.",
+      "text": "Cards with this trait: Strike power one medium tier up while 2 or more in the deck carry it.",
       "effects": [
         {
-          "stat": "ranged",
-          "tier": "small"
-        },
-        {
-          "stat": "melee",
-          "tier": "small"
-        }
-      ]
-    },
-    "albatross-gannet": {
-      "name": "Deepwater Pair",
-      "kind": "trait",
-      "threshold": 2,
-      "text": "Cards of this link: melee small tier up, hull small tier up while 2 or more in the deck carry it.",
-      "effects": [
-        {
-          "stat": "melee",
-          "tier": "small"
-        },
-        {
-          "stat": "hp",
-          "tier": "small"
-        }
-      ]
-    },
-    "albatross-zephyr": {
-      "name": "Wide Wings",
-      "kind": "trait",
-      "threshold": 2,
-      "text": "Cards of this link: hull small tier up while 2 or more in the deck carry it.",
-      "effects": [
-        {
-          "stat": "hp",
-          "tier": "small"
-        }
-      ]
-    },
-    "mistral-thora-ekdal": {
-      "name": "Storm Eye",
-      "kind": "trait",
-      "threshold": 2,
-      "text": "Cards of this link: ranged small tier up while 2 or more in the deck carry it.",
-      "effects": [
-        {
-          "stat": "ranged",
-          "tier": "small"
-        }
-      ]
-    },
-    "ilya-varen-kestrel-zero": {
-      "name": "Zero's Pilot",
-      "kind": "trait",
-      "threshold": 2,
-      "text": "Cards of this link: ranged medium tier up, melee small tier up, speed small tier up while 2 or more in the deck carry it.",
-      "effects": [
-        {
-          "stat": "ranged",
+          "stat": "strikePower",
           "tier": "medium"
-        },
+        }
+      ]
+    },
+    "veterans": {
+      "name": "Old Hands",
+      "kind": "trait",
+      "threshold": 3,
+      "text": "Cards with this trait: hull one small tier up while 3 or more in the deck carry it.",
+      "effects": [
         {
-          "stat": "melee",
-          "tier": "small"
-        },
-        {
-          "stat": "speed",
+          "stat": "hp",
           "tier": "small"
         }
       ]
     },
-    "barbican-redoubt": {
-      "name": "Gate and Guard",
+    "marksmen": {
+      "name": "Sharpshooters",
       "kind": "trait",
-      "threshold": 2,
-      "text": "Cards of this link: ranged small tier up while 2 or more in the deck carry it.",
+      "threshold": 3,
+      "text": "Cards with this trait: ranged one small tier up while 3 or more in the deck carry it.",
       "effects": [
         {
           "stat": "ranged",
@@ -190,23 +192,11 @@
         }
       ]
     },
-    "flint-katarina-voss": {
-      "name": "Tunnel Rats",
+    "heavy-frames": {
+      "name": "Heavy Frames",
       "kind": "trait",
-      "threshold": 2,
-      "text": "Cards of this link: melee small tier up while 2 or more in the deck carry it.",
-      "effects": [
-        {
-          "stat": "melee",
-          "tier": "small"
-        }
-      ]
-    },
-    "odalys-brandt-redoubt": {
-      "name": "Brandt's Own",
-      "kind": "trait",
-      "threshold": 2,
-      "text": "Cards of this link: hull small tier up while 2 or more in the deck carry it.",
+      "threshold": 3,
+      "text": "Cards with this trait: hull one small tier up while 3 or more in the deck carry it.",
       "effects": [
         {
           "stat": "hp",
@@ -214,63 +204,11 @@
         }
       ]
     },
-    "bohdan-krall-granite": {
-      "name": "Fortress Pair",
+    "scouts": {
+      "name": "Scouts",
       "kind": "trait",
-      "threshold": 2,
-      "text": "Cards of this link: hull small tier up, melee small tier up while 2 or more in the deck carry it.",
-      "effects": [
-        {
-          "stat": "hp",
-          "tier": "small"
-        },
-        {
-          "stat": "melee",
-          "tier": "small"
-        }
-      ]
-    },
-    "odalys-brandt-rampart": {
-      "name": "Wall Doctrine",
-      "kind": "trait",
-      "threshold": 2,
-      "text": "Cards of this link: hull small tier up, melee small tier up while 2 or more in the deck carry it.",
-      "effects": [
-        {
-          "stat": "hp",
-          "tier": "small"
-        },
-        {
-          "stat": "melee",
-          "tier": "small"
-        }
-      ]
-    },
-    "odalys-brandt-tarn-wall": {
-      "name": "Wall of Tarn Deep",
-      "kind": "trait",
-      "threshold": 2,
-      "text": "Cards of this link: hull medium tier up, melee small tier up, ranged small tier up while 2 or more in the deck carry it.",
-      "effects": [
-        {
-          "stat": "hp",
-          "tier": "medium"
-        },
-        {
-          "stat": "melee",
-          "tier": "small"
-        },
-        {
-          "stat": "ranged",
-          "tier": "small"
-        }
-      ]
-    },
-    "jackal-weasel": {
-      "name": "Fence and Fox",
-      "kind": "trait",
-      "threshold": 2,
-      "text": "Cards of this link: speed small tier up while 2 or more in the deck carry it.",
+      "threshold": 3,
+      "text": "Cards with this trait: speed one small tier up while 3 or more in the deck carry it.",
       "effects": [
         {
           "stat": "speed",
@@ -278,35 +216,11 @@
         }
       ]
     },
-    "renko-tal-weasel": {
-      "name": "Sticky Fingers",
+    "salvagers": {
+      "name": "Salvagers",
       "kind": "trait",
-      "threshold": 2,
-      "text": "Cards of this link: speed small tier up while 2 or more in the deck carry it.",
-      "effects": [
-        {
-          "stat": "speed",
-          "tier": "small"
-        }
-      ]
-    },
-    "cutworm-rivet": {
-      "name": "Hull Mates",
-      "kind": "trait",
-      "threshold": 2,
-      "text": "Cards of this link: hull small tier up while 2 or more in the deck carry it.",
-      "effects": [
-        {
-          "stat": "hp",
-          "tier": "small"
-        }
-      ]
-    },
-    "auger-vey-marrick": {
-      "name": "Deep Shift",
-      "kind": "trait",
-      "threshold": 2,
-      "text": "Cards of this link: melee small tier up while 2 or more in the deck carry it.",
+      "threshold": 3,
+      "text": "Cards with this trait: melee one small tier up while 3 or more in the deck carry it.",
       "effects": [
         {
           "stat": "melee",
@@ -314,78 +228,89 @@
         }
       ]
     },
-    "deepbore-renko-tal": {
-      "name": "Deepest Contract",
+    "rivals-rail": {
+      "name": "Rail and Tunnel",
       "kind": "trait",
       "threshold": 2,
-      "text": "Cards of this link: melee medium tier up, hull small tier up while 2 or more in the deck carry it.",
+      "text": "Cards with this trait: melee one medium tier up while 2 or more in the deck carry it.",
       "effects": [
         {
           "stat": "melee",
           "tier": "medium"
-        },
+        }
+      ]
+    },
+    "rivals-foundry": {
+      "name": "Foundry Rivals",
+      "kind": "trait",
+      "threshold": 2,
+      "text": "Cards with this trait: ranged one medium tier up while 2 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "ranged",
+          "tier": "medium"
+        }
+      ]
+    },
+    "rivals-contract": {
+      "name": "Contract Rivals",
+      "kind": "trait",
+      "threshold": 2,
+      "text": "Cards with this trait: hull one medium tier up while 2 or more in the deck carry it.",
+      "effects": [
         {
           "stat": "hp",
-          "tier": "small"
+          "tier": "medium"
         }
       ]
     },
-    "livia-corvane-maren-solvik": {
-      "name": "Rail Wing",
+    "skerry-trio": {
+      "name": "The Skerry Three",
       "kind": "trait",
-      "threshold": 2,
-      "text": "Cards of this link: melee small tier up while 2 or more in the deck carry it.",
+      "faction": "concord",
+      "threshold": 3,
+      "text": "The named three: ranged one small tier up and speed one small tier up while 3 or more in the deck carry it.",
       "effects": [
         {
-          "stat": "melee",
+          "stat": "ranged",
           "tier": "small"
-        }
-      ]
-    },
-    "kestrel-selene-arkos": {
-      "name": "Wingleader",
-      "kind": "trait",
-      "threshold": 2,
-      "text": "Cards of this link: speed small tier up while 2 or more in the deck carry it.",
-      "effects": [
+        },
         {
           "stat": "speed",
           "tier": "small"
         }
       ]
     },
-    "odalys-brandt-wenzel-hroch": {
-      "name": "Sergeant and Colonel",
+    "iron-trio": {
+      "name": "The Iron Three",
       "kind": "trait",
-      "threshold": 2,
-      "text": "Cards of this link: hull small tier up while 2 or more in the deck carry it.",
+      "faction": "dominion",
+      "threshold": 3,
+      "text": "The named three: hull one small tier up and melee one small tier up while 3 or more in the deck carry it.",
       "effects": [
         {
           "stat": "hp",
           "tier": "small"
-        }
-      ]
-    },
-    "joss-harrow-pim-ottoway": {
-      "name": "Rook and Pawn",
-      "kind": "trait",
-      "threshold": 2,
-      "text": "Cards of this link: ranged small tier up while 2 or more in the deck carry it.",
-      "effects": [
+        },
         {
-          "stat": "ranged",
+          "stat": "melee",
           "tier": "small"
         }
       ]
     },
-    "cutworm-renko-tal": {
-      "name": "Broker's Fleet",
+    "lantern-trio": {
+      "name": "The Lantern Three",
       "kind": "trait",
-      "threshold": 2,
-      "text": "Cards of this link: melee small tier up while 2 or more in the deck carry it.",
+      "faction": "league",
+      "threshold": 3,
+      "text": "The named three: ranged one small tier up and Strike power one small tier up while 3 or more in the deck carry it.",
       "effects": [
         {
-          "stat": "melee",
+          "stat": "ranged",
+          "tier": "small"
+        },
+        {
+          "stat": "strikePower",
           "tier": "small"
         }
       ]
@@ -430,6 +355,74 @@
         "to": "sorties",
         "filter": {
           "class": "raider"
+        },
+        "stat": "melee",
+        "tier": "small"
+      }
+    },
+    {
+      "id": "three-hunters",
+      "name": "Hunter Net",
+      "text": "Three or more Hunters in the deck: Hunter Sorties get ranged one small tier up.",
+      "when": {
+        "doctrine": "hunter",
+        "min": 3
+      },
+      "apply": {
+        "to": "sorties",
+        "filter": {
+          "doctrine": "hunter"
+        },
+        "stat": "ranged",
+        "tier": "small"
+      }
+    },
+    {
+      "id": "two-marksmen",
+      "name": "Gun Line",
+      "text": "Two or more marksmen in the deck: marksmen get ranged one small tier up.",
+      "when": {
+        "class": "marksman",
+        "min": 2
+      },
+      "apply": {
+        "to": "sorties",
+        "filter": {
+          "class": "marksman"
+        },
+        "stat": "ranged",
+        "tier": "small"
+      }
+    },
+    {
+      "id": "two-brawlers",
+      "name": "Wall Frames",
+      "text": "Two or more brawlers in the deck: brawlers get hull one small tier up.",
+      "when": {
+        "class": "brawler",
+        "min": 2
+      },
+      "apply": {
+        "to": "sorties",
+        "filter": {
+          "class": "brawler"
+        },
+        "stat": "hp",
+        "tier": "small"
+      }
+    },
+    {
+      "id": "two-breachers",
+      "name": "Ram Crews",
+      "text": "Two or more Breachers in the deck: Breacher Sorties get melee one small tier up.",
+      "when": {
+        "doctrine": "breacher",
+        "min": 2
+      },
+      "apply": {
+        "to": "sorties",
+        "filter": {
+          "doctrine": "breacher"
         },
         "stat": "melee",
         "tier": "small"

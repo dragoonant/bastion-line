@@ -7,27 +7,27 @@
     "speed": 0.5
   },
   "rig": {
-    "base": 80,
-    "perCost": 50
+    "base": 100,
+    "perCost": 30
   },
   "operator": {
-    "base": 50,
-    "perCost": 62.5
+    "base": 70,
+    "perCost": 35
   },
   "rarityMult": {
     "rig": {
       "line": 1,
-      "veteran": 1.08,
-      "elite": 1.16,
-      "ace": 1.26,
-      "legend": 1.38
+      "veteran": 1.25,
+      "elite": 1.7,
+      "ace": 2.1,
+      "legend": 2.3
     },
     "operator": {
       "line": 1,
-      "veteran": 1.08,
-      "elite": 1.16,
-      "ace": 1.26,
-      "legend": 1.38
+      "veteran": 1.1,
+      "elite": 1.5,
+      "ace": 1.95,
+      "legend": 1.9
     }
   },
   "design": {
