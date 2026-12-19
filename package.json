@@ -1,0 +1,40 @@
+{
+  "name": "bastion-line",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Original real-time lane-battle card game (browser).",
+  "scripts": {
+    "dev": "vite --port 5290 --strictPort",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "validate:data": "tsx tools/validate-data.ts",
+    "sim": "tsx tools/sim.ts",
+    "fuzz": "tsx tools/fuzz.ts",
+    "server": "tsx server/index.ts",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@react-three/drei": "^10.7.8",
+    "@react-three/fiber": "^9.7.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "three": "^0.186.0",
+    "ws": "^8.18.0",
+    "zustand": "^5.0.15"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0",
+    "@types/node": "^25.9.6",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.7",
+    "@types/three": "^0.186.0",
+    "@types/ws": "^8.5.12",
+    "@vitejs/plugin-react": "^6.1.1",
+    "tsx": "^4.23.13",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.0",
+    "vitest": "^5.0.0"
+  }
+}

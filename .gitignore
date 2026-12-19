@@ -1,0 +1,11 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+tools/out/
+art/raw/
+.env
+.env*
+.env.local
+*.token*
+.claude/settings.local.json
