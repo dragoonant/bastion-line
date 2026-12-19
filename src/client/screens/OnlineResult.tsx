@@ -1,5 +1,6 @@
 // The end of a network match: the server's verdict, the rating change, the experience and the card it granted.
 // A win's three faces are picked here and the pick is sent to the server; nothing is rolled on this device.
+import { timeline } from './Result'
 import { useEffect, useRef, useState } from 'react'
 import { cue, music } from '../audio'
 import { CardFace } from '../components/CardFace'
@@ -55,7 +56,7 @@ function cause(reason: string, o: 'win' | 'loss' | 'draw', foe: string, mine: nu
 }
 
 export function OnlineResult() {
-  const { last, profile, toLobby, createRoom, leave } = useOnline()
+  const { last, profile, toLobby, rematch, canRematch, rematchState, answerRematch, leave } = useOnline()
   music('result')
   const o = last?.end.outcome
   useEffect(() => { if (last && last.end.reward.levelAfter > last.end.reward.levelBefore) cue('progress.levelup') }, [last])
@@ -67,6 +68,15 @@ export function OnlineResult() {
   const mineSeat = o === 'draw' ? null : (o === 'win') === (g.winner === 'A') ? 'A' : 'B'
   const mine = mineSeat === 'B' ? g.gauges.B : g.gauges.A, theirs = mineSeat === 'B' ? g.gauges.A : g.gauges.B
   const pending = profile?.pendingReward
+  // the timeline and the table read the match statistics in our own terms (we are side A there)
+  const st = last.stats
+  const hz = last.hz || 10
+  const lines = st ? timeline({ stats: st }, 7) : []
+  const rows: [string, number | string, number | string][] = st ? [
+    ['Sorties launched', st.A.launches, st.B.launches], ['Enemy Sorties downed', st.A.downs, st.B.downs], ['Bastions lost', st.A.bastionsLost, st.B.bastionsLost],
+    ['Damage to structures', st.A.structureDamage, st.B.structureDamage], ['Strikes (perfect)', `${st.A.strikes} (${st.A.perfectStrikes})`, `${st.B.strikes} (${st.B.perfectStrikes})`],
+    ['Braces (perfect)', `${st.A.braces} (${st.A.perfectBraces})`, `${st.B.braces} (${st.B.perfectBraces})`], ['Hull left', `${mine.toFixed(1)}%`, `${theirs.toFixed(1)}%`],
+  ] : []
   return (
     <div className={`screen plain result online-result ${o}`} data-testid="online-result" data-outcome={o}>
       <div className={'clipboard report' + (pending ? ' two' : '')}>
@@ -76,6 +86,16 @@ export function OnlineResult() {
           <h1 data-testid="online-outcome">{HEAD[o]}</h1>
           <p>{MODE[mode]} against <b>{opponent.name}</b>{opponent.ai ? ' (AI)' : ''} · {clock(end.result.seconds)}</p>
           <p data-testid="online-cause">{cause(end.result.reason, o, opponent.name, mine, theirs)}</p>
+          {st && (
+            <div className="on-report" data-testid="online-report">
+              <ol className="tl" data-testid="online-timeline">
+                {lines.map((l, i) => <li key={i} className={`tl-${l.tone}`}><time>{clock(Math.round(l.tick / hz))}</time><span>{l.text}</span></li>)}
+                {lines.length === 0 && <li className="tl-plain"><time>{clock(0)}</time><span>No Bastion fell and no Strike landed.</span></li>}
+              </ol>
+              <table data-testid="online-stats"><thead><tr><th /><th>{profile?.name ?? 'You'}</th><th>{opponent.name}</th></tr></thead>
+                <tbody>{rows.map((r) => <tr key={r[0]}><td>{r[0]}</td><td>{r[1]}</td><td>{r[2]}</td></tr>)}</tbody></table>
+            </div>
+          )}
           <div className="on-gains">
             {end.rating ? (
               <div className="on-gain" data-testid="rating-change"><small>Rating</small><b>{end.rating.before} → {end.rating.after}</b><span className={end.rating.after >= end.rating.before ? 'up' : 'down'}>{end.rating.after >= end.rating.before ? '+' : ''}{end.rating.after - end.rating.before} · {end.rating.tier} {end.rating.step}</span></div>
@@ -87,11 +107,17 @@ export function OnlineResult() {
                   : <><b>None</b><span>{rw.noCard ?? 'No card this time'}</span></>}
             </div>
           </div>
-          {rw.granted && <div className="on-granted"><Face id={rw.granted.id} scale={0.5} /></div>}
-          {last.claimed && <div className="on-granted" data-testid="claimed-card"><Face id={last.claimed} scale={0.5} /></div>}
+          {rw.granted && !rematchState && <div className="on-granted"><Face id={rw.granted.id} scale={0.5} /></div>}
+          {last.claimed && !rematchState && <div className="on-granted" data-testid="claimed-card"><Face id={last.claimed} scale={0.5} /></div>}
+          {rematchState && (
+            <p className="on-rematch" data-testid="rematch-state" data-state={rematchState.state}>
+              {rematchState.state === 'offered' ? <>{rematchState.by} asks for a rematch. <button className="btn small" data-testid="rematch-accept" onClick={() => { cue('ui.confirm'); answerRematch(true) }}>Accept</button> <button className="btn small" data-testid="rematch-decline" onClick={() => { cue('ui.back'); answerRematch(false) }}>Decline</button></>
+                : rematchState.state === 'waiting' ? `Rematch asked: waiting for ${opponent.name}.` : rematchState.state === 'declined' ? `${opponent.name} declined the rematch.` : 'The rematch offer ran out.'}
+            </p>
+          )}
           <div className="bar foot">
             <button className="btn" data-testid="online-title" onClick={() => { cue('ui.back'); leave() }}>Title</button>
-            {mode === 'room' && !pending && <button className="btn" disabled={!!pending} data-testid="online-rematch" onClick={() => { cue('ui.confirm'); toLobby(); void createRoom() }}>Rematch: open a new room</button>}
+            {mode === 'room' && !pending && <button className="btn" disabled={!!pending} data-testid="online-rematch" onClick={() => { cue('ui.confirm'); void rematch() }}>{canRematch && end.rematch !== false ? 'Rematch in this room' : 'Rematch: open a new room'}</button>}
             <button className="btn stamp" disabled={!!pending} data-testid="online-lobby" onClick={() => { cue('ui.confirm'); toLobby() }}>{pending ? 'Pick your card first' : 'Back to the lobby'}</button>
           </div>
         </div>

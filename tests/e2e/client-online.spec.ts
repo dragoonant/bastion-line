@@ -100,6 +100,16 @@ test('two guests meet in a private room, fly the match to the end, and both get 
     await expect(b.page.getByTestId('queue-casual')).toBeVisible()
   }
 
+  // the online deck editor works on the server's decks: a rename is saved there and shows in the lobby
+  await a.page.getByTestId('online-edit-decks').click()
+  await expect(a.page.getByTestId('online-deck')).toBeVisible()
+  await expect(a.page.getByTestId('profile-kind')).toContainText('Online profile')
+  await a.page.getByTestId('deck-name').fill('Night watch')
+  await expect(a.page.getByTestId('deck-note')).toContainText('Saved to the server', { timeout: 10_000 })
+  await shot(a.page, '20-online-deck-editor-a')
+  await a.page.getByTestId('back').click()
+  await expect(a.page.getByTestId('online-decks')).toContainText('Night watch')
+
   // a wrong code says so; the right one starts the match for both
   await a.page.getByTestId('room-create').click()
   const code = (await a.page.getByTestId('room-code').innerText()).trim()
@@ -132,6 +142,19 @@ test('two guests meet in a private room, fly the match to the end, and both get 
   await expect(a.page.getByTestId('side-A')).toContainText('Vale')
   await expect(b.page.getByTestId('side-A')).toContainText('Okoro')
   await expect(a.page.getByTestId('side-B')).toContainText('Okoro')
+  // both seats see the same composition: own Carrier line on the left, the enemy's on the right, lane 1 above lane 2,
+  // and the same four points of the field at the same pixels (the camera is the same overview for both)
+  const layout = (p: Page): Promise<number[][]> => p.evaluate(() => {
+    const rt = (window as unknown as { __blc: { ctl(): { handle: { rt: { projectLane(side: string, lane: number, pos: number): { x: number; y: number } } } } } }).__blc.ctl().handle.rt
+    return (['A', 'B'] as const).flatMap((sd) => [0, 1].map((ln) => { const q = rt.projectLane(sd, ln, 0.1); return [Math.round(q.x), Math.round(q.y)] }))
+  })
+  await expect.poll(async () => { const [la, lb] = [await layout(a.page), await layout(b.page)]; return Math.max(...la.flatMap((q, i) => [Math.abs(q[0]! - lb[i]![0]!), Math.abs(q[1]! - lb[i]![1]!)])) }, { timeout: 20_000 }).toBeLessThanOrEqual(6)
+  for (const p of [a.page, b.page]) {
+    const [a0, a1, b0, b1] = await layout(p)
+    expect(a0![0]!).toBeLessThan(b0![0]!); expect(a1![0]!).toBeLessThan(b1![0]!)
+    expect(a0![1]!).toBeLessThan(a1![1]!); expect(b0![1]!).toBeLessThan(b1![1]!)
+  }
+  if (SHOTS) { await a.page.waitForTimeout(2500); await shot(a.page, '10-match-a'); await shot(b.page, '11-match-b') }
   // the launched unit is an enemy unit on the other player's screen
   await expect.poll(() => b.page.evaluate((s) => (window as unknown as { __blc: { state(): { sides: { B: { sorties: { status: string }[] } } } } }).__blc.state().sides.B.sorties[s]!.status, slot)).not.toBe('ready')
 
@@ -145,13 +168,12 @@ test('two guests meet in a private room, fly the match to the end, and both get 
   await shot(a.page, '09-match-menu-no-pause-a')
   await a.page.getByTestId('resume').click()
   if (SHOTS) {
-    await a.page.waitForTimeout(14_000)
-    await calm(a.page)
-    await shot(a.page, '10-match-a')
-    await shot(b.page, '11-match-b')
-    // a timing ring on the autopilot's screen is short-lived: catch the first one that opens
-    const ring = b.page.getByTestId('timing-ring')
-    if (await ring.waitFor({ timeout: 90_000 }).then(() => true, () => false)) await shot(b.page, '12-server-timed-ring-b')
+    await a.page.waitForTimeout(8000)
+    // the field between two cut-ins, from both seats
+    const noCut = (p: Page): Promise<boolean> => p.evaluate(() => { const u = (window as unknown as { __blc: { ui(): { aim: unknown; anchors: unknown } } }).__blc.ui(); return !u.aim && !u.anchors })
+    for (let i = 0, quiet = 0; i < 40 && quiet < 4; i++) { quiet = (await noCut(a.page)) && (await noCut(b.page)) ? quiet + 1 : 0; await a.page.waitForTimeout(400) }
+    await shot(a.page, '10b-mid-match-a')
+    await shot(b.page, '11b-mid-match-b')
   }
 
   // the joiner's link drops: the other side sees the banner and the countdown, the joiner the reconnecting overlay;
@@ -166,6 +188,11 @@ test('two guests meet in a private room, fly the match to the end, and both get 
   await expect(a.page.getByTestId('opp-away')).toHaveCount(0, { timeout: 30_000 })
   await expect(b.page.getByTestId('reconnecting')).toHaveCount(0, { timeout: 30_000 })
   await expect(b.page.getByTestId('hand')).toBeVisible({ timeout: 60_000 })
+  if (SHOTS) {
+    // the server's brace ring on the screen of the Commander who is not on the autopilot (it stays until its time is up)
+    const ring = a.page.getByTestId('timing-ring')
+    if (await ring.waitFor({ timeout: 60_000 }).then(() => true, () => false)) await shot(a.page, '12-server-timed-ring-a')
+  }
 
   // to the end: the autopilot wins against a side that launched once
   for (const p of [a.page, b.page]) await expect(p.getByTestId('online-result')).toBeVisible({ timeout: 300_000 })
@@ -177,6 +204,9 @@ test('two guests meet in a private room, fly the match to the end, and both get 
     await expect(p.getByTestId('online-cause')).not.toBeEmpty()
     await expect(p.getByTestId('rating-change')).toContainText('Unrated')
     await expect(p.getByTestId('xp-gain')).toContainText('+')
+    // the timeline and the table are there, each in the reader's own terms
+    await expect(p.getByTestId('online-timeline').locator('li').first()).toBeVisible()
+    await expect(p.getByTestId('online-stats')).toContainText('Sorties launched')
     // the rematch offer waits until a won card is picked
     if (await p.getByTestId('online-reward-pick').count() === 0) await expect(p.getByTestId('online-rematch')).toBeVisible()
   }
@@ -199,6 +229,16 @@ test('two guests meet in a private room, fly the match to the end, and both get 
     const cards1 = await win.evaluate(() => Object.keys((window as unknown as { __blc: { online(): { profile: { collection: Record<string, number> } } } }).__blc.online().profile.collection).length)
     expect(cards1).toBeGreaterThanOrEqual(cards0)
     await shot(win, '18-reward-claimed-winner')
+    // rematch in the room: the loser asks, the winner is asked by name and declines, and the asker is told
+    const lose = win === a.page ? b.page : a.page
+    await expect(lose.getByTestId('online-rematch')).toContainText('in this room')
+    await lose.getByTestId('online-rematch').click()
+    await expect(lose.getByTestId('rematch-state')).toHaveAttribute('data-state', 'waiting')
+    await expect(win.getByTestId('rematch-state')).toHaveAttribute('data-state', 'offered', { timeout: 10_000 })
+    await expect(win.getByTestId('rematch-state')).toContainText(/(Vale|Okoro).* asks for a rematch/)
+    await shot(win, '21-rematch-offered-winner')
+    await win.getByTestId('rematch-decline').click()
+    await expect(lose.getByTestId('rematch-state')).toHaveAttribute('data-state', /declined|expired/, { timeout: 10_000 })
     await win.getByTestId('online-lobby').click()
     await expect(win.getByTestId('lobby')).toBeVisible()
     await expect(win.getByTestId('online-history')).toContainText(/Vale|Okoro/)

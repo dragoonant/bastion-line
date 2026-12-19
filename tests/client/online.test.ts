@@ -6,11 +6,12 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db, starters, starterIds } from '../../src/client/data'
 import { MatchSim } from '../../src/client/sim'
 import { emptyStats } from '../../src/client/stats'
-import { mirrorCommand, mirrorEvents, mirrorState } from '../../src/client/online/mirror'
+import { mirrorCommand, mirrorEvents, mirrorState, mirrorStats } from '../../src/client/online/mirror'
 import { OnlineDriver, type NetMatchLike, type NetPrompt } from '../../src/client/online/onlineDriver'
 import { candidates, deckProblem, onlineDriver, probeServer, resetOnline, serverBase, setNetFactory, setOnlineHost, usableDecks, useOnline, wsUrl, type MatchEndInfo, type NetMatchInfo, type OnlineNet } from '../../src/client/online/store'
 import { Online } from '../../src/client/screens/Online'
 import { OnlineResult } from '../../src/client/screens/OnlineResult'
+import { OnlineDeck } from '../../src/client/screens/OnlineDeck'
 import { freshSave, type MatchMeta } from '../../src/client/save'
 import { checkCommand, hashState, legalCommands, query, type Command, type GameEvent, type Setup, type State } from '../../src/engine'
 import { NetError } from '../../src/net/client'
@@ -29,7 +30,9 @@ describe('seat mirror', () => {
 
   it('mirroring twice gives the same state back', () => {
     expect(states.length).toBeGreaterThan(10)
-    for (const s of states) expect(hashState(mirrorState(mirrorState(s)))).toBe(hashState(s))
+    // len - (len - x) can differ from x in the last bit: compare with positions rounded
+    const round = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) => (typeof x === 'number' ? Math.round(x * 1e6) / 1e6 : x))
+    for (const s of states) expect(round(mirrorState(mirrorState(s)))).toBe(round(s))
   })
   it('side B on the real field is side A on the mirrored one: same units, hull and gauges', () => {
     for (const s of states) {
@@ -381,5 +384,87 @@ describe('online store', () => {
     expect(h).toContain('Victory'); expect(h).toContain('1000 → 1024'); expect(h).toContain('+24'); expect(h).toContain('did not return in time')
     for (let i = 0; i < 3; i++) expect(h).toContain(`data-testid="oreward-${i}"`)
     expect(h).toMatch(/<button[^>]*disabled=""[^>]*data-testid="online-lobby"/)
+  })
+  // ---- deck editor, result timeline, rematch, https ----
+  it('match statistics are read in the local player\'s terms: seat B sees their own numbers as side A', () => {
+    const st = emptyStats()
+    st.A.launches = 3; st.B.launches = 7; st.B.strikes = 2
+    st.moments = [{ kind: 'bastion', tick: 400, side: 'A', lane: 1 }, { kind: 'strike', tick: 500, side: 'B', name: 'Lance', timing: 'perfect', brace: 'none', amount: 900 }, { kind: 'surge', tick: 1800 }]
+    st.bigHit = { tick: 600, side: 'B', amount: 310, weapon: 'ranged' }
+    const m = mirrorStats(st)
+    expect(m.A.launches).toBe(7); expect(m.B.launches).toBe(3); expect(m.A.strikes).toBe(2)
+    expect(m.moments).toEqual([{ kind: 'bastion', tick: 400, side: 'B', lane: 1 }, { kind: 'strike', tick: 500, side: 'A', name: 'Lance', timing: 'perfect', brace: 'none', amount: 900 }, { kind: 'surge', tick: 1800 }])
+    expect(m.bigHit?.side).toBe('A')
+    expect(mirrorStats(m)).toEqual(st)
+  })
+  it('the online result shows the timeline and the table from the server\'s statistics, turned to the seat', async () => {
+    await ready()
+    net.match = fakeMatch('B'); net.emit('matchStart')
+    const st = emptyStats()
+    st.B.launches = 9; st.A.launches = 4
+    st.moments = [{ kind: 'bastion', tick: 400, side: 'A', lane: 0 }, { kind: 'strike', tick: 620, side: 'B', name: 'Lance', timing: 'perfect', brace: 'none', amount: 900 }]
+    const end = { ...endInfo('win', 'carrier'), stats: st, rematch: false }
+    ;(net.match as unknown as { end: MatchEndInfo }).end = end; net.profile = end.profile
+    S().finishMatch()
+    expect(S().last?.stats?.A.launches).toBe(9)
+    const h = html(createElement(OnlineResult))
+    expect(h).toContain('data-testid="online-timeline"'); expect(h).toContain('the enemy lane 1 Bastion fell'); expect(h).toContain('Your Strike Lance landed for 900')
+    expect(h).toMatch(/Sorties launched<\/td><td>9<\/td><td>4<\/td>/)
+    expect(h).toContain('Rematch: open a new room')
+  })
+  it('rematch: in the room when the server can (ask, be asked, answer), else a new room', async () => {
+    await ready()
+    net.match = fakeMatch('A'); net.emit('matchStart')
+    ;(net.match as unknown as { end: MatchEndInfo }).end = endInfo('loss'); S().finishMatch()
+    expect(S().canRematch).toBe(false)
+    await S().rematch()
+    expect(net.calls).toContain('createRoom'); expect(shown.at(-1)).toBe('online')
+    // a server with the rematch message
+    resetOnline()
+    const asked: boolean[] = []
+    const net2 = Object.assign(new FakeNet(), { rematch: (accept: boolean) => { asked.push(accept) } })
+    setNetFactory(() => net2)
+    await ready()
+    expect(S().canRematch).toBe(true)
+    net2.match = fakeMatch('A'); net2.emit('matchStart')
+    ;(net2.match as unknown as { end: MatchEndInfo }).end = { ...endInfo('loss'), rematch: true }; S().finishMatch()
+    await S().rematch()
+    expect(asked).toEqual([true]); expect(S().rematchState?.state).toBe('waiting'); expect(net2.calls).not.toContain('createRoom')
+    net2.emit('rematch', { state: 'offered', by: 'Okoro' })
+    expect(html(createElement(OnlineResult))).toContain('Okoro asks for a rematch')
+    S().answerRematch(false)
+    expect(asked).toEqual([true, false]); expect(S().rematchState).toBeNull()
+  })
+  it('the online deck editor works on the server\'s decks: a legal edit is saved, an unfinished deck stays a working copy', async () => {
+    setOnlineHost({ saveDelayMs: 0, show: (s) => shown.push(s), now: () => clock, location: () => ({ protocol: 'http:', hostname: 'localhost', port: '5290', origin: 'http://localhost:5290' }), storage: { getItem: () => null, setItem: () => {}, removeItem: () => {} }, fetch: async () => ({ ok: true, type: 'basic', json: async () => ({ ok: true, protocol: 1 }) }) })
+    await S().probe(); await S().open(); await S().login('Vale', 'correct horse')
+    S().openDecks()
+    expect(shown.at(-1)).toBe('onlineDeck')
+    const d = S().drafts[0]!
+    expect(S().drafts.map((x) => x.name)).toEqual(S().profile!.decks.map((x) => x.name)); expect(S().draftState[d.id]).toBe('saved')
+    // rename: legal, goes to the server under the same id
+    S().putDraft({ ...d, name: 'Night watch' })
+    await Promise.resolve(); await Promise.resolve()
+    expect(net.calls.some((c) => c.startsWith('saveDeck:Night watch'))).toBe(true); expect(S().draftState[d.id]).toBe('saved')
+    // take a Rig out: not legal, nothing is sent, the note says why
+    const n = net.calls.length
+    const broken = { ...d, draft: { sorties: d.draft.sorties.map((x, i) => (i === 0 ? { operator: x.operator! } : { ...x })), tactics: { ...d.draft.tactics } } }
+    S().putDraft(broken)
+    expect(net.calls.length).toBe(n); expect(S().draftState[d.id]).toBe('unsaved'); expect(S().draftNote).toContain('Not on the server yet')
+    // a card the online collection lacks is refused the same way
+    const foreign = Object.keys(db.rigs).find((id) => !(id in S().profile!.collection))!
+    S().putDraft({ ...d, draft: { sorties: d.draft.sorties.map((x, i) => (i === 0 ? { ...x, rig: foreign } : { ...x })), tactics: { ...d.draft.tactics } } })
+    expect(net.calls.length).toBe(n); expect(S().draftState[d.id]).toBe('unsaved')
+    // this fake server has no delete: the editor says so and keeps the deck
+    await S().deleteDraft(d.id)
+    expect(S().draftNote).toContain('cannot delete'); expect(S().drafts.some((x) => x.id === d.id)).toBe(true)
+    const h = html(createElement(OnlineDeck))
+    expect(h).toContain('Online decks'); expect(h).toContain('To the lobby'); expect(h).toContain('data-testid="deck-note"')
+    S().closeDecks(); expect(shown.at(-1)).toBe('online')
+  })
+  it('on an https page a plain http server cannot be reached: the title says to open the game from the server', async () => {
+    setOnlineHost({ location: () => ({ protocol: 'https:', hostname: 'pages.example', port: '', origin: 'https://pages.example' }), fetch: async () => { throw new Error('mixed content') }, storage: { getItem: () => null, setItem: () => {}, removeItem: () => {} } })
+    await S().probe()
+    expect(S().reach).toBe('no'); expect(S().secure).toBe(true)
   })
 })

@@ -16,6 +16,7 @@ import { useApp } from './client/store'
 import { onlineDriver, setOnlineHost, useOnline } from './client/online/store'
 import { Online } from './client/screens/Online'
 import { OnlineResult } from './client/screens/OnlineResult'
+import { OnlineDeck } from './client/screens/OnlineDeck'
 
 declare global { interface Window { __blc?: unknown } }
 
@@ -35,6 +36,7 @@ export function App() {
   useEffect(() => {
     // online play: where the store looks for a server and how it changes screens; offline play never waits on it
     setOnlineHost({
+      saveDelayMs: 500,
       enterMatch: (meta) => useApp.getState().enterOnlineMatch(meta),
       show: (s) => useApp.getState().go(s),
       location: () => window.location,
@@ -73,6 +75,7 @@ export function App() {
       {screen === 'settings' && <SettingsScreen />}
       {screen === 'online' && <Online />}
       {screen === 'onlineResult' && <OnlineResult />}
+      {screen === 'onlineDeck' && <OnlineDeck />}
       <InspectLayer />
     </div>
   )

@@ -80,8 +80,31 @@ function SlotHalf({ id, kind, onClear }: { id?: string; kind: 'rig' | 'operator'
   )
 }
 
-export function DeckBuilder() {
-  const { save, owned, go, putDeck, deleteDeck, selectDeck } = useApp()
+/** Where the builder's decks live: the local save (default) or the online profile on the server. */
+export interface DeckBook {
+  online: boolean
+  decks: SavedDeck[]
+  selected: string | null
+  owned: Set<string>
+  slots: number
+  putDeck(d: SavedDeck): void
+  deleteDeck(id: string): void
+  selectDeck(id: string): void
+  back(): void
+  backLabel: string
+  /** one line under the title: whose decks these are and whether the last edit is stored */
+  note?: string
+}
+export function DeckBuilder({ book }: { book?: DeckBook } = {}) {
+  const app = useApp()
+  const local: DeckBook = {
+    online: false, decks: app.save.decks, selected: app.save.selectedDeck, owned: app.owned, slots: deckSlots(levelInfo(app.save.xp).level),
+    putDeck: app.putDeck, deleteDeck: app.deleteDeck, selectDeck: app.selectDeck,
+    back: () => app.go(app.save.starter ? 'setup' : 'title'), backLabel: app.save.starter ? 'To launch orders' : 'Back',
+  }
+  const b = book ?? local
+  const { owned, putDeck, deleteDeck, selectDeck } = b
+  const save = { decks: b.decks, selectedDeck: b.selected }
   music('deck')
   const [tab, setTab] = useState<CardKind>('rig')
   const [f, setF] = useState<Filters>(NO_FILTERS)
@@ -110,7 +133,7 @@ export function DeckBuilder() {
   const add = (id: string, slot?: number) => { if (!draft) return; update(place(draft, id, slot)) }
   const clear = (slot: number, key: 'rig' | 'operator') => { if (!draft) return; const d: DeckDraft = { sorties: draft.sorties.map((s) => ({ ...s })), tactics: { ...draft.tactics } }; delete d.sorties[slot]![key]; update(d) }
   const clearTac = (k: 'main' | 'sub') => { if (!draft) return; const d: DeckDraft = { sorties: draft.sorties, tactics: { ...draft.tactics } }; delete d.tactics[k]; update(d) }
-  const slots = deckSlots(levelInfo(save.xp).level)
+  const slots = b.slots
   const full = save.decks.length >= slots
   const newDeck = () => { if (full) return; const d = blankDeck(save.decks.length + 1); putDeck(d); selectDeck(d.id) }
 
@@ -143,7 +166,8 @@ export function DeckBuilder() {
   return (
     <div className="screen plain builder" data-testid="builder">
       <header className="bar">
-        <h2>Deck builder</h2>
+        {b.online && <span className="on-badge" data-testid="profile-kind">Online profile</span>}
+        <h2>{b.online ? 'Online decks' : 'Deck builder'}</h2>
         <div className="deckpick">
           <select value={current?.id ?? ''} data-testid="deck-select" onChange={(e) => selectDeck(e.target.value)}>{save.decks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}{!save.decks.length && <option value="">No deck yet</option>}</select>
           {current && <input value={current.name} maxLength={32} data-testid="deck-name" aria-label="Deck name" onChange={(e) => putDeck({ ...current, name: e.target.value })} />}
@@ -151,10 +175,11 @@ export function DeckBuilder() {
           {current && <button className="btn small" data-testid="deck-copy" disabled={full} onClick={() => { const d = { ...current, id: newDeckId(), name: `${current.name} copy`.slice(0, 32) }; putDeck(d); selectDeck(d.id) }}>Copy</button>}
           {current && <button className="btn small" data-testid="deck-export" onClick={() => setIo({ mode: 'export', text: exportDeck(deckFromDraft(current.draft), current.name), msg: null })}>Export code</button>}
           <button className="btn small" data-testid="deck-import" disabled={full} onClick={() => setIo({ mode: 'import', text: '', msg: null })}>Import code</button>
-          <span className="muted" data-testid="deck-slots">Decks {save.decks.length}/{slots}{full ? ' · more slots open with Commander level' : ''}</span>
+          <span className="muted" data-testid="deck-slots">Decks {save.decks.length}/{slots}{full ? (b.online ? ' · the server keeps no more' : ' · more slots open with Commander level') : ''}</span>
+          {b.note && <span className="muted" data-testid="deck-note">{b.note}</span>}
           {current && <button className="btn small danger" data-testid="deck-delete" onClick={() => setConfirmDel(true)}>Delete</button>}
         </div>
-        <button className="btn" data-testid="back" onClick={() => { cue('ui.back'); go(save.starter ? 'setup' : 'title') }}>{save.starter ? 'To launch orders' : 'Back'}</button>
+        <button className="btn" data-testid="back" onClick={() => { cue('ui.back'); b.back() }}>{b.backLabel}</button>
       </header>
       <div className="builder-body">
         <section className="coll">

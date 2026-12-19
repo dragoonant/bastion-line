@@ -39,4 +39,6 @@ export function mirrorCommand(c: Command, len: number): Command {
   if ((c.type === 'ability' || c.type === 'tactic') && typeof c.point === 'number') return { ...c, point: len - c.point }
   return c
 }
+/** Match statistics folded in seat terms, as the local player (always shown as side A) reads them. */
+export const mirrorStats = <T,>(stats: T): T => flip(stats, 0) as T
 export const mirrorSide = (s: Side): Side => (s === 'A' ? 'B' : 'A')

@@ -22,29 +22,34 @@ Owner credit: evilgouki. The server, protocol and net client are documented in `
 - `tests/client/online.test.ts` (22): the seat mirror (double mirror is the identity; side B's view equals mirrored side A; a command is legal on the mirrored view exactly when its mirror is legal for the real seat; events), the driver over a fake match, the store over a fake net client (probe, manual address, accounts, passphrase never kept, import claim, deck filter, queues, AI offer, rooms, match start, result, reward pick, drop and kick), and the screens rendered to markup.
 - `tests/e2e/client-online.spec.ts`: starts the real server on port 5296 (`BL_ONLINE_PORT`) serving the build in `BL_DIST` (default `dist`), opens two browser contexts, both guests, private room, a click-to-arm launch from the seat that is mirrored or not, the match to its end, both result screens, the winner's reward pick, sign-in kept after a reload. `SHOTS=1` writes `docs/status/client/online/*.png` from both players.
 
+## Second pass (seat view, Strike, deck editor, result, rematch)
+
+- **Seat B's view.** Both seats get the same overview: own Carrier on the left, the enemy's on the right, lane 1 above lane 2. The earlier shot 11 was not the overview at all: it was taken during the scene's Carrier-exposed camera beat, which swings to the struck Carrier (shot 10 of the same run was mid-beat too). Nothing in the camera is keyed to the real side, so no scene prop is needed. The e2e now proves it: it projects four field points (`projectLane` for both sides and both lanes) on both pages and requires them within 6 px of each other, own side left of the enemy and lane 1 above lane 2, before shots 10 and 11 are taken.
+- **Strike cut-in.** `strikeStart` carries the attacker's Operator name, portrait URL and wind-up kind; `hud.strikeRings` is off and the client's ring is drawn at the `onCutAnchors` point for its kind (strike or brace), sized from the anchor radius. While a cut-in plays, the Tactic slots, coach, unit tags and inbound marks step out of the way.
+- **Online deck editor** (`OnlineDeck`, lobby button "Edit online decks"): the deck builder on a `DeckBook` over the server profile. A legal edit is sent with `saveDeck` (debounced), an unfinished deck stays a working copy and says why; delete uses `deleteDeck` when the net client has it.
+- **Online result**: timeline and per-side table from `matchEnd.stats` (falling back to the client's own fold), turned to the reader's seat by `mirrorStats`.
+- **Rematch**: "Rematch in this room" when the net client has `rematch` and `matchEnd.rematch` allows it (ask, be asked by name, accept or decline); otherwise the old new-room fallback.
+- **https pages**: when the page is served over https and no server answers, the Online entry says a plain http server cannot be reached from there and that the game must be opened from the server's own address.
+
 ## Gaps
 
-- Rematch makes a new room and shows its code; the protocol has no rematch message, so the other player has to join again.
-- Online deck building: the lobby can copy legal local decks to the online profile, but there is no online deck editor yet (the deck builder still edits the local save).
-- The result screen shows the server's summary; the timeline and the per-side numbers of the local result screen are not shown online.
 - The coach is not shown differently online; `?coach=0` hides it.
-- A probe on a `https` page cannot see a plain `http` server on another host (the browser blocks it): the manual address only helps on pages served over `http`.
+- An online deck that is not legal yet lives only in the page (it is lost on reload); the server stores legal decks only.
+- The online ring is still timed by the server's prompt; the cut-in on a software renderer can lag the ring by a frame or two.
 
 ## Requests
 
-- Server: answer `/health` with `Access-Control-Allow-Origin` (the dev page probes across origins and has to fall back to an opaque request); a rematch message for rooms; a `--tick-ms` option for test runs; an "accept the AI" message so a queued player keeps their place when they take the offer (now the client queues again with the flag); per-match stats in `matchEnd` for a fuller result screen.
-- Scene: a view-side prop is not needed now (the client mirrors); keep the Strike cut-in plate inside `viewInsets`.
+- Scene: with `hud.strikeRings` off the cut-in still draws its own verdict word (STRIKE / GOOD ...) at the top left, over the HUD bars (shot 12 of the first pass); the defender wipe (0.58 of the hold, 0.3 s) crosses the screen at the ring's sweet spot (0.78 of a 2 s window), so the mark is pressed under stripes; keep the plate inside `viewInsets`.
+- Server: none open (rematch, `/health` CORS, `--tick-ms`, stats in `matchEnd` have landed).
 - Engine: none new.
 
 ## Screenshots (`docs/status/client/online/`, 1600x900, all opened)
 
 Written by `SHOTS=1 npm run e2e -- tests/e2e/client-online.spec.ts --trace off` against the real server at real speed; `-a` is the room's owner (Vale, seat A), `-b` the joiner (Okoro, seat B, shown mirrored).
 
-- `00` title with no server found (entry disabled, how to start one), `00b` the server address form with its error, `01` title with the server found.
-- `02-a/b` sign in, `03-a/b` guest entry, `04-a/b` first online deck with the import rule, `05-a` lobby.
+- `00` title with no server found, `00b` the server address form with its error, `01` title with the server found.
+- `02-a/b` sign in, `03-a/b` guest entry, `04-a/b` first online deck with the import rule, `05-a` lobby, `20-a` the online deck editor after a rename was saved to the server.
 - `06-b` casual queue with the timer and the fill-in AI offer, `07-a` private room with its code, `08-b` join by code.
-- `09-a` match menu (no pause), `10-a` and `11-b` the same match from both seats (each Commander on the left in green), `12-b` the server-timed Strike ring.
-- `13-a` opponent disconnected with the countdown (a brace ring from the server is open at that moment), `14-b` reconnecting overlay.
-- `15-a` loser's result with the granted card, `16-b` winner's result with three faces, `17` a face chosen, `18` after the pick, `19` lobby afterwards with the match in the history.
-
-Seen in them and not mine to fix: the scene's Strike cut-in plate and hazard wipe cover the feed and the opponent banner while they play (13).
+- `09-a` match menu (no pause), `10-a` and `11-b` the same moment from both seats: same overview, each Commander's own Carrier on the left; `10b-a` and `11b-b` later in the match, between cut-ins; `12-a` the server-timed brace ring at the cut-in's anchor.
+- `13-a` opponent disconnected with the countdown, `14-b` reconnecting overlay.
+- `15-a` and `16-b` results with the timeline and the table in each reader's own terms, `17` a face chosen, `18` after the pick, `21` the rematch offer by name, `19` lobby afterwards.

@@ -12,7 +12,7 @@ import { cap, clock } from '../text'
 
 interface Line { tick: number; text: string; tone: 'mine' | 'theirs' | 'plain' }
 /** The moments worth telling, in order: Bastions and Carriers, Surge, the heaviest Strikes and the biggest single hit. */
-export function timeline(r: MatchResult, max = 9): Line[] {
+export function timeline(r: Pick<MatchResult, 'stats'>, max = 9): Line[] {
   const ms = r.stats.moments ?? []
   const who = (side: 'A' | 'B', mine: string, theirs: string): string => (side === 'A' ? mine : theirs)
   const out: Line[] = []
