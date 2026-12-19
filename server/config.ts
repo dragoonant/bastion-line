@@ -28,7 +28,7 @@ export interface Config {
   ring: Ring
   /** slack after a ring's run before a missing answer counts as a miss */
   promptGraceMs: number
-  /** the brace ring ends this many ticks before the hold resolves, so an answer still fits in a tick */
+  /** the hold stops this many ticks before its end (plus the last) while a brace ring is still open */
   braceMarginTicks: number
   /** the most latency compensation a timing judgement will grant */
   maxLatencyCompMs: number
@@ -84,7 +84,7 @@ export const defaultConfig = (): Config => ({
   strikeMs: 1300,
   ring: { sweet: 0.78, perfect: 0.07, good: 0.17 },
   promptGraceMs: 150,
-  braceMarginTicks: 3,
+  braceMarginTicks: 0,
   maxLatencyCompMs: 200,
   hashEveryTicks: 50,
   sessionTtlMs: 7 * 24 * 3600 * 1000,

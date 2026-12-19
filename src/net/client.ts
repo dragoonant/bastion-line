@@ -1,12 +1,15 @@
 // The browser side of the match server: connect, sign in, collection calls, queues and rooms, the live match stream,
 // reconnect with backoff and latency measurement. No React and no DOM beyond WebSocket (which can be injected, so the
-// headless bot and the tests run this same code under Node). `NetMatch` has the shape of the local `MatchSim`
-// (`state`, `hz`, `ended`, `check`, `submit`, `onTick(state, events, prev)`), so a match screen can run on either.
+// headless bot and the tests run this same code under Node). `NetMatch` satisfies the client's `MatchDriver`
+// (`src/client/driver.ts`: `side`, `state`, `stats`, `hz`, `ended`, `check`, `submit`, `onTick`, `run`, `canHold` ...),
+// so the match screen can run on it as it runs on the local sim. The only import from `src/client` is the pure
+// statistics fold (`stats.ts`), read-only.
 // The client predicts nothing: `state` is always the last view the server sent.
 import { checkCommand, hashState } from '../engine'
 import type { Command, Deck, GameEvent, Side, State, Timing } from '../engine'
 import { patch, type Patch } from './delta'
-import { PROTOCOL_VERSION } from './protocol'
+import { emptyStats, foldStats, type MatchStats } from '../client/stats'
+import { pressAtFor, PROTOCOL_VERSION } from './protocol'
 import type { ClientMsg, DeckEntry, ErrorCode, LeaderRow, MatchMode, Profile, Prompt, PublicPlayer, QueueMode, ServerInfo, ServerMsg, ServerMsgOf } from './protocol'
 
 export interface SocketLike {
@@ -60,8 +63,15 @@ export class NetMatch {
   /** the engine tick of `state` and when it arrived (`now()` of the client), for interpolation between ticks */
   tick: number
   tickAt: number
-  /** the match clock stands still while a Strike's timing is taken */
-  frozen: boolean
+  /** the server holds the match clock while a Strike's timing is taken */
+  held: boolean
+  /** running match statistics folded from the events received (MatchDriver) */
+  stats: MatchStats = emptyStats()
+  /** MatchDriver: a network match cannot be paused by a client; these are accepted and ignored */
+  readonly canHold = false
+  frozen = false
+  speed = 1
+  autopilot = false
   /** the open timing rings, with the local time each arrived */
   prompts: (Prompt & { at: number })[] = []
   opponentConnected = true
@@ -79,28 +89,44 @@ export class NetMatch {
   onOpponent: ((connected: boolean, graceMs: number) => void) | null = null
   onEnd: ((m: ServerMsgOf<'matchEnd'>) => void) | null = null
   private seq = 1
+  private auto: Timing | null = null
+  private timers = new Set<ReturnType<typeof setTimeout>>()
   private sent = new Map<number, Command | null>()
 
   constructor(private net: NetClient, m: ServerMsgOf<'matchStart'>, private now: () => number) {
     this.state = m.state; this.matchId = m.matchId; this.mode = m.mode; this.side = m.side; this.hz = m.hz
-    this.you = m.you; this.opponent = m.opponent; this.tick = m.tick; this.tickAt = now(); this.frozen = m.frozen
+    this.you = m.you; this.opponent = m.opponent; this.tick = m.tick; this.tickAt = now(); this.held = m.frozen
   }
+  /** MatchDriver: the server runs the clock, so these do nothing. */
+  run(_dtSeconds: number): number { return 0 }
+  advanceSeconds(_seconds: number): number { return 0 }
+  /** MatchDriver: a network match is rejoined from the server, never resumed from a local snapshot. */
+  snapshot(): null { return null }
+  dispose(): void { for (const t of this.timers) clearTimeout(t); this.timers.clear(); this.onTick = null }
 
   get ended(): boolean { return this.end !== null || this.state.ended !== null }
   get tickMs(): number { return 1000 / this.hz }
   /** How far the present is between the last tick and the next, 0..1 (hold at 0 while frozen). */
-  alpha(now = this.now()): number { return this.frozen ? 0 : Math.max(0, Math.min(1, (now - this.tickAt) / this.tickMs)) }
+  alpha(now = this.now()): number { return this.held ? 0 : Math.max(0, Math.min(1, (now - this.tickAt) / this.tickMs)) }
 
   /** The engine's verdict on a command against the last view: null when the server would accept it now. */
   check(c: Command): string | null {
     if (this.end) return 'match over'
-    if (this.frozen && c.type !== 'brace') return 'match held'
+    if (this.held && c.type !== 'brace') return 'match held'
     return checkCommand(this.state, this.side, c)
   }
-  /** Sends a command. `strike` starts the timing ring (its `timing` is ignored: the server judges the press) and
-   * `brace` presses the open ring. Returns the reason when the last view already rules it out. */
+  /** Sends a command. Returns the reason when the last view already rules it out.
+   * `brace { timing }` presses the open brace ring now; the server judges the moment (the timing given is not sent).
+   * `strike { slot, timing }` presses the open Strike ring when there is one. With none open (a screen that ran its
+   * own ring first, as the local match does) it asks for the Strike and then presses the server's ring at the moment
+   * that earns the timing given: it works, but the wind-up is shown twice. Prefer `strike(slot)` then `press()`. */
   submit(c: Command): string | null {
-    if (c.type === 'strike') return this.strike(c.slot)
+    if (c.type === 'strike') {
+      if (this.prompts.some((p) => p.kind === 'strike')) return this.press('strike') ? null : 'no target'
+      const why = this.strike(c.slot)
+      if (why === null) this.auto = c.timing
+      return why
+    }
     if (c.type === 'brace') return this.press('brace') ? null : 'nothing to brace'
     const why = this.check(c)
     if (why !== null) return why
@@ -132,21 +158,32 @@ export class NetMatch {
   /** @internal fed by NetClient */
   receive(m: ServerMsg): void {
     switch (m.t) {
-      case 'matchStart': case 'snap': { const prev = this.state; this.state = m.state; this.tick = m.tick; this.tickAt = this.now(); if (m.t === 'matchStart') { this.frozen = m.frozen; this.prompts = [] } this.onTick?.(this.state, [], prev); return }
+      case 'matchStart': case 'snap': { const prev = this.state; this.state = m.state; this.tick = m.tick; this.tickAt = this.now(); if (m.t === 'matchStart') { this.held = m.frozen; this.prompts = [] } this.onTick?.(this.state, [], prev); return }
       case 'tick': {
         const prev = this.state
         try { this.state = patch(prev, m.d as Patch | null) as State } catch { this.desyncs++; this.net.send({ t: 'resync' }); return }
         this.tick = m.tick; this.tickAt = this.now()
         if (m.h !== undefined && hashState(this.state) !== m.h) { this.desyncs++; this.net.send({ t: 'resync' }) }
+        foldStats(this.stats, m.ev)
         this.onTick?.(this.state, m.ev, prev)
         return
       }
-      case 'prompt': this.prompts.push({ ...m.prompt, at: this.now() }); this.onPrompt?.(m.prompt); return
+      case 'prompt': {
+        this.prompts.push({ ...m.prompt, at: this.now() })
+        if (m.prompt.kind === 'strike' && this.auto !== null) {
+          const p = m.prompt, timing = this.auto
+          this.auto = null
+          const t = setTimeout(() => { this.timers.delete(t); if (this.prompts.some((x) => x.id === p.id)) this.press('strike') }, pressAtFor(timing, p.durationMs, p.ring))
+          this.timers.add(t)
+        }
+        this.onPrompt?.(m.prompt)
+        return
+      }
       case 'promptResult': this.prompts = this.prompts.filter((p) => p.id !== m.id); this.onPromptResult?.(m); return
-      case 'freeze': this.frozen = m.on; if (!m.on) this.tickAt = this.now(); this.onFreeze?.(m); return
-      case 'reject': { const c = this.sent.get(m.seq) ?? null; this.sent.delete(m.seq); this.onReject?.({ seq: m.seq, reason: m.reason, command: c }); return }
+      case 'freeze': this.held = m.on; if (!m.on) this.tickAt = this.now(); this.onFreeze?.(m); return
+      case 'reject': { const c = this.sent.get(m.seq) ?? null; this.sent.delete(m.seq); if (c === null) this.auto = null; this.onReject?.({ seq: m.seq, reason: m.reason, command: c }); return }
       case 'opp': this.opponentConnected = m.connected; this.opponentGraceMs = m.graceMs; this.onOpponent?.(m.connected, m.graceMs); return
-      case 'matchEnd': this.end = m; this.prompts = []; this.frozen = false; this.onEnd?.(m); return
+      case 'matchEnd': this.end = m; this.prompts = []; this.held = false; this.onEnd?.(m); return
       default: return
     }
   }

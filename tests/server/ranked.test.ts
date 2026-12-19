@@ -17,7 +17,7 @@ describe('M4 server: a ranked match between two bots', () => {
 
   beforeAll(async () => {
     h = await startTestServer()
-    const bots = [h.bot({ mode: 'ranked', seed: 11, starter: 'concord' }), h.bot({ mode: 'ranked', seed: 22, starter: 'dominion' })]
+    const bots = [h.bot({ mode: 'ranked', seed: 11, starter: 'concord' }), h.bot({ mode: 'ranked', seed: 22, starter: 'dominion', legacyStrike: true })]
     for (const b of bots) await b.signIn()
     bots.forEach((b, i) => {
       for (const t of ['matchStart', 'tick', 'snap', 'prompt', 'promptResult', 'freeze', 'reject', 'opp', 'matchEnd'] as const) b.client.on(t, (m) => { seen[i]!.push({ side: b.client.match!.side, m }) })

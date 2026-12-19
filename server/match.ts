@@ -8,8 +8,9 @@
 //      log and to `replay()`.
 //   2. The attacker's `promptAnswer` is judged on the server clock (arrival time minus the measured round trip);
 //      a late or missing answer is a miss. The server then feeds `strike { slot, timing }` to the engine: the hold begins.
-//   3. The `hold` event opens a brace prompt for the defender that runs inside the engine's own 2 s hold; its answer is
-//      judged the same way and fed in as `brace { timing }`. Late or missing: unbraced.
+//   3. The `hold` event opens a brace prompt for the defender whose ring runs exactly as long as the engine's own
+//      hold (2 s); its answer is judged the same way and fed in as `brace { timing }`. The hold's last tick waits
+//      for an open brace ring (at most the ring's grace), so a press near the end still lands. Late or missing: unbraced.
 import { advance, aiCommands, checkCommand, createMatch, hashState, other, query, seedRng, tn, view } from '../src/engine'
 import type { Command, Difficulty, GameEvent, InputCommand, LoggedCommand, Setup, Side, State, Timing } from '../src/engine'
 import { diff } from '../src/net/delta'
@@ -200,10 +201,17 @@ export class Match {
     // real time runs one tick per call and never bursts to catch up (a stall is paid once); `maxCatchUp` above 1 is for
     // tests and the soak, which run faster than the timer's resolution
     for (let n = 0; n < this.cfg.maxCatchUp && !this.frozen && !this.result && now >= this.nextTickAt; n++) {
+      // the last tick of a hold waits for an open brace ring (it ends by its own deadline at the latest), so the ring
+      // can run the whole hold and a press near its end still counts
+      if (this.braceWaits()) { this.nextTickAt = now; break }
       this.step()
       this.nextTickAt += this.tickMs
     }
     if (this.nextTickAt < now - this.tickMs * 2) this.nextTickAt = now + this.tickMs
+  }
+  private braceWaits(): boolean {
+    const h = this.state.hold
+    return !!h && h.ticksLeft <= 1 + this.cfg.braceMarginTicks && (this.seats.A.brace !== null || this.seats.B.brace !== null)
   }
   private gone(side: Side, now: number): boolean {
     const seat = this.seats[side]
@@ -232,7 +240,7 @@ export class Match {
       const seat = this.seats[def]
       if (seat.ai) continue
       const ticks = typeof e.ticks === 'number' ? e.ticks : 0
-      const p: OpenPrompt = { id: this.nextPrompt++, kind: 'brace', slot: typeof e.slot === 'number' ? e.slot : 0, sentAt: this.now(), durationMs: Math.max(1, (ticks - this.cfg.braceMarginTicks) * this.tickMs) }
+      const p: OpenPrompt = { id: this.nextPrompt++, kind: 'brace', slot: typeof e.slot === 'number' ? e.slot : 0, sentAt: this.now(), durationMs: Math.max(1, ticks * this.tickMs) }
       seat.brace = p
       this.send(def, { t: 'prompt', prompt: this.promptMsg(def, p) })
     }

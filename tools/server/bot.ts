@@ -21,6 +21,8 @@ export interface BotOptions {
   difficulty?: Difficulty
   seed?: number
   starter?: string
+  /** send Strikes the way the local match screen does (`submit({ type: 'strike', slot, timing })`) instead of `strike()` then `press()` */
+  legacyStrike?: boolean
   /** take the card a win offers (default true) */
   claim?: boolean
   log?: (line: string) => void
@@ -105,7 +107,8 @@ export class Bot {
       if (c.type === 'strike') {
         // the AI's chosen timing becomes a press at the matching moment of the server's ring
         if (this.strikeAsked) continue
-        if (m.strike(c.slot) === null) { this.strikeAsked = true; this.wantStrike = c.timing }
+        if (this.opts.legacyStrike) { if (m.submit(c) === null) this.strikeAsked = true }
+        else if (m.strike(c.slot) === null) { this.strikeAsked = true; this.wantStrike = c.timing }
       } else if (c.type === 'brace') {
         if (this.wantBrace === null) { this.wantBrace = c.timing; const p = m.prompts.find((x) => x.kind === 'brace'); if (p) this.schedule(m, p, c.timing, p.at) }
       } else m.submit(c)
@@ -113,7 +116,7 @@ export class Bot {
   }
   private onPrompt(m: NetMatch, p: Prompt): void {
     const at = performance.now()
-    if (p.kind === 'strike') this.schedule(m, p, this.wantStrike ?? 'good', at)
+    if (p.kind === 'strike') { if (!this.opts.legacyStrike) this.schedule(m, p, this.wantStrike ?? 'good', at) }
     else if (this.wantBrace !== null) this.schedule(m, p, this.wantBrace, at)
   }
   private schedule(m: NetMatch, p: Prompt, timing: Timing, arrivedAt: number): void {

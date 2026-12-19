@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import WebSocket from 'ws'
 import { netView } from '../../server/match'
 import { db, starters } from '../../server/profile'
+import type { MatchDriver } from '../../src/client/driver'
 import { advance, aiCommands, createMatch, hashState, seedRng, view } from '../../src/engine'
 import type { InputCommand, State } from '../../src/engine'
 import { defaultServerUrl, NetClient, NetError, TOKEN_KEY, type SocketLike, type StorageLike } from '../../src/net/client'
@@ -145,6 +146,10 @@ describe('net: the browser client against a real server', () => {
     expect(ma.matchId).toBe(mb.matchId)
     expect(ma.side).not.toBe(mb.side)
     // the driver has the local sim's shape: check, submit, onTick(state, events, prev)
+    const driver: MatchDriver = ma
+    expect(driver.canHold).toBe(false)
+    expect(driver.run(0.1)).toBe(0)
+    expect(driver.snapshot()).toBeNull()
     let ticks = 0
     ma.onTick = (state, _events, prev) => { ticks++; expect(state.tick).toBeGreaterThanOrEqual(prev.tick) }
     expect(ma.check({ type: 'launch', slot: 0, lane: 0, pos: 500 })).toBe('pos out of range')
@@ -169,6 +174,7 @@ describe('net: the browser client against a real server', () => {
     await until(() => ma.end !== null && mb.end !== null, 5000, 'the match to end')
     expect(mb.end!.outcome).toBe('win')
     expect(ma.desyncs + mb.desyncs).toBe(0)
+    expect(ma.stats[ma.side].launches).toBe(1)
     expect(b.profile?.history).toHaveLength(1)
     a.close(); b.close()
   })
