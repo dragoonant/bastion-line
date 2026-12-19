@@ -128,6 +128,8 @@ function launches(s: State, side: Side, d: Difficulty, rng: number[], noise: num
     if (supply < u.def.cost) continue
     if (d !== 'easy' && supply - u.def.cost < tn(s, 'ai.reserve') - 1 && fielded > 0 && u.def.cost > 2 && !s.surge) continue
     const ds = u.def.doctrine
+    // one new Warden per call unless a Breacher is coming into an unguarded lane: the rest of the supply goes to offence
+    if (d !== 'easy' && ds === 'warden' && planned.some((p) => p.doc === 'warden') && !breachLanes(s, side).length) continue
     let lane: Lane = 0, best = -Infinity
     for (const l of lanes) {
       const enemyWarden = s.sides[en].sorties.some((w) => w.lane === l && atPost(s, en, w))
@@ -142,6 +144,12 @@ function launches(s: State, side: Side, d: Difficulty, rng: number[], noise: num
     const t0 = threat(s, side, 0), t1 = threat(s, side, 1)
     if (d !== 'easy' && (ds !== 'breacher' || Math.max(t0, t1) >= 2.5)) if (Math.abs(t0 - t1) > 0.01) lane = t0 > t1 ? 0 : 1 // defend the lane under pressure first; Breachers pick the lane the enemy guards least
     if (d !== 'easy' && ds === 'warden') { const bl = breachLanes(s, side); if (bl.length) lane = bl.length > 1 ? (threat(s, side, 0) >= threat(s, side, 1) ? 0 : 1) : bl[0]! }
+    if (d !== 'easy' && ds === 'warden' && own(s, side, lane, (w) => w.def.doctrine === 'warden') + plannedIn(lane, (x) => x === 'warden') >= tn(s, 'ai.wardenCap')) continue
+    if (d !== 'easy' && ds === 'breacher' && tn(s, 'ai.escort') > 0) {
+      const defenders = s.sides[en].sorties.filter((w) => w.status === 'field' && w.hp > 0 && w.lane === lane && w.def.doctrine !== 'breacher').length
+      const escorts = own(s, side, lane, (w) => w.def.doctrine !== 'breacher') + plannedIn(lane, (x) => x !== 'breacher')
+      if (defenders > escorts) continue
+    }
     const c: Command = { type: 'launch', slot: u.slot, lane, pos: placement(s, side, lane, u, d, rng) }
     if (checkCommand(s, side, c) === null) { out.push(c); supply -= u.def.cost; planned.push({ lane, doc: ds }) }
   }

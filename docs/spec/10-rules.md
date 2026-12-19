@@ -30,7 +30,7 @@ Later sets, not in v0.2: a once-per-match team rush gauge, a chain level that re
 ## 2. Battlefield (FIELD)
 - **FIELD-1** Two lanes, `0` (upper) and `1` (lower), each a line from x = 0 to x = `field.length` = 100. Side B's "forward" is decreasing x.
 - **FIELD-2** Each side has one Bastion per lane, at `field.bastionX` = 22 from its own end, with `bastion.hp` = 6000 (RULING TUNE-4).
-- **FIELD-3** Each side has one Carrier at its own end, spanning both lanes, with `carrier.hp` = 8500 (RULING TUNE-1, TUNE-4).
+- **FIELD-3** Each side has one Carrier at its own end, spanning both lanes, with `carrier.hp` = 8000 (RULING TUNE-1, TUNE-4, TUNE-5).
 - **FIELD-4** A Carrier cannot be targeted or damaged while both of its Bastions stand. Once a Bastion falls, enemy Sorties in that lane may advance past it and attack the Carrier. A fallen Bastion never returns. Structures never heal.
 - **FIELD-5** Sorties arrive at the launch position chosen (LAUNCH-7), in the lane chosen.
 - **FIELD-6** The match has an environment `env`: `orbit`, `ground`, `storm` or `deep` (undersea). It only matters through aptitude (STAT-4).
@@ -84,7 +84,7 @@ Later sets, not in v0.2: a once-per-match team rush gauge, a chain level that re
 - **DOC-8** Sorties do not block each other; positions may overlap.
 
 ## 7a. Doctrine, roles, locks and the Warden's guard (ROLE, LOCK, GUARD)
-- **ROLE-1** Damage a Sortie deals is multiplied by its doctrine against the target's: Hunter to Warden `role.hunterVsWarden` 1.8; Warden to Breacher `role.wardenVsBreacher` 1.8; Warden to Hunter `role.wardenVsHunter` 0.75; Breacher to Warden `role.breacherVsWarden` 0.75; Breacher to a structure `role.breacherVsStructure` 2.5; Hunter to Breacher `role.hunterVsBreacher` 0.35; Hunter to a structure `role.hunterVsStructure` 0.8; Breacher to Hunter `role.breacherVsHunter` 1.0; everything else 1.0. Shown by `query.roleEdge`.
+- **ROLE-1** Damage a Sortie deals is multiplied by its doctrine against the target's: Hunter to Warden `role.hunterVsWarden` 1.8; Warden to Breacher `role.wardenVsBreacher` 1.8; Warden to Hunter `role.wardenVsHunter` 0.75; Breacher to Warden `role.breacherVsWarden` 0.75; Breacher to a structure `role.breacherVsStructure` 2.5; Hunter to Breacher `role.hunterVsBreacher` 0.1; Hunter to a structure `role.hunterVsStructure` 0.8; Breacher to Hunter `role.breacherVsHunter` 1.0; everything else 1.0. Shown by `query.roleEdge`.
 - **LOCK-1** A Sortie holds a **lock**. A Hunter locks the nearest targetable enemy Sortie (or summon) in its lane when it arrives and keeps that lock until the target is downed, leaves the lane, or becomes untargetable; then it locks the nearest again. With none in its lane it locks the structure in front. While one is in its lane it never attacks a structure.
 - **LOCK-2** A Breacher locks the structure in front and ignores Sorties, unless forced by a taunt or a mark (LOCK-6, LOCK-7).
 - **LOCK-3** A Warden guards one friendly structure (its lane's Bastion, or the Carrier once that Bastion has fallen) from a **post**: a circle of radius `warden.zone` 14 centred `warden.post` 5 in front of the structure. It locks the nearest enemy Sortie inside the circle, fights it without leaving the circle, and idles otherwise.
@@ -265,6 +265,8 @@ RULING: LAUNCH-7 | free placement replaces the three depths (owner direction: "p
 RULING: LAUNCH-7a | `lat` is stored and echoed but has no rules effect | the 3D client needs a sideways coordinate; lanes stay one-dimensional for the rules until a later version gives it a use | provisional
 RULING: LAUNCH-7c | a Hunter is held at its landing point by locking nothing (not by an invisible rule) until an enemy is within `hunter.engage` or `hunter.holdSeconds` pass | gives "catch a unit as it reaches a point" meaning, and a Hunter placed forward is a real commitment | provisional
 RULING: AI-4b | the AI-4 gate fell from 95% to about 86% for normal vs random on scaled fixtures and random real decks (96% on the real starters) after free placement | random launches into forward positions that are strong in the first 10 s; the normal AI now lands Breachers just outside Bastion range (`ai.place.breacher` 20) and counters by lane; test gate relaxed to 80%, hard vs normal to above 50% | provisional, unmet target
+
+RULING: TUNE-5 | after free placement (LAUNCH-7): `carrier.hp` 8500 -> 8000, `carrier.dps` 300 -> 220 (the Carrier's return fire decides how often a Carrier is killed before time: 300 left line-card starters at 14% Carrier kills, 150 put random decks at 66%), `role.hunterVsBreacher` 0.35 -> 0.1 (a Breacher locks structures and never fights back, so Hunter decks beat Breacher decks 62-65% until Hunters were nearly harmless to Breachers; Wardens, at 1.8, are the counter); `bastion.hp` stays 6000. Starters and random decks cannot both sit in the 30-50% Carrier-kill band with one hull: the unit-power gap between line-only and mixed-rarity decks is about 2x in Carrier-kill rate | FIELD-3, FIELD-7, ROLE-1 | provisional
 
 ## Sources
 `PLAN.md` decisions D4-D8, D23-D25; `docs/setting.md`; `docs/research/arcade-battle-systems.md`, `docs/research/arcade-card-taxonomy.md`; KB `templates/spec-10-rules.md`, `recipe.md` section 11.

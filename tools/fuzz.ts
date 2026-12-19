@@ -1,6 +1,6 @@
 // npm run fuzz -- --steps N [--seed S]: random legal and illegal commands at random ticks; asserts no throw and invariants.
 import { pathToFileURL } from 'node:url'
-import { advance, checkInvariants, createMatch, hashState, legalCommands, seedRng, sfc32Next } from '../src/engine'
+import { advance, checkCommand, checkInvariants, createMatch, hashState, legalCommands, seedRng, sfc32Next } from '../src/engine'
 import type { Env, GameEvent, InputCommand, Setup, State } from '../src/engine'
 import { loadRealCards, randomDeck, fixtureDb, fixtureDecks } from './lib'
 
@@ -50,7 +50,10 @@ export function fuzz(steps: number, seed: number): { steps: number; matches: num
       if (bad.length) { failures.push(`match ${matches} tick ${prev.tick}: ${bad.join('; ')}`); break }
       if (done % 97 === 0) {
         // a purely illegal tick must not change anything but the event list
-        const junk = [garbage(rng), { side: 'A', type: 'launch', slot: 9, lane: 0, depth: 'carrier' } as InputCommand]
+        const g0 = garbage(rng)
+        // a random command can be legal by chance now that launch positions are continuous: only illegal ones count as junk
+        const g1 = g0 && (g0 as { side?: unknown }).side && (g0.side === 'A' || g0.side === 'B') && checkCommand(prev, g0.side, g0) === null ? ({ side: 'A', type: 'nope' } as unknown as InputCommand) : g0
+        const junk = [g1, { side: 'A', type: 'launch', slot: 9, lane: 0, depth: 'carrier' } as InputCommand]
         try {
           if (hashState(advance(prev, junk).state) !== hashState(advance(prev, []).state)) failures.push(`match ${matches} tick ${prev.tick}: rejected commands changed state`)
         } catch (e) { failures.push(`THROW on junk: ${(e as Error).message}`) }

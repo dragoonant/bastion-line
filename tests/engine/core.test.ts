@@ -141,7 +141,7 @@ describe('time, victory and field', () => {
   })
   it('FIELD-3 Carriers hold their hull at their own end', () => {
     expect(mk().sides.A.carrier.max).toBe(4000)
-    expect(mk({ tuning: {} }).sides.A.carrier.max).toBe(8500)
+    expect(mk({ tuning: {} }).sides.A.carrier.max).toBe(8000)
   })
   it('FIELD-4 a Carrier is untouchable while both Bastions stand, open once one falls; Bastions never return or heal', () => {
     const s = mk(); put(s, 'A', 3, { x: 94, lane: 0 })
@@ -454,6 +454,10 @@ describe('stats and launching', () => {
     expect(p.enemiesInRange).toHaveLength(1); expect(p.enemiesInRange[0]).toMatchObject({ slot: 2, inbound: true })
     expect(query.launchPreview(r, 'A', 0, 20).underBastion).toBe(true); expect(query.launchPreview(r, 'A', 0, 20).enemiesInRange).toHaveLength(0)
     expect(query.launchPoints(r, 'A').length).toBe(6)
+    const f = query.fieldLayout(r)
+    expect(f.length).toBe(100); expect(f.A.carrier.x).toBe(0); expect(f.B.carrier.x).toBe(100)
+    expect(f.A.bastions.map((b) => b.x)).toEqual([22, 22]); expect(f.B.bastions.map((b) => b.x)).toEqual([78, 78])
+    expect(f.A.launchRange[0]).toEqual(query.launchRange(r, 'A', 0))
   })
   it('LAUNCH-8 relaunching a repaired Sortie costs its full cost again', () => {
     const s = mk(); s.sides.A.sorties[2]!.status = 'ready'; s.sides.A.sorties[2]!.repairLeft = 0

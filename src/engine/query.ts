@@ -1,7 +1,7 @@
 // ARCH-4: every number the UI shows is computed here.
 import { abilityCostOf, launchCostOf } from './commands'
 import type { CardDb, Deck, Doctrine, Tier } from './cards'
-import { aptMult, buffMult, DEPTHS, guarded, holdRange, launchX, flightTicks, snapPos, bastionX, carrierX, ownX, aliasPos as coreAlias, launchRange as coreRange, lockedByCount, lanes, oneSided, refX, roleMult, sharedTarget, tierValue as tierVal } from './core'
+import { aptMult, buffMult, DEPTHS, guarded, holdRange, launchX, flightTicks, snapPos, bastionX, carrierX, ownX, postX, aliasPos as coreAlias, launchRange as coreRange, lockedByCount, lanes, oneSided, refX, roleMult, sharedTarget, tierValue as tierVal } from './core'
 import { evaluateLinks } from './links'
 import { strikeAmount, strikeTargets } from './strike'
 import { tn } from './tuning'
@@ -119,4 +119,16 @@ export function strikePreview(s: State, side: Side, slot: number, timing: Timing
     out.targets.push({ target: t, x: refX(s, t), damage: d })
   }
   return out
+}
+
+/** The field geometry in lane units (x runs 0..length from side A's Carrier line to side B's; both lanes share it), so a 3D field can line up with the engine exactly. */
+export function fieldLayout(s: State) {
+  const length = tn(s, 'field.length')
+  const side = (sd: Side) => ({
+    carrier: { x: carrierX(s, sd), range: tn(s, 'carrier.range'), hp: s.sides[sd].carrier.hp, max: s.sides[sd].carrier.max },
+    bastions: ([0, 1] as Lane[]).map((lane) => ({ lane, x: bastionX(s, sd), range: tn(s, 'bastion.range'), fallen: s.sides[sd].bastions[lane].fallen, hp: s.sides[sd].bastions[lane].hp, max: s.sides[sd].bastions[lane].max })),
+    wardenPostX: ([0, 1] as Lane[]).map((lane) => postX(s, sd, lane)),
+    launchRange: ([0, 1] as Lane[]).map((lane) => coreRange(s, sd, lane)),
+  })
+  return { length, lanes: 2, laneCoordinate: 'x = distance from side A Carrier line; side B pos = length - x', A: side('A'), B: side('B') }
 }
