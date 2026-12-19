@@ -197,10 +197,12 @@ export class Match {
     const goneA = this.gone('A', now), goneB = this.gone('B', now)
     if (goneA && goneB) { this.finish({ winner: 'draw', reason: 'abandoned' }); return }
     if (goneA || goneB) { this.finish({ winner: goneA ? 'B' : 'A', reason: 'forfeit' }); return }
-    if (this.frozen || now < this.nextTickAt) return
-    this.step()
-    this.nextTickAt += this.tickMs
-    // never run a burst to catch up: a stall is paid once
+    // real time runs one tick per call and never bursts to catch up (a stall is paid once); `maxCatchUp` above 1 is for
+    // tests and the soak, which run faster than the timer's resolution
+    for (let n = 0; n < this.cfg.maxCatchUp && !this.frozen && !this.result && now >= this.nextTickAt; n++) {
+      this.step()
+      this.nextTickAt += this.tickMs
+    }
     if (this.nextTickAt < now - this.tickMs * 2) this.nextTickAt = now + this.tickMs
   }
   private gone(side: Side, now: number): boolean {

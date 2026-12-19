@@ -47,6 +47,8 @@ export interface Config {
   log: boolean
   /** ms per engine tick; null means 1000 / tick.hz. Tests and the soak run faster than real time with it */
   tickMs: number | null
+  /** ticks one loop pass may run when behind; 1 in real time */
+  maxCatchUp: number
   /** ranked: no rating loss in this many lowest tiers (spec PROG-4) */
   protectTiers: number
   /** Elo */
@@ -91,6 +93,7 @@ export const defaultConfig = (): Config => ({
   scryptN: 16384,
   log: true,
   tickMs: null,
+  maxCatchUp: 1,
   protectTiers: 2,
   ratingStart: 1000,
   ratingK: 32,
