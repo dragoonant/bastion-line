@@ -19,7 +19,7 @@ export function timeline(r: MatchResult, max = 9): Line[] {
   const strikes = ms.filter((m): m is Extract<Moment, { kind: 'strike' }> => m.kind === 'strike').sort((a, b) => b.amount - a.amount).slice(0, 4)
   for (const m of ms) {
     if (m.kind === 'bastion') {
-      out.push({ tick: m.tick, tone: m.side === 'A' ? 'theirs' : 'mine', text: `${firstBastion ? 'First Bastion down: ' : ''}${who(m.side, 'your', 'the enemy')} lane ${m.lane + 1} Bastion fell` })
+      out.push({ tick: m.tick, tone: m.side === 'A' ? 'theirs' : 'mine', text: firstBastion ? `First Bastion down: ${who(m.side, 'your', 'the enemy')} lane ${m.lane + 1} Bastion fell` : `${who(m.side, 'Your', 'The enemy')} lane ${m.lane + 1} Bastion fell` })
       firstBastion = false
     } else if (m.kind === 'exposed') out.push({ tick: m.tick, tone: m.side === 'A' ? 'theirs' : 'mine', text: `${cap(who(m.side, 'your', 'the enemy'))} Carrier was exposed` })
     else if (m.kind === 'surge') out.push({ tick: m.tick, tone: 'plain', text: 'Surge began' })

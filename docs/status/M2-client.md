@@ -65,3 +65,6 @@ Scene owner:
 - Options to switch off the scene's own feed, end banner, Surge text, Strike rings and gauge (the client hides them with CSS).
 - A reduced-motion switch (shake, cut-in length).
 - Lane half-width and the pos-to-world function exported for the client overlay, or confirmation that `placement` + `onPlace` cover keyboard and touch-drag input so the overlay can be dropped.
+
+## Update
+The match screen now uses the scene placement ghost, view insets, HUD switches and entity anchors, and the reward loop (collection, card rewards, workshop, ladder, Commander level, save version 3) is built: see `M3-client.md`.
