@@ -8,7 +8,7 @@ import { craftCard, scrapSpare, tacticsOpen, grantCard, levelInfo, REWARDS, roll
 import { historyEntry, onMatchEnd, outcome, type MatchResult } from './rewards'
 import { browserStorage, deckFromDraft, draftFromDeck, emptyDraft, freshSave, loadSave, writeSave, type AiLevel, type MatchMeta, type MatchSnapshot, type SaveData, type SavedDeck, type Settings } from './save'
 
-export type Screen = 'title' | 'starter' | 'setup' | 'match' | 'result' | 'reward' | 'deck' | 'collection' | 'settings'
+export type Screen = 'title' | 'starter' | 'setup' | 'match' | 'result' | 'reward' | 'deck' | 'collection' | 'settings' | 'online' | 'onlineResult'
 const params = new URLSearchParams(typeof location !== 'undefined' ? location.search : '')
 export const debug = {
   unlockAll: params.get('unlock') === 'all',
@@ -40,6 +40,8 @@ export interface AppState {
   granted: { id: string; converted: number } | null
   matchKey: number
   go(s: Screen): void
+  /** show the match screen for a network match (nothing is written to the local save) */
+  enterOnlineMatch(meta: MatchMeta): void
   dismissNotice(): void
   setCommander(name: string): void
   newGame(): void
@@ -82,6 +84,7 @@ export const useApp = create<AppState>((set, get) => {
     owned: ownedOf(loaded.save),
     meta: null, resume: null, result: null, gains: null, granted: null, matchKey: 0,
     go: (screen) => set({ screen }),
+    enterOnlineMatch: (meta) => set({ meta, resume: null, result: null, gains: null, granted: null, screen: 'match', matchKey: get().matchKey + 1 }),
     dismissNotice: () => set({ notice: null }),
     setCommander: (name) => commit({ commander: name.trim().slice(0, 24) || 'Commander' }),
     newGame: () => { const f = freshSave(); commit({ starter: null, decks: [], selectedDeck: null, history: [], match: null, coachSeen: [], coachOff: false, collection: {}, parts: 0, rewardRng: newRewardSeed(), pendingReward: null, ladder: { cleared: 0 }, xp: 0, settings: get().save.settings, commander: get().save.commander || f.commander }, { screen: 'starter', hasSave: false }) },

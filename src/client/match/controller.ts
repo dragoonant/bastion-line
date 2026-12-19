@@ -10,7 +10,7 @@ import { inboundOf, launchBlock, launchCommand, launchRange } from '../launchApi
 import type { MatchMeta, MatchSnapshot } from '../save'
 import { SceneAdapter } from '../sceneAdapter'
 import { newAudioMemo, soundsFor, type Sound } from './matchAudio'
-import { localDriver, resumeLocalDriver, type MatchDriver } from '../driver'
+import { localDriver, resumeLocalDriver, type DriverEnd, type MatchDriver } from '../driver'
 import { debug, useApp } from '../store'
 import { callout, whyNot } from '../text'
 import { initialUi, useMatch, type Aim, type FeedItem, type InboundMark } from './store'
@@ -60,18 +60,59 @@ export class MatchController {
   private coachShown = new Map<string, number>()
   private coachGone = new Set<string>()
   private bastionHit = false
+  private remoteEnd: DriverEnd | null = null
+  private wantFinish = false
 
-  constructor(readonly meta: MatchMeta, resume: MatchSnapshot | null, driver?: MatchDriver) {
+  /** `onFinish` replaces the local result flow (network play: the server decides rewards and rating). */
+  constructor(readonly meta: MatchMeta, resume: MatchSnapshot | null, driver?: MatchDriver, private opts: { onFinish?: () => void } = {}) {
     const setup: Setup = { seed: meta.seed, env: meta.env, decks: { A: meta.deckA, B: meta.deckB }, cards: db }
     this.driver = driver ?? (resume ? resumeLocalDriver(resume, meta.level) : localDriver(setup, meta.level, (meta.seed ^ 0x9e3779b9) >>> 0))
     this.driver.speed = debug.speed
     this.driver.autopilot = debug.autoplay
     this.driver.onTick = this.onTick
-    useMatch.setState({ ...initialUi(), state: this.driver.state })
+    useMatch.setState({ ...initialUi(), state: this.driver.state, remote: !!this.driver.remote, opp: this.driver.remote ? { connected: true, until: 0 } : null })
+    this.hookRemote()
     current = this
     music('match')
     if (!resume) this.saveSnapshot()
   }
+
+  // ---- network play: the server's timing rings, opponent status and the end of the match ----
+  private hookRemote(): void {
+    const r = this.driver.remote
+    if (!r) return
+    r.onPrompt = (p) => {
+      window.clearTimeout(this.aimTimer)
+      cue(p.kind === 'brace' ? 'brace.prompt' : 'strike.windup')
+      useMatch.setState({ aim: { kind: p.kind, slot: p.slot, name: p.name, startedAt: performance.now(), duration: p.durationMs, result: null }, targeting: null })
+      if (p.kind === 'brace') this.markCoach('brace')
+      // a ring nobody pressed: the server calls it a miss; clear it here a moment after its run
+      this.aimTimer = window.setTimeout(() => { const a = useMatch.getState().aim; if (a && !a.result) useMatch.setState({ aim: { ...a, result: 'miss' } }); this.clearAimSoon() }, p.durationMs + 400)
+    }
+    r.onPromptResult = (res) => {
+      const a = useMatch.getState().aim
+      if (!a || a.kind !== res.kind) return
+      window.clearTimeout(this.aimTimer)
+      if (res.kind === 'brace') cue(`brace.${res.timing}`)
+      useMatch.setState({ aim: { ...a, result: res.timing } })
+      this.clearAimSoon()
+    }
+    r.onReject = (reason) => this.say(whyNot(reason))
+    r.onOpponent = (connected, graceMs) => useMatch.setState({ opp: { connected, until: performance.now() + graceMs } })
+    r.onEnd = (end) => {
+      this.remoteEnd = end
+      useMatch.setState({ verdict: end.outcome })
+      if (this.wantFinish) { this.finish(false); return }
+      if (this.finished) return
+      // ended without the engine's own end (concede, forfeit, abandoned): show the banner, then the result
+      this.finished = true
+      loop('move.thruster', false)
+      if (!this.driver.state.ended) cue(end.outcome === 'win' ? 'match.win' : end.outcome === 'draw' ? 'match.draw' : 'match.loss')
+      useMatch.setState({ over: true, targeting: null, aim: null, paused: false })
+      this.endTimer = window.setTimeout(() => this.finish(false), this.driver.state.ended ? 2200 : 1200)
+    }
+  }
+  private clearAimSoon(): void { this.aimTimer = window.setTimeout(() => { const a = useMatch.getState().aim; if (a?.result) useMatch.setState({ aim: null }) }, 900) }
 
   // ---- lifecycle ------------------------------------------------------------------
   attach(h: BattlefieldHandle): void {
@@ -132,7 +173,7 @@ export class MatchController {
         case 'ability': if (mine) this.markCoach('ability'); break
         case 'rejected': if (mine && typeof e.reason === 'string') { toast = { id: this.nextId++, text: whyNot(e.reason) }; cue('ui.deny') } break
         case 'hold': {
-          if (!mine) {
+          if (!mine && !this.driver.remote) {
             const ticks = typeof e.ticks === 'number' ? e.ticks : tn(state, 'strike.windup') * this.driver.hz
             aim = { kind: 'brace', slot: typeof e.slot === 'number' ? e.slot : 0, name: String(e.name ?? 'Strike'), startedAt: performance.now(), duration: (ticks / this.driver.hz) * 1000 / this.driver.speed, result: null }
           } else if (mine) this.markCoach('strike')
@@ -171,13 +212,21 @@ export class MatchController {
     this.endTimer = window.setTimeout(() => this.finish(false), wait)
   }
   private finish(conceded: boolean): void {
+    if (this.opts.onFinish) {
+      // network play: wait for the server's verdict (it carries the reward and the rating)
+      if (this.driver.remote && !this.remoteEnd) { this.wantFinish = true; return }
+      this.opts.onFinish()
+      return
+    }
     const s = this.driver.state
     const ended = s.ended ?? { winner: 'B' as const, reason: 'gauge' as const, gauges: { A: query.gauge(s, 'A'), B: query.gauge(s, 'B') } }
     useApp.getState().finishMatch({ ended, meta: this.meta, stats: this.driver.stats, seconds: Math.round(s.clock / this.driver.hz), conceded, hz: this.driver.hz })
   }
   /** Skip the end sequence (click on the end banner). */
   skipEnd(): void { if (this.finished) { window.clearTimeout(this.endTimer); this.finish(false) } }
-  concede(): void { this.finished = true; window.clearTimeout(this.endTimer); this.driver.frozen = true; loop('move.thruster', false); cue('match.loss'); this.finish(true) }
+  concede(): void {
+    if (this.driver.remote) { this.driver.remote.concede(); useMatch.setState({ paused: false }); return }
+    this.finished = true; window.clearTimeout(this.endTimer); this.driver.frozen = true; loop('move.thruster', false); cue('match.loss'); this.finish(true) }
 
   saveSnapshot(): void {
     if (this.driver.ended || this.finished) return
@@ -291,6 +340,12 @@ export class MatchController {
   /** Strike button: the client holds the field for the wind-up ring; the press sets the timing the engine receives. */
   beginStrike(slot: number): void {
     if (useMatch.getState().aim || this.driver.ended) return
+    if (this.driver.remote) {
+      // the server opens the ring and judges the press
+      const no = this.driver.remote.strike(slot)
+      if (no !== null) this.say(whyNot(no)); else this.markCoach('strike')
+      return
+    }
     const u = this.driver.state.sides.A.sorties[slot]
     const why = this.driver.check({ type: 'strike', slot, timing: 'good' })
     if (!u || why !== null) { this.say(whyNot(why ?? 'sortie not on field')); return }
@@ -313,6 +368,10 @@ export class MatchController {
   press(): boolean {
     const aim = useMatch.getState().aim
     if (!aim || aim.result) return false
+    if (this.driver.remote) {
+      if (!aim.pressed && this.driver.remote.press(aim.kind)) useMatch.setState({ aim: { ...aim, pressed: true } })
+      return true
+    }
     const p = (performance.now() - aim.startedAt) / aim.duration
     const timing = judge(p)
     if (aim.kind === 'strike') { this.resolveStrike(timing); return true }
@@ -338,6 +397,8 @@ export class MatchController {
   // ---- pause and debug ------------------------------------------------------------------
   setPaused(on: boolean): void {
     if (this.finished) return
+    // a network match has no pause: this only opens the menu
+    if (!this.driver.canHold) { useMatch.setState({ paused: on, targeting: null }); return }
     this.cancelAim()
     this.pausedByUser = on
     this.driver.frozen = on

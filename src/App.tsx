@@ -13,6 +13,9 @@ import { Starter } from './client/screens/Starter'
 import { Title } from './client/screens/Title'
 import { played } from './client/audio'
 import { useApp } from './client/store'
+import { onlineDriver, setOnlineHost, useOnline } from './client/online/store'
+import { Online } from './client/screens/Online'
+import { OnlineResult } from './client/screens/OnlineResult'
 
 declare global { interface Window { __blc?: unknown } }
 
@@ -30,6 +33,17 @@ export function App() {
     return () => document.removeEventListener('pointerover', over)
   }, [])
   useEffect(() => {
+    // online play: where the store looks for a server and how it changes screens; offline play never waits on it
+    setOnlineHost({
+      enterMatch: (meta) => useApp.getState().enterOnlineMatch(meta),
+      show: (s) => useApp.getState().go(s),
+      location: () => window.location,
+      fetch: (url, init) => fetch(url, init),
+      storage: (() => { try { return window.localStorage } catch { return null } })(),
+    })
+    void useOnline.getState().probe()
+  }, [])
+  useEffect(() => {
     // debug hooks for tests and screenshots
     window.__blc = {
       state: () => ctl()?.driver.state ?? null,
@@ -42,6 +56,8 @@ export function App() {
       ui: () => useMatch.getState(),
       ctl: () => ctl(),
       cues: () => played.slice(),
+      online: () => useOnline.getState(),
+      seat: () => onlineDriver()?.seat ?? null,
     }
   }, [])
   return (
@@ -55,6 +71,8 @@ export function App() {
       {screen === 'deck' && <DeckBuilder />}
       {screen === 'collection' && <Collection />}
       {screen === 'settings' && <SettingsScreen />}
+      {screen === 'online' && <Online />}
+      {screen === 'onlineResult' && <OnlineResult />}
       <InspectLayer />
     </div>
   )

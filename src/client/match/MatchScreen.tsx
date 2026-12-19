@@ -18,6 +18,8 @@ import { DragGhost, Hand } from './Hand'
 import { Coach, EndBanner, Feed, PauseMenu, StrikeGauge, SupplyGauge, Tactics, TimingRing, Toasts, TopBar } from './Hud'
 import { loadModels } from './models'
 import { useMatch } from './store'
+import { onlineDriver, useOnline } from '../online/store'
+import { NetBanners } from './NetBanners'
 
 export function MatchScreen() {
   const meta = useApp((a) => a.meta)
@@ -36,7 +38,11 @@ export function MatchScreen() {
   // one controller per match; the scene handle may arrive before or after it
   useEffect(() => {
     if (!meta) return
-    const c = new MatchController(meta, useApp.getState().resume)
+    // a network match brings its own driver (the server runs the clock) and its own result flow
+    const od = meta.online ? onlineDriver() : null
+    if (meta.online && !od) { useApp.getState().go('online'); return }
+    const c = od ? new MatchController(meta, null, od, { onFinish: () => useOnline.getState().finishMatch() }) : new MatchController(meta, useApp.getState().resume)
+    if (od && new URLSearchParams(location.search).get('autoplay') === '1') od.autopilot = true
     return () => c.dispose()
   }, [meta, matchKey])
   useEffect(() => { const c = ctl(); if (c && handle && c.handle !== handle) c.attach(handle) }, [handle, meta, matchKey])
@@ -181,6 +187,7 @@ export function MatchScreen() {
       <TimingRing />
       <DragGhost />
       <EndBanner />
+      <NetBanners />
       {!ready && <div className="loadveil" data-testid="match-loading"><b>Loading deck</b><span>{provider === null ? 'Rolling the machines out of the hangar' : 'Clearing the rails'}</span></div>}
       {paused && !showSettings && <PauseMenu onSettings={() => setShowSettings(true)} />}
       {paused && showSettings && <div className="veil"><div className="clipboard wide"><span className="clip" /><SettingsPanel /><button className="btn" onClick={() => setShowSettings(false)}>Back</button></div></div>}

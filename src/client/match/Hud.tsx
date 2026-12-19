@@ -49,14 +49,14 @@ export function TopBar() {
   const left = query.timeLeft(s)
   return (
     <div className="top">
-      <SidePanel s={s} side="A" name={commander || 'Commander'} />
+      <SidePanel s={s} side="A" name={meta?.online?.you ?? (commander || 'Commander')} />
       <div className={'clock' + (query.surge(s) ? ' surge' : '')} data-testid="clock">
         <span className="clock-lbl">{query.surge(s) ? 'Surge' : 'Launch window'}</span>
         <b>{clock(left)}</b>
-        <span className="clock-env">{cap(s.env)} · {meta ? cap(meta.level) : ''}</span>
+        <span className="clock-env">{cap(s.env)} · {meta?.online ? `Online ${meta.online.mode === 'ai' ? 'vs AI' : meta.online.mode}` : meta ? cap(meta.level) : ''}</span>
       </div>
       <SidePanel s={s} side="B" name={meta?.enemyName ?? 'Opposing force'} />
-      <button className="pausebtn" data-testid="pause" onClick={() => ctl()?.setPaused(true)}><Pause size={22} /><span>Pause</span></button>
+      <button className="pausebtn" data-testid="pause" onClick={() => ctl()?.setPaused(true)}><Pause size={22} /><span>{meta?.online ? 'Menu' : 'Pause'}</span></button>
     </div>
   )
 }
@@ -187,7 +187,7 @@ export function TimingRing() {
         <circle r={radius(RING.sweet)} className="mark" />
         <circle ref={ring} r={aim.result ? radius(frozenP) : radius(0)} className="mover" />
       </svg>
-      <div className="ring-foot">{aim.result ? aim.result.toUpperCase() : <>Press <kbd>Space</kbd> or tap on the mark</>}</div>
+      <div className="ring-foot">{aim.result ? aim.result.toUpperCase() : aim.pressed ? 'Sent' : <>Press <kbd>Space</kbd> or tap on the mark</>}</div>
     </div>
   )
 }
@@ -197,19 +197,20 @@ const radius = (p: number): number => Math.max(6, R_OUT + (R_MARK - R_OUT) * (p 
 export function PauseMenu({ onSettings }: { onSettings: () => void }) {
   const paused = useMatch((m) => m.paused)
   const [sure, setSure] = useState(false)
+  const remote = useMatch((m) => m.remote)
   useEffect(() => { if (!paused) setSure(false) }, [paused])
   if (!paused) return null
   return (
     <div className="veil" data-testid="pause-menu">
       <div className="clipboard">
         <span className="clip" />
-        <h2>Match held</h2>
-        <p className="muted">The field waits. Your match is saved and can be continued from the title screen.</p>
+        <h2>{remote ? 'Match menu' : 'Match held'}</h2>
+        <p className="muted" data-testid="pause-note">{remote ? 'An online match cannot be paused: the field is still live behind this menu.' : 'The field waits. Your match is saved and can be continued from the title screen.'}</p>
         <div className="col">
-          <button className="btn" data-testid="resume" onClick={() => ctl()?.setPaused(false)}>Resume</button>
+          <button className="btn" data-testid="resume" onClick={() => ctl()?.setPaused(false)}>{remote ? 'Back to the match' : 'Resume'}</button>
           <button className="btn" onClick={onSettings}>Settings</button>
           {!sure ? <button className="btn danger" onClick={() => setSure(true)}>Concede</button>
-            : <button className="btn danger" data-testid="concede" onClick={() => ctl()?.concede()}>Concede the match: confirm</button>}
+            : <button className="btn danger" data-testid="concede" onClick={() => ctl()?.concede()}>{remote ? 'Concede: this counts as a loss' : 'Concede the match: confirm'}</button>}
         </div>
         <div className="keys">
           <span><kbd>1</kbd>-<kbd>5</kbd> arm or select a card</span><span><kbd>Q</kbd> <kbd>E</kbd> or <kbd>←</kbd> <kbd>→</kbd> lane</span>
@@ -226,7 +227,8 @@ export function PauseMenu({ onSettings }: { onSettings: () => void }) {
 export function EndBanner() {
   const over = useMatch((m) => m.over)
   const ended = useMatch((m) => m.state?.ended)
-  if (!over || !ended) return null
-  const word = ended.winner === 'draw' ? 'Draw' : ended.winner === 'A' ? 'Victory' : 'Defeat'
+  const verdict = useMatch((m) => m.verdict)
+  if (!over || (!ended && !verdict)) return null
+  const word = verdict ? (verdict === 'draw' ? 'Draw' : verdict === 'win' ? 'Victory' : 'Defeat') : ended!.winner === 'draw' ? 'Draw' : ended!.winner === 'A' ? 'Victory' : 'Defeat'
   return <button className={`endbanner ${word.toLowerCase()}`} data-testid="end-banner" onClick={() => ctl()?.skipEnd()}><b>{word}</b><span>Continue to the after-action report</span></button>
 }
