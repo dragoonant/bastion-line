@@ -78,6 +78,10 @@ export class Match {
   totalStepMs = 0
   private nextTickAt: number
   private nextPrompt = 1
+  /** how the timing rings of this match went (for the server's log line and for reading a playtest): `lateMs` is how
+   * long after its ring closed each late press arrived */
+  readonly rings = { sent: 0, judged: 0, notPressed: 0, lateMs: [] as number[] }
+  private expired = new Map<number, number>()
   private urgent = false
 
   constructor(
@@ -148,10 +152,16 @@ export class Match {
       }
       case 'promptAnswer': {
         const p = seat.strike?.id === m.id ? seat.strike : seat.brace?.id === m.id ? seat.brace : null
-        if (!p) return
+        if (!p) {
+          // a press for a ring that already ran out: it was counted as not pressed; record how late it came instead
+          const closedAt = this.expired.get(m.id)
+          if (closedAt !== undefined) { this.expired.delete(m.id); this.rings.notPressed--; this.rings.lateMs.push(Math.round(this.now() - this.comp(seat) - closedAt)) }
+          return
+        }
         // judged on the server clock: the press happened about one round trip before its message arrived here.
         // The allowance is the round trip this server measured itself, never a number the client names, and is capped.
         const elapsed = Math.max(0, this.now() - p.sentAt - this.comp(seat))
+        if (elapsed > p.durationMs) this.rings.lateMs.push(Math.round(elapsed - p.durationMs)); else this.rings.judged++
         this.resolvePrompt(side, p, judgeTiming(elapsed, p.durationMs, this.cfg.ring), elapsed > p.durationMs)
         return
       }
@@ -184,7 +194,7 @@ export class Match {
     if (this.result) return
     for (const side of ['A', 'B'] as Side[]) {
       const seat = this.seats[side]
-      for (const p of [seat.strike, seat.brace]) if (p && now > p.sentAt + p.durationMs + this.cfg.promptGraceMs + this.comp(seat)) this.resolvePrompt(side, p, 'miss', true)
+      for (const p of [seat.strike, seat.brace]) if (p && now > p.sentAt + p.durationMs + this.cfg.promptGraceMs + this.comp(seat)) { this.noPress(p); this.resolvePrompt(side, p, 'miss', true) }
     }
     const goneA = this.gone('A', now), goneB = this.gone('B', now)
     if (goneA && goneB) { this.finish('draw', 'abandoned'); return }
@@ -240,6 +250,7 @@ export class Match {
         if (seat.ai) return
         const p: OpenPrompt = { id: this.nextPrompt++, kind, slot, holdId: e.id as number, sentAt, durationMs: Math.max(1, durationMs) }
         if (kind === 'strike') seat.strike = p; else seat.brace = p
+        this.rings.sent++
         this.send(side, { t: 'prompt', prompt: this.promptMsg(side, p) })
       }
       // the attacker's ring keeps the local game's length when the window allows it; the defender's runs the whole window
@@ -260,10 +271,15 @@ export class Match {
     if (ms > this.maxStepMs) this.maxStepMs = ms
     if (this.state.ended) this.finish(this.state.ended.winner, endAs ?? this.state.ended.reason)
   }
+  private noPress(p: OpenPrompt): void {
+    this.rings.notPressed++
+    this.expired.set(p.id, p.sentAt + p.durationMs)
+    if (this.expired.size > 32) this.expired.delete(this.expired.keys().next().value!)
+  }
   private closePrompts(holdId: number): void {
     for (const side of ['A', 'B'] as Side[]) {
       const seat = this.seats[side]
-      for (const p of [seat.strike, seat.brace]) if (p && p.holdId === holdId) { if (p.kind === 'strike') seat.strike = null; else seat.brace = null; this.send(side, { t: 'promptResult', id: p.id, kind: p.kind, timing: 'miss', late: true }) }
+      for (const p of [seat.strike, seat.brace]) if (p && p.holdId === holdId) { this.noPress(p); if (p.kind === 'strike') seat.strike = null; else seat.brace = null; this.send(side, { t: 'promptResult', id: p.id, kind: p.kind, timing: 'miss', late: true }) }
     }
   }
 

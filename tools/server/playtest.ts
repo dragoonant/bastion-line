@@ -32,6 +32,8 @@ async function context(browser: Browser, file: string): Promise<BrowserContext> 
 async function title(ctx: BrowserContext, errors: string[]): Promise<Page> {
   const page = await ctx.newPage()
   page.on('pageerror', (e) => errors.push(e.message))
+  // how late this page's timers run (a 50 ms timer's worst and long gaps): a ring pressed by a timer is only as punctual as this
+  await page.addInitScript(`(() => { const w = window; w.__stall = { worst: 0, over300: 0, n: 0 }; let last = performance.now(); setInterval(() => { const now = performance.now(), late = now - last - 50; last = now; w.__stall.n++; if (late > w.__stall.worst) w.__stall.worst = Math.round(late); if (late > 300) w.__stall.over300++ }, 50) })()`)
   await page.goto(`${URL_}/?${QUERY}`)
   await page.getByTestId('title').waitFor(T)
   const name = page.getByTestId('name-input')
@@ -110,6 +112,7 @@ async function play(): Promise<void> {
     say(`window ${k} result: ${outcome}; cause "${(await p.getByTestId('online-cause').innerText()).trim()}"; rating "${(await p.getByTestId('rating-change').innerText()).replace(/\s+/g, ' ').trim()}"; xp "${(await p.getByTestId('xp-gain').innerText()).replace(/\s+/g, ' ').trim()}"`)
   }
   await shot(a, '06-result-a'); await shot(b, '07-result-b')
+  for (const [k, p] of [['1', a], ['2', b]] as const) say(`window ${k} timers (50 ms interval, this page load): ${JSON.stringify(await p.evaluate('window.__stall'))}`)
   // the winner picks one of three; a loser (or a draw) is handed one card
   for (const [k, p] of [['1', a], ['2', b]] as const) {
     const before = await summary(p)

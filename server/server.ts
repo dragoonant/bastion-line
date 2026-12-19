@@ -534,6 +534,8 @@ export class GameServer {
     this.stepStats.steps += m.steps; this.stepStats.totalMs += m.totalStepMs
     if (m.maxStepMs > this.stepStats.maxMs) this.stepStats.maxMs = m.maxStepMs
     this.log(`match ${m.id} ended: ${res.winner} by ${res.reason} after ${res.seconds} s`)
+    const g = m.rings
+    if (g.sent) this.log(`match ${m.id} timing rings: ${g.sent} sent, ${g.judged} pressed in time, ${g.lateMs.length} pressed late${g.lateMs.length ? ` (by ${g.lateMs.join(', ')} ms)` : ''}, ${g.notPressed} not pressed`)
   }
 }
 

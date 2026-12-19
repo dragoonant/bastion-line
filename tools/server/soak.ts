@@ -51,6 +51,10 @@ async function main(): Promise<void> {
   console.log(`  bot round trip: median ${lat[Math.floor(lat.length / 2)]!.toFixed(1)} ms, worst ${lat[lat.length - 1]!.toFixed(1)} ms`)
   console.log(`  tick messages: ${(sentBytes / Math.max(1, ticksTotal * 2)).toFixed(0)} bytes mean per player per tick`)
   console.log(`  memory: rss ${mb(mem0.rss)} -> peak ${mb(peakRss)} MB; heap ${mb(mem0.heapUsed)} -> peak ${mb(peakHeap)} MB`)
+  // Strikes as the bots on side A saw them land (each match counted once): how many had no timing or no brace
+  let landed = 0, untimed = 0, unbraced = 0
+  for (const b of bots) if (b.match?.side === 'A') for (const e of b.events) if (e.type === 'strike') { landed++; if (e.timed === false) untimed++; if (e.braced === false) unbraced++ }
+  console.log(`  Strikes landed: ${landed}; without a timing ${untimed}, without a brace ${unbraced}`)
   console.log(`  view hash mismatches: ${desyncs}; replays that do not reproduce their hash: ${bad} of ${server.finishedIds.length}`)
   for (const b of bots) b.close()
   await server.close()
