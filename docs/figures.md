@@ -34,5 +34,22 @@ Each faction's head is a signature that keeps it clear of existing designs (`doc
 - **Dominion (standard: rampart, barbican, flint):** a blocky dark green helmet with bone-white edges and one amber lens set in a visor, plus a low crest block. No spiked shoulder.
 - **League (Vesper):** an angular, faceted wedge helmet with flat planes and hard edges, wider than it is tall, with a forward-swept brow. One wide horizontal magenta visor slit spanning the face, plus two small swept-back blade antennae on the sides of the helmet (they count toward head-unit height). NO rounded dome, NO round lens, NO single centre eye, NO centre fin or horn. Body: no ribbed hoses or exposed cables, no round spiked shoulders (shoulders are flat angular slabs), about 50% crimson, 40% gunmetal, 10% orange hazard markings, worn salvage feel through bolted plates and mismatched panels.
 
+## Liveries
+Each faction keeps its light colour and one trim colour on all three chassis; body colour differs per chassis.
+
+| Chassis | Faction | Livery (share of painted area) |
+|---|---|---|
+| kestrel | Concord | white 70%, cobalt blue 25%, gold 5% (standard livery) |
+| mistral | Concord | cobalt blue 65%, white 25% (chest centre, forearms, shins), gold 10% |
+| gannet | Concord | light warm grey 60%, deep teal 30% (shoulders, wing binders, shins), gold 10%; blades stay cyan |
+| rampart | Dominion | dark green 75%, bone 15%, brass 10% (standard livery) |
+| barbican | Dominion | bone / pale sand 65%, dark green 25% (shoulders, shins, howitzer mount), brass 10%; barrel dark steel |
+| flint | Dominion | olive brown (khaki drab) 65%, dark green 20% (helmet, shoulders), bone 5%, brass 10% |
+| auger | League | crimson 50%, gunmetal 40%, orange 10% (standard livery) |
+| jackal | League | charcoal gunmetal 65%, crimson 25% (helmet, chest centre, shoulder slabs), orange 10% |
+| gimlet | League | burnt orange 55%, gunmetal 35%, crimson 10% (helmet crown, knee plates); hazard stripes black on orange |
+
+Lights stay: Concord cyan, Dominion amber, League magenta visor.
+
 ## Sources
 Owner, 2026-12-18; audition prompts in `tools/art/`; Mallet 42k `docs/FIGURE-STYLE.md` (house style this follows); KB rules 7, 13, 15, 23.

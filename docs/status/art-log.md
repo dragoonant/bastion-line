@@ -1,6 +1,6 @@
 # Art log
 
-Budget: about 100 Gemini image runs (PLAN D16). Used so far: **37**.
+Budget: about 100 Gemini image runs (PLAN D16). Used so far: **43**.
 
 | Date | Runs | What | Where | Notes |
 |---|---|---|---|---|
@@ -11,6 +11,7 @@ Budget: about 100 Gemini image runs (PLAN D16). Used so far: **37**.
 | 2026-12-18 | 4 | Pass 3: auger (1 gen, kept `v2raw/auger3.png`; a repeat gave the same image), gimlet (2 gens: back to the v1 dome helmet with a single lens, then a head-enlarge correction, `v2raw/gimlet5.png`) | `art/concepts/` (replaced files in `v2-replaced/`) | auger head+fin ~29% / helmet ~24%; gimlet ~34% / ~30%. |
 | 2026-12-18 | 3 | Pass 4: auger and gimlet redesigned as original League machines (angular wedge helmet, one wide visor slit, two blade antennae, no round lens or fin, no hoses) | `art/concepts/` (previous files in `v2-replaced/`) | auger ~30% head with antennae; gimlet ~31%. Raw: `v2raw/auger5.png`, `gimlet7.png`. |
 | 2026-12-18 | 1 | Pass 5: jackal redone in the League head language (wedge helmet, visor slit, antennae) | `art/concepts/jackal.png` (old in `v2-replaced/jackal.png`) | head with antennae ~31%; raw `v2raw/jackal2.png`. |
+| 2026-12-18 | 6 | Per-chassis liveries (recolour edits of mistral, gannet, barbican, flint, jackal, gimlet) | `art/concepts/` (old in `v3-single-livery/`, raw in `v2raw/*-blue/teal/sand/olive/charcoal/orange.png`) | All six edits changed only colour; no shape drift. |
 
 ## How images are saved
 Chrome refuses file uploads from this repo and `fetch()` on the image `blob:` URL fails, so: draw the generated `<img>` to a canvas and click a temporary download link (`tools/art/save-gemini-image.js`, then `await window.__saveImg('name.png')`); the file lands in `%USERPROFILE%/Downloads` at 1344 x 756 and is moved into the repo. Contact sheets: `tools/art/contact.py`.
