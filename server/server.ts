@@ -85,6 +85,8 @@ export class GameServer {
   /** step timing over every finished match (ms) */
   readonly stepStats = { steps: 0, totalMs: 0, maxMs: 0 }
   port = 0
+  /** whether [::1] is ours too; when false, `localhost` may reach another program and 127.0.0.1 is the safe address */
+  loopback6 = false
   /** worst gap between two runs of the match loop (ms): how late a tick can have been */
   loopLagMs = 0
   private conns = new Set<Conn>()
@@ -98,6 +100,7 @@ export class GameServer {
   private cardsStored = false
   private distDir: string
   private lastPump = 0
+  private http6: HttpServer | null = null
 
   constructor(readonly cfg: Config, private now: () => number = Date.now) {
     this.store = new JsonStore(resolve(cfg.dataDir))
@@ -105,13 +108,17 @@ export class GameServer {
     if (this.accounts.problem) this.log(`WARNING: ${this.accounts.problem}`)
     this.cardsHash = createHash('sha256').update(stableJson(db)).digest('hex').slice(0, 16)
     this.distDir = resolve(cfg.distDir)
-    this.http = createServer((req, res) => this.onHttp(req, res))
     this.wss = new WebSocketServer({ noServer: true, maxPayload: LIMITS.maxMessageBytes, perMessageDeflate: false })
-    this.http.on('upgrade', (req, socket, head) => {
+    this.http = this.makeHttp()
+  }
+  private makeHttp(): HttpServer {
+    const http = createServer((req, res) => this.onHttp(req, res))
+    http.on('upgrade', (req, socket, head) => {
       const path = (req.url ?? '').split('?')[0]
       if (path !== '/ws' || !this.originOk(req)) { socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); socket.destroy(); return }
       this.wss.handleUpgrade(req, socket, head, (ws) => this.onSocket(ws, req))
     })
+    return http
   }
 
   log(line: string): void { if (this.cfg.log) console.log(`[server] ${line}`) }
@@ -123,7 +130,11 @@ export class GameServer {
         this.port = (this.http.address() as AddressInfo).port
         this.lastPump = performance.now()
         this.timers.push(setInterval(() => this.pump(), 5), setInterval(() => this.matchmake(), this.cfg.matchmakeMs))
-        res(this.port)
+        // "localhost" is ::1 before 127.0.0.1 on many machines: also listen on the IPv6 loopback, so another program
+        // on [::1] with the same port can never be mistaken for this server. Best effort (IPv6 may be off).
+        const six = this.makeHttp()
+        six.once('error', () => { this.http6 = null; res(this.port) })
+        six.listen(this.port, '::1', () => { this.http6 = six; this.loopback6 = true; res(this.port) })
       })
     })
   }
@@ -134,7 +145,7 @@ export class GameServer {
     this.accounts.save()
     this.store.flush()
     await new Promise<void>((res) => this.wss.close(() => res()))
-    await new Promise<void>((res) => { this.http.close(() => res()); this.http.closeAllConnections?.() })
+    for (const h of [this.http, this.http6]) if (h) await new Promise<void>((res) => { h.close(() => res()); h.closeAllConnections?.() })
   }
   /** The addresses a browser on the home network can use (with `--lan`). */
   lanUrls(): string[] {
