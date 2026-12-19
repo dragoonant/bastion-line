@@ -464,8 +464,8 @@ const mkDeck = (pairs, main, sub) => ({
 const STARTER_NAMES = { concord: 'Clear Skies', dominion: 'Stone Wall', league: 'Rust and Ruin' };
 const starters = {
   concord: mkDeck([['Zephyr', '"Magpie" Renko Tal'], ['Tern', 'Ilya Varen, Test Operator'], ['Gannet', 'Maren Solvik'], ['Mistral', 'Mirek Stahl'], ['Kestrel', 'Livia Corvane']], 'Rapid Refit', 'Rally Cry'),
-  dominion: mkDeck([['Rampart', 'Katarina Voss'], ['Basalt', 'Wenzel Hroch'], ['Barbican', 'Livia Corvane'], ['Flint', '"Sprat" Joss Harrow'], ['Redoubt', 'Bohdan Krall']], 'Rapid Refit', 'Rally Cry'),
-  league: mkDeck([['Jackal', 'Caius Merrow'], ['Weasel', '"Sprat" Joss Harrow'], ['Auger', 'Katarina Voss'], ['Gimlet', '"Magpie" Renko Tal'], ['Mattock', '"Tinker" Hask Brennan']], 'Field Triage', 'Rally Cry'),
+  dominion: mkDeck([['Rampart', 'Katarina Voss'], ['Basalt', '"Cinder" Vey Marrick'], ['Barbican', 'Thora Ekdal'], ['Flint', 'Bohdan Krall'], ['Redoubt', 'Wenzel Hroch']], 'Rapid Refit', 'Cache Drop'),
+  league: mkDeck([['Jackal', 'Caius Merrow'], ['Weasel', 'Maren Solvik'], ['Auger', '"Sprat" Joss Harrow'], ['Gimlet', '"Magpie" Renko Tal'], ['Mattock', '"Tinker" Hask Brennan']], 'Field Triage', 'Rally Cry'),
 };
 const EXAMPLES = [
   ['Gun Line', [['Mistral', 'Thora Ekdal'], ['Tern', 'Bohdan Krall, Gun Sergeant'], ['Barbican', 'Mirek Stahl'], ['Gimlet', '"Rook" Pim Ottoway, Checkmate'], ['Redoubt Guard', 'Selene Arkos']], 'Orbital Lance', 'Cleansing Flare'],

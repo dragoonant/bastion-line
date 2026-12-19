@@ -106,3 +106,54 @@ TUNE-4, TUNE-5, LAUNCH-7 (free placement), LAUNCH-7a (`lat` no rules effect), LA
 - **Starter fairness**: concord vs league 39.6%, concord vs dominion 55.4%.
 - **Roles** 3-1-1 vs 1-3-1 62.2% (600 games), faction dominion 43.2% / league 55.6%, elite vs line 73.8%: a few points outside; 300-game runs of the same settings had them inside, so noise is about +-4 at these sizes.
 - AI-3 timing tests are in (600 seeded samples against the timing tables).
+
+# AI strength, two-phase Strike, server and client additions (rules v0.4)
+
+## AI (AI-4, AI-5, AI-6)
+`normal` and `hard` now choose launches by lookahead (`src/engine/plan.ts`): each candidate (slot, lane, position) is rolled out on a copy of the view with the engine's own `advance` for `ai.<d>.planTicks` (normal 50, hard 150), scored by structure damage dealt minus taken plus cost-weighted hull on the field, and the best launch that beats holding the supply is sent. `easy` keeps the old heuristic launcher and its mistakes. Cost: about 100-170 ms per whole match for normal, 250-450 ms for hard; a hard decision is well under 100 ms (tested). `aiCommands` is still pure and seeded.
+
+| match-up (200 games unless noted) | result | target |
+|---|---|---|
+| normal vs random, fixtures (mirrored deck) | 97.3% | >= 95 |
+| normal vs random, random real decks, same deck both sides | 96.7-99% | >= 95 |
+| normal vs random, real starters | 94.7% | (two different decks) |
+| normal vs random, two independent random real decks | 91% | not a fair gate: a stronger deck wins |
+| hard vs normal, fixtures / mirrored real decks | 64.7% / 71.3% | 65-75 |
+| normal vs easy, fixtures / mirrored real decks | 75.3% / 80.7% | 70-80 |
+| normal vs normal, fixtures, side A (1000 games) | 51.6% | 47-53 |
+
+The earlier plateau (86-88%) was the heuristic launcher: a random bot that only drops mid-field beat it 37% because the old launcher never answered pressure; rollouts do. The AI test gate is back at 95% (fixtures, mirrored deck); `npm run sim -- --decks mirror` gives both sides the same random real deck.
+
+## Two-phase Strike (STRIKE-10): what the client and server send
+- `{ type: 'strike', slot }` declares a Strike. The tick it is accepted the engine emits the `hold` event: `{ type:'hold', id, side, slot, name, shape, timing: null, twoPhase: true, window, ticks, awaiting: ['strikeTiming','brace'], cost, target, targets, signature, cutIn }`. The match clock is stopped for the window (`strike.windup`, 20 ticks at the fixture rate).
+- Attacker: `{ type: 'strikeTiming', timing: 'miss'|'good'|'perfect' }`. Defender: `{ type: 'brace', timing }` (unchanged). Events `strikeTiming {side,id,timing}` and `brace {side,id,timing}` follow.
+- The Strike resolves on the tick after both inputs are in (early), or when the window runs out. A missing timing resolves as `miss`, a missing brace as unbraced. The `strike` event gains `timed` and `braced` flags (false = the input never came) next to `timing` and `brace`.
+- `{ type: 'strike', slot, timing }` still works exactly as before (single call, full-length window, same replay). The AI now sends the two-phase form: `strike {slot}` first, then `strikeTiming` once the hold is open, and `brace` for the defender; a client or server driving an AI with `aiCommands` must pass both.
+- **Server migration**: today the server pauses `advance` while the attacker times. Instead: advance normally; when a `hold` event with `twoPhase: true` appears, stop stepping for at most `window` real-time ticks' worth (the server's own timer, e.g. 3-5 s), collect `strikeTiming` from the attacker and `brace` from the defender, submit them in one `advance` call (they may be in any order or the same call) and then keep stepping: the engine resolves them. If the server times out it simply keeps stepping; the engine resolves missing inputs as miss and unbraced after `window` ticks. `view(state, side)` shows the opponent's submitted timing only as `miss` so it cannot be read.
+
+## Other additions
+- **VIEW-1** `view(state, side)` strips `log` and `rng` (both empty) and hides the opponent's pending brace and, for a two-phase Strike, the attacker's timing value. Test: `VIEW-1`. The server can drop its own stripping. Lookahead on a view seeds its own rolls.
+- **CONCEDE-1** `{ type: 'concede' }`: accepted from either side at any time (even in a hold); events `concede {side}` and `end {winner, reason:'concede', gauges}`; `state.ended.reason` is `'concede'`. Not in `legalCommands`.
+- **HANDI-1** `setup.handicap = { A?: { supplyRate?, hullMult? }, B?: {...} }`: `supplyRate` multiplies Supply income, `hullMult` Bastion and Carrier hull. Off by default; the baked `state.handicap` exists only when the setup has one, so default matches hash exactly as before.
+- **Sound events**: new `barrierEnd { side, slot, reason: 'time' | 'broken' }`; `hit` events gain `sourceKind` ('sortie' | 'structure'), `rigClass` (brawler/marksman/raider), `weaponRange`, `weaponSlot` ('main' | 'sub') next to `weapon` ('melee' | 'ranged').
+- **Replays**: `replay()` and `hashState` are unchanged in shape. Logs written by earlier commits of this version still replay to the same states except where the AI is in the loop (the AI itself changed, so AI-played logs are not reproduced by re-running the AI, only by replaying the recorded commands, which still works). Two state fields were added earlier this version (`recover`, `landed`, `lat` on Sorties) and hash differently from rules v0.2 states, so v0.2 logs recorded before free placement are not replay-compatible (the `depth` alias keeps their commands valid, not their timing).
+- **Type changes the client and server must follow**: `Command.strike.timing` is optional; `HoldStrike.timing` and `QueuedStrike.timing` are `Timing | null`; `Ended.reason` includes `'concede'`; new commands `strikeTiming` and `concede`. `src/net/client.ts` and `tools/server/bot.ts` read `c.timing` from the AI's strike and need the two-phase form.
+
+## Balance tables after the AI change (400 games per row, seed 11, normal vs normal, sides mirrored)
+| table | result | target |
+|---|---|---|
+| shape, real starters | 221 s, Carrier kills 35.1%, 3.5 fallen, first fall 63 s | 170-225 s, 30-50%, 1.5-3, ~60 s |
+| shape, random real decks | 182 s, 52.5%, 2.3 fallen, first fall 66 s | same |
+| shape, fixtures | 207 s, 50.0%, 3.3 fallen, 66 s | same |
+| starters 3x3 | concord-dominion 45.4, concord-league 40.8, dominion-league 67.6 (dominion beats league) | 45-55 |
+| roles 2-2-1 / 3-1-1 / 1-3-1 | 49.3 / 46.6 / 54.1 overall; pairings 51.5, 47.0, 44.8 | 42-58 |
+| rarity vs all-line | veteran 56.8, elite 68.5, ace+legend 65.3 | elite 60-72 |
+| faction (mono, random) | 49.6 / 49.3 / 51.1 (concord / dominion / league) | 45-55 |
+
+What moved: with the planner the role table, the rarity table, the faction table and the starters' Carrier-kill rate all came into band without touching them; `role.hunterVsBreacher` went 0.1 -> 0.2 (Breacher-heavy decks drifted to 54%); `ai.easy.thinkSeconds` 2 -> 4 and `ai.easy.strikeChance` 0.3 -> 0.2 so that normal beats easy 64% (fixtures) to 78% (mirrored real decks) instead of 59%. The starter decks were re-searched under the new AI (operator and tactic assignments plus rig swaps, with a cost-closeness term): the previous set had league beating concord 91%.
+
+## Still unmet
+- Starters: dominion-league 67.6 and concord-league 40.8. Three search rounds (4 seeds each) reduced the extremes from 9/91 to 41/68 but the three decks form a cycle (concord > dominion > league > concord), so no assignment of the existing line cards puts all three pairs in 45-55; the next lever is a card-number change to one line Rig of the league starter, which the brief says not to do without a decision.
+- Starters 3.5 Bastions fallen (target 1.5-3): both Carriers are open in most matches that do not end in a Carrier kill; random decks 2.3.
+- Random decks Carrier kills 52.5% (starters 35.1%): within 2.5 points; starters take priority as asked.
+- hard vs normal 62-71% depending on the deck set (65-75 target), normal vs easy 64-78%.

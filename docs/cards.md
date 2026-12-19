@@ -217,8 +217,8 @@ Totals: 50 Rigs, 39 Operators, 12 Tactics, 24 chassis, 21 characters, 9 Rigs wit
 ## Starter decks
 
 - **Clear Skies (concord)** (Hunter-Breacher-Warden 2-2-1): Zephyr + 'Magpie' Renko Tal; Tern + Ilya Varen, Test Operator; Gannet + Maren Solvik; Mistral + Mirek Stahl; Kestrel + Livia Corvane. Tactics: Rapid Refit (main), Rally Cry (sub). Active links: Sharpshooters, Vane Flight, Prototype, Gun Line, Ram Crews. Signature pairs: none.
-- **Stone Wall (dominion)** (Hunter-Breacher-Warden 2-1-2): Rampart + Katarina Voss; Basalt + Wenzel Hroch; Barbican + Livia Corvane; Flint + 'Sprat' Joss Harrow; Redoubt + Bohdan Krall. Tactics: Rapid Refit (main), Rally Cry (sub). Active links: Tarn Garrison, Sapper Companies, Northern Gun Line, Double Dome, Gun Line, Wall Frames. Signature pairs: none.
-- **Rust and Ruin (league)** (Hunter-Breacher-Warden 1-3-1): Jackal + Caius Merrow; Weasel + 'Sprat' Joss Harrow; Auger + Katarina Voss; Gimlet + 'Magpie' Renko Tal; Mattock + 'Tinker' Hask Brennan. Tactics: Field Triage (main), Rally Cry (sub). Active links: Pack Company, Deepcut Clan, Salvage Crews, Wolf Pack, Wall Frames, Ram Crews. Signature pairs: Weasel + "Sprat" Joss Harrow.
+- **Stone Wall (dominion)** (Hunter-Breacher-Warden 3-1-1): Rampart + Katarina Voss; Basalt + 'Cinder' Vey Marrick; Barbican + Thora Ekdal; Flint + Bohdan Krall; Redoubt + Wenzel Hroch. Tactics: Rapid Refit (main), Cache Drop (sub). Active links: Tarn Garrison, Sapper Companies, Northern Gun Line, Hunter Net, Gun Line, Wall Frames. Signature pairs: none.
+- **Rust and Ruin (league)** (Hunter-Breacher-Warden 1-3-1): Jackal + Caius Merrow; Weasel + Maren Solvik; Auger + 'Sprat' Joss Harrow; Gimlet + 'Magpie' Renko Tal; Mattock + 'Tinker' Hask Brennan. Tactics: Field Triage (main), Rally Cry (sub). Active links: Pack Company, Deepcut Clan, Salvage Crews, Wolf Pack, Wall Frames, Ram Crews. Signature pairs: none.
 
 ## Example decks that mix factions through trait tags (not shipped as starters)
 

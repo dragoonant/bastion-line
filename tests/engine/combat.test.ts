@@ -23,7 +23,7 @@ describe('roles, locks and guard', () => {
     expect(query.roleEdge(s, 'breacher', 'warden')).toBe(0.75)
     expect(query.roleEdge(s, 'breacher', 'structure')).toBe(2)
     const d = mk({ tuning: {} })
-    expect(query.roleEdge(d, 'breacher', 'structure')).toBe(2.5); expect(query.roleEdge(d, 'hunter', 'breacher')).toBe(0.1); expect(query.roleEdge(d, 'hunter', 'structure')).toBe(0.8); expect(query.roleEdge(d, 'breacher', 'hunter')).toBe(1)
+    expect(query.roleEdge(d, 'breacher', 'structure')).toBe(2.5); expect(query.roleEdge(d, 'hunter', 'breacher')).toBe(0.2); expect(query.roleEdge(d, 'hunter', 'structure')).toBe(0.8); expect(query.roleEdge(d, 'breacher', 'hunter')).toBe(1)
     expect(query.roleEdge(s, 'hunter', 'breacher')).toBe(1)
     const hit = (op: string, target: string): number => {
       const t = duel([['FR3', op], ['FR3', target]], [['FR3', 'FO1'], ['FR3', target]])

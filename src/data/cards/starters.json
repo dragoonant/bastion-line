@@ -35,24 +35,24 @@
       },
       {
         "rig": "R1-019",
-        "operator": "O1-016"
+        "operator": "O1-029"
       },
       {
         "rig": "R1-020",
-        "operator": "O1-003"
+        "operator": "O1-004"
       },
       {
         "rig": "R1-021",
-        "operator": "O1-028"
+        "operator": "O1-014"
       },
       {
         "rig": "R1-022",
-        "operator": "O1-014"
+        "operator": "O1-016"
       }
     ],
     "tactics": {
       "main": "T1-001",
-      "sub": "T1-004"
+      "sub": "T1-003"
     }
   },
   "league": {
@@ -63,11 +63,11 @@
       },
       {
         "rig": "R1-039",
-        "operator": "O1-028"
+        "operator": "O1-002"
       },
       {
         "rig": "R1-035",
-        "operator": "O1-015"
+        "operator": "O1-028"
       },
       {
         "rig": "R1-037",
