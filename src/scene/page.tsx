@@ -68,7 +68,7 @@ async function loadProvider(): Promise<void> {
 }
 
 const placeHits: unknown[] = []
-const pageCallbacks: SceneCallbacks = { onSurge: () => { /* music hook: the game wires its Surge track here */ }, onCutIn: () => { /* duck music */ }, onPlace: (x) => { placeHits.push(x) } }
+const pageCallbacks: SceneCallbacks = { onSurge: () => { /* music hook: the game wires its Surge track here */ }, onCutIn: () => { /* duck music */ }, onCutAnchors: (a) => { (window as unknown as { __cutAnchors?: unknown }).__cutAnchors = a }, onPlace: (x) => { placeHits.push(x) } }
 
 function App() {
   const hRef = useRef<BattlefieldHandle | null>(null)
@@ -117,6 +117,11 @@ function App() {
       projectEntity: (id: string, part?: 'top' | 'chest' | 'ground', offset?: { x?: number; y?: number; z?: number }) => h.rt.projectEntity(id, part, offset),
       placementInfo: () => h.rt.placementInfo(),
       demoPlan: () => demoPlan(),
+      /** a live attacker of this chassis and its nearest enemy (Strike cut-in checks) */
+      cutPair: (chassis: string) => { const us = [...h.rt.unitsDebug()]; const me = us.find((u) => u.chassis === chassis); if (!me) return null; let best: (typeof us)[number] | null = null; for (const o of us) if (o.side !== me.side && (!best || Math.abs(o.pos.x - me.pos.x) < Math.abs(best.pos.x - me.pos.x))) best = o; return best ? { src: me.id, tgt: best.id } : null },
+      /** step the runtime by hand (cut-in frames): n steps of dt seconds, then render */
+      stepRender: (n: number, dt = 1 / 30) => { for (let i = 0; i < n; i++) h.rt.update(dt); h.rt.render() },
+      anchors: () => (window as unknown as { __cutAnchors?: unknown }).__cutAnchors ?? null,
       /** put any unit into a Strike hold now (roster close-ups) */
       strikeNow: (id: string, target: string | null, secs = 1.2) => { const us = [...h.rt.unitsDebug()]; const me = us.find((u) => u.id === id); target = target ?? me?.targetId ?? us.find((u) => me && u.side !== me.side)?.id ?? id; h.rt.play([{ type: 'strikeStart', t: 0, source: id, target, name: 'Halo Lance', shape: 'single', hold: 2 }]); for (let t = 0; t < secs; t += 1 / 30) h.rt.update(1 / 30) },
       /** ten machines spread along one lane, mixed sides, all fighting: a lateral slotting / bar stacking / facing check */

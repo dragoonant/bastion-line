@@ -1,14 +1,16 @@
 import * as THREE from 'three'
 import { closeupSide } from './rigs/glbProvider'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import type { CameraPreset, Director, Env, QualityTier, SceneCallbacks, SceneEvent, SceneFrame, SceneSortie, Side, StrikeShape, PlacementSpec, ViewInsets, HudSwitches, ScreenPoint, LanePoint } from './types'
+import type { CameraPreset, Director, Env, QualityTier, SceneCallbacks, SceneEvent, SceneFrame, SceneSortie, Side, StrikeShape, PlacementSpec, ViewInsets, HudSwitches, CutAnchors, ScreenPoint, LanePoint } from './types'
 import { QUALITY, type QualitySettings } from './quality'
 import { Fx } from './fx'
 import { UnitView } from './units'
 import { StructureView } from './structures'
 import { DeployView } from './deploy'
 import { buildEnv, LOOKS, type EnvInstance } from './env'
-import { Overlay } from './overlay'
+import { Overlay, type CutLayout } from './overlay'
+import { composeSubject, composeTwo, DEFAULT_BOUNDS, type Bounds } from './cutcam'
+import { ChargeFx } from './charge'
 import { Post } from './post'
 import { CameraRig, keyExtent } from './camera'
 import { GLOW_COLORS, proceduralProvider } from './rigs/createRigModel'
@@ -25,6 +27,9 @@ type RGB = [number, number, number]
 
 type CutPhase = 'none' | 'windup' | 'impact' | 'recover'
 interface Cut {
+  stage: 0 | 1; kind: 'melee' | 'ranged'; operator: string; portrait: string; bA: Bounds; bB: Bounds; zs: number; fs: number
+  kill: boolean; killFx: boolean; size: 0 | 1 | 2; sA: number; animOn: boolean; guardOn: boolean; animT: number; animDur: number; guardT: number; guardDur: number
+  lay: CutLayout; anchorSig: string; machineFw: number; machineX: number; fill: number; impactLen: number
   phase: CutPhase; t: number; src: string; tgt: string; name: string; badge: string; badgeColor: string; amount: number; w: number
   hold: number; shape: StrikeShape; targets: string[]
   /** defender brace ring: -1 = still converging, else the locked progress */
@@ -33,13 +38,18 @@ interface Cut {
 type Shooter = UnitView | DeployView
 type AbilityEv = Extract<SceneEvent, { type: 'ability' }>
 const SURGE_RED = new THREE.Color(0xff3a2a)
-const NO_CUT = (): Cut => ({ phase: 'none', t: 0, src: '', tgt: '', name: '', badge: '', badgeColor: '#fff', amount: 0, w: 0, hold: 2, shape: 'single', targets: [], brace: -1, braceRes: '', braceColor: '#fff' })
+/** damage thresholds between small / medium / large Strike impacts */
+const STRIKE_SIZE: [number, number] = [150, 350]
+const BAR = 0.09
+const LAY0: CutLayout = { machineX: 0.3, strike: { x: 0.62, y: 0.7 }, brace: { x: 0.84, y: 0.7 }, plate: { x: 0.56, y: 0.2 }, panelSide: 'l', lineX: 0.3, bar: BAR }
+const NO_CUT = (): Cut => ({ stage: 0, kind: 'ranged', operator: '', portrait: '', bA: DEFAULT_BOUNDS, bB: DEFAULT_BOUNDS, zs: 1, fs: 1, kill: false, killFx: false, size: 1, sA: 1, animOn: false, guardOn: false, animT: 0, animDur: 0.8, guardT: 0, guardDur: 0.5, lay: LAY0, anchorSig: '', machineFw: 0.3, machineX: 0.3, fill: 0.64, impactLen: 1.0, phase: 'none', t: 0, src: '', tgt: '', name: '', badge: '', badgeColor: '#fff', amount: 0, w: 0, hold: 2, shape: 'single', targets: [], brace: -1, braceRes: '', braceColor: '#fff' })
 
 export class SceneRuntime implements Director {
   readonly scene = new THREE.Scene()
   readonly camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.5, 3000)
   readonly fx: Fx
   readonly overlay: Overlay
+  private charge = new ChargeFx()
   readonly rig = new CameraRig()
   post: Post
   q: QualitySettings
@@ -69,6 +79,7 @@ export class SceneRuntime implements Director {
   /** compose the field inside the window minus these pixel insets (see ViewInsets) */
   setViewInsets(i: ViewInsets | null): void {
     this.insets = i ? { ...i } : { top: 0, right: 0, bottom: 0, left: 0 }
+    this.overlay.setInsets(this.insets)
     const { w, h } = this.lastSize
     if (w > 0) this.rig.setAspect(this.insetAspect(w, h))
   }
@@ -161,6 +172,7 @@ export class SceneRuntime implements Director {
       enemyNear: (id) => this.enemyNearOf(id),
     }
     this.overlay = new Overlay(host)
+    this.scene.add(this.charge.group)
     // the light rig is fixed so every scene shares one program set
     this.scene.add(this.hemi, this.key, this.rim, this.cutKey, this.cutRim, this.key.target, this.rim.target)
     const pm = new THREE.PMREMGenerator(renderer)
@@ -389,7 +401,7 @@ export class SceneRuntime implements Director {
       }
       case 'hit': this.doHit(e.source, e.target, e.amount, e.crit, e.weapon); break
       case 'structureHit': this.doStructureHit(e.source, e.target, e.amount, !!e.crit, e.weapon ?? 'ranged', !!e.deflected); break
-      case 'downed': { if (this.deploys.has(e.id)) { this.removeDeploy(e.id, true); break } const u = this.units.get(e.id); if (u) { u.die(fx); this.overlay.callout(`${u.side === 'A' ? 'Blue' : 'Red'} sortie down`, u.side) } break }
+      case 'downed': { if (this.deploys.has(e.id)) { this.removeDeploy(e.id, true); break } const u = this.units.get(e.id); if (this.cut.phase !== 'none' && e.id === this.cut.tgt) this.cut.kill = true; if (u) { u.die(fx); this.overlay.callout(`${u.side === 'A' ? 'Blue' : 'Red'} sortie down`, u.side) } break }
       case 'ability': this.doAbility(e); break
       case 'skill': {
         const u = this.units.get(e.source); if (!u) break
@@ -410,9 +422,9 @@ export class SceneRuntime implements Director {
         fx.flash = Math.max(fx.flash, 0.08)
         break
       }
-      case 'strikeStart': this.startStrike(e.source, e.target, e.name, e.shape ?? 'single', e.targets ?? [], e.hold ?? 2); break
+      case 'strikeStart': this.startStrike(e.source, e.target, e.name, e.shape ?? 'single', e.targets ?? [], e.hold ?? 2, e.operator ?? '', e.portrait ?? '', e.kind); break
       case 'brace': this.doBrace(e.timing); break
-      case 'strike': this.doStrike(e.source, e.target, e.timing, e.brace, e.amount); break
+      case 'strike': this.doStrike(e.source, e.target, e.timing, e.brace, e.amount, !!e.kill); break
       case 'bastionFallen': {
         const s = this.structs.get(e.id); if (!s) break
         s.beginCollapse(); this.setInterest(s.pos.x, s.pos.z, 5); this.startBeat('bastion', s.pos, dirOf(s.side), 4.5)
@@ -705,13 +717,25 @@ export class SceneRuntime implements Director {
   }
 
   // ---- strike cut-in -------------------------------------------------------------
-  private startStrike(src: string, tgt: string, name: string, shape: StrikeShape, targets: string[], hold: number): void {
+  private startStrike(src: string, tgt: string, name: string, shape: StrikeShape, targets: string[], hold: number, operator = '', portrait = '', kind?: 'melee' | 'ranged'): void {
     if (this.cut.phase !== 'none') this.endCut(true)
-    const u = this.units.get(src)
-    this.cut = { ...NO_CUT(), phase: 'windup', src, tgt, name, shape, targets, hold: this.reducedMotion ? Math.min(hold, 1.2) : hold }
+    const u = this.units.get(src), tu = this.units.get(tgt)
+    const H = this.reducedMotion ? Math.min(hold, 1.2) : hold
+    this.cut = { ...NO_CUT(), phase: 'windup', src, tgt, name, shape, targets, hold: H, operator, portrait }
+    const c = this.cut
     this.callbacks.onCutIn?.(true)
     this.cutSub = u ? `${u.cls} sortie` : ''
-    this.units.get(tgt)?.kickGuard()
+    c.kind = kind ?? (u && (u.meleeKit || u.cls === 'brawler') ? 'melee' : 'ranged')
+    c.sA = Math.max(0.7, H * 0.58)
+    c.bA = u ? u.measureBounds() : DEFAULT_BOUNDS
+    c.bB = tu ? tu.measureBounds() : DEFAULT_BOUNDS
+    const tp = this.targetPoint(tgt, v2) ?? v2.set(0, 2, 0)
+    const faceX = Math.sign(tp.x - (u ? u.pos.x : tp.x - 1)) || (u ? dirOf(u.side) : 1)
+    c.zs = u ? (Math.sign(closeupSide(u.chassis) * dirOf(u.side)) || 1) : 1
+    c.fs = faceX * (c.zs > 0 ? 1 : -1)
+    c.size = 1
+    if (u) { c.animDur = u.model.clipDuration?.(c.kind === 'melee' ? 'melee' : 'shoot') ?? 0.8 }
+    if (tu) c.guardDur = tu.model.clipDuration?.('guard') ?? 0.5
   }
   /** the defender's brace result lands during the hold: the ring freezes with its verdict */
   private doBrace(timing: 'miss' | 'good' | 'perfect'): void {
@@ -741,21 +765,29 @@ export class SceneRuntime implements Director {
     this.callbacks.onCutIn?.(false)
   }
 
-  private doStrike(srcId: string, tgtId: string, timing: 'miss' | 'good' | 'perfect', brace: 'none' | 'miss' | 'good' | 'perfect', amount: number): void {
+  private doStrike(srcId: string, tgtId: string, timing: 'miss' | 'good' | 'perfect', brace: 'none' | 'miss' | 'good' | 'perfect', amount: number, kill = false): void {
     const fx = this.fx
     const su = this.units.get(srcId); const tu = this.units.get(tgtId)
     const target = (this.targetPoint(tgtId, new THREE.Vector3()) ?? new THREE.Vector3(0, 3, 0)).clone()
-    if (this.cut.phase !== 'windup') { this.cut = { ...NO_CUT(), phase: 'windup', t: 0.3, src: srcId, tgt: tgtId }; this.callbacks.onCutIn?.(true) }
+    if (this.cut.phase !== 'windup') {
+      this.cut = { ...NO_CUT(), phase: 'windup', t: 0.3, src: srcId, tgt: tgtId }; this.callbacks.onCutIn?.(true)
+      this.cut.bA = su ? su.measureBounds() : DEFAULT_BOUNDS; this.cut.bB = tu ? tu.measureBounds() : DEFAULT_BOUNDS
+      this.cut.zs = su ? (Math.sign(closeupSide(su.chassis) * dirOf(su.side)) || 1) : 1
+      this.cut.fs = (Math.sign(target.x - (su ? su.pos.x : target.x - 1)) || 1) * (this.cut.zs > 0 ? 1 : -1)
+    }
+    this.cut.size = amount < STRIKE_SIZE[0] ? 0 : amount < STRIKE_SIZE[1] ? 1 : 2
+    if (kill) this.cut.kill = true
     this.cut.phase = 'impact'; this.cut.t = 0; this.cut.amount = amount; this.cut.src = srcId; this.cut.tgt = tgtId
     const braced = brace === 'good' || brace === 'perfect'
     this.cut.badge = braced ? (brace === 'perfect' ? 'PERFECT BRACE' : 'BRACED') : timing === 'perfect' ? 'PERFECT' : timing === 'good' ? 'GOOD' : 'STRIKE'
     this.cut.badgeColor = braced ? '#7fe6ff' : timing === 'perfect' ? '#ffd21f' : '#ffffff'
-    this.worldScale = 0.3
+    this.worldScale = 0.004 // hit-stop; updateCut releases it
+    const sizeK = [0.8, 1, 1.35][this.cut.size]!
     const c: RGB = su ? this.col(su) : [1, 1, 1]
     const from = su ? su.muzzleWorld(new THREE.Vector3()).clone() : target.clone().add(new THREE.Vector3(-10, 0, 0))
-    const strong = braced ? 0.6 : timing === 'perfect' ? 1.4 : timing === 'good' ? 1.15 : 1
+    const strong = (braced ? 0.6 : timing === 'perfect' ? 1.4 : timing === 'good' ? 1.15 : 1) * sizeK
     const cls = su?.cls ?? 'marksman'
-    if (su) su.kickAttack(su.meleeKit || cls === 'brawler' ? 'melee' : 'ranged')
+    if (su) su.kickAttack(this.cut.kind === 'melee' || su.meleeKit ? 'melee' : cls === 'brawler' ? 'melee' : this.cut.animOn ? this.cut.kind : 'ranged')
     if (cls === 'marksman') {
       fx.beam(from, target, c[0] * 1.3, c[1] * 1.3, c[2] * 1.3, 1.0 * strong, 0.85)
       fx.streaks.add({ a0: from.clone().setY(0.15), b0: target.clone().setY(0.15), width: 1.6, life: 1.0, r: 1.5, g: 0.6, b: 0.15, hold: 0.4, alpha: 0.5 })
@@ -781,65 +813,143 @@ export class SceneRuntime implements Director {
       else fx.ring(v2.set(target.x, 0.3, target.z), gcol, 2, 30, 0.9, 0.9)
       for (const t of others) fx.after(0.1, () => { t.flashV = 1; fx.explosion(t.chest, 1.4); fx.debrisSpray(t.chest, 10, 0.7) })
     }
-    fx.after(0.05, () => {
+    {
       fx.explosion(target, 2.6 * strong); fx.ring(new THREE.Vector3(target.x, 0, target.z), 0xffd8a0, 1, 22 * strong, 0.7, 0.9); fx.scorch(target, 6); fx.debrisSpray(target, 30, 1.2)
-      fx.shake = Math.max(fx.shake, braced ? 0.6 : 1.3); fx.flash = Math.max(fx.flash, braced ? 0.14 : 0.28); fx.chroma = 1
+      fx.shake = Math.max(fx.shake, (braced ? 0.6 : 1.3) * [0.7, 1, 1.4][this.cut.size]!); fx.flash = Math.max(fx.flash, (braced ? 0.07 : 0.15) * (0.8 + 0.2 * this.cut.size)); fx.chroma = 1
       if (tu) {
-        tu.holdNoFlash = false; tu.flashV = 1
+        tu.holdNoFlash = false; tu.flashV = 0.6
         if (braced) { tu.setShieldBoost(); tu.shieldRipple(from); tu.shieldRipple(new THREE.Vector3(tu.pos.x, 0, tu.pos.z + 3)); fx.ring(new THREE.Vector3(tu.pos.x, 0, tu.pos.z), 0x7fe6ff, 1, 12, 0.5, 1); fx.glow(tu.chest, 11, 0.5, 1.0, 1.4, 0.3, 0.9) }
       } else this.structs.get(tgtId)?.hit(fx, amount, from)
-      this.overlay.number(new THREE.Vector3(target.x, target.y + 3.5, target.z), String(amount), 'big')
-    })
+      this.overlay.number(new THREE.Vector3(target.x, target.y + 3.5, target.z), String(amount), 'big', 0.8 + 0.25 * this.cut.size)
+    }
   }
 
   private updateCut(dt: number): void {
     const c = this.cut
-    if (c.phase === 'none') { this.rig.cutW = damp(this.rig.cutW, 0, 8, dt); this.desatK = damp(this.desatK, 0, 10, dt); this.dimK = damp(this.dimK, 0, 8, dt); this.worldScale = damp(this.worldScale, 1, 8, dt); return }
+    if (c.phase === 'none') { this.rig.cutW = damp(this.rig.cutW, 0, 8, dt); this.desatK = damp(this.desatK, 0, 10, dt); this.dimK = damp(this.dimK, 0, 8, dt); this.worldScale = damp(this.worldScale, 1, 8, dt); this.charge.hide(); return }
     c.t += dt
-    const su = this.units.get(c.src)
+    const su = this.units.get(c.src), tu = this.units.get(c.tgt)
     const tp = this.targetPoint(c.tgt, v2) ?? v2.set(0, 2.5, 0)
-    const origin = su ? su.pos : tp
+    const sb = this.overlay.safeBox
+    const aspect = sb.w / sb.h
+    const FOV = c.phase === 'impact' ? 22 : 28
     if (c.phase === 'windup') {
       // the hold (STRIKE-4): the whole match stands still and drains of colour while both rings close
       const k = smooth(c.t / 0.35)
-      c.w = k; this.worldScale = lerp(1, 0.035, k); this.dimK = 0.5 * k; this.desatK = k
+      c.w = k; this.worldScale = lerp(1, 0.035, k); this.dimK = 0.3 * k; this.desatK = k
       this.setSubjects(c.src, c.tgt, true)
       if (c.t > c.hold + 1.2) this.endCut()
     } else if (c.phase === 'impact') {
       this.setSubjects('', '', false)
-      this.worldScale = c.t < 0.5 ? 0.22 : lerp(0.22, 0.6, smooth((c.t - 0.5) / 0.4))
+      const hs = this.reducedMotion ? 0.04 : 0.075
+      this.worldScale = c.t < hs ? 0.004 : c.t < 0.5 ? 0.22 : lerp(0.22, 0.6, smooth((c.t - 0.5) / 0.4))
       this.desatK = Math.max(0, 1 - c.t / 0.18)
       c.w = 1; this.dimK = 0.55
-      if (c.t > 1.0) this.endCut()
+      if (c.kill && !c.killFx && c.t > 0.5) {
+        c.killFx = true
+        const kp = tu ? tu.chest : tp
+        this.fx.explosion(kp, 4.2); this.fx.ring(v1.set(kp.x, 0.3, kp.z), 0xffb060, 2, 30, 0.8, 0.9); this.fx.debrisSpray(kp, 26, 1.2)
+        this.fx.shake = Math.max(this.fx.shake, 0.9); this.fx.flash = Math.max(this.fx.flash, 0.12)
+      }
+      c.impactLen = c.kill ? 1.9 : 1.0
+      if (c.t > c.impactLen) this.endCut()
     } else if (c.phase === 'recover') {
       const k = smooth(c.t / 0.55); c.w = 1 - k; this.desatK = 0
       this.worldScale = lerp(0.6, 1, k); this.dimK = 0.55 * (1 - k)
       if (c.t >= 0.55) { c.phase = 'none'; c.w = 0 }
     }
     this.rig.cutW = c.w
-    const fwd = v3.copy(tp).sub(origin).setY(0)
-    if (fwd.lengthSq() < 0.01) fwd.set(su ? dirOf(su.side) : 1, 0, 0)
-    fwd.normalize()
-    const lat = v4.set(-fwd.z, 0, fwd.x)
-    const chest = su ? su.chest : tp
-    if (c.phase === 'windup' || (c.phase === 'recover' && this.cutWasWindup)) {
-      // two-shot: attacker and defender share the frame from the camera side, easing in over the hold
+    if (c.phase === 'recover') { this.charge.hide(); return } // the camera holds its last shot while it blends back
+    const fwdX = Math.sign(tp.x - (su ? su.pos.x : tp.x - 1)) || 1
+    const origin = su ? su.pos : v3.set(tp.x - fwdX * 10, 0, tp.z)
+    const FILL = 0.7
+    let lay: CutLayout = { ...LAY0, strike: { ...LAY0.strike }, brace: { ...LAY0.brace }, plate: { ...LAY0.plate } }
+    let stageName: CutAnchors['stage'] = 'attacker'
+    let machineX = 0.5, fw = 0.3, fill = FILL
+    const wt = c.phase === 'windup' ? c.t : 9
+    const stage: 0 | 1 = c.phase === 'windup' && wt < c.sA + 0.14 ? 0 : 1
+    if (c.phase === 'windup') {
       const kk = clamp(c.t / Math.max(0.5, c.hold), 0, 1)
-      const mid = v1.copy(chest).lerp(tp, 0.5)
-      const sep = Math.hypot(tp.x - chest.x, tp.z - chest.z)
-      if (lat.z < 0) lat.negate()
-      this.rig.cutPos.copy(mid).addScaledVector(lat, (sep * 1.0 + 13 * US) * (1 - 0.1 * kk)).addScaledVector(fwd, -sep * 0.08); this.rig.cutPos.y = mid.y + 1.6 * US + 2 * kk
-      this.rig.cutTarget.copy(mid); this.rig.cutTarget.y += 0.3
-      this.rig.cutFov = 34 - 4 * kk
+      const fr = stage === 0 ? c.fs : -c.fs // the clear side (screen +1 right) is the side the machine in frame faces
+      machineX = stage === 0 ? (c.fs > 0 ? 0.3 : 0.7) : (c.fs > 0 ? 0.7 : 0.3)
+      if (stage === 0) {
+        fw = composeSubject(this.rig.cutPos, this.rig.cutTarget, origin, c.bA, c.zs, fwdX, machineX, FILL, FOV, aspect, 24, 1 - 0.07 * clamp(c.t / c.sA, 0, 1))
+        stageName = 'attacker'
+      } else {
+        const bc = tu ? tu.pos : tp
+        const gb = tu ? c.bB : DEFAULT_BOUNDS
+        fw = composeSubject(this.rig.cutPos, this.rig.cutTarget, v1.copy(bc).setY(tu ? tu.pos.y : 0), gb, c.zs, -fwdX, machineX, FILL, FOV, aspect, 24, 1 - 0.06 * clamp((c.t - c.sA) / Math.max(0.3, c.hold - c.sA), 0, 1))
+        stageName = 'defender'
+      }
+      const nearX = fr > 0 ? 0.62 : 0.38, farX = fr > 0 ? 0.84 : 0.16
+      lay = {
+        machineX, lineX: machineX, bar: BAR, panelSide: machineX < 0.5 ? 'l' : 'r',
+        strike: { x: stage === 0 ? nearX : farX, y: 0.7 }, brace: { x: stage === 0 ? farX : nearX, y: 0.7 },
+        plate: { x: fr > 0 ? 0.54 : 0.07, y: 0.2 },
+      }
+      void kk
     } else {
-      const kk = clamp(c.t / 1.0, 0, 1)
-      this.rig.cutPos.copy(tp).addScaledVector(fwd, (8 - 1.5 * kk) * US).addScaledVector(lat, (12 - 1.5 * kk) * US); this.rig.cutPos.y = tp.y + 3.2 * US
-      this.rig.cutTarget.copy(tp); this.rig.cutTarget.y += 0.5
-      this.rig.cutFov = 34 - 4 * kk
+      // impact: both machines in frame, the hit lands on the first frame; a kill turns to the defender
+      stageName = 'impact'
+      const sizeP = [1.0, 0.93, 0.86][c.size]!
+      const ease = smooth(clamp(c.t / 0.8, 0, 1))
+      const push = 1 - (1 - sizeP) * ease
+      const turn = c.kill ? smooth(clamp((c.t - 0.5) / 0.35, 0, 1)) : 0
+      if (turn > 0.001) {
+        const bc = tu ? tu.pos : tp
+        const f1 = composeSubject(v1, v2, bc, tu ? c.bB : DEFAULT_BOUNDS, c.zs, -fwdX, 0.5, 0.55, FOV, aspect, 18, 0.96)
+        composeTwo(this.rig.cutPos, this.rig.cutTarget, origin, c.bA, bc, tu ? c.bB : DEFAULT_BOUNDS, c.zs, FOV, aspect, 10, push)
+        this.rig.cutPos.lerp(v1, turn); this.rig.cutTarget.lerp(v2, turn); fw = f1
+      } else {
+        composeTwo(this.rig.cutPos, this.rig.cutTarget, origin, c.bA, tu ? tu.pos : tp, tu ? c.bB : DEFAULT_BOUNDS, c.zs, FOV, aspect, 10, push)
+        fw = 0.6
+      }
+      lay = { ...LAY0, machineX: 0.5, lineX: 0.5, bar: BAR, panelSide: 'l', plate: { x: 0.54, y: 0.2 } }
+      fill = 0.62
     }
+    this.rig.cutFov = FOV
+    c.stage = stage; c.lay = lay; c.machineFw = fw; c.machineX = machineX; c.fill = fill
     this.cutWasWindup = c.phase === 'windup'
+    const chest = su ? su.chest : tp
+    const lat = v4.set(0, 0, c.zs)
     this.cutKey.position.copy(this.rig.cutPos).addScaledVector(lat, 3); this.cutKey.position.y += 3
-    this.cutRim.position.copy(chest).addScaledVector(fwd, -6).addScaledVector(lat, -5); this.cutRim.position.y += 4
+    this.cutRim.position.copy(chest).addScaledVector(v3.set(fwdX, 0, 0), -6).addScaledVector(lat, -5); this.cutRim.position.y += 4
+    // stage side effects
+    if (c.phase === 'windup') {
+      if (su && !c.animOn) { c.animOn = true; su.model.play?.(c.kind === 'melee' ? 'melee' : 'shoot') }
+      if (stage === 1 && tu && !c.guardOn) { c.guardOn = true; tu.kickGuard() }
+      // charge, in real time: the muzzle gathers energy through the attacker stage, thrusters glow on both machines
+      if (su) {
+        const kcharge = stage === 0 ? smooth(clamp((c.t - 0.2) / Math.max(0.4, c.sA - 0.2), 0, 1)) : 1
+        const col = this.chargeCol.setHex(su.glowColor())
+        this.chargeNoz.length = 0
+        for (const n of su.model.nozzles) this.chargeNoz.push(n.getWorldPosition(new THREE.Vector3()))
+        if (tu && stage === 1) for (const n of tu.model.nozzles) this.chargeNoz.push(n.getWorldPosition(new THREE.Vector3()))
+        this.charge.update(this.timeAbs, kcharge, su.model.muzzle.getWorldPosition(this.chargeMuz), col, this.chargeNoz, UNIT_SCALE / 3.3)
+      }
+    } else this.charge.hide()
+  }
+  private chargeCol = new THREE.Color(); private chargeMuz = new THREE.Vector3(); private chargeNoz: THREE.Vector3[] = []
+  /** wind-up poses: the world is nearly stopped, so the two machines are stepped by hand through the first part of their clips */
+  private cutAnim(dt: number): void {
+    const c = this.cut
+    if (c.phase === 'windup' || c.phase === 'impact') {
+      // the cut is a close-up on one machine at a time: bystanders (and the other combatant, during its partner's shot) are out of frame
+      for (const u of this.units.values()) {
+        const show = c.phase === 'impact' ? u.id === c.src || u.id === c.tgt : c.stage === 0 ? u.id === c.src : u.id === c.tgt
+        if (!show && u.deadT < 0) { u.root.visible = false; u.blob.visible = false }
+      }
+    }
+    if (c.phase !== 'windup') return
+    const su = this.units.get(c.src), tu = this.units.get(c.tgt)
+    if (su && c.animOn && c.stage === 0) {
+      const lim = c.animDur * 0.5
+      if (c.animT < lim) { const feed = Math.min(lim - c.animT, (lim / Math.max(0.3, c.sA * 0.9)) * dt); c.animT += feed; su.model.update?.(feed) }
+    }
+    if (tu && c.guardOn) {
+      const lim = c.guardDur * 0.85
+      if (c.guardT < lim) { const feed = Math.min(lim - c.guardT, (lim / Math.max(0.3, (c.hold - c.sA) * 0.6)) * dt); c.guardT += feed; tu.model.update?.(feed) }
+    }
   }
   private cutWasWindup = false
 
@@ -890,6 +1000,7 @@ export class SceneRuntime implements Director {
       this.focusTmp.x += u.pos.x * w; this.focusTmp.z += u.pos.z * w; fightN += w
       if (u.lane === 0) { this.lf0.x += u.pos.x; l0++ } else { this.lf1.x += u.pos.x; l1++ }
     }
+    this.cutAnim(dt)
     for (const [id, d] of this.deploys) {
       d.update(fdt, this.time, this.fx, this.nearestEnemy(d.side, d.lane, d.pos.x))
       if (d.hullPct <= 0 && !this.vanished.has(id)) { /* the frame removes it */ }
@@ -991,7 +1102,7 @@ export class SceneRuntime implements Director {
     const has = cw > 0 && (ins.top || ins.right || ins.bottom || ins.left)
     if (has || this.camera.view?.enabled) {
       // compose the preset inside the inset rectangle: widen the vertical fov so that rectangle holds the preset's fov, and slide the picture
-      const target = has && this.cut.phase === 'none' && this.rig.cutW < 0.02 ? 1 : 0
+      const target = has ? 1 : 0
       this.insetK += (target - this.insetK) * (1 - Math.exp(-8 * this.camDt))
       if (Math.abs(target - this.insetK) < 0.002) this.insetK = target
       const k = this.insetK
@@ -1029,14 +1140,18 @@ export class SceneRuntime implements Director {
       letterbox: smooth(this.rig.cutW),
       lines: this.reducedMotion ? 0 : c.phase === 'windup' ? smooth((wt - 0.15) / 0.4) * (0.5 + 0.25 * Math.sin(this.timeAbs * 40)) : c.phase === 'impact' ? 0.9 * (1 - smooth(c.t / 0.9)) : 0,
       name: c.name, sub: this.cutSub,
-      nameK: c.phase === 'windup' ? smooth((wt - 0.1) / 0.3) : c.phase === 'impact' ? 1 : c.phase === 'recover' ? 1 - smooth(c.t / 0.3) : 0,
+      nameK: c.phase === 'windup' ? smooth((wt - 0.1) / 0.3) : c.phase === 'impact' ? 1 - smooth(c.t / 0.2) : 0,
       ring: c.phase === 'windup' ? this.ringAt(wt, c.hold) : -1,
       braceRing: c.phase === 'windup' && wt > 0.3 ? (c.brace >= 0 ? c.brace : this.ringAt(wt, c.hold, 0.12)) : -1,
       braceResult: c.braceRes, braceColor: c.braceColor, hold: c.phase === 'windup' && wt > 0.35,
-      wipe: c.phase === 'windup' ? wt / 0.4 : -1,
+      wipe: c.phase === 'windup' ? (wt < 0.4 ? wt / 0.4 : wt >= c.sA && wt < c.sA + 0.3 ? (wt - c.sA) / 0.3 : -1) : -1,
       badge: c.badge, badgeColor: c.badgeColor,
       badgeK: c.phase === 'impact' ? smooth(c.t / 0.12) * (1 - smooth((c.t - 0.7) / 0.3)) : 0,
+      lay: c.lay,
+      operator: c.operator, portrait: c.portrait, opColor: this.units.get(c.src) ? `#${new THREE.Color(this.units.get(c.src)!.glowColor()).getHexString()}` : '#41d6ff',
+      opK: c.phase === 'windup' && c.stage === 0 ? smooth((wt - 0.25) / 0.35) : 0,
     })
+    this.emitAnchors()
     ov.setGauges(this.fCur?.gauges ?? null, c.phase === 'none' && this.rig.cutW < 0.02)
     ov.setSurge(this.surge, this.timeAbs)
     if (this.endT >= 0) {
@@ -1044,6 +1159,29 @@ export class SceneRuntime implements Director {
       const big = this.structs.get('A-carrier')?.destroyed || this.structs.get('B-carrier')?.destroyed
       if (this.endT > (big ? 5.2 : 0.6) && !this.endShown) { this.endShown = true; ov.setEnd(this.endWinner === 'draw' ? 'DRAW' : `SIDE ${this.endWinner} WINS`) }
     }
+  }
+
+  private anchorsOn = false
+  /** tell the client where the cut-in's elements are (for its own rings) whenever they move */
+  private emitAnchors(): void {
+    const cb = this.callbacks.onCutAnchors; if (!cb) return
+    const c = this.cut
+    if (c.phase === 'none' || c.phase === 'recover') { if (this.anchorsOn) { this.anchorsOn = false; cb(null) } return }
+    const sb = this.overlay.safeBox, L = c.lay
+    const rs = Math.max(96, Math.min(150, sb.h * 0.19)) / 2
+    const px = (fx: number) => sb.x + fx * sb.w, py = (fy: number) => sb.y + fy * sb.h
+    const mw = c.machineFw * sb.w, mh = c.fill * sb.h
+    const a: CutAnchors = {
+      stage: c.phase === 'impact' ? 'impact' : c.stage === 0 ? 'attacker' : 'defender',
+      safe: { ...sb },
+      strike: { x: px(L.strike.x), y: py(L.strike.y), r: rs }, brace: { x: px(L.brace.x), y: py(L.brace.y), r: rs },
+      plate: { x: px(L.plate.x), y: py(L.plate.y), w: sb.w * 0.4, h: sb.h * 0.2 },
+      machine: { x: px(c.machineX) - mw / 2, y: sb.y + (sb.h - mh) / 2, w: mw, h: mh },
+      holdLeft: Math.max(0, c.hold - c.t),
+    }
+    const sig = `${a.stage}|${Math.round(a.strike.x)}|${Math.round(a.strike.y)}|${Math.round(a.brace.x)}|${Math.round(sb.w)}|${Math.round(sb.h)}|${Math.round(a.machine.x)}`
+    this.anchorsOn = true
+    if (sig !== c.anchorSig) { c.anchorSig = sig; cb(a) }
   }
 
   /** draw one frame (no sim step) */

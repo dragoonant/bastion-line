@@ -21,7 +21,7 @@ const FinalShader = {
     vec2 off = c*(uChroma*0.0045 + r*r*0.0025);
     vec3 col = vec3(texture2D(tDiffuse, vUv+off).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv-off).b);
     col *= uTint;
-    float lum = dot(col, vec3(0.299,0.587,0.114)); col = mix(vec3(lum), col, uSat); col *= 1.0 - 0.62 * uDark;
+    float lum = dot(col, vec3(0.299,0.587,0.114)); col = mix(vec3(lum), col, uSat); col *= 1.0 - 0.45 * uDark;
     // gentle contrast curve
     col = mix(col, col*col*(3.0-2.0*col), 0.22 + uCut*0.2);
     float vig = smoothstep(0.95, 0.25, r*(1.0+uVig));

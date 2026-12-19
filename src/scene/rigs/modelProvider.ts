@@ -22,6 +22,8 @@ export interface RigModel {
   /** animated models (GLB): advance the mixer */
   update?(dt: number): void
   /** locomotion: true while the machine is travelling (fly clip), false when holding (idle clip) */
+  /** length in seconds of a one-shot clip (the wind-up is scrubbed through part of it) */
+  clipDuration?(clip: 'shoot' | 'melee' | 'guard'): number
   setLocomotion?(moving: boolean): void
   /** one-shot clips that return to the base loop; 'destroyed' stays */
   play?(clip: 'shoot' | 'melee' | 'hit' | 'jump' | 'guard' | 'destroyed'): void

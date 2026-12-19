@@ -114,9 +114,9 @@ export type SceneEvent =
     })
   | (Ev & { type: 'skill'; source: string; name: string })
   | (Ev & { type: 'tactic'; side: Side; name: string; lane?: Lane; point?: number })
-  | (Ev & { type: 'strikeStart'; source: string; target: string; name: string; shape?: StrikeShape; targets?: string[]; /** the hold, seconds */ hold?: number })
+  | (Ev & { type: 'strikeStart'; source: string; target: string; name: string; shape?: StrikeShape; targets?: string[]; /** the hold, seconds */ hold?: number; /** Operator shown on the portrait panel */ operator?: string; /** portrait image URL for the panel (absent: a faction-coloured silhouette) */ portrait?: string; /** which clip the wind-up uses; default: melee for brawlers and melee kits, else shoot */ kind?: 'melee' | 'ranged' })
   | (Ev & { type: 'brace'; /** the defender (Sortie or structure id) */ target: string; timing: Timing })
-  | (Ev & { type: 'strike'; source: string; target: string; timing: Timing; brace: BraceTiming; amount: number })
+  | (Ev & { type: 'strike'; source: string; target: string; timing: Timing; brace: BraceTiming; amount: number; /** this hit downs the target: the impact gets a finishing beat */ kill?: boolean })
   | (Ev & { type: 'bastionFallen'; id: string })
   | (Ev & { type: 'carrierExposed'; id: string })
   | (Ev & { type: 'surge' })
@@ -127,6 +127,8 @@ export interface SceneCallbacks {
   onSurge?: (on: boolean) => void
   /** Audio hook for the cut-in, so the game can duck music. */
   onCutIn?: (on: boolean) => void
+  /** where the cut-in's elements are, in CSS pixels of the scene host, whenever they change (null when the cut-in ends); for clients that draw their own timing rings (`hud.strikeRings` off) */
+  onCutAnchors?: (a: CutAnchors | null) => void
   /** placement pointer moves and release (see PlacementSpec) */
   onPlace?: (hit: PlacementHit) => void
   /** screen anchor of the ghost for a client-drawn readout: CSS pixels inside the scene host */
@@ -185,3 +187,19 @@ export interface HudSwitches {
 export interface ScreenPoint { x: number; y: number; visible: boolean }
 export interface LanePoint { lane: Lane; /** 0..1 from `side`'s Carrier line */ pos: number; /** -1..1 */ lat: number; /** the point is inside a lane's playable area */ inside: boolean }
 export type CameraPreset = 'overview' | 'lane0' | 'lane1' | 'follow' | 'horizon' | 'unit'
+
+export interface CutRect { x: number; y: number; w: number; h: number }
+export interface CutAnchors {
+  /** 'attacker' wind-up close-up, 'defender' brace beat, 'impact' wide shot */
+  stage: 'attacker' | 'defender' | 'impact'
+  /** the cut-in's safe rectangle (the window minus `viewInsets`): every cut-in element stays inside it */
+  safe: CutRect
+  /** centre and radius of where the STRIKE and BRACE rings are (or would be) drawn: both in clear space, never on a machine */
+  strike: { x: number; y: number; r: number }
+  brace: { x: number; y: number; r: number }
+  plate: CutRect
+  /** the machine in frame (the area to keep clear) */
+  machine: CutRect
+  /** seconds of the hold left */
+  holdLeft: number
+}

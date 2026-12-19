@@ -152,6 +152,7 @@ function buildGlbModel(src: Loaded, chassis: string, faction: Faction, seed?: st
       mixer.update(dt)
       if (drill) { spinBoost = Math.max(0, spinBoost - dt); spinV = (cur === A.melee || cur === A.shoot ? 34 : moving ? 14 : 7) + spinBoost * 10; spin += spinV * dt; spinQ.setFromAxisAngle(spinAxis, spin); drill.quaternion.multiply(spinQ) }
     },
+    clipDuration(clip) { return A[clip]?.getClip().duration ?? 0.8 },
     setLocomotion(m: boolean) {
       if (m === moving) return
       moving = m; base = m ? (A.fly ?? A.idle) : A.idle

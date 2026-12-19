@@ -172,6 +172,14 @@ export class UnitView {
   setSubject(on: boolean): void { this.focused = on; this.holdNoFlash = on; if (on) this.flashV = 0; this.setSubjectLayers(on) }
   private setSubjectLayers(on: boolean): void { this.root.traverse((o) => { if (on && !(o as THREE.Sprite).isSprite) o.layers.enable(1); else o.layers.disable(1) }) }
 
+  /** world-space size of the machine in its current pose (wings, shield, weapons included), for fitting cameras */
+  measureBounds(): { w: number; d: number; h: number; yMin: number } {
+    this.root.updateMatrixWorld(true)
+    this.model.root.traverse((o) => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh) m.computeBoundingBox() })
+    _bb.makeEmpty(); _bb.expandByObject(this.model.root, false)
+    if (_bb.isEmpty()) return { w: 14, d: 10, h: 13, yMin: 0 }
+    return { w: _bb.max.x - _bb.min.x, d: _bb.max.z - _bb.min.z, h: _bb.max.y - _bb.min.y, yMin: _bb.min.y - this.pos.y }
+  }
   attach(parent: THREE.Object3D): void { parent.add(this.root); parent.add(this.blob) }
   detach(): void { this.root.removeFromParent(); this.blob.removeFromParent() }
 
@@ -452,6 +460,7 @@ export class UnitView {
   }
   dispose(): void { this.model.dispose(); (this.blob.material as THREE.Material).dispose(); this.shieldMat.dispose(); (this.markSprite.material as THREE.Material).dispose() }
 }
+const _bb = new THREE.Box3()
 const smoothS = (t: number) => t * t * (3 - 2 * t)
 const HOVER = 1.3 * US, LAUNCH_Y = 5.8 * US
 const _chest = new THREE.Vector3(), _top = new THREE.Vector3(), _np = new THREE.Vector3(), _v = new THREE.Vector3()
