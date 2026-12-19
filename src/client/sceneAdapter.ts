@@ -125,7 +125,13 @@ export class SceneAdapter {
       const side: Side | null = isSide(e.side) ? e.side : null
       const slot = typeof e.slot === 'number' ? e.slot : -1
       switch (e.type) {
-        case 'launch': if (side) out.push({ t, type: 'launch', id: sortieId(side, slot), side, lane: e.lane === 1 ? 1 : 0 }); break
+        case 'launch': {
+          if (!side) break
+          // placed launch: landing point as a share of the lane from the owner's Carrier line, and the flight in seconds
+          const placed = typeof e.pos === 'number' && typeof e.delay === 'number'
+          out.push({ t, type: 'launch', id: sortieId(side, slot), side, lane: e.lane === 1 ? 1 : 0, ...(placed ? { pos: (e.pos as number) / tn(s, 'field.length'), lat: typeof e.lat === 'number' ? e.lat : 0, eta: (e.delay as number) / tn(s, 'tick.hz') } : {}) })
+          break
+        }
         case 'hit': {
           if (!isRef(e.target)) break
           out.push({ t, type: 'hit', source: this.srcId(s, e.source, e.target), target: refId(e.target), amount: num(e.amount), crit: e.crit === true, weapon: e.weapon === 'melee' ? 'melee' : 'ranged' })

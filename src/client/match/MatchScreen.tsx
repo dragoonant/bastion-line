@@ -1,0 +1,171 @@
+// The match screen: the 3D battlefield fills the window and the HUD lies over it.
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { tn } from '../../engine'
+import type { Lane } from '../../engine'
+import { Battlefield, type BattlefieldHandle } from '../../scene/Battlefield'
+import type { ModelProvider } from '../../scene/rigs/modelProvider'
+import { useInspect } from '../components/Inspect'
+import { SettingsPanel } from '../screens/Settings'
+import { useApp } from '../store'
+import { launchRange } from '../launchApi'
+import { ctl, MatchController } from './controller'
+import { FieldOverlay, InboundMarkers, TOUCH_LIFT } from './FieldOverlay'
+import { fieldToScreen, screenToField } from './field'
+import { DragGhost, Hand } from './Hand'
+import { Coach, EndBanner, Feed, PauseMenu, StrikeGauge, SupplyGauge, Tactics, TimingRing, Toasts, TopBar } from './Hud'
+import { loadModels } from './models'
+import { useMatch } from './store'
+
+export function MatchScreen() {
+  const meta = useApp((a) => a.meta)
+  const matchKey = useApp((a) => a.matchKey)
+  const settings = useApp((a) => a.save.settings)
+  const [provider, setProvider] = useState<ModelProvider | undefined | null>(null)
+  const [handle, setHandle] = useState<BattlefieldHandle | null>(null)
+  const [showSettings, setShowSettings] = useState(false)
+  const hostRef = useRef<HTMLDivElement>(null)
+  const ready = useMatch((m) => m.ready)
+  const held = useMatch((m) => m.held)
+  const aim = useMatch((m) => m.aim)
+  const paused = useMatch((m) => m.paused)
+
+  useEffect(() => { let live = true; void loadModels().then((p) => { if (live) setProvider(p) }); return () => { live = false } }, [])
+  // one controller per match; the scene handle may arrive before or after it
+  useEffect(() => {
+    if (!meta) return
+    const c = new MatchController(meta, useApp.getState().resume)
+    return () => c.dispose()
+  }, [meta, matchKey])
+  useEffect(() => { const c = ctl(); if (c && handle && c.handle !== handle) c.attach(handle) }, [handle, meta, matchKey])
+  const onReady = useCallback((h: BattlefieldHandle) => setHandle(h), [])
+  // The hand covers the bottom of the window, so the picture is shifted up: the field sits between the top bar and the rails.
+  useEffect(() => {
+    const host = hostRef.current
+    if (!handle || !host) return
+    let raf = 0
+    const apply = () => {
+      const w = host.clientWidth, h = host.clientHeight
+      if (!w || !h) return
+      const hand = host.querySelector('.deckrow')?.getBoundingClientRect().height ?? h * 0.3
+      const dy = Math.round(Math.max(0, (hand - 70) / 2))
+      handle.rt.camera.setViewOffset(w, h, 0, dy, w, h)
+      handle.renderNow?.()
+    }
+    const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { raf = requestAnimationFrame(apply) }) }
+    later()
+    const ro = new ResizeObserver(later)
+    ro.observe(host)
+    return () => { ro.disconnect(); cancelAnimationFrame(raf); handle.rt.camera.clearViewOffset() }
+  }, [handle])
+
+  // a card dropped from the hand: over a lane it launches, anywhere else it stays armed
+  const onDrop = useCallback((slot: number, x: number, y0: number, touch: boolean) => {
+    const y = y0 - (touch ? TOUCH_LIFT : 0)
+    const c = ctl(), host = hostRef.current
+    if (!c || !handle || !host) return
+    if (document.elementFromPoint(x, y0)?.closest('.deckrow')) { c.cancel(); return } // dragged back to the rails
+    const f = screenToField(handle.rt, host.getBoundingClientRect(), x, y)
+    if (f?.inLane && useMatch.getState().targeting?.kind === 'launch') c.launch(slot, f.lane, f.x, f.lat)
+  }, [handle])
+
+  // right-click or hold on the field inspects the nearest unit
+  const unitAt = useCallback((x: number, y: number): { side: 'A' | 'B'; slot: number } | null => {
+    const s = useMatch.getState().state, host = hostRef.current
+    if (!s || !handle || !host) return null
+    const rect = host.getBoundingClientRect()
+    let best: { side: 'A' | 'B'; slot: number } | null = null, bd = 80
+    for (const side of ['A', 'B'] as const) for (const u of s.sides[side].sorties) {
+      if (u.status !== 'field') continue
+      const p = fieldToScreen(handle.rt, rect, u.lane, u.x, 0, 4)
+      const d = Math.hypot(p.x - (x - rect.left), p.y - (y - rect.top))
+      if (d < bd) { bd = d; best = { side, slot: u.slot } }
+    }
+    return best
+  }, [handle])
+  const holdT = useRef(0)
+  const fieldDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return
+    const x = e.clientX, y = e.clientY
+    window.clearTimeout(holdT.current)
+    holdT.current = window.setTimeout(() => { const u = unitAt(x, y); if (u) useInspect.getState().open({ kind: 'sortie', ...u }, { x, y }, false) }, 450)
+  }
+  const fieldUp = () => { window.clearTimeout(holdT.current); const i = useInspect.getState(); if (i.target && !i.sticky) i.close() }
+  const fieldMenu = (e: React.MouseEvent) => { e.preventDefault(); const u = unitAt(e.clientX, e.clientY); if (u) useInspect.getState().open({ kind: 'sortie', ...u }, { x: e.clientX, y: e.clientY }, true) }
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const c = ctl()
+      if (!c || e.repeat && e.code === 'Space') return
+      if (e.target instanceof HTMLElement && e.target.matches('input, textarea, select')) return
+      const ui = useMatch.getState()
+      const k = e.key.toLowerCase()
+      if (e.key === 'Escape') {
+        if (showSettings) { setShowSettings(false); return }
+        if (ui.aim?.kind === 'strike' && !ui.aim.result) c.cancelAim()
+        else if (ui.targeting) c.cancel()
+        else if (ui.selected !== null) useMatch.setState({ selected: null })
+        else c.setPaused(!ui.paused)
+        return
+      }
+      if (ui.paused || ui.over) return
+      if (e.code === 'Space' || e.key === 'Enter') {
+        e.preventDefault()
+        if (c.press()) return
+        if (ui.targeting) c.pick(ui.cursor.lane, ui.cursor.x, ui.cursor.live ? ui.cursor.lat : 0)
+        return
+      }
+      if (k >= '1' && k <= '5') { c.arm(Number(k) - 1); return }
+      // aiming: Q/E (or up/down) pick the lane, left/right move the point along it
+      if (ui.targeting && (k === 'q' || k === 'e' || e.key.startsWith('Arrow'))) {
+        e.preventDefault()
+        const st = c.sim.state
+        const isLaunch = ui.targeting.kind === 'launch'
+        let lane = ui.cursor.lane, x = ui.cursor.x
+        if (k === 'q' || e.key === 'ArrowUp') lane = 0
+        else if (k === 'e' || e.key === 'ArrowDown') lane = 1
+        else x += (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 1 : isLaunch ? 2 : 5)
+        const r = isLaunch ? launchRange(st, 'A', lane) : { lo: 0, hi: tn(st, 'field.length') }
+        if (!r) return
+        useMatch.setState({ cursor: { lane, x: Math.max(r.lo, Math.min(r.hi, x)), lat: 0, live: false } })
+        return
+      }
+      if (k === 's') { c.strikeKey(); return }
+      if (k === 'a' && ui.selected !== null) { c.ability(ui.selected); return }
+      if (k === 'r' && ui.selected !== null) { c.relocate(ui.selected); return }
+      if (k === 'z') { c.tactic('main'); return }
+      if (k === 'x') { c.tactic('sub'); return }
+      if (k === 'p') c.setPaused(true)
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [showSettings])
+
+  if (!meta) return null
+  return (
+    <div className={'match' + (held ? ' held' : '') + (aim ? ' aiming' : '') + (settings.reducedMotion ? ' rm' : '') + (settings.colourSafe ? ' cs' : '')} data-testid="match" ref={hostRef}
+      onPointerDown={fieldDown} onPointerUp={fieldUp} onPointerMove={() => window.clearTimeout(holdT.current)} onContextMenu={fieldMenu}>
+      {provider !== null && <Battlefield provider={provider} quality={settings.quality} env={meta.env} onReady={onReady} />}
+      {aim && !aim.result && <div className="presscatch" onPointerDown={(e) => { e.stopPropagation(); ctl()?.press() }} />}
+      <InboundMarkers rt={handle?.rt ?? null} host={hostRef.current} />
+      <FieldOverlay rt={handle?.rt ?? null} host={hostRef.current} />
+      <div className="hud" onPointerDown={(e) => e.stopPropagation()} onContextMenu={(e) => e.stopPropagation()}>
+        <TopBar />
+        <Tactics />
+        <Feed />
+        <Coach />
+        <Toasts />
+        <div className="deckrow">
+          <SupplyGauge />
+          <Hand onDrop={onDrop} />
+          <StrikeGauge />
+        </div>
+      </div>
+      <TimingRing />
+      <DragGhost />
+      <EndBanner />
+      {!ready && <div className="loadveil" data-testid="match-loading"><b>Loading deck</b><span>{provider === null ? 'Rolling the machines out of the hangar' : 'Clearing the rails'}</span></div>}
+      {paused && !showSettings && <PauseMenu onSettings={() => setShowSettings(true)} />}
+      {paused && showSettings && <div className="veil"><div className="clipboard wide"><span className="clip" /><SettingsPanel /><button className="btn" onClick={() => setShowSettings(false)}>Back</button></div></div>}
+    </div>
+  )
+}

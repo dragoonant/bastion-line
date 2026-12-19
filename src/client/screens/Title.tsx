@@ -1,0 +1,50 @@
+// Title: the Carrier's bow at dawn, the name stencilled on the deck, menu items as launch-board switches.
+import { useState } from 'react'
+import { cue, music } from '../audio'
+import { useApp } from '../store'
+import { clock } from '../text'
+import { query } from '../../engine'
+
+export function Title() {
+  const { save, hasSave, go, newGame, resumeMatch, setCommander, notice, dismissNotice } = useApp()
+  const [name, setName] = useState('')
+  const [confirmNew, setConfirmNew] = useState(false)
+  music('title')
+  const needName = !save.commander
+  const m = save.match
+  const deck = save.decks.find((d) => d.id === save.selectedDeck)
+  const contLabel = m ? `Match in progress: ${m.meta.deckName} against ${m.meta.enemyName}, ${clock(query.timeLeft(m.state))} left` : `Commander ${save.commander}${deck ? `, deck ${deck.name}` : ''}`
+  const Item = (p: { id: string; label: string; note?: string; onClick: () => void; primary?: boolean }) => (
+    <button className={'lswitch' + (p.primary ? ' primary' : '')} data-testid={p.id} onClick={() => { cue('ui.click'); p.onClick() }}><i /><span><b>{p.label}</b>{p.note && <small>{p.note}</small>}</span></button>
+  )
+  return (
+    <div className="screen title" data-testid="title">
+      <div className="dawn" /><div className="sun" /><div className="sea" /><div className="bow"><i /><i /><i /></div>
+      <h1 className="logo">BASTION LINE</h1>
+      <p className="tag">Hold the line. Break theirs.</p>
+      <nav className="menu">
+        {hasSave && <Item id="continue" primary label="Continue" note={contLabel} onClick={() => (m ? resumeMatch() : go('setup'))} />}
+        <Item id="new-game" primary={!hasSave} label="New game" note={hasSave ? 'Start over with a new starter deck' : 'Choose a starter deck and fly your first match'} onClick={() => (hasSave ? setConfirmNew(true) : newGame())} />
+        <Item id="deck" label="Deck" note="Build, save and share decks" onClick={() => go('deck')} />
+        <Item id="collection" label="Collection" note="Every card you own" onClick={() => go('collection')} />
+        <Item id="settings" label="Settings" onClick={() => go('settings')} />
+      </nav>
+      <p className="credit">An original game by evilgouki</p>
+      {notice && <div className="veil"><div className="clipboard"><span className="clip" /><h2>Notice</h2><p data-testid="notice">{notice}</p><button className="btn" data-testid="notice-ok" onClick={dismissNotice}>Understood</button></div></div>}
+      {!notice && needName && (
+        <div className="veil"><form className="clipboard" onSubmit={(e) => { e.preventDefault(); cue('ui.confirm'); setCommander(name) }}>
+          <span className="clip" /><h2>Commander on deck</h2>
+          <p>What name goes on the launch orders? It is kept on this device only.</p>
+          <input autoFocus maxLength={24} value={name} placeholder="Commander" data-testid="name-input" onChange={(e) => setName(e.target.value)} />
+          <button className="btn stamp" type="submit" data-testid="name-ok">Sign the orders{name.trim() ? ` as ${name.trim()}` : ''}</button>
+        </form></div>
+      )}
+      {confirmNew && (
+        <div className="veil"><div className="clipboard"><span className="clip" /><h2>Start over?</h2>
+          <p>A new game clears your decks, your match history and any match in progress. Settings are kept.</p>
+          <div className="col"><button className="btn danger" data-testid="new-confirm" onClick={() => { setConfirmNew(false); newGame() }}>Clear and start a new game</button><button className="btn" onClick={() => setConfirmNew(false)}>Keep my game</button></div>
+        </div></div>
+      )}
+    </div>
+  )
+}
