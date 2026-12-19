@@ -88,3 +88,31 @@ All nine animated GLBs load through `public/models/manifest.json`; no stand-in b
 - Close-up camera side: additive `closeupSide` per chassis (manifest field `closeupSide: 'left'|'right'` if present, otherwise a table in `glbProvider.ts`; `public/models/manifest.json` is not edited). The `unit` preset puts the camera on the weapon flank (drill, lance, shield). Hook: `__bl.focusUnit(id, flip?, side?)`.
 - Seam: unchanged (`SceneFrame`, `SceneEvent`, `<Battlefield>` props); the only additions are internal camera/runtime fields and the optional `side` hook argument.
 - All 48 shots were retaken and opened; no broken frames found.
+
+## Wider lanes and continuous placement
+
+### Dimensions (world units, 1 field unit = 1 world unit)
+- Each lane is 40 wide x 100 long (2.5:1), about 3.8x the old 10.5 width. Two lanes plus a 4-wide trench divider span z -42..+42; lane centres are at z = -22 (lane 0) and +22 (lane 1). Machines are about 9.2 tall.
+- Bastions are scale 2.0 and centred in their lane; each Carrier is 23 x 1.45 long and spans both lanes (scale 1.45, 1.45, 2.45) behind its Bastions. Deck markings, lane numbers, rails and the divider are all drawn from `src/scene/util.ts` constants (`LANE_W`, `DIVIDER_W`, `LANE_Z`, `FIELD_LEN`).
+- Default overview at 16:9 shows both Carrier decks and both lanes across most of the screen width; a machine is about 9% of screen height (see `__bl.measure()`).
+
+### Lateral placement (presentation only)
+- Engine lane stays one axis; sideways position is scene-only (`src/scene/lanes.ts`). Each unit gets a stable slot at creation (launch order). Melee kits and Wardens take the middle of the lane front, marksmen fan out behind and to the sides, raiders flank. Melee units circle round their target, ranged units strafe, and a separation pass keeps machines at least 8.6 apart. Units keep 10.5 clear of an unfallen Bastion.
+- Optional hint: `SceneSortie.lat` (-1..1, +1 = the +z rail nearest the default camera). When present it replaces the slot as the rest position; separation and melee flanking still apply. Absent = own slotting.
+
+### Placement API (additive; nothing existing changed)
+- Prop `placement?: PlacementSpec | null` on `<Battlefield>` (imperative: `rt.setPlacement(spec)`). `PlacementSpec`: `side`, `ranges: [{min,max},{min,max}]` (legal pos 0..1 per lane, measured from the owner's Carrier line), optional `ghost: {chassis, faction, class}`, `engageRadius` (field units), `label` (the flight-time text, drawn by the scene at the ghost; omit to hide). Setting it null ends placement.
+- The scene shades the legal area (teal grid with bright edges), dims the rest, raycasts the pointer onto the lane surface, clamps the ghost to the legal range, and draws the ghost (translucent, side-tinted chassis), a ground ring of `engageRadius`, and a marching-dash catapult arc from the Carrier deck to the ghost.
+- `callbacks.onPlace(hit)` fires on every pointer move (`phase: 'move'`) and on pointer up (`phase: 'release'`) with `PlacementHit { phase, lane, pos (clamped 0..1), lat (-1..1), valid (pointer was inside the legal area), rawPos }`. `callbacks.onPlaceAnchor({x,y,visible})` reports the ghost's screen anchor (CSS px in the scene host) every frame if the client wants to draw its own readout; keep `label` empty then.
+- Test hooks: `__bl.setPlacement(spec)`, `__bl.placeAt(lane, pos, lat, phase?)`.
+
+### Placed launches and inbound markers
+- `launch` event gains optional `pos` (0..1 from the owner's Carrier line), `lat` (-1..1) and `eta` (flight seconds). With `eta > 0` the scene shows a landing marker at the target point for BOTH sides (side-coloured ring that fills as the eta counts down, with a light column), then flies the machine along the catapult arc, lands it with a ring, dust and a small shake, and plays a 0.6 s crouch. Without them the old catapult shot to the frame position is used. The sortie's frame `x` should already be the landing x; the scene ignores it while the machine is in flight.
+- Removed: the earlier three-band launch zone prop (it was never committed or released).
+
+### Demo additions
+- `A-lancer` (launch 4 s, pos 0.62, lat -0.35, eta 1.7 s): a deep-forward drop in lane 0 that the Bastion and `B-basalt` shoot down by 10.6 s (shots 54, 55).
+- `A-guard` (launch 44.5 s, pos 0.33, lat 0.3, eta 1.8 s): lands just before `B-magpie` reaches the Bastion and holds it off (shots 56, 57).
+
+### New screenshots
+49 placement ghost (legal range shaded, arc, ring, label), 50 placement clamped on the ground map, 51 lateral spread (follow camera), 52 wide lane close view on the ground map, 53 storm overview at 4:3, 54 inbound marker and machine mid-flight, 55 deep drop punished, 56 interception landing, 57 interception holds. All earlier shots (01-48) were retaken for the new layout; over-240 luminance stays far under the 12% limit.

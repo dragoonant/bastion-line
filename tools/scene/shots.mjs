@@ -27,6 +27,7 @@ if (!(await reachable(url))) {
 }
 
 // name, script time, environment, camera preset, [options { w, h, quality }]
+const PLACE = { side: 'A', ranges: [{ min: 0.08, max: 0.55 }, { min: 0.08, max: 0.62 }], ghost: { chassis: 'mistral', faction: 'concord', class: 'brawler' }, engageRadius: 18, label: 'LANDS IN 1.8 S' }
 const SHOTS = [
   ['01-overview-orbit', 26, 'orbit', 'overview'],
   ['02-overview-ground', 26, 'ground', 'overview'],
@@ -77,6 +78,17 @@ const SHOTS = [
   ['46-chassis-gimlet', 15, 'orbit', 'unit', { unit: 'B-basalt', match: 'league' }],
   ['47-strike-hold-real-models', 34.4, 'orbit', 'overview'],
   ['48-strike-hold-league', 60.9, 'orbit', 'overview', { match: 'league' }],
+  // wide lanes: launch-depth zone bands while placing a card, lateral spread of a fight, the lane preset
+  ['49-placement-ghost', 8, 'orbit', 'overview', { place: { spec: PLACE, at: [0, 0.4, 0.25] } }],
+  ['50-placement-clamped-ground', 8, 'ground', 'overview', { place: { spec: { ...PLACE, label: 'OUT OF RANGE' }, at: [0, 0.9, 0.5] } }],
+  ['51-lateral-spread-follow', 30, 'orbit', 'follow'],
+  ['52-wide-lane-ground', 26, 'ground', 'lane1'],
+  ['53-overview-storm-4x3', 26, 'storm', 'overview', { w: 1200, h: 900 }],
+  // placed launches: inbound markers (both sides see them), the deep drop being punished, the interception
+  ['54-inbound-marker-flight', 4.9, 'orbit', 'overview'],
+  ['55-deep-drop-punished', 8.6, 'orbit', 'overview'],
+  ['56-interception-landing', 46.0, 'orbit', 'overview'],
+  ['57-interception-holds', 49.5, 'orbit', 'follow'],
 ]
 
 const custom = arg('shot', '')
@@ -129,6 +141,7 @@ for (const [name, t, env, cam, opt] of SHOTS) {
   await pg.evaluate(([e, c]) => { window.__bl.setEnv(e); window.__bl.setCamera(c) }, [env, cam])
   await pg.evaluate((tt) => window.__bl.seek(tt), t)
   if (opt?.unit) await pg.evaluate(([id, f, s]) => window.__bl.focusUnit(id, f, s ?? undefined), [opt.unit, opt.flip ?? 1, opt.side ?? null])
+  await pg.evaluate((pl) => { window.__bl.setPlacement(pl ? pl.spec : null); if (pl) window.__bl.placeAt(pl.at[0], pl.at[1], pl.at[2]) }, opt?.place ?? null)
   await pg.evaluate(() => window.__bl.renderNow())
   await pg.evaluate(() => window.__bl.renderNow())
   const png = await pg.screenshot({ path: resolve(outDir, `${name}.png`) })

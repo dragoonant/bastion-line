@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { SceneRuntime } from './runtime'
-import type { CameraPreset, Env, QualityTier, SceneCallbacks, SceneEvent, SceneFrame } from './types'
+import type { CameraPreset, Env, QualityTier, SceneCallbacks, SceneEvent, SceneFrame, PlacementSpec } from './types'
 import type { ModelProvider } from './rigs/modelProvider'
 
 export interface BattlefieldHandle {
@@ -23,6 +23,8 @@ export interface BattlefieldProps {
   env?: Env | null
   camera?: CameraPreset
   provider?: ModelProvider
+  /** continuous card placement: shades the legal area, shows the ghost, ring and catapult arc; reports via callbacks.onPlace. null/undefined ends it */
+  placement?: PlacementSpec | null
   callbacks?: SceneCallbacks
   /** called every real frame before the scene updates (a host can feed frames and events here) */
   driver?: (dt: number, rt: SceneRuntime) => void
@@ -76,6 +78,7 @@ export function Battlefield(props: BattlefieldProps) {
 
   useEffect(() => { const h = handle.current; if (h && props.quality) h.rt.setQuality(props.quality) }, [props.quality])
   useEffect(() => { handle.current?.rt.setEnv(props.env ?? null) }, [props.env])
+  useEffect(() => { handle.current?.rt.setPlacement(props.placement ?? null) }, [props.placement])
   useEffect(() => { if (props.camera) handle.current?.rt.setCamera(props.camera) }, [props.camera])
   useEffect(() => { if (props.frame) handle.current?.rt.pushFrame(props.frame) }, [props.frame])
   useEffect(() => { if (props.events?.length) handle.current?.rt.play(props.events) }, [props.events])

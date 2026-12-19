@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { CameraPreset } from './types'
-import { damp, LANE_Z, wx } from './util'
+import { BASTION_SCALE, CARRIER_HALF_X, CARRIER_YS, damp, LANE_W, LANE_Z, wx } from './util'
 
 /** The points the default camera must keep on screen: both Carriers, all four Bastions and both launch rails. */
 function keyPoints(): THREE.Vector3[] {
@@ -8,9 +8,10 @@ function keyPoints(): THREE.Vector3[] {
   const box = (cx: number, cz: number, hx: number, hz: number, h: number) => {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [0, h]) pts.push(new THREE.Vector3(cx + sx * hx, y, cz + sz * hz))
   }
-  box(wx(0) - 11.5, 0, 11.5, 17, 13) // Carrier A
-  box(wx(100) + 11.5, 0, 11.5, 17, 13) // Carrier B
-  for (const bx of [22, 78]) for (const z of [-LANE_Z, LANE_Z]) box(wx(bx), z, 8.4, 8.4, 17) // four Bastions
+  const half = LANE_Z + LANE_W / 2
+  box(wx(0) - CARRIER_HALF_X, 0, CARRIER_HALF_X, half, 14 * CARRIER_YS) // Carrier A
+  box(wx(100) + CARRIER_HALF_X, 0, CARRIER_HALF_X, half, 14 * CARRIER_YS) // Carrier B
+  for (const bx of [22, 78]) for (const z of [-LANE_Z, LANE_Z]) box(wx(bx), z, 5.8 * BASTION_SCALE, 5.8 * BASTION_SCALE, 11.5 * BASTION_SCALE) // four Bastions
   for (const x of [0, 100]) for (const z of [-LANE_Z, LANE_Z]) pts.push(new THREE.Vector3(wx(x), 9, z)) // machines at the rail heads
   return pts
 }
@@ -32,10 +33,10 @@ export interface Framing { pos: THREE.Vector3; target: THREE.Vector3; fov: numbe
  */
 export function fitOverview(aspect: number): Framing {
   const fov = 44
-  const dir = new THREE.Vector3(-0.30, 0.36, 0.89).normalize()
+  const dir = new THREE.Vector3(-0.2, 0.62, 0.76).normalize()
   const cam = new THREE.PerspectiveCamera(fov, aspect, 1, 2000)
   const target = new THREE.Vector3(0, 1, 0)
-  const limX = 1.06, limYTop = 0.1, limYBot = 0.94
+  const limX = 0.98, limYTop = 0.8, limYBot = 0.8
   const v = new THREE.Vector3()
   let dist = 160
   const extent = (): { x: number; ytop: number; ybot: number; cx: number; cy: number } => {
@@ -98,14 +99,14 @@ export class CameraRig {
       }
       case 'lane0': case 'lane1': {
         const f = laneFocus[this.preset === 'lane0' ? 0 : 1]
-        this.dp.set(f.x - 26 + dr(3, 0.11), 17 + dr(1, 0.13), f.z + 37); this.dt.set(f.x + 4, 3, f.z); this.dfov = 36; break
+        this.dp.set(f.x - 40 + dr(3, 0.11), 50 + dr(1, 0.13), f.z + 74); this.dt.set(f.x + 4, 2, f.z + 2); this.dfov = 40; break
       }
       case 'horizon': // low and wide, looking across the field at the sky: the showcase for the environments
-        this.dp.set(-62 + dr(3, 0.07), 10 + dr(0.8, 0.09), 50 + dr(2, 0.05)); this.dt.set(18 + dr(2, 0.04), 24, -80); this.dfov = 54; break
+        this.dp.set(-62 + dr(3, 0.07), 12 + dr(0.8, 0.09), 72 + dr(2, 0.05)); this.dt.set(18 + dr(2, 0.04), 26, -80); this.dfov = 54; break
       case 'unit':
         this.dp.set(focus.x + this.unitDir * 20 + dr(1.2, 0.2), 19 + dr(0.5, 0.17), focus.z + 44 * this.unitSide + dr(1, 0.13)); this.dt.set(focus.x + this.unitDir * 0.5, 6.2, focus.z); this.dfov = 30; break
       case 'follow':
-        this.dp.set(focus.x - 24 + dr(2, 0.17), 15.5 + dr(0.8, 0.2), focus.z + 34 + dr(1.5, 0.12)); this.dt.set(focus.x + 3, 3.2, focus.z); this.dfov = 34; break
+        this.dp.set(focus.x - 44 + dr(2, 0.17), 38 + dr(0.8, 0.2), focus.z + 70 + dr(1.5, 0.12)); this.dt.set(focus.x + 3, 3.2, focus.z); this.dfov = 36; break
     }
     if (this.first) { this.pos.copy(this.dp); this.target.copy(this.dt); this.fov = this.dfov; this.first = false }
   }

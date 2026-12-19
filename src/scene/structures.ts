@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { Faction, Lane, Side } from './types'
 import { PALETTES } from './rigs/createRigModel'
 import type { Fx } from './fx'
-import { BASTION_SCALE, clamp, damp, laneZ, mergeStaticChildren, R, wx } from './util'
+import { BASTION_SCALE, CARRIER_HALF_X, CARRIER_XS, CARRIER_YS, CARRIER_ZS, LANE_W, LANE_Z, clamp, damp, laneZ, mergeStaticChildren, R, wx } from './util'
 import { shieldFrag, shieldVert } from './units'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
@@ -25,7 +25,7 @@ let hazard: THREE.CanvasTexture | null = null
 const barrierFrag = `uniform vec3 uColor; uniform float uA; uniform float uT; varying vec2 vUv;
 float hexd(vec2 p){ p=abs(p); return max(dot(p,normalize(vec2(1.0,1.732))), p.x); }
 void main(){
-  vec2 p = vUv*vec2(14.0,6.0); vec2 r = vec2(1.0,1.732); vec2 h = r*0.5;
+  vec2 p = vUv*vec2(34.0,6.0); vec2 r = vec2(1.0,1.732); vec2 h = r*0.5;
   vec2 a = mod(p,r)-h, b = mod(p-h,r)-h; vec2 g = dot(a,a)<dot(b,b)?a:b;
   float e = 0.5-hexd(g); float line = smoothstep(0.08,0.0,e);
   float sweep = smoothstep(0.0,0.2,sin(vUv.x*6.0+vUv.y*3.0-uT*1.6)*0.5+0.5);
@@ -68,6 +68,8 @@ export class StructureView {
   private lamps: THREE.Mesh[] = []
   private nextPD = 0
   readonly radius: number
+  /** half-extent across the lanes (z) */
+  get radiusZ(): number { return this.kind === 'bastion' ? this.radius * 0.5 : LANE_Z + LANE_W / 2 - 4 }
   /** GUARD-1: a Warden at its post makes this Bastion take a quarter damage: drawn as a hex dome, a ground ring and a link */
   guarded = false; guardBy: string | undefined
   private dome: THREE.Mesh | null = null; private domeMat: THREE.ShaderMaterial | null = null; private domeRing: THREE.Mesh | null = null
@@ -79,7 +81,7 @@ export class StructureView {
     this.dir = side === 'A' ? 1 : -1
     this.group.add(this.body)
     if (kind === 'bastion') { this.pos.set(wx(side === 'A' ? 22 : 78), 0, laneZ(lane ?? 0)); this.radius = 5 * BASTION_SCALE; this.buildBastion(); this.group.scale.setScalar(BASTION_SCALE); this.buildDome() }
-    else { this.pos.set(wx(side === 'A' ? 0 : 100) + (side === 'A' ? -11.5 : 11.5), 0, 0); this.radius = 22; this.buildCarrier() }
+    else { this.pos.set(wx(side === 'A' ? 0 : 100) + (side === 'A' ? -CARRIER_HALF_X : CARRIER_HALF_X), 0, 0); this.radius = 22; this.buildCarrier() }
     // draw-call budget: fold the static parts of each hull group into one mesh per material
     // hull lamps burn out with damage: bucket them by their burn-out threshold, one mesh per bucket
     if (this.lamps.length) {
@@ -204,21 +206,28 @@ export class StructureView {
     const glow = this.accent(2.8), glowSoft = this.accent(1.5)
     if (!hazard) hazard = hazardTexture()
     const hazM = new THREE.MeshStandardMaterial({ map: hazard.clone(), roughness: 0.6 }); hazM.map!.repeat.set(10, 1); hazM.map!.needsUpdate = true
-    const mk = (): THREE.Group => { const g = new THREE.Group(); b.add(g); return g }
-    const stern = mk(), mid = mk(), bow = mk()
-    // local frame: +x toward the field. carrier spans x in [-11.5, +11.5], z in [-17, 17]
-    // stern with engines
+    // each section is a pair: `part` is unscaled (engines, turrets: they keep their round shapes) and `hull` is stretched
+    // to span both lanes (CARRIER_XS/YS/ZS); everything below is authored in the hull's own frame
+    const XS = CARRIER_XS, YS = CARRIER_YS, ZS = CARRIER_ZS
+    const mk = (): { part: THREE.Group; hull: THREE.Group } => {
+      const part = new THREE.Group(); b.add(part)
+      const hull = new THREE.Group(); hull.scale.set(XS, YS, ZS); part.add(hull)
+      return { part, hull }
+    }
+    const S = mk(), M = mk(), Bw = mk()
+    const stern = S.hull, mid = M.hull, bow = Bw.hull
+    // local frame: +x toward the field. the hull spans x in [-11.5, +11.5] and z in [-17, 17] before scaling
     put(stern, B(9, 6, 32), dark, -7.2, 3.2, 0)
     put(stern, B(7, 1.4, 28), prim, -7.2, 6.6, 0)
-    for (const z of [-11, -5.5, 5.5, 11]) {
-      put(stern, C(2.0, 2.4, 2.2, 10), dark, -12.6, 3.2, z, 0, 0, Math.PI / 2)
-      put(stern, C(1.4, 1.4, 0.4, 10), glow, -13.8, 3.2, z, 0, 0, Math.PI / 2)
+    for (const z of [-30, -22, -14, -6, 6, 14, 22, 30]) { // engine banks, in world scale
+      put(S.part, C(2.1, 2.5, 2.6, 12), dark, -12.6 * XS, 3.2 * YS, z, 0, 0, Math.PI / 2)
+      put(S.part, C(1.5, 1.5, 0.4, 12), glow, -14.2 * XS, 3.2 * YS, z, 0, 0, Math.PI / 2)
     }
     // mid hull with flight deck
     put(mid, B(10, 4.4, 34), prim, 0, 2.4, 0)
     put(mid, B(10, 0.6, 34.4), dark, 0, 4.9, 0)
-    put(mid, B(9.4, 0.35, 34.8), hazM, 0, 5.3, 0).scale.set(1, 1, 1)
-    for (const lz of [-7.5, 7.5]) { // catapult rails
+    put(mid, B(9.4, 0.35, 34.8), hazM, 0, 5.3, 0)
+    for (const lz of [-LANE_Z / ZS, LANE_Z / ZS]) { // catapult rails sit on the lane centres
       put(mid, B(10.2, 0.14, 0.5), dark, 0, 5.55, lz); put(mid, B(10.0, 0.1, 0.12), glow, 0, 5.65, lz + 0.35); put(mid, B(10.0, 0.1, 0.12), glow, 0, 5.65, lz - 0.35)
     }
     // bridge tower
@@ -238,23 +247,23 @@ export class StructureView {
       put(bow, B(1.4, 0.35, 8), hazM, 7.4, 0.6, s * 7.5)
     }
     put(bow, B(1.0, 1.0, 34), trim, 8.6, 4.3, 0)
-    // deck PD turrets
-    for (const [x, z] of [[2.5, -15.6], [2.5, 15.6], [-5, 15.6], [6.5, -9.5], [6.5, 9.5], [-6, -4]] as const) {
-      const grp = new THREE.Group(); grp.position.set(x, 5.5, z); mid.add(grp)
-      put(grp, C(0.7, 0.8, 0.5, 8), dark, 0, 0.1, 0); put(grp, B(0.9, 0.6, 0.8), prim, 0, 0.6, 0)
-      const pitch = new THREE.Group(); pitch.position.set(0.3, 0.8, 0); grp.add(pitch)
-      put(pitch, C(0.08, 0.08, 1.8, 5), dark, 0.9, 0, 0.18, 0, 0, Math.PI / 2); put(pitch, C(0.08, 0.08, 1.8, 5), dark, 0.9, 0, -0.18, 0, 0, Math.PI / 2)
-      const muzzle = new THREE.Object3D(); muzzle.position.set(1.8, 0, 0); pitch.add(muzzle)
+    // deck PD turrets (unscaled, world-frame offsets from the deck)
+    for (const [x, z] of [[2.5, -36], [2.5, 36], [-5, 36], [-5, -36], [6.5, -22], [6.5, 22], [-6, -8], [-6, 8], [10, 0]] as const) {
+      const grp = new THREE.Group(); grp.position.set(x * XS, 5.5 * YS, z); M.part.add(grp)
+      put(grp, C(0.9, 1.0, 0.6, 8), dark, 0, 0.1, 0); put(grp, B(1.2, 0.8, 1.1), prim, 0, 0.7, 0)
+      const pitch = new THREE.Group(); pitch.position.set(0.3, 1.0, 0); grp.add(pitch)
+      put(pitch, C(0.1, 0.1, 2.2, 5), dark, 1.1, 0, 0.22, 0, 0, Math.PI / 2); put(pitch, C(0.1, 0.1, 2.2, 5), dark, 1.1, 0, -0.22, 0, 0, Math.PI / 2)
+      const muzzle = new THREE.Object3D(); muzzle.position.set(2.2, 0, 0); pitch.add(muzzle)
       this.turrets.push({ grp, muzzle, yaw: 0, pitch })
     }
-    this.sections = [stern, mid, bow].map((g) => ({ g, v: new THREE.Vector3(), w: new THREE.Vector3() }))
+    this.sections = [S.part, M.part, Bw.part].map((g) => ({ g, v: new THREE.Vector3(), w: new THREE.Vector3() }))
     const breachMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.35, 0.06).multiplyScalar(2.2) })
-    const spots: [THREE.Group, number, number, number, number][] = [[mid, 0, 5.4, 9, 0], [mid, 2, 5.5, -6, 0], [stern, -7, 6.8, 6, 0], [bow, 6.5, 4.9, -10, 0], [stern, -7, 6.9, -8, 0]]
+    const spots: [THREE.Group, number, number, number][] = [[mid, 0, 5.4, 9], [mid, 2, 5.5, -6], [stern, -7, 6.8, 6], [bow, 6.5, 4.9, -10], [stern, -7, 6.9, -8], [mid, -2, 5.5, 14], [bow, 6.8, 5.0, 12]]
     for (const [g, x, y, z] of spots) { const m = put(g, B(2.6, 0.14, 2.6), breachMat, x, y + 0.1, z); m.visible = false; this.breach.push(m) }
-    // approach barrier: shield wall in front of the Carrier while both Bastions stand
+    // approach barrier: shield wall in front of the Carrier while both Bastions stand, across both lanes
     this.barrierMat = new THREE.ShaderMaterial({ uniforms: { uColor: { value: new THREE.Color(0x35e6ff) }, uA: { value: 1 }, uT: { value: 0 } }, vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`, fragmentShader: barrierFrag, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })
-    this.barrier = new THREE.Mesh(new THREE.PlaneGeometry(36, 12), this.barrierMat)
-    this.barrier.rotation.y = Math.PI / 2; this.barrier.position.set(11.8, 6, 0); this.barrier.renderOrder = 17; b.add(this.barrier)
+    this.barrier = new THREE.Mesh(new THREE.PlaneGeometry(2 * (LANE_Z + LANE_W / 2), 14), this.barrierMat)
+    this.barrier.rotation.y = Math.PI / 2; this.barrier.position.set(11.8 * XS, 7, 0); this.barrier.renderOrder = 17; b.add(this.barrier)
   }
 
   setExposed(e: boolean, fx: Fx): void {
@@ -270,13 +279,14 @@ export class StructureView {
 
   /** point in this structure's local frame to world */
   worldPoint(lx: number, ly: number, lz: number, out: THREE.Vector3): THREE.Vector3 {
-    return out.set(this.pos.x + lx * this.dir, ly, this.pos.z + lz * this.dir)
+    const k = this.kind === 'carrier'
+    return out.set(this.pos.x + lx * this.dir * (k ? CARRIER_XS : 1), ly * (k ? CARRIER_YS : 1), this.pos.z + lz * this.dir * (k ? CARRIER_ZS : 1))
   }
 
   hit(fx: Fx, amount: number, from: THREE.Vector3 | null): void {
     this.flash = Math.min(1, this.flash + 0.55)
-    const p = _p.set(this.pos.x + R.sym(this.radius * 0.5), 3 + R.next() * (this.kind === 'bastion' ? 6 : 4), this.pos.z + R.sym(this.radius * (this.kind === 'bastion' ? 0.5 : 1.2)))
-    if (from) { _q.copy(from).sub(this.pos); _q.y = 0; _q.normalize().multiplyScalar(this.radius * 0.7); p.x = this.pos.x + _q.x; p.z = this.pos.z + _q.z + R.sym(2) }
+    const p = _p.set(this.pos.x + R.sym(this.radius * 0.5), 3 + R.next() * (this.kind === 'bastion' ? 6 : 4), this.pos.z + R.sym(this.radiusZ))
+    if (from) { _q.copy(from).sub(this.pos); _q.y = 0; _q.normalize().multiplyScalar(this.radius * 0.7); p.x = this.pos.x + _q.x; if (this.kind === 'bastion') p.z = this.pos.z + _q.z + R.sym(2) }
     fx.smallBurst(p, 1.6, 0.8, 0.3, amount > 150 ? 1.6 : 1)
     fx.sparks(p, 6, 1.6, 0.9, 0.4, 10, 0.5, 0.2)
   }
@@ -341,7 +351,7 @@ export class StructureView {
         this.smokeT -= dt
         if (this.smokeT <= 0) {
           this.smokeT = 0.16 / (0.4 + dmg * 2)
-          const sx = this.pos.x + R.sym(this.radius * 0.5), sz = this.pos.z + R.sym(this.radius * (this.kind === 'bastion' ? 0.5 : 1.3))
+          const sx = this.pos.x + R.sym(this.radius * 0.5), sz = this.pos.z + R.sym(this.radiusZ)
           const y = this.kind === 'bastion' ? 4 + R.next() * 4 : 5.5
           _p.set(sx, y, sz)
           fx.smokeTrail(_p, 1.5 + dmg * 1.4, 2.4, 0.1)
@@ -351,7 +361,7 @@ export class StructureView {
     }
     // turrets: aim and fire at the nearest enemy sortie
     const alive = !this.fallen && this.destroyT < 0 && this.collapseT < 0
-    const range = this.kind === 'bastion' ? 14 * 1.3 : 18 * 1.3
+    const range = this.kind === 'bastion' ? 27 : 38
     this.fireT -= dt
     const target = alive ? aim(this, range) : null
     for (let i = 0; i < this.turrets.length; i++) {

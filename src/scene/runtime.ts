@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { closeupSide } from './rigs/glbProvider'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import type { CameraPreset, Director, Env, QualityTier, SceneCallbacks, SceneEvent, SceneFrame, SceneSortie, StrikeShape } from './types'
+import type { CameraPreset, Director, Env, QualityTier, SceneCallbacks, SceneEvent, SceneFrame, SceneSortie, StrikeShape, PlacementSpec } from './types'
 import { QUALITY, type QualitySettings } from './quality'
 import { Fx } from './fx'
 import { UnitView } from './units'
@@ -13,7 +13,10 @@ import { Post } from './post'
 import { CameraRig, keyExtent } from './camera'
 import { GLOW_COLORS, proceduralProvider } from './rigs/createRigModel'
 import type { ModelProvider } from './rigs/modelProvider'
-import { clamp, damp, dirOf, laneZ, lerp, R, smooth, UNIT_SCALE, US, wx } from './util'
+import { steerLateral } from './lanes'
+import { LAT_REACH, LandingMarkers, PlacementTool, posToX } from './placement'
+import { LANE_Z } from './util'
+import { BASTION_SCALE, clamp, damp, dirOf, laneZ, lerp, R, smooth, UNIT_SCALE, US, wx } from './util'
 
 const ENV_NAMES: Env[] = ['orbit', 'ground', 'storm', 'deep']
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3()
@@ -55,7 +58,16 @@ export class SceneRuntime implements Director {
   private lightN = { hemi: 0.4, key: 1.4, rim: 1, env: 0.4 }
   private lightSave = { hemi: 0, key: 0, rim: 0, env: 0, ck: 0, cr: 0, fog: 0 }
   private structs = new Map<string, StructureView>()
+  private bastionCache: StructureView[] | null = null
+  private get bastionList(): StructureView[] { return this.bastionCache ?? (this.bastionCache = [...this.structs.values()].filter((s) => s.kind === 'bastion')) }
   private unitRoot = new THREE.Group()
+  private markers = new LandingMarkers()
+  private placement!: PlacementTool
+  /** start/stop continuous card placement (see PlacementSpec); null ends it */
+  setPlacement(spec: PlacementSpec | null, snap = false): void { this.placement.set(spec); if (snap) this.placement.snap() }
+  placementSnap(): void { this.placement.snap() }
+  /** drive the placement ghost directly instead of by pointer (tests, scripted demos) */
+  placeAt(lane: 0 | 1, pos: number, lat: number, phase: 'move' | 'release' = 'move') { return this.placement.pointAt(lane, pos, lat, phase) }
   private hemi = new THREE.HemisphereLight(0xffffff, 0x222233, 0.6)
   private key = new THREE.DirectionalLight(0xffffff, 2)
   private rim = new THREE.DirectionalLight(0xffffff, 1)
@@ -65,8 +77,8 @@ export class SceneRuntime implements Director {
   private fCur: SceneFrame | null = null
   private alpha = 1
   private focus = new THREE.Vector3(0, 0, 0)
-  private laneFocus: [THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(0, 0, -7.5), new THREE.Vector3(0, 0, 7.5)]
-  private pendingLaunch = new Set<string>()
+  private laneFocus: [THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(0, 0, -LANE_Z), new THREE.Vector3(0, 0, LANE_Z)]
+  private pendingLaunch = new Map<string, { eta: number; x: number; lat: number } | null>()
   private vanished = new Set<string>()
   private cut: Cut = NO_CUT()
   private cutSub = ''
@@ -104,6 +116,9 @@ export class SceneRuntime implements Director {
     this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose()
     this.scene.fog = new THREE.FogExp2(0x000000, 0.001)
     this.scene.add(this.unitRoot)
+    this.scene.add(this.markers.group)
+    this.placement = new PlacementTool(renderer.domElement, host, () => this.camera, () => this.provider, () => this.callbacks)
+    this.scene.add(this.placement.group)
     for (const e of ENV_NAMES) { this.envs[e] = buildEnv(e, this.q); this.scene.add(this.envs[e].group); this.envs[e].group.visible = e === this.envName }
     this.scene.add(this.fx.group)
     for (const side of ['A', 'B'] as const) {
@@ -165,7 +180,7 @@ export class SceneRuntime implements Director {
   reset(): void {
     R.reseed(777)
     for (const u of this.units.values()) { u.detach(); u.dispose() }
-    this.units.clear(); this.pendingLaunch.clear(); this.factionSet.clear()
+    this.units.clear(); this.pendingLaunch.clear(); this.factionSet.clear(); this.markers.clear()
     for (const d of this.deploys.values()) { d.detach(); d.dispose() }
     this.deploys.clear(); this.links.length = 0; this.desatK = 0
     for (const s of this.structs.values()) s.reset()
@@ -210,9 +225,11 @@ export class SceneRuntime implements Director {
       seen.add(s.id)
       let u = this.units.get(s.id)
       if (!u) {
-        u = new UnitView(s, this.provider); u.attach(this.unitRoot); this.units.set(s.id, u)
+        u = new UnitView(s, this.provider); u.attach(this.unitRoot)
+        { let n = 0; for (const o of this.units.values()) if (o.side === s.side && o.lane === s.lane) n++; u.slot = n % 9 }
+        this.units.set(s.id, u)
         if (!this.factionSet.has(s.side)) { this.factionSet.add(s.side); for (const x of this.structs.values()) if (x.side === s.side) x.setFaction(s.faction) }
-        if (this.pendingLaunch.delete(s.id)) u.startLaunch(this.fx)
+        if (this.pendingLaunch.has(s.id)) { const p = this.pendingLaunch.get(s.id) ?? null; this.pendingLaunch.delete(s.id); this.launch(u, p) }
       }
     }
     // units that vanish from the frame are removed at the next update, after this tick's `downed` event had its chance
@@ -257,11 +274,11 @@ export class SceneRuntime implements Director {
     this.beatW = this.cut.phase === 'none' ? ramp : 0
     // slow orbit around the point, always from the field side so the action is in front
     const ang = (k - 0.5) * (b.kind === 'carrier' ? 0.7 : 0.5)
-    const r = b.kind === 'carrier' ? 50 : 26, h = b.kind === 'carrier' ? 24 : 12
+    const r = b.kind === 'carrier' ? 100 : 62, h = b.kind === 'carrier' ? 46 : 28
     const base = b.dir > 0 ? Math.PI : 0 // look from the field toward the structure
     const a = base + ang + (b.kind === 'carrier' ? 0.75 * b.dir * -1 : 0.55 * b.dir * -1)
     this.beatPos.set(b.pos.x + Math.cos(a) * r * 0.8, h + k * 3, b.pos.z + Math.sin(a) * r + 6)
-    this.beatTarget.set(b.pos.x, b.kind === 'carrier' ? 6 : 4, b.pos.z * 0.5)
+    this.beatTarget.set(b.pos.x, b.kind === 'carrier' ? 10 : 8, b.pos.z * 0.7)
     this.beatFov = b.kind === 'carrier' ? 48 : 42
   }
 
@@ -274,8 +291,8 @@ export class SceneRuntime implements Director {
   // ---- lookups ------------------------------------------------------------------
   private structPos(id: string, out: THREE.Vector3): THREE.Vector3 | null {
     const s = this.structs.get(id); if (!s) return null
-    if (s.kind === 'bastion') return out.set(s.pos.x, 5, s.pos.z)
-    return out.set(s.pos.x + dirOf(s.side) * 8, 5, 0)
+    if (s.kind === 'bastion') return out.set(s.pos.x, 8, s.pos.z)
+    return out.set(s.pos.x + dirOf(s.side) * 14, 7, 0)
   }
   private targetPoint(id: string, out: THREE.Vector3): THREE.Vector3 | null {
     const u = this.shooter(id); if (u) return out.copy(u.chest)
@@ -296,12 +313,16 @@ export class SceneRuntime implements Director {
     for (const u of this.units.values()) {
       if (u.side === s.side || u.deadT >= 0 || u.state === 'relocating') continue
       if (s.kind === 'bastion' && u.lane !== s.lane) continue
-      const d = s.kind === 'bastion' ? Math.abs(u.pos.x - s.pos.x) : Math.hypot(u.pos.x - (s.pos.x + dirOf(s.side) * 10), u.pos.z)
+      const d = s.kind === 'bastion' ? Math.abs(u.pos.x - s.pos.x) : Math.hypot(u.pos.x - (s.pos.x + dirOf(s.side) * 10), u.pos.z * 0.35)
       if (d < bd) { bd = d; best = u }
     }
     return best ? best.chest : null
   }
   private col(u: Shooter): RGB { const c = new THREE.Color(u.glowColor()); return [c.r, c.g, c.b] }
+
+  private launch(u: UnitView, p: { eta: number; x: number; lat: number } | null): void {
+    if (p) u.startFlight(this.fx, p.eta, p.x, p.lat); else u.startLaunch(this.fx)
+  }
 
   // ---- event handling -----------------------------------------------------------
   private handle(e: SceneEvent): void {
@@ -309,7 +330,9 @@ export class SceneRuntime implements Director {
     switch (e.type) {
       case 'launch': {
         const u = this.units.get(e.id)
-        if (u) u.startLaunch(fx); else this.pendingLaunch.add(e.id)
+        const pl = e.eta && e.eta > 0 && e.pos !== undefined ? { eta: e.eta, x: posToX(e.side, e.pos), lat: (e.lat ?? 0) * LAT_REACH } : null
+        if (pl) this.markers.add(e.side, e.lane, pl.x, pl.lat, pl.eta)
+        if (u) this.launch(u, pl); else this.pendingLaunch.set(e.id, pl)
         this.overlay.callout(`Rail ${e.lane + 1} away`, e.side)
         break
       }
@@ -330,8 +353,8 @@ export class SceneRuntime implements Director {
           const z = laneZ(l)
           const a = new THREE.Vector3(wx(0), 1.2, z), b = new THREE.Vector3(wx(100), 1.2, z)
           const fa = e.side === 'A' ? a : b, fb = e.side === 'A' ? b : a
-          fx.streaks.add({ a0: fa, b0: fa.clone(), a1: fb, b1: fb.clone().lerp(fa, 0.2), width: 1.0, life: 0.9, r: 1.4, g: 1.1, b: 0.4, fadeEnds: true, hold: 0.3 })
-          fx.ring(v3.set(wx(e.point ?? 50), 0, z), 0xffd060, 3, 26, 0.8, 0.9)
+          for (const oz of [-13, 0, 13]) { const oa = fa.clone(); oa.z += oz; const ob = fb.clone(); ob.z += oz; fx.streaks.add({ a0: oa, b0: oa.clone(), a1: ob, b1: ob.clone().lerp(oa, 0.2), width: 1.0, life: 0.9, r: 1.4, g: 1.1, b: 0.4, fadeEnds: true, hold: 0.3 }) }
+          fx.ring(v3.set(wx(e.point ?? 50), 0, z), 0xffd060, 3, 36, 0.8, 0.9)
         }
         fx.flash = Math.max(fx.flash, 0.08)
         break
@@ -453,7 +476,7 @@ export class SceneRuntime implements Director {
       return
     }
     const d = dirOf(s.side)
-    const p = new THREE.Vector3(s.kind === 'bastion' ? s.pos.x - d * 3.5 : s.pos.x + d * 11.6, 4 + R.next() * 3, s.kind === 'bastion' ? (from ? clamp(from.z, s.pos.z - 4, s.pos.z + 4) : s.pos.z) : clamp(from ? from.z : 0, -14, 14))
+    const p = new THREE.Vector3(s.kind === 'bastion' ? s.pos.x - d * 5 : s.pos.x + d * 17.4, 5 + R.next() * 4, s.kind === 'bastion' ? (from ? clamp(from.z, s.pos.z - 7, s.pos.z + 7) : s.pos.z) : clamp(from ? from.z : 0, -36, 36))
     const c: RGB = su ? this.col(su) : [1, 0.8, 0.4]
     const fire = () => {
       s.hit(fx, amount, from); fx.smallBurst(p, 1.7, 0.85, 0.3, 1.6)
@@ -497,6 +520,7 @@ export class SceneRuntime implements Director {
         fx.after(0.35, () => {
           const a = u.muzzleWorld(new THREE.Vector3()).clone()
           fx.beam(a, end, c[0], c[1], c[2], 0.6, 0.75)
+          for (const oz of [-7, 7]) fx.streaks.add({ a0: a.clone(), b0: a.clone().lerp(end, 0.1), a1: a.clone().lerp(end, 0.9).setZ(a.z + (end.z - a.z) * 0.9 + oz * 0.4), b1: end.clone().setZ(end.z + oz), width: 0.35, life: 0.55, r: c[0], g: c[1], b: c[2], fadeEnds: true, alpha: 0.5 })
           fx.streaks.add({ a0: a.clone().setY(0.15), b0: end.clone().setY(0.15), width: 0.8, life: 0.9, r: 1.5, g: 0.6, b: 0.15, hold: 0.4, alpha: 0.5 })
           fx.glow(a, 7, c[0] * 1.5, c[1] * 1.5, c[2] * 1.5, 0.3, 0.9)
           fx.explosion(end, 1.8); fx.scorch(end, 4.5); fx.pulse(end, gc, 40, 0.5); fx.shake = Math.max(fx.shake, 0.5); fx.chroma = 0.6
@@ -508,7 +532,7 @@ export class SceneRuntime implements Director {
         u.kickAttack('ranged')
         const mz = u.muzzleWorld(v2).clone(); fx.glow(mz, 3.5, c[0], c[1], c[2], 0.2)
         fx.missile(mz, pt, 0.5, 8, true, () => {
-          fx.explosion(pt, 3.0); fx.ring(new THREE.Vector3(pt.x, 0, pt.z), gc, 1, 17, 0.8, 0.9); fx.scorch(pt, 7); fx.debrisSpray(pt, 30, 1.2)
+          fx.explosion(pt, 3.0); fx.ring(new THREE.Vector3(pt.x, 0, pt.z), gc, 1, 27, 0.8, 0.9); fx.scorch(pt, 10); fx.debrisSpray(pt, 30, 1.2)
           fx.shake = Math.max(fx.shake, 0.7); fx.chroma = 0.8
           for (const e of enemies) { e.flashV = 1; fx.smallBurst(e.chest, 1.8, 0.9, 0.3, 1.4) }
         })
@@ -534,7 +558,7 @@ export class SceneRuntime implements Director {
         break
       }
       case 'stun': {
-        fx.ring(v2.set(pt.x, 0, pt.z), 0x9ab8ff, 1, 14, 0.7, 0.9)
+        fx.ring(v2.set(pt.x, 0, pt.z), 0x9ab8ff, 1, 22, 0.7, 0.9)
         for (const e of enemies.slice(0, 3)) {
           const a = u.chest.clone(), b = e.chest.clone()
           for (let i = 0; i < 3; i++) fx.after(i * 0.07, () => fx.lightning(a, b, 0.7, 0.8, 1.6, 7, 1.1, 0.14))
@@ -799,6 +823,11 @@ export class SceneRuntime implements Director {
         u.applyFrame(s, ps ? lerp(ps.x, s.x, this.alpha) : s.x)
       }
     }
+    {
+      const alive: UnitView[] = []
+      for (const u of this.units.values()) if (u.deadT < 0 && u.state !== 'relocating' && !u.flying) alive.push(u)
+      steerLateral(alive, (u) => (u.targetId ? this.units.get(u.targetId) : undefined), this.bastionList, fdt)
+    }
     let fightN = 0; this.focusTmp.set(0, 0, 0)
     let l0 = 0, l1 = 0; this.lf0.set(0, 0, 0); this.lf1.set(0, 0, 0)
     for (const [id, u] of this.units) {
@@ -835,7 +864,7 @@ export class SceneRuntime implements Director {
       for (const s of this.structs.values()) {
         if (!s.guarded || !s.guardBy || s.fallen || s.collapsing) continue
         const w = this.units.get(s.guardBy); if (!w || w.deadT >= 0) continue
-        const a = v1.copy(w.chest), b = v2.set(s.pos.x, 6 * 1.45, s.pos.z)
+        const a = v1.copy(w.chest), b = v2.set(s.pos.x, 6 * BASTION_SCALE, s.pos.z)
         const ph = (this.timeAbs * 0.9) % 1
         const col = new THREE.Color(w.glowColor())
         for (let k = 0; k < 3; k++) {
@@ -854,6 +883,7 @@ export class SceneRuntime implements Director {
     const env = this.envs[this.envName]
     env.update({ time: this.time, dt: fdt, billboards: this.fx.add, smoke: this.fx.smoke, streaks: this.fx.streaks, q: this.q, camera: this.camera })
     this.fx.update(fdt)
+    this.markers.update(fdt); this.placement.update(dt)
     let surgeP = 0
     if (this.surge) { surgeP = 0.5 + 0.5 * Math.sin(this.timeAbs * 4.5); this.surgeLight = damp(this.surgeLight, 1, 3, dt) } else this.surgeLight = damp(this.surgeLight, 0, 3, dt)
     const dim = 1 - 0.78 * this.dimK

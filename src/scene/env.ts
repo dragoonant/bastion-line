@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Env } from './types'
 import type { Billboards, Streaks } from './particles'
-import { canvasTex, LANE_Z, mergeStaticChildren, R, Rng, wx } from './util'
+import { canvasTex, DIVIDER_W, FIELD_LEN, LANE_W, LANE_Z, mergeStaticChildren, R, Rng, wx } from './util'
 import { glowDisc, horizonLayer } from './horizon'
 import type { QualitySettings } from './quality'
 
@@ -105,42 +105,65 @@ function skyDome(mode: number): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } 
   return { mesh, mat }
 }
 
-/** Painted launch-deck lane lines, drawn once per environment. */
+/** Painted launch-deck lane fields, drawn once per environment. 19.7 px per world unit both ways. */
+const LT_W = 2048, LT_LEN = FIELD_LEN + 4, LT_H = Math.round(LT_W * LANE_W / LT_LEN)
 function laneTexture(env: Env, lane: 0 | 1): THREE.CanvasTexture {
-  const W = 2048, H = 160
+  const W = LT_W, H = LT_H, ppu = W / LT_LEN
   return canvasTex(W, H, (g) => {
     const rail = env === 'orbit' ? '#46e0ff' : env === 'ground' ? '#e9e4d4' : env === 'deep' ? '#7fe8d4' : '#cfc3a4'
     const alpha = env === 'storm' ? 0.78 : 1
+    const X = (worldX: number) => (worldX + LT_LEN / 2) * ppu
     g.clearRect(0, 0, W, H)
+    // deck fill with a soft vignette toward the edges
     g.globalAlpha = env === 'orbit' ? 0.5 : 0.4
-    g.fillStyle = '#10161e'; g.fillRect(0, 12, W, H - 24)
+    g.fillStyle = '#10161e'; g.fillRect(0, 8, W, H - 16)
     g.globalAlpha = alpha
-    // edge lines
+    // edge rails
     g.fillStyle = rail
-    g.fillRect(0, 10, W, 5); g.fillRect(0, H - 15, W, 5)
-    // dashed centre line
-    g.fillStyle = '#f2b81c'
-    for (let x = 60; x < W; x += 90) g.fillRect(x, H / 2 - 3, 44, 6)
-    const X = (worldX: number) => ((worldX + 67) / 134) * W
-    // hazard chevron blocks at launch zones and near each bastion
-    const chev = (cx: number, w: number) => {
-      g.save(); g.beginPath(); g.rect(cx - w / 2, 22, w, H - 44); g.clip()
-      g.fillStyle = '#1b1f24'; g.fillRect(cx - w / 2, 22, w, H - 44)
-      g.strokeStyle = '#f2b81c'; g.lineWidth = 12
-      for (let i = -H; i < w + H; i += 36) { g.beginPath(); g.moveTo(cx - w / 2 + i, H - 22); g.lineTo(cx - w / 2 + i + 40, 22); g.stroke() }
+    g.fillRect(0, 6, W, 7); g.fillRect(0, H - 13, W, 7)
+    // two faint lateral guide lines at the thirds, dashed: they show the width of the field
+    g.globalAlpha = alpha * 0.28
+    for (const f of [1 / 3, 2 / 3]) for (let x = 40; x < W; x += 120) g.fillRect(x, H * f - 2, 60, 4)
+    g.globalAlpha = alpha
+    // hazard chevron launch zones at both carrier ends and in front of each bastion
+    const chev = (cx: number, w: number, pad = 26) => {
+      g.save(); g.beginPath(); g.rect(cx - w / 2, pad, w, H - pad * 2); g.clip()
+      g.fillStyle = '#1b1f24'; g.fillRect(cx - w / 2, pad, w, H - pad * 2)
+      g.strokeStyle = '#f2b81c'; g.lineWidth = 16
+      for (let i = -H; i < w + H; i += 52) { g.beginPath(); g.moveTo(cx - w / 2 + i, H - pad); g.lineTo(cx - w / 2 + i + 60, pad); g.stroke() }
       g.restore()
     }
-    chev(X(wx(6) - 5), 110); chev(X(-wx(6) + 5), 110)
-    for (const bx of [22, 78]) { chev(X(wx(bx) + (bx < 50 ? 11 : -11)), 70) }
-    // stencil lane numbers
-    g.fillStyle = '#e9e4d4'; g.font = 'bold 84px "Saira Stencil One", Impact, "Arial Black", sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'center'
-    for (const nx of [-20, 20, 0]) g.fillText(String(lane + 1), X(nx), H / 2 + 2)
+    chev(X(wx(6) - 5.5), 12 * ppu); chev(X(-wx(6) + 5.5), 12 * ppu)
+    for (const bx of [22, 78]) chev(X(wx(bx) + (bx < 50 ? 14 : -14)), 5 * ppu, 90)
+    // centre-line dashes along the lane axis
+    g.fillStyle = '#f2b81c'; g.globalAlpha = alpha * 0.55
+    for (let x = 60; x < W; x += 140) g.fillRect(x, H / 2 - 4, 56, 8)
+    g.globalAlpha = alpha
+    // big stencil lane numbers, painted across the field
+    g.fillStyle = '#e9e4d4'; g.font = 'bold 240px "Saira Stencil One", Impact, "Arial Black", sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'center'
+    g.globalAlpha = alpha * 0.9
+    for (const nx of [-9, 9]) g.fillText(String(lane + 1), X(nx), H / 2 + 6)
+    g.globalAlpha = alpha
     // distance ticks
     g.fillStyle = rail
-    for (let u = 0; u <= 100; u += 10) { const x = X(wx(u)); g.fillRect(x - 2, 15, 4, 14); g.fillRect(x - 2, H - 29, 4, 14) }
+    for (let u = 0; u <= 100; u += 10) { const x = X(wx(u)); g.fillRect(x - 3, 13, 6, 22); g.fillRect(x - 3, H - 35, 6, 22) }
     g.globalAlpha = 0.5
-    for (let i = 0; i < 700; i++) { g.fillStyle = Math.random() < 0.5 ? '#000' : '#ccc'; g.fillRect(Math.random() * W, Math.random() * H, 2 + Math.random() * 12, 1) }
+    for (let i = 0; i < 1400; i++) { g.fillStyle = Math.random() < 0.5 ? '#000' : '#ccc'; g.fillRect(Math.random() * W, Math.random() * H, 2 + Math.random() * 14, 1) }
   })
+}
+
+/** the slim divider between the lanes: a recessed trench with an energy barrier line, our own design */
+function makeDivider(env: Env, rail: THREE.Material): THREE.Group {
+  const g = new THREE.Group()
+  const trench = new THREE.Mesh(new THREE.BoxGeometry(FIELD_LEN + 6, 0.5, DIVIDER_W - 1.2), new THREE.MeshStandardMaterial({ color: env === 'orbit' ? 0x0a1018 : 0x15100e, roughness: 0.9, metalness: 0.4 }))
+  trench.position.set(0, -0.05, 0); g.add(trench)
+  const line = new THREE.Mesh(new THREE.BoxGeometry(FIELD_LEN + 6, 0.14, 0.34), rail); line.position.set(0, 0.2, 0); g.add(line)
+  // pylons holding the barrier line, every 10 units
+  const pylon = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 2.2, 0.9), new THREE.MeshStandardMaterial({ color: 0x1b2230, roughness: 0.6, metalness: 0.6, flatShading: true }), 11)
+  const cap = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.4, 0.5), rail, 11)
+  for (let i = 0; i < 11; i++) { dummy.position.set(-FIELD_LEN / 2 + i * (FIELD_LEN / 10), 1.1, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); pylon.setMatrixAt(i, dummy.matrix); dummy.position.y = 2.4; dummy.updateMatrix(); cap.setMatrixAt(i, dummy.matrix) }
+  g.add(pylon, cap)
+  return g
 }
 
 function makeLanes(env: Env): THREE.Group {
@@ -148,12 +171,14 @@ function makeLanes(env: Env): THREE.Group {
   for (const lane of [0, 1] as const) {
     const m = new THREE.MeshBasicMaterial({ map: laneTexture(env, lane), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
     m.color.setScalar(env === 'orbit' ? 1.3 : 0.9)
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(134, 134 / (2048 / 160)), m)
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(LT_LEN, LANE_W), m)
     p.rotation.x = -Math.PI / 2
     p.position.set(0, 0.07, lane === 0 ? -LANE_Z : LANE_Z)
     p.renderOrder = 1
     g.add(p)
   }
+  const railMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(env === 'orbit' ? 0x46e0ff : env === 'ground' ? 0xffd9a0 : env === 'deep' ? 0x7fe8d4 : 0xffc880).multiplyScalar(2.2) })
+  g.add(makeDivider(env, railMat))
   return g
 }
 
@@ -217,19 +242,20 @@ function buildOrbit(q: QualitySettings): EnvInstance {
   const plateMat = new THREE.MeshStandardMaterial({ map: panel, color: 0xb8c4d6, metalness: 0.5, roughness: 0.6, envMapIntensity: 0.8 })
   const plateGeo = new THREE.BoxGeometry(1, 1, 1)
   const plates = new THREE.InstancedMesh(plateGeo, plateMat, 64); let n = 0
-  const segs = 8, segLen = 134 / segs
+  const segs = 8, segLen = (FIELD_LEN + 4) / segs
   for (const z of [-LANE_Z, LANE_Z]) for (let i = 0; i < segs; i++) {
-    dummy.position.set(-67 + segLen * (i + 0.5), -0.5 - (i % 2) * 0.12, z); dummy.scale.set(segLen - 1.2, 1, 12.5); dummy.rotation.set(0, 0, 0); dummy.updateMatrix(); plates.setMatrixAt(n++, dummy.matrix)
+    dummy.position.set(-(FIELD_LEN + 4) / 2 + segLen * (i + 0.5), -0.5 - (i % 2) * 0.12, z); dummy.scale.set(segLen - 1.2, 1, LANE_W - 1); dummy.rotation.set(0, 0, 0); dummy.updateMatrix(); plates.setMatrixAt(n++, dummy.matrix)
   }
-  // centre spine between lanes
-  for (let i = 0; i < segs; i++) { dummy.position.set(-67 + segLen * (i + 0.5), -0.9, 0); dummy.scale.set(segLen - 2.5, 0.8, 3.6); dummy.updateMatrix(); plates.setMatrixAt(n++, dummy.matrix) }
+  // centre spine under the divider
+  for (let i = 0; i < segs; i++) { dummy.position.set(-(FIELD_LEN + 4) / 2 + segLen * (i + 0.5), -0.9, 0); dummy.scale.set(segLen - 2.5, 0.8, DIVIDER_W - 0.6); dummy.updateMatrix(); plates.setMatrixAt(n++, dummy.matrix) }
   plates.count = n; group.add(plates)
-  // rails: emissive strips
+  // outer rails: emissive strips along each lane's outside edge, with posts
   const railMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x46e0ff).multiplyScalar(2.2) })
-  for (const z of [-LANE_Z, LANE_Z]) for (const s of [-1, 1]) {
-    const r = new THREE.Mesh(new THREE.BoxGeometry(134, 0.18, 0.16), railMat); r.position.set(0, 0.12, z + s * 5.4); group.add(r)
-    const post = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 0.9, 0.4), plateMat, 17)
-    for (let i = 0; i < 17; i++) { dummy.position.set(-67 + i * 8.375, 0.4, z + s * 5.4); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); post.setMatrixAt(i, dummy.matrix) }
+  for (const z of [-LANE_Z, LANE_Z]) {
+    const s = Math.sign(z)
+    const r = new THREE.Mesh(new THREE.BoxGeometry(FIELD_LEN + 4, 0.18, 0.2), railMat); r.position.set(0, 0.12, z + s * (LANE_W / 2 - 0.4)); group.add(r)
+    const post = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 1.1, 0.5), plateMat, 17)
+    for (let i = 0; i < 17; i++) { dummy.position.set(-(FIELD_LEN + 4) / 2 + i * ((FIELD_LEN + 4) / 16), 0.5, z + s * (LANE_W / 2 - 0.4)); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); post.setMatrixAt(i, dummy.matrix) }
     group.add(post)
   }
   // planet limb
@@ -301,7 +327,7 @@ function buildOrbit(q: QualitySettings): EnvInstance {
   const dd: { p: THREE.Vector3; s: number; r: THREE.Vector3; v: THREE.Vector3 }[] = []
   for (let i = 0; i < debrisN; i++) {
     const near = i % 3 === 0
-    dd.push({ p: new THREE.Vector3(R.sym(150), near ? R.range(-14, -4) : R.range(-30, 55), near ? R.sym(40) : (R.next() < 0.7 ? -R.range(25, 120) : R.range(24, 70))), s: R.range(0.25, near ? 0.8 : 2.0), r: new THREE.Vector3(R.next(), R.next(), R.next()), v: new THREE.Vector3(R.sym(0.5), R.sym(0.1), R.sym(0.3)) })
+    dd.push({ p: new THREE.Vector3(R.sym(150), near ? R.range(-14, -4) : R.range(-30, 55), near ? R.sym(60) : (R.next() < 0.7 ? -R.range(50, 140) : R.range(48, 90))), s: R.range(0.25, near ? 0.8 : 2.0), r: new THREE.Vector3(R.next(), R.next(), R.next()), v: new THREE.Vector3(R.sym(0.5), R.sym(0.1), R.sym(0.3)) })
   }
   debris.frustumCulled = false; group.add(debris)
   const inst: EnvInstance = {
@@ -347,7 +373,7 @@ function buildGround(q: QualitySettings): EnvInstance {
   const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), rockMat, nR)
   for (let i = 0; i < nR; i++) {
     const side = rng.next() < 0.6 ? -1 : 1
-    dummy.position.set(rng.sym(130), 0, side * (17 + rng.next() * 60)); const s = 0.8 + rng.next() * 4
+    dummy.position.set(rng.sym(130), 0, side * (47 + rng.next() * 70)); const s = 0.8 + rng.next() * 4
     dummy.scale.set(s * 1.5, s, s * 1.2); dummy.rotation.set(0, rng.next() * 6, 0); dummy.updateMatrix(); rocks.setMatrixAt(i, dummy.matrix)
   }
   group.add(rocks)
@@ -370,7 +396,7 @@ function buildStorm(q: QualitySettings): EnvInstance {
   const p = geo.getAttribute('position')
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i)
-    const play = 1 - Math.min(1, Math.max(0, (Math.abs(z) - 14) / 24)) // 1 inside the lanes
+    const play = 1 - Math.min(1, Math.max(0, (Math.abs(z) - 44) / 24)) // 1 inside the lanes
     const dune = Math.sin(x * 0.021 + z * 0.012) * 3.6 + Math.sin(x * 0.053 - z * 0.037) * 1.5 + Math.sin(z * 0.045) * 2.2 + Math.max(0, Math.abs(z) - 40) * 0.02
     p.setY(i, dune * (1 - play) - 0.02 * play + (Math.sin(x * 0.4 + z * 0.1) * 0.05) * play)
   }
@@ -499,7 +525,7 @@ function buildDeep(q: QualitySettings): EnvInstance {
   // pipelines on pylons crossing the seabed behind the field
   const steel = new THREE.MeshStandardMaterial({ color: 0x28444a, roughness: 0.7, metalness: 0.7, flatShading: true, envMapIntensity: 0.6 })
   const seam = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 1.0, 0.85).multiplyScalar(1.6), fog: true })
-  for (const [z, r, y] of [[-46, 2.6, 6.5], [-82, 4.2, 9.5]] as const) {
+  for (const [z, r, y] of [[-64, 2.6, 6.5], [-100, 4.2, 9.5]] as const) {
     const pipe = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 360, 12), steel); pipe.rotation.z = Math.PI / 2; pipe.position.set(0, y, z); group.add(pipe)
     const nS = 13
     const bands = new THREE.InstancedMesh(new THREE.CylinderGeometry(r * 1.06, r * 1.06, 0.5, 12), seam, nS)
@@ -517,7 +543,7 @@ function buildDeep(q: QualitySettings): EnvInstance {
   const segGeo = new THREE.CylinderGeometry(0.28, 0.5, 1, 5, 1).translate(0, 0.5, 0)
   const segs = [0, 1, 2].map(() => { const m = new THREE.InstancedMesh(segGeo, kelpMat, nK); m.frustumCulled = false; group.add(m); return m })
   const kelp = Array.from({ length: nK }, (_, i) => ({
-    x: rng.sym(150), z: i % 4 === 0 ? 26 + rng.next() * 60 : -(24 + rng.next() * 90), h: 9 + rng.next() * 26, ph: rng.next() * 6.28, sp: 0.5 + rng.next() * 0.5, w: 0.7 + rng.next() * 1.0,
+    x: rng.sym(150), z: i % 4 === 0 ? 50 + rng.next() * 60 : -(50 + rng.next() * 90), h: 9 + rng.next() * 26, ph: rng.next() * 6.28, sp: 0.5 + rng.next() * 0.5, w: 0.7 + rng.next() * 1.0,
   }))
   const inst: EnvInstance = {
     group, flash: 0,

@@ -88,10 +88,13 @@ function App() {
     if (start > 0) p.seek(start)
     const w = window as unknown as { __bl: unknown }
     w.__bl = {
+      rt: h.rt,
       seek: (s: number) => { h.setPaused(true); p.playing = false; p.seek(s); setT(s); setPlaying(false) },
       renderNow: () => { h.rt.overlay.update(0, h.rt.camera); h.renderNow() },
       setEnv: (e: Env) => { p.env = e; h.rt.setEnv(e); setEnv(e) },
       setCamera: (c: CameraPreset) => { h.rt.setCamera(c); setCam(c) },
+      setPlacement: (z: import('./types').PlacementSpec | null) => h.rt.setPlacement(z, true),
+      placeAt: (lane: 0 | 1, pos: number, lat: number, phase: 'move' | 'release' = 'move') => { const r = h.rt.placeAt(lane, pos, lat, phase); h.rt.placementSnap(); return r },
       focusUnit: (id: string, flip = 1, side?: number) => { h.rt.focusUnit(id, flip, side); setCam('unit') },
       setQuality: (q: QualityTier) => { h.rt.setQuality(q); setQuality(q) },
       /** CPU cost of the scene update and of a render call (software GL here, so the render figure is only a ratio) */

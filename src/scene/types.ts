@@ -39,6 +39,8 @@ export interface SceneSortie {
   stealth?: boolean
   /** LOCK-7: carries a mark reticle */
   marked?: boolean
+  /** presentation-only sideways position, -1..1 across the lane (+1 = the +z rail); absent = the scene slots it itself */
+  lat?: number
 }
 
 /** EFF-22: a lockable helper. Drones follow their owner, turrets stay put. */
@@ -83,7 +85,15 @@ export interface SceneFrame {
 
 interface Ev { t: number }
 export type SceneEvent =
-  | (Ev & { type: 'launch'; id: string; side: Side; lane: Lane })
+  | (Ev & {
+      type: 'launch'; id: string; side: Side; lane: Lane
+      /** placed launch: landing point along the lane, 0..1 from the owner's Carrier line (absent = the old catapult shot to the frame position) */
+      pos?: number
+      /** landing sideways position -1..1 */
+      lat?: number
+      /** flight time in seconds; > 0 draws a landing marker for both sides and flies the machine along the catapult arc */
+      eta?: number
+    })
   | (Ev & { type: 'hit'; source: string; target: string; amount: number; crit: boolean; weapon: 'melee' | 'ranged' })
   | (Ev & { type: 'structureHit'; source: string; target: string; amount: number; crit?: boolean; weapon?: 'melee' | 'ranged'; /** GUARD-1 reduced it: shown as a deflected shot */ deflected?: boolean })
   | (Ev & { type: 'downed'; id: string })
@@ -113,6 +123,10 @@ export interface SceneCallbacks {
   onSurge?: (on: boolean) => void
   /** Audio hook for the cut-in, so the game can duck music. */
   onCutIn?: (on: boolean) => void
+  /** placement pointer moves and release (see PlacementSpec) */
+  onPlace?: (hit: PlacementHit) => void
+  /** screen anchor of the ghost for a client-drawn readout: CSS pixels inside the scene host */
+  onPlaceAnchor?: (a: { x: number; y: number; visible: boolean }) => void
 }
 
 /** Imperative director: events can also be pushed without React props. */
@@ -122,4 +136,30 @@ export interface Director {
   reset(): void
 }
 
+/** Continuous card placement (replaces the launch-depth bands). All fields are additive and optional. */
+export interface PlacementSpec {
+  /** whose half the pointer places into (pos 0 is that side's Carrier line) */
+  side: Side
+  /** legal range per lane as pos 0..1 along the lane from the owner's Carrier line; outside is dimmed and clamped */
+  ranges: [{ min: number; max: number }, { min: number; max: number }]
+  /** the translucent preview machine */
+  ghost?: { chassis: string; faction: Faction; class: RigClass }
+  /** engagement-range ring around the ghost, in field units (100 = lane length) */
+  engageRadius?: number
+  /** the flight-time readout, drawn at the ghost (e.g. "Lands in 1.8 s"); omit to hide */
+  label?: string
+}
+/** reported through callbacks.onPlace on every pointer move and on release */
+export interface PlacementHit {
+  phase: 'move' | 'release'
+  lane: Lane
+  /** clamped to the lane's legal range, 0..1 from the owner's Carrier line */
+  pos: number
+  /** -1..1 across the lane (+1 = the +z rail, the one nearest the default camera) */
+  lat: number
+  /** the pointer itself was inside the legal area (false = the ghost was clamped) */
+  valid: boolean
+  /** unclamped position under the pointer */
+  rawPos: number
+}
 export type CameraPreset = 'overview' | 'lane0' | 'lane1' | 'follow' | 'horizon' | 'unit'

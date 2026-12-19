@@ -21,6 +21,8 @@ interface Actor {
   states?: [number, number, SortieState][]
   stealth?: [number, number][]
   marked?: [number, number][]
+  /** placed launch: landing pos 0..1 from the owner's Carrier line, sideways -1..1, flight seconds */
+  place?: { pos: number; lat: number; eta: number }
 }
 interface Duel { src: string; tgt: string; t0: number; t1: number; every: number; amount: number; weapon?: 'melee' | 'ranged'; critEvery?: number }
 interface StructDuel { src: string; tgt: string; t0: number; t1: number; every: number; total: number; weapon: 'melee' | 'ranged'; critEvery?: number; deflected?: boolean }
@@ -41,6 +43,9 @@ const BASE: Actor[] = [
   B({ id: 'B-jackal', cls: 'raider', lane: 1, chassis: 'jackal', launch: 8, hp: 2100, faction: 'league', path: [[8, 94], [15, 58], [90, 58]], states: [[19, 22, 'stunned'], [60, 62, 'strikeWindup']], gauge: [[8, 0], [60, 100], [60.05, 0], [90, 40]] }),
   B({ id: 'B-auger', cls: 'marksman', lane: 0, chassis: 'auger', launch: 12, down: 30.6, hp: 1700, faction: 'league', path: [[12, 94], [17, 68], [40, 68]] }),
   B({ id: 'B-bulwark', cls: 'brawler', lane: 1, chassis: 'bulwark', launch: 6, hp: 3200, doctrine: 'warden', path: [[6, 94], [9, 72], [90, 72]] }),
+  // placed launches: a deep-forward drop that is punished, and a defender dropped just short of a Bastion
+  A({ id: 'A-lancer', cls: 'raider', lane: 0, chassis: 'gannet', launch: 4, down: 10.6, hp: 1500, path: [[4, 62], [90, 62]], place: { pos: 0.62, lat: -0.35, eta: 1.7 } }),
+  A({ id: 'A-guard', cls: 'brawler', lane: 0, chassis: 'mistral', launch: 44.5, hp: 2800, path: [[44.5, 33], [90, 33]], place: { pos: 0.33, lat: 0.3, eta: 1.8 } }),
   B({ id: 'B-magpie', cls: 'brawler', lane: 0, chassis: 'magpie', launch: 36, down: 76, hp: 1900, faction: 'league', path: [[36, 94], [41, 60], [47, 32], [50, 30], [90, 30]] }),
 ]
 
@@ -52,6 +57,7 @@ const MELEE_KIT = new Set(['gannet', 'auger', 'gimlet'])
 const CAST: Record<string, Record<Match, string>> = {
   'A-kestrel': { dominion: 'kestrel', league: 'kestrel' }, 'A-mistral': { dominion: 'mistral', league: 'mistral' }, 'A-swift': { dominion: 'gannet', league: 'gannet' },
   'A-aegis': { dominion: 'mistral', league: 'mistral' }, 'A-wraith': { dominion: 'gannet', league: 'gannet' },
+  'A-lancer': { dominion: 'gannet', league: 'gannet' }, 'A-guard': { dominion: 'mistral', league: 'mistral' },
   'B-basalt': { dominion: 'flint', league: 'gimlet' }, 'B-rampart': { dominion: 'barbican', league: 'jackal' }, 'B-jackal': { dominion: 'flint', league: 'jackal' },
   'B-auger': { dominion: 'barbican', league: 'gimlet' }, 'B-bulwark': { dominion: 'rampart', league: 'auger' }, 'B-magpie': { dominion: 'rampart', league: 'auger' },
 }
@@ -88,8 +94,15 @@ const DUELS: Duel[] = [
   { src: 'A-turret-1', tgt: 'B-jackal', t0: 16.8, t1: 43.8, every: 1.5, amount: 20, weapon: 'ranged' },
   { src: 'B-jackal', tgt: 'A-turret-1', t0: 38, t1: 43.9, every: 1.0, amount: 90, weapon: 'ranged' },
   { src: 'A-drone-1', tgt: 'B-jackal', t0: 27.5, t1: 49, every: 1.2, amount: 14, weapon: 'ranged' },
+  // the deep drop is hunted down by the Bastion and the defender that was already on the lane
+  { src: 'B-basalt', tgt: 'A-lancer', t0: 7.4, t1: 10.2, every: 0.7, amount: 190, weapon: 'ranged' },
+  { src: 'B-bastion-0', tgt: 'A-lancer', t0: 6.4, t1: 10.2, every: 0.8, amount: 150, weapon: 'ranged' },
+  // the defender lands just before the attacker reaches the Bastion and holds him off
+  { src: 'A-guard', tgt: 'B-magpie', t0: 46.9, t1: 54, every: 0.8, amount: 80, weapon: 'melee' },
+  { src: 'B-magpie', tgt: 'A-guard', t0: 47.1, t1: 54, every: 0.9, amount: 40, weapon: 'melee' },
 ]
 const SDUELS: StructDuel[] = [
+  { src: 'A-lancer', tgt: 'B-bastion-0', t0: 5.8, t1: 10.2, every: 1.2, total: 260, weapon: 'melee' },
   { src: 'A-mistral', tgt: 'B-bastion-0', t0: 32.8, t1: 47, every: 0.8, total: 3000, weapon: 'melee', critEvery: 7 },
   { src: 'A-wraith', tgt: 'B-bastion-0', t0: 26, t1: 46, every: 1.2, total: 500, weapon: 'ranged' },
   { src: 'A-kestrel', tgt: 'B-bastion-1', t0: 38, t1: 80, every: 1.4, total: 380, weapon: 'ranged', deflected: true },
@@ -144,7 +157,7 @@ function lerpKF(kf: KF, t: number): number {
 function buildEvents(): SceneEvent[] {
   seed = 4242
   const ev: SceneEvent[] = []
-  for (const a of ACTORS) ev.push({ type: 'launch', t: a.launch, id: a.id, side: a.side, lane: a.lane })
+  for (const a of ACTORS) ev.push(a.place ? { type: 'launch', t: a.launch, id: a.id, side: a.side, lane: a.lane, ...a.place } : { type: 'launch', t: a.launch, id: a.id, side: a.side, lane: a.lane })
   const xOf = (id: string, t: number) => { const a = ACTORS.find((x) => x.id === id); return a ? lerpKF(a.path, t) : 50 }
   for (const d of DUELS) {
     let n = 0
@@ -175,6 +188,7 @@ function buildEvents(): SceneEvent[] {
     { type: 'skill', t: 47.5, source: 'A-aegis', name: 'Hold the Line' },
     { type: 'tactic', t: 30, side: 'A', name: 'Orbital Sweep', lane: 0, point: 68 },
     { type: 'downed', t: 20.2, id: 'B-basalt' },
+    { type: 'downed', t: 10.6, id: 'A-lancer' },
     { type: 'downed', t: 30.6, id: 'B-auger' },
     { type: 'strikeStart', t: 33, source: 'A-kestrel', target: 'B-rampart', name: 'Halo Lance', shape: 'line', targets: ['B-rampart', 'B-jackal', 'B-bulwark'], hold: 2 },
     { type: 'brace', t: 34.7, target: 'B-rampart', timing: 'miss' },
@@ -230,7 +244,7 @@ export function frameAt(t: number, env: Env = 'orbit'): SceneFrame {
       shieldPct: a.shield ? lerpKF(a.shield, t) : 0,
       gaugePct: a.gauge ? lerpKF(a.gauge, t) : Math.min(60, 2.5 * (t - a.launch)),
       class: a.cls, doctrine: a.doctrine, faction: a.faction, chassis: a.chassis, state, targetId: target,
-      stealth: inWin(a.stealth, t), marked: inWin(a.marked, t),
+      stealth: inWin(a.stealth, t), marked: inWin(a.marked, t), lat: a.place?.lat,
     })
   }
   const structures: SceneStructure[] = []

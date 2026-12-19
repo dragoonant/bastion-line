@@ -64,7 +64,15 @@ export class UnitView {
   doctrine = 'hunter'
   targetId: string | undefined
   flashV = 0; recoil = 0; lunge = 0; raise = 0
+  /** lateral placement across the lane (presentation only): stable slot, current and target offset from the lane centre */
+  slot = 0; lat = 0; latTarget = 0
   launchT = -1; launchFrom = 0
+  /** optional lateral hint from the frame (-1..1 across the lane; +1 = the +z rail); undefined = own slotting */
+  latHint: number | undefined = undefined
+  /** catapult flight to a placed landing point (seconds); -1 = not flying */
+  flightT = -1; flightEta = 0; recoverT = -1
+  private flightFrom = new THREE.Vector3(); private flightTo = new THREE.Vector3()
+  get flying(): boolean { return this.flightT >= 0 }
   deadT = -1; deadSpin = new THREE.Vector3(); deadVel = new THREE.Vector3()
   gone = false
   stunT = 0
@@ -93,7 +101,7 @@ export class UnitView {
     this.id = s.id; this.side = s.side; this.cls = s.class; this.faction = s.faction; this.chassis = s.chassis; this.lane = s.lane
     this.model = provider.create(s.chassis, s.faction, s.class, s.id)
     this.phase = (hashStr(s.id) % 628) / 100
-    this.strafeAmp = this.cls === 'brawler' ? 0 : this.cls === 'marksman' ? 1.4 : 2.0
+    this.strafeAmp = this.cls === 'brawler' ? 1.6 : this.cls === 'marksman' ? 3.2 : 3.6
     this.model.root.scale.setScalar(UNIT_SCALE)
     this.lean.add(this.model.root)
     this.root.add(this.lean)
@@ -132,6 +140,11 @@ export class UnitView {
     this.markSprite.visible = on
     this.setGhost(on ? 0.6 : 0)
   }
+  /** translucent preview (placement ghost): 0 solid .. 1 faint */
+  setTranslucent(k: number, tint?: number): void {
+    this.setGhost(k)
+    if (tint !== undefined) for (const m of this.ghostMats) { const s = m as THREE.MeshStandardMaterial; if (s.emissive) { s.emissive.setHex(tint); s.emissiveIntensity = 0.9 } }
+  }
   private setGhost(k: number): void {
     const op = 1 - 0.74 * k
     const t = k > 0.01
@@ -165,7 +178,7 @@ export class UnitView {
 
   snapTo(x: number): void {
     this.fieldX = x
-    this.pos.set(wx(x), HOVER, laneZ(this.lane)); this.prev.copy(this.pos); this.root.position.copy(this.pos)
+    this.pos.set(wx(x), HOVER, laneZ(this.lane) + this.lat); this.prev.copy(this.pos); this.root.position.copy(this.pos)
   }
 
   startLaunch(fx: Fx): void {
@@ -178,6 +191,23 @@ export class UnitView {
     const a = this.pos.clone(); const b = a.clone(); b.x += dirOf(this.side) * 18; a.y += 2.2; b.y += 2.2
     fx.streaks.add({ a0: a, b0: b, width: 0.9, life: 0.5, r: 0.7, g: 1.1, b: 1.8, fadeEnds: true, alpha: 0.9 })
     fx.glow(this.pos, 8, 0.6, 1.0, 1.6, 0.25)
+  }
+
+  /** launch along a catapult arc to a placed landing point: field x, lateral offset in world units */
+  startFlight(fx: Fx, eta: number, toX: number, toLat: number): void {
+    this.startLaunch(fx)
+    this.launchT = -1
+    this.flightT = 0; this.flightEta = Math.max(0.3, eta); this.recoverT = -1
+    this.flightFrom.set(this.launchFrom, LAUNCH_Y, laneZ(this.lane))
+    this.flightTo.set(wx(toX), HOVER, laneZ(this.lane) + toLat)
+    this.lat = toLat; this.latTarget = toLat; this.latHint = toLat / 14.5
+    this.pos.copy(this.flightFrom); this.root.position.copy(this.pos)
+  }
+  /** shared arc shape (also drawn by the placement tool) */
+  static arcPoint(from: THREE.Vector3, to: THREE.Vector3, k: number, out: THREE.Vector3): THREE.Vector3 {
+    const dist = Math.hypot(to.x - from.x, to.z - from.z)
+    out.set(from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k + 4 * (6 + dist * 0.22) * k * (1 - k), from.z + (to.z - from.z) * k)
+    return out
   }
 
   die(fx: Fx): void {
@@ -211,7 +241,7 @@ export class UnitView {
   applyFrame(s: SceneSortie, x: number): void {
     this.fieldX = x; this.hullPct = s.hullPct; this.shieldPct = s.shieldPct; this.gaugePct = s.gaugePct
     this.prevState = this.state; this.state = s.state; this.targetId = s.targetId; this.doctrine = s.doctrine; this.lane = s.lane
-    this.stealth = !!s.stealth; this.marked = !!s.marked
+    this.stealth = !!s.stealth; this.marked = !!s.marked; if (s.lat !== undefined) this.latHint = s.lat
   }
 
   update(dt: number, time: number, fx: Fx, targetPos: THREE.Vector3 | null, camera: THREE.Camera): void {
@@ -251,9 +281,29 @@ export class UnitView {
       if (this.launchT > 0.75) this.launchT = -1
       if (R.next() < 0.5) fx.glow(this.pos, 3.6 * launchBoost + 1, 0.5, 0.9, 1.5, 0.12, 0.5)
     }
+    let zOver: number | null = null
+    if (this.flightT >= 0) {
+      this.flightT += dt
+      const k = clamp(this.flightT / this.flightEta, 0, 1)
+      UnitView.arcPoint(this.flightFrom, this.flightTo, k, _v)
+      xw = _v.x; hoverY = _v.y; zOver = _v.z; launchBoost = 0.55 * (1 - k)
+      if (R.next() < 0.6) fx.glow(this.pos, 3, 0.5, 0.9, 1.5, 0.1, 0.5)
+      if (k >= 1) {
+        this.flightT = -1; this.recoverT = 0
+        const gx = this.flightTo.x, gz = this.flightTo.z
+        fx.ring(_v.set(gx, 0.25, gz), this.glowColor(), 2, 14, 0.55, 0.9); fx.ring(_v.set(gx, 0.25, gz), 0xffe0b0, 1, 8, 0.4, 0.7)
+        fx.sparks(_v.set(gx, 0.8, gz), 20, 1.0, 0.85, 0.6, 12, 0.5, 0.2); fx.scorch(_v.set(gx, 0.1, gz), 3.5)
+        for (let i = 0; i < fx.n(10); i++) fx.smoke.emit({ x: gx + R.sym(3), y: 0.6, z: gz + R.sym(3), vx: R.sym(6), vy: R.range(0.5, 2), vz: R.sym(6), life: R.range(0.6, 1.1), size0: 1.5, size1: 4, r0: 0.5, g0: 0.45, b0: 0.4, a0: 0.4 })
+        fx.shake = Math.max(fx.shake, 0.3)
+      }
+    }
+    // landing recovery: a short crouch
+    let crouch = 0
+    if (this.recoverT >= 0) { this.recoverT += dt; crouch = Math.sin(clamp(this.recoverT / 0.6, 0, 1) * Math.PI); if (this.recoverT > 0.6) this.recoverT = -1 }
+    this.root.scale.y = 1 - 0.09 * crouch
     // strafe while in a ranged duel
     const dueling = this.state === 'attacking' && this.strafeAmp > 0
-    const strafe = dueling ? Math.sin(time * 1.3 + this.phase) * this.strafeAmp : 0
+    const strafe = dueling ? Math.sin(time * 1.3 + this.phase) * this.strafeAmp + (this.meleeKit ? Math.sin(time * 2.9 + this.phase * 2) * 1.2 : 0) : 0
     this.strafeCur = damp(this.strafeCur, strafe, 3, dt)
     this.relocFade = damp(this.relocFade, this.state === 'relocating' ? 0 : 1, 12, dt)
     let zBase = laneZ(this.lane)
@@ -272,7 +322,7 @@ export class UnitView {
         fx.debrisSpray(_v.set(gx, 0.6, gz), 20, 1.0)
       }
     }
-    const z = zBase + this.strafeCur
+    const z = zOver ?? (zBase + this.lat + this.strafeCur)
     // lunge: forward step
     this.lunge = Math.max(0, this.lunge - dt * 3.5)
     this.recoil = Math.max(0, this.recoil - dt * 5)
@@ -280,7 +330,7 @@ export class UnitView {
     const lungeOff = Math.sin(this.lunge * Math.PI) * 1.8 * dir
     this.prev.copy(this.pos)
     const wobble = this.state === 'stunned' ? Math.sin(time * 40) * 0.12 : 0
-    this.pos.set(xw + lungeOff - dir * this.recoil * 0.35, hoverY + wobble + leapY, z + (this.state === 'stunned' ? Math.sin(time * 33) * 0.1 : 0))
+    this.pos.set(xw + lungeOff - dir * this.recoil * 0.35, hoverY + wobble + leapY - crouch * 0.5, z + (this.state === 'stunned' ? Math.sin(time * 33) * 0.1 : 0))
     this.vel = damp(this.vel, dt > 0 ? ((this.pos.x - this.prev.x) / dt) * dir : 0, 10, dt)
     // facing: toward target or forward
     let want = this.side === 'A' ? 0 : Math.PI
