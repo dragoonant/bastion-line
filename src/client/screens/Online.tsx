@@ -111,7 +111,7 @@ function FirstDeck() {
           return (
             <button key={k} className={`starterdeck${sel === k ? ' on' : ''} ${f ? `f-${f}` : ''}`} data-testid={`ostarter-${k}`} onClick={() => { cue('ui.arm'); setSel(k) }}>
               <h3>{f && <FactionIcon f={f} size={24} />} {f ? FACTION_NAME[f] : k}</h3>
-              <div className="on-faces">{d.sorties.flatMap((s) => [s.rig, s.operator]).map((id) => <Face key={id} id={id} scale={0.3} />)}{[d.tactics.main, d.tactics.sub].filter((x): x is string => !!x).map((t) => <Face key={t} id={t} scale={0.3} />)}</div>
+              <div className="on-faces">{d.sorties.flatMap((s) => [s.rig, s.operator]).map((id) => <Face key={id} id={id} scale={0.4} />)}{[d.tactics.main, d.tactics.sub].filter((x): x is string => !!x).map((t) => <Face key={t} id={t} scale={0.4} />)}</div>
             </button>
           )
         })}
@@ -190,7 +190,7 @@ function Lobby({ p }: { p: Profile }) {
           })}
           {ok.length === 0 && <p className="problems">No legal deck in your online profile.</p>}
         </div>
-        {deck && <div className="on-faces" data-testid="online-deck-faces">{deck.deck.sorties.flatMap((s) => [s.rig, s.operator]).map((id) => <Face key={id} id={id} scale={0.34} />)}{[deck.deck.tactics.main, deck.deck.tactics.sub].filter((x): x is string => !!x).map((t) => <Face key={t} id={t} scale={0.34} />)}</div>}
+        {deck && <div className="on-faces" data-testid="online-deck-faces">{deck.deck.sorties.flatMap((s) => [s.rig, s.operator]).map((id) => <Face key={id} id={id} scale={0.44} />)}{[deck.deck.tactics.main, deck.deck.tactics.sub].filter((x): x is string => !!x).map((t) => <Face key={t} id={t} scale={0.44} />)}</div>}
         {sendable.length > 0 && p.decks.length < LIMITS.decksMax && (
           <div className="on-send">
             <p className="muted small">Local decks you could also fly online (every card is in your online collection):</p>

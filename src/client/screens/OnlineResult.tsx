@@ -91,7 +91,7 @@ export function OnlineResult() {
           {last.claimed && <div className="on-granted" data-testid="claimed-card"><Face id={last.claimed} scale={0.5} /></div>}
           <div className="bar foot">
             <button className="btn" data-testid="online-title" onClick={() => { cue('ui.back'); leave() }}>Title</button>
-            {mode === 'room' && <button className="btn" disabled={!!pending} data-testid="online-rematch" onClick={() => { cue('ui.confirm'); toLobby(); void createRoom() }}>Rematch: open a new room</button>}
+            {mode === 'room' && !pending && <button className="btn" disabled={!!pending} data-testid="online-rematch" onClick={() => { cue('ui.confirm'); toLobby(); void createRoom() }}>Rematch: open a new room</button>}
             <button className="btn stamp" disabled={!!pending} data-testid="online-lobby" onClick={() => { cue('ui.confirm'); toLobby() }}>{pending ? 'Pick your card first' : 'Back to the lobby'}</button>
           </div>
         </div>

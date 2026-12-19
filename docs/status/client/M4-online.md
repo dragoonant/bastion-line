@@ -35,3 +35,16 @@ Owner credit: evilgouki. The server, protocol and net client are documented in `
 - Server: answer `/health` with `Access-Control-Allow-Origin` (the dev page probes across origins and has to fall back to an opaque request); a rematch message for rooms; a `--tick-ms` option for test runs; an "accept the AI" message so a queued player keeps their place when they take the offer (now the client queues again with the flag); per-match stats in `matchEnd` for a fuller result screen.
 - Scene: a view-side prop is not needed now (the client mirrors); keep the Strike cut-in plate inside `viewInsets`.
 - Engine: none new.
+
+## Screenshots (`docs/status/client/online/`, 1600x900, all opened)
+
+Written by `SHOTS=1 npm run e2e -- tests/e2e/client-online.spec.ts --trace off` against the real server at real speed; `-a` is the room's owner (Vale, seat A), `-b` the joiner (Okoro, seat B, shown mirrored).
+
+- `00` title with no server found (entry disabled, how to start one), `00b` the server address form with its error, `01` title with the server found.
+- `02-a/b` sign in, `03-a/b` guest entry, `04-a/b` first online deck with the import rule, `05-a` lobby.
+- `06-b` casual queue with the timer and the fill-in AI offer, `07-a` private room with its code, `08-b` join by code.
+- `09-a` match menu (no pause), `10-a` and `11-b` the same match from both seats (each Commander on the left in green), `12-b` the server-timed Strike ring.
+- `13-a` opponent disconnected with the countdown (a brace ring from the server is open at that moment), `14-b` reconnecting overlay.
+- `15-a` loser's result with the granted card, `16-b` winner's result with three faces, `17` a face chosen, `18` after the pick, `19` lobby afterwards with the match in the history.
+
+Seen in them and not mine to fix: the scene's Strike cut-in plate and hazard wipe cover the feed and the opponent banner while they play (13).

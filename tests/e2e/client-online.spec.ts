@@ -6,7 +6,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page, type WebSocketRoute } from '@playwright/test'
 
 const PORT = Number(process.env.BL_ONLINE_PORT ?? 5296)
 const DIST = resolve(process.env.BL_DIST ?? 'dist')
@@ -31,8 +31,19 @@ test.afterAll(() => {
   try { rmSync(dataDir, { recursive: true, force: true }) } catch { /* the folder is in the temp dir */ }
 })
 
-async function open(browser: Browser, query: string): Promise<{ page: Page; errors: string[] }> {
+/** The page's link to the server goes through the test, so the test can cut it and let it come back. */
+interface Link { blocked: boolean; live: { page: WebSocketRoute; server: WebSocketRoute }[]; cut(): Promise<void>; restore(): void }
+async function open(browser: Browser, query: string): Promise<{ page: Page; errors: string[]; link: Link }> {
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 })
+  const link: Link = {
+    blocked: false, live: [],
+    async cut() { link.blocked = true; for (const l of link.live.splice(0)) { await l.server.close().catch(() => {}); await l.page.close().catch(() => {}) } },
+    restore() { link.blocked = false },
+  }
+  await ctx.routeWebSocket(/\/ws$/, (ws) => {
+    if (link.blocked) { void ws.close(); return }
+    link.live.push({ page: ws, server: ws.connectToServer() })
+  })
   const page = await ctx.newPage()
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -41,7 +52,7 @@ async function open(browser: Browser, query: string): Promise<{ page: Page; erro
   await page.getByTestId('name-input').fill('Local hand')
   await page.getByTestId('name-ok').click()
   await expect(page.getByTestId('online-entry')).toHaveAttribute('data-reach', 'yes')
-  return { page, errors }
+  return { page, errors, link }
 }
 async function guestToLobby(page: Page, name: string, starter: string, tag: string): Promise<void> {
   await page.getByTestId('online-entry').click()
@@ -59,6 +70,15 @@ async function guestToLobby(page: Page, name: string, starter: string, tag: stri
   await expect(page.getByTestId('online-name')).toContainText(name)
   await expect(page.getByTestId('profile-kind')).toHaveText('Online profile')
   await expect(page.getByTestId('latency')).toContainText('ms')
+}
+/** Screenshots: wait until no Strike has been held for three seconds, so the field is shown and not a cut-in. */
+async function calm(page: Page): Promise<void> {
+  let quiet = 0
+  for (let i = 0; i < 60 && quiet < 6; i++) {
+    const held = await page.evaluate(() => { const b = (window as unknown as { __blc: { state(): { hold: unknown } | null; ui(): { aim: unknown } } }).__blc; return !!b.state()?.hold || !!b.ui().aim })
+    quiet = held ? 0 : quiet + 1
+    await page.waitForTimeout(500)
+  }
 }
 const seat = (page: Page): Promise<string | null> => page.evaluate(() => (window as unknown as { __blc: { seat(): string | null } }).__blc.seat())
 
@@ -125,20 +145,27 @@ test('two guests meet in a private room, fly the match to the end, and both get 
   await shot(a.page, '09-match-menu-no-pause-a')
   await a.page.getByTestId('resume').click()
   if (SHOTS) {
-    await a.page.waitForTimeout(25_000)
+    await a.page.waitForTimeout(14_000)
+    await calm(a.page)
     await shot(a.page, '10-match-a')
     await shot(b.page, '11-match-b')
     // a timing ring on the autopilot's screen is short-lived: catch the first one that opens
     const ring = b.page.getByTestId('timing-ring')
     if (await ring.waitFor({ timeout: 90_000 }).then(() => true, () => false)) await shot(b.page, '12-server-timed-ring-b')
-    // the joiner's link drops: the other side sees the banner and the countdown, the joiner the reconnecting overlay
-    await b.page.context().setOffline(true)
-    await b.page.evaluate(() => { (window as unknown as { __blc: { online(): unknown } }).__blc.online() })
-    if (await a.page.getByTestId('opp-away').waitFor({ timeout: 15_000 }).then(() => true, () => false)) await shot(a.page, '13-opponent-disconnected-a')
-    if (await b.page.getByTestId('reconnecting').waitFor({ timeout: 5_000 }).then(() => true, () => false)) await shot(b.page, '14-reconnecting-b')
-    await b.page.context().setOffline(false)
-    await expect(a.page.getByTestId('opp-away')).toHaveCount(0, { timeout: 20_000 })
   }
+
+  // the joiner's link drops: the other side sees the banner and the countdown, the joiner the reconnecting overlay;
+  // the link comes back inside the window and the match goes on
+  await b.link.cut()
+  await expect(a.page.getByTestId('opp-away')).toBeVisible({ timeout: 15_000 })
+  await expect(a.page.getByTestId('opp-away')).toContainText(/forfeit in \d+ s/)
+  await expect(b.page.getByTestId('reconnecting')).toBeVisible({ timeout: 15_000 })
+  await shot(a.page, '13-opponent-disconnected-a')
+  await shot(b.page, '14-reconnecting-b')
+  b.link.restore()
+  await expect(a.page.getByTestId('opp-away')).toHaveCount(0, { timeout: 30_000 })
+  await expect(b.page.getByTestId('reconnecting')).toHaveCount(0, { timeout: 30_000 })
+  await expect(b.page.getByTestId('hand')).toBeVisible({ timeout: 60_000 })
 
   // to the end: the autopilot wins against a side that launched once
   for (const p of [a.page, b.page]) await expect(p.getByTestId('online-result')).toBeVisible({ timeout: 300_000 })
@@ -150,7 +177,8 @@ test('two guests meet in a private room, fly the match to the end, and both get 
     await expect(p.getByTestId('online-cause')).not.toBeEmpty()
     await expect(p.getByTestId('rating-change')).toContainText('Unrated')
     await expect(p.getByTestId('xp-gain')).toContainText('+')
-    await expect(p.getByTestId('online-rematch')).toBeVisible()
+    // the rematch offer waits until a won card is picked
+    if (await p.getByTestId('online-reward-pick').count() === 0) await expect(p.getByTestId('online-rematch')).toBeVisible()
   }
   await shot(a.page, '15-result-a')
   await shot(b.page, '16-result-b')
@@ -167,12 +195,15 @@ test('two guests meet in a private room, fly the match to the end, and both get 
     await win.getByTestId('oreward-confirm').click()
     await expect(win.getByTestId('claimed-card')).toBeVisible()
     await expect(win.getByTestId('online-lobby')).toBeEnabled()
+    await expect(win.getByTestId('online-rematch')).toBeVisible()
     const cards1 = await win.evaluate(() => Object.keys((window as unknown as { __blc: { online(): { profile: { collection: Record<string, number> } } } }).__blc.online().profile.collection).length)
     expect(cards1).toBeGreaterThanOrEqual(cards0)
     await shot(win, '18-reward-claimed-winner')
     await win.getByTestId('online-lobby').click()
     await expect(win.getByTestId('lobby')).toBeVisible()
     await expect(win.getByTestId('online-history')).toContainText(/Vale|Okoro/)
+    await expect(win.getByTestId('queue-ranked')).toBeEnabled()
+    if (SHOTS) await win.waitForTimeout(1200)
     await shot(win, '19-lobby-after-winner')
   }
   // a reload keeps the Commander signed in (the net client holds the token); the local save is untouched by all of this
@@ -184,4 +215,20 @@ test('two guests meet in a private room, fly the match to the end, and both get 
   await a.page.getByTestId('sign-out').click()
   await expect(a.page.getByTestId('account')).toBeVisible()
   expect(a.errors).toEqual([]); expect(b.errors).toEqual([])
+})
+
+test('screenshots: the title with no match server, and the server address form', async ({ page }) => {
+  test.skip(!SHOTS, 'screenshots only')
+  // the page comes from a plain file server here, so no match server answers on its origin
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await page.goto('/?coach=0')
+  await page.getByTestId('name-input').fill('Local hand')
+  await page.getByTestId('name-ok').click()
+  await expect(page.getByTestId('online-entry')).toHaveAttribute('data-reach', /no|yes/, { timeout: 20_000 })
+  await shot(page, '00-title-online-not-found')
+  await page.getByTestId('online-addr').click()
+  await page.getByTestId('addr-input').fill('192.168.1.20')
+  await page.getByTestId('addr-ok').click()
+  await expect(page.getByTestId('addr-error')).toBeVisible({ timeout: 20_000 })
+  await shot(page, '00b-server-address')
 })
