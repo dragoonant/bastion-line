@@ -89,12 +89,13 @@ describe('M4 server: a ranked match between two bots', () => {
         const text = JSON.stringify(m)
         expect(text).not.toMatch(/"(pass|salt|token|sessions|rewardRng)"/)
         const state: State | null = m.t === 'matchStart' || m.t === 'snap' ? m.state : null
-        if (state) { views++; expect(state.log).toEqual([]); expect(state.rng).toEqual([0, 0, 0, 0]); if (state.hold && state.hold.side === side) expect(state.hold.brace).toBeNull() }
+        if (state) { views++; expect(state.log).toEqual([]); expect(state.rng).toEqual([]); if (state.hold && state.hold.side === side) expect(state.hold.brace).toBeNull(); if (state.hold && state.hold.side !== side) expect([null, 'miss']).toContain(state.hold.timing) }
         if (m.t === 'tick') {
           // deltas never carry the log, the RNG, or (to the attacker) the defender's brace
           expect(text).not.toMatch(/"(log|rng)":/)
           for (const e of m.ev as GameEvent[]) {
             if (e.type === 'brace') { expect(e.side).toBe(side); ownBraces++ }
+            if (e.type === 'strikeTiming') expect(e.side).toBe(side)
             if (e.type === 'rejected') expect(e.side).toBe(side)
           }
         }
@@ -111,31 +112,42 @@ describe('M4 server: a ranked match between two bots', () => {
         if (holding) expect(JSON.stringify(m.d)).not.toMatch(/"brace":\{"r":"(miss|good|perfect)"/)
       }
     }
+    // the defender's stream: while the other side's Strike holds, the attacker's timing never shows as good or perfect
+    for (const list of seen) {
+      let defending = false
+      for (const { side, m } of list) {
+        if (m.t !== 'tick') continue
+        for (const e of m.ev as GameEvent[]) { if (e.type === 'hold') defending = e.side !== side; if (e.type === 'strike') defending = false }
+        if (defending) expect(JSON.stringify(m.d)).not.toMatch(/"timing":\{"r":"(good|perfect)"/)
+      }
+    }
     expect(ownBraces).toBeGreaterThanOrEqual(0)
   })
 
-  it('Strike hold and brace over the network: server-timed prompts, a freeze while the attacker aims, the judged timing reaches the engine', () => {
-    let strikePrompts = 0, bracePrompts = 0, judged = 0, braced = 0
+  it('Strike hold and brace over the network: two-phase holds, server-timed prompts for both sides, the judged timings reach the engine and the clock is never stopped by the server', () => {
+    let strikePrompts = 0, bracePrompts = 0, judged = 0, braced = 0, holds = 0
     for (const list of seen) {
-      const results = new Map<number, { kind: string; timing: string; late: boolean }>()
-      let lastStrike: string | null = null, lastBrace: string | null = null, frozen = false, lastTick = -1
+      let lastStrike: string | null = null, lastBrace: string | null = null, lastTick = -1
       for (const { side, m } of list) {
         if (m.t === 'prompt') { if (m.prompt.kind === 'strike') strikePrompts++; else bracePrompts++; expect(m.prompt.durationMs).toBeGreaterThan(0); expect(m.prompt.ring.sweet).toBeGreaterThan(0) }
-        if (m.t === 'freeze') frozen = m.on
-        if (m.t === 'promptResult') { results.set(m.id, m); if (m.kind === 'strike') lastStrike = m.timing; else if (!m.late) lastBrace = m.timing }
+        // the server no longer freezes the match for the attacker: the engine's own hold is the only pause
+        expect(m.t).not.toBe('freeze')
+        if (m.t === 'matchStart') expect(m.frozen).toBe(false)
+        if (m.t === 'promptResult' && !m.late) { if (m.kind === 'strike') lastStrike = m.timing; else lastBrace = m.timing }
         if (m.t === 'tick') {
-          // the engine never ran while the match was frozen, and no tick was skipped
-          expect(frozen).toBe(false)
           if (lastTick >= 0) expect(m.tick).toBe(lastTick + 1)
           lastTick = m.tick
           for (const e of m.ev as GameEvent[]) {
+            // every Strike is declared without a timing (STRIKE-10)
+            if (e.type === 'hold') { holds++; expect(e.twoPhase).toBe(true); expect(e.timing).toBeNull() }
             // the timing in the engine is the one the server judged, never one the client named
-            if (e.type === 'hold' && e.side === side && lastStrike !== null) { expect(e.timing).toBe(lastStrike); judged++; lastStrike = null }
+            if (e.type === 'strikeTiming' && e.side === side) { expect(e.timing).toBe(lastStrike); judged++; lastStrike = null }
             if (e.type === 'brace' && e.side === side) { expect(e.timing).toBe(lastBrace); braced++; lastBrace = null }
           }
         }
       }
     }
+    expect(holds).toBeGreaterThan(0)
     expect(strikePrompts).toBeGreaterThan(0)
     expect(bracePrompts).toBeGreaterThan(0)
     expect(judged).toBeGreaterThan(0)

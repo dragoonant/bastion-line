@@ -63,8 +63,8 @@ export class NetMatch {
   /** the engine tick of `state` and when it arrived (`now()` of the client), for interpolation between ticks */
   tick: number
   tickAt: number
-  /** the server holds the match clock while a Strike's timing is taken */
-  held: boolean
+  /** a Strike holds the match clock (the engine's hold, STRIKE-5): only its timing rings run */
+  get held(): boolean { return this.state.hold !== null }
   /** running match statistics folded from the events received (MatchDriver) */
   stats: MatchStats = emptyStats()
   /** MatchDriver: a network match cannot be paused by a client; these are accepted and ignored */
@@ -95,7 +95,7 @@ export class NetMatch {
 
   constructor(private net: NetClient, m: ServerMsgOf<'matchStart'>, private now: () => number) {
     this.state = m.state; this.matchId = m.matchId; this.mode = m.mode; this.side = m.side; this.hz = m.hz
-    this.you = m.you; this.opponent = m.opponent; this.tick = m.tick; this.tickAt = now(); this.held = m.frozen
+    this.you = m.you; this.opponent = m.opponent; this.tick = m.tick; this.tickAt = now()
   }
   /** MatchDriver: the server runs the clock, so these do nothing. */
   run(_dtSeconds: number): number { return 0 }
@@ -112,7 +112,6 @@ export class NetMatch {
   /** The engine's verdict on a command against the last view: null when the server would accept it now. */
   check(c: Command): string | null {
     if (this.end) return 'match over'
-    if (this.held && c.type !== 'brace') return 'match held'
     return checkCommand(this.state, this.side, c)
   }
   /** Sends a command. Returns the reason when the last view already rules it out.
@@ -124,9 +123,11 @@ export class NetMatch {
     if (c.type === 'strike') {
       if (this.prompts.some((p) => p.kind === 'strike')) return this.press('strike') ? null : 'no target'
       const why = this.strike(c.slot)
-      if (why === null) this.auto = c.timing
+      if (why === null) this.auto = c.timing ?? null
       return why
     }
+    if (c.type === 'strikeTiming') return this.press('strike') ? null : 'no timing awaited'
+    if (c.type === 'concede') { this.concede(); return null }
     if (c.type === 'brace') return this.press('brace') ? null : 'nothing to brace'
     const why = this.check(c)
     if (why !== null) return why
@@ -137,7 +138,7 @@ export class NetMatch {
   }
   /** Asks to Strike with the Sortie in `slot`. The server answers with a `strike` prompt (`onPrompt`); call `press()` on the mark. */
   strike(slot: number): string | null {
-    const why = this.check({ type: 'strike', slot, timing: 'good' })
+    const why = this.check({ type: 'strike', slot })
     if (why !== null) return why
     const seq = this.seq++
     this.remember(seq, null)
@@ -158,7 +159,7 @@ export class NetMatch {
   /** @internal fed by NetClient */
   receive(m: ServerMsg): void {
     switch (m.t) {
-      case 'matchStart': case 'snap': { const prev = this.state; this.state = m.state; this.tick = m.tick; this.tickAt = this.now(); if (m.t === 'matchStart') { this.held = m.frozen; this.prompts = [] } this.onTick?.(this.state, [], prev); return }
+      case 'matchStart': case 'snap': { const prev = this.state; this.state = m.state; this.tick = m.tick; this.tickAt = this.now(); if (m.t === 'matchStart') { this.prompts = m.prompt ? [{ ...m.prompt, at: this.now() }] : [] } this.onTick?.(this.state, [], prev); return }
       case 'tick': {
         const prev = this.state
         try { this.state = patch(prev, m.d as Patch | null) as State } catch { this.desyncs++; this.net.send({ t: 'resync' }); return }
@@ -180,10 +181,10 @@ export class NetMatch {
         return
       }
       case 'promptResult': this.prompts = this.prompts.filter((p) => p.id !== m.id); this.onPromptResult?.(m); return
-      case 'freeze': this.held = m.on; if (!m.on) this.tickAt = this.now(); this.onFreeze?.(m); return
+      case 'freeze': this.onFreeze?.(m); return
       case 'reject': { const c = this.sent.get(m.seq) ?? null; this.sent.delete(m.seq); if (c === null) this.auto = null; this.onReject?.({ seq: m.seq, reason: m.reason, command: c }); return }
       case 'opp': this.opponentConnected = m.connected; this.opponentGraceMs = m.graceMs; this.onOpponent?.(m.connected, m.graceMs); return
-      case 'matchEnd': this.end = m; this.prompts = []; this.held = false; this.onEnd?.(m); return
+      case 'matchEnd': this.end = m; this.prompts = []; this.onEnd?.(m); return
       default: return
     }
   }

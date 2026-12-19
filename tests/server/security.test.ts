@@ -94,7 +94,7 @@ describe('M4 server: commands and hidden information', () => {
     const va = netView(s, 'A')
     expect(va.hold!.brace).toBeNull()
     expect(va.log).toEqual([])
-    expect(va.rng).toEqual([0, 0, 0, 0])
+    expect(va.rng).toEqual([])
     const ea = eventsFor(r.events, 'A')
     expect(ea.some((e) => e.type === 'brace')).toBe(false)
     expect(JSON.stringify({ hold: va.hold, queue: va.queue, ea }).includes('perfect')).toBe(false)
@@ -103,6 +103,35 @@ describe('M4 server: commands and hidden information', () => {
     expect(netView(s, 'B').hold!.brace).toBe('perfect')
     expect(eventsFor(r.events, 'B').some((e) => e.type === 'brace')).toBe(true)
     expect(netView(s, 'B').log).toEqual([])
+  })
+
+  it('a two-phase Strike keeps the attacker timing from the defender until it lands (VIEW-1 through the server pieces)', () => {
+    let s = createMatch({ seed: 5, env: 'orbit', decks: { A: starters.concord!, B: starters.dominion! }, cards: db })
+    for (const side of ['A', 'B'] as const) for (const u of s.sides[side].sorties) Object.assign(u, { status: 'field', lane: 0, x: side === 'A' ? 48 : 52, transit: 0, recover: 0, landed: -100000 })
+    s.sides.A.strike = 5000
+    let r = advance(s, [])
+    for (let i = 0; i < 3; i++) { r = advance(r.state, []) }
+    s = r.state
+    const slot = [0, 1, 2, 3, 4].find((i) => checkCommand(s, 'A', { type: 'strike', slot: i }) === null)
+    expect(slot).not.toBeUndefined()
+    r = advance(s, [{ side: 'A', type: 'strike', slot: slot! } as InputCommand]); s = r.state
+    expect(s.hold?.twoPhase).toBe(true)
+    expect(s.hold?.timing).toBeNull()
+    r = advance(s, [{ side: 'A', type: 'strikeTiming', timing: 'perfect' } as InputCommand]); s = r.state
+    expect(s.hold?.timing).toBe('perfect')
+    const vb = netView(s, 'B')
+    const eb = eventsFor(r.events, 'B')
+    expect(eb.some((e) => e.type === 'strikeTiming')).toBe(false)
+    expect(JSON.stringify({ hold: vb.hold, queue: vb.queue, eb }).includes('perfect')).toBe(false)
+    expect(vb.log).toEqual([])
+    // the attacker sees its own
+    expect(netView(s, 'A').hold!.timing).toBe('perfect')
+    expect(eventsFor(r.events, 'A').some((e) => e.type === 'strikeTiming')).toBe(true)
+    // once the defender braces the Strike lands and both timings are public in the `strike` event
+    r = advance(s, [{ side: 'B', type: 'brace', timing: 'good' } as InputCommand])
+    const landed = eventsFor(r.events, 'B').find((e) => e.type === 'strike')
+    expect(landed?.timing).toBe('perfect')
+    expect(landed?.brace).toBe('good')
   })
 
   it('reconnect mid-match works: the same match, a full snapshot, the opponent is told', async () => {

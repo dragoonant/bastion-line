@@ -108,15 +108,18 @@ export class Bot {
         // the AI's chosen timing becomes a press at the matching moment of the server's ring
         if (this.strikeAsked) continue
         if (this.opts.legacyStrike) { if (m.submit(c) === null) this.strikeAsked = true }
-        else if (m.strike(c.slot) === null) { this.strikeAsked = true; this.wantStrike = c.timing }
-      } else if (c.type === 'brace') {
+        else if (m.strike(c.slot) === null) { this.strikeAsked = true; this.wantStrike = c.timing ?? null }
+      } else if (c.type === 'strikeTiming') {
+        // two-phase (STRIKE-10): the AI names its timing once the hold is open; press the server's ring at that moment
+        if (this.wantStrike === null && !this.opts.legacyStrike) { this.wantStrike = c.timing; const p = m.prompts.find((x) => x.kind === 'strike'); if (p) this.schedule(m, p, c.timing, p.at) }
+      } else if (c.type === 'concede') { m.concede() } else if (c.type === 'brace') {
         if (this.wantBrace === null) { this.wantBrace = c.timing; const p = m.prompts.find((x) => x.kind === 'brace'); if (p) this.schedule(m, p, c.timing, p.at) }
       } else m.submit(c)
     }
   }
   private onPrompt(m: NetMatch, p: Prompt): void {
     const at = performance.now()
-    if (p.kind === 'strike') { if (!this.opts.legacyStrike) this.schedule(m, p, this.wantStrike ?? 'good', at) }
+    if (p.kind === 'strike') { if (!this.opts.legacyStrike && this.wantStrike !== null) this.schedule(m, p, this.wantStrike, at) }
     else if (this.wantBrace !== null) this.schedule(m, p, this.wantBrace, at)
   }
   private schedule(m: NetMatch, p: Prompt, timing: Timing, arrivedAt: number): void {
