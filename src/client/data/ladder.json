@@ -30,8 +30,8 @@
       "env": "orbit",
       "handicap": {
         "level": "easy",
-        "supplyPct": null,
-        "hullPct": null
+        "supplyPct": 130,
+        "hullPct": 115
       },
       "deck": {
         "sorties": [
@@ -74,8 +74,8 @@
       "env": "ground",
       "handicap": {
         "level": "easy",
-        "supplyPct": 75,
-        "hullPct": 88
+        "supplyPct": 70,
+        "hullPct": 85
       },
       "deck": {
         "sorties": [
@@ -118,8 +118,8 @@
       "env": "storm",
       "handicap": {
         "level": "easy",
-        "supplyPct": 175,
-        "hullPct": 138
+        "supplyPct": 200,
+        "hullPct": 150
       },
       "deck": {
         "sorties": [
@@ -206,8 +206,8 @@
       "env": "orbit",
       "handicap": {
         "level": "normal",
-        "supplyPct": 130,
-        "hullPct": 115
+        "supplyPct": 175,
+        "hullPct": 70
       },
       "deck": {
         "sorties": [
@@ -250,8 +250,8 @@
       "env": "storm",
       "handicap": {
         "level": "normal",
-        "supplyPct": 65,
-        "hullPct": 83
+        "supplyPct": 70,
+        "hullPct": 85
       },
       "deck": {
         "sorties": [
@@ -294,8 +294,8 @@
       "env": "ground",
       "handicap": {
         "level": "normal",
-        "supplyPct": 75,
-        "hullPct": 88
+        "supplyPct": 105,
+        "hullPct": 45
       },
       "deck": {
         "sorties": [
@@ -338,8 +338,8 @@
       "env": "deep",
       "handicap": {
         "level": "normal",
-        "supplyPct": 80,
-        "hullPct": 90
+        "supplyPct": 110,
+        "hullPct": 55
       },
       "deck": {
         "sorties": [
@@ -382,8 +382,8 @@
       "env": "orbit",
       "handicap": {
         "level": "hard",
-        "supplyPct": 110,
-        "hullPct": 105
+        "supplyPct": null,
+        "hullPct": null
       },
       "deck": {
         "sorties": [
@@ -426,8 +426,8 @@
       "env": "ground",
       "handicap": {
         "level": "hard",
-        "supplyPct": 85,
-        "hullPct": 93
+        "supplyPct": 90,
+        "hullPct": 70
       },
       "deck": {
         "sorties": [
@@ -470,8 +470,8 @@
       "env": "storm",
       "handicap": {
         "level": "hard",
-        "supplyPct": 90,
-        "hullPct": 95
+        "supplyPct": 80,
+        "hullPct": 90
       },
       "deck": {
         "sorties": [
@@ -514,8 +514,8 @@
       "env": "deep",
       "handicap": {
         "level": "hard",
-        "supplyPct": 115,
-        "hullPct": 108
+        "supplyPct": null,
+        "hullPct": null
       },
       "deck": {
         "sorties": [

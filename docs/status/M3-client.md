@@ -86,3 +86,33 @@ Current values: duplicate to Parts 10 / 25 / 60 / 150 / 400 and build price 40 /
 - Audio: a "unit down" line for the three voiced Operators; specific Bastion and Carrier lines as separate cues instead of links if the specific lines are wanted.
 
 Screenshots 01 to 21 (22 files) were retaken at 1600x900 and all opened.
+
+## Ladder handicaps after the balance pass (TUNE-6, TUNE-7)
+
+The rung handicaps in `src/client/data/ladder.json` were searched again on the new numbers (this table replaces the one in `M2-client.md`). Target: the mean starter win rate falls from about 90% at rung 1 to about 20% at rung 12, and no starter is under 35% on rungs 1 to 8. Measured with `npx tsx src/client/tools/ladder_climb.mts --games 30` (starter on the debug autopilot, the engine's AI at normal, against each rung's deck, AI level and handicap).
+
+Before (old handicaps on the new balance):
+
+| rung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Supply % / hull % | 100/100 | 75/88 | 175/138 | 65/83 | 130/115 | 65/83 | 75/88 | 80/90 | 110/105 | 85/93 | 90/95 | 115/108 |
+| Concord | 100% | 97% | 97% | 67% | 93% | 67% | 70% | 47% | 27% | 17% | 7% | 10% |
+| Dominion | 100% | 100% | 83% | 87% | 83% | 37% | 67% | 73% | 13% | 43% | 20% | 3% |
+| League | 100% | 63% | 93% | 77% | 20% | 90% | 10% | 17% | 50% | 3% | 40% | 17% |
+| mean | 100% | 87% | 91% | 77% | 65% | 65% | 49% | 46% | 30% | 21% | 22% | 10% |
+
+After:
+
+| rung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| AI level | easy | easy | easy | easy | normal | normal | normal | normal | hard | hard | hard | hard |
+| Supply % / hull % | 130/115 | 70/85 | 200/150 | 65/83 | 175/70 | 70/85 | 105/45 | 110/55 | 100/100 | 90/70 | 80/90 | 100/100 |
+| Concord | 100% | 97% | 90% | 67% | 97% | 67% | 70% | 50% | 63% | 47% | 17% | 10% |
+| Dominion | 83% | 100% | 80% | 87% | 73% | 43% | 67% | 63% | 7% | 53% | 23% | 20% |
+| League | 100% | 77% | 93% | 77% | 60% | 83% | 40% | 53% | 77% | 23% | 53% | 20% |
+| mean | 94% | 91% | 88% | 77% | 77% | 64% | 59% | 55% | 49% | 41% | 31% | 17% |
+
+What moved it: the League starter lives on breaking structures, so extra hull on the ladder Commander hurt it far more than the other two (rungs 5, 7 and 8 were 20%, 10% and 17%). Those rungs now give the Commander more Supply and less hull, which is harder for Concord and Dominion and fair to League. `ladder_tune.mts` learned `--hull` (hull set apart from Supply), `--level`, `--steps`, the climb tool's seeds, and a cost that includes the floor; it prints each starter's rate for every step tried.
+
+Still uneven: Dominion against rung 9 (7%) and rung 6 (43%), League against rung 10 (23%). Thirty games per cell is about plus or minus 9 points, so neighbours within that are the same step. Rung 3's deck is weak enough that it needs 200% Supply to come under 90%.
+
