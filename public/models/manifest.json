@@ -603,6 +603,92 @@
    "notes": "The two-pronged lance is one rigid bone in the right hand. Melee is a lunge; there is no gun, so shoot is a shorter lance jab. The muzzle socket sits between the prong tips. The elbow bends to keep the prongs off the floor.",
    "bytes": 1778836
   },
+  "granite": {
+   "file": "granite.glb",
+   "forward": "+X",
+   "up": "+Y",
+   "origin": "between the feet, on the floor",
+   "height": 4.0,
+   "topHeight": 4.0,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 2.0,
+     "loop": true
+    },
+    {
+     "name": "walk",
+     "duration": 0.833,
+     "loop": true
+    },
+    {
+     "name": "jump",
+     "duration": 1.033,
+     "loop": false
+    },
+    {
+     "name": "fly",
+     "duration": 0.633,
+     "loop": true
+    },
+    {
+     "name": "melee",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "shoot",
+     "duration": 0.7,
+     "loop": false
+    },
+    {
+     "name": "hit",
+     "duration": 0.467,
+     "loop": false
+    },
+    {
+     "name": "guard",
+     "duration": 0.867,
+     "loop": false
+    },
+    {
+     "name": "destroyed",
+     "duration": 1.2,
+     "loop": false
+    }
+   ],
+   "sockets": [
+    "muzzle",
+    "nozzle_L",
+    "nozzle_R"
+   ],
+   "bones": [
+    "root",
+    "pelvis",
+    "chest",
+    "head",
+    "upperarm_L",
+    "forearm_L",
+    "hand_L",
+    "thigh_L",
+    "shin_L",
+    "foot_L",
+    "upperarm_R",
+    "forearm_R",
+    "hand_R",
+    "thigh_R",
+    "shin_R",
+    "foot_R"
+   ],
+   "mainHand": "R",
+   "shotHand": "L",
+   "guardHand": "L",
+   "shoot": "check",
+   "melee": "thrust",
+   "closeupSide": "right",
+   "notes": "No weapon, big fists: melee is a right punch, shoot is a left shoulder check (the muzzle socket is on the left shoulder dome), guard a left forearm block.",
+   "bytes": 1806240
+  },
   "harrier": {
    "file": "harrier.glb",
    "forward": "+X",
@@ -1210,6 +1296,181 @@
    "closeupSide": "right",
    "notes": "Rifle in the right hand, shield in the left (one rigid bone on the left forearm; it came out of the shape stage separate from the shoulder). Melee is a shield shove, guard swings the shield across the front.",
    "bytes": 1794788
+  },
+  "scarp": {
+   "file": "scarp.glb",
+   "forward": "+X",
+   "up": "+Y",
+   "origin": "between the feet, on the floor",
+   "height": 4.0,
+   "topHeight": 4.0,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 2.0,
+     "loop": true
+    },
+    {
+     "name": "walk",
+     "duration": 0.833,
+     "loop": true
+    },
+    {
+     "name": "jump",
+     "duration": 1.033,
+     "loop": false
+    },
+    {
+     "name": "fly",
+     "duration": 0.633,
+     "loop": true
+    },
+    {
+     "name": "melee",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "shoot",
+     "duration": 0.7,
+     "loop": false
+    },
+    {
+     "name": "hit",
+     "duration": 0.467,
+     "loop": false
+    },
+    {
+     "name": "guard",
+     "duration": 0.867,
+     "loop": false
+    },
+    {
+     "name": "destroyed",
+     "duration": 1.2,
+     "loop": false
+    }
+   ],
+   "sockets": [
+    "muzzle",
+    "nozzle_L",
+    "nozzle_R"
+   ],
+   "bones": [
+    "root",
+    "pelvis",
+    "chest",
+    "head",
+    "upperarm_L",
+    "forearm_L",
+    "hand_L",
+    "thigh_L",
+    "shin_L",
+    "foot_L",
+    "upperarm_R",
+    "forearm_R",
+    "hand_R",
+    "thigh_R",
+    "shin_R",
+    "foot_R",
+    "weapon_R",
+    "weapon_L"
+   ],
+   "mainHand": "L",
+   "shotHand": "R",
+   "guardHand": "L",
+   "shoot": "arm",
+   "melee": "swing",
+   "closeupSide": "right",
+   "notes": "Rifle in the right hand, blade in the left: melee is a left blade swing, guard raises the blade arm.",
+   "bytes": 1795552
+  },
+  "tarn-wall": {
+   "file": "tarn-wall.glb",
+   "forward": "+X",
+   "up": "+Y",
+   "origin": "between the feet, on the floor",
+   "height": 4.0,
+   "topHeight": 4.0,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 2.0,
+     "loop": true
+    },
+    {
+     "name": "walk",
+     "duration": 0.833,
+     "loop": true
+    },
+    {
+     "name": "jump",
+     "duration": 1.033,
+     "loop": false
+    },
+    {
+     "name": "fly",
+     "duration": 0.633,
+     "loop": true
+    },
+    {
+     "name": "melee",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "shoot",
+     "duration": 0.7,
+     "loop": false
+    },
+    {
+     "name": "hit",
+     "duration": 0.467,
+     "loop": false
+    },
+    {
+     "name": "guard",
+     "duration": 0.867,
+     "loop": false
+    },
+    {
+     "name": "destroyed",
+     "duration": 1.2,
+     "loop": false
+    }
+   ],
+   "sockets": [
+    "muzzle",
+    "nozzle_L",
+    "nozzle_R"
+   ],
+   "bones": [
+    "root",
+    "pelvis",
+    "chest",
+    "head",
+    "upperarm_L",
+    "forearm_L",
+    "hand_L",
+    "thigh_L",
+    "shin_L",
+    "foot_L",
+    "upperarm_R",
+    "forearm_R",
+    "hand_R",
+    "thigh_R",
+    "shin_R",
+    "foot_R",
+    "shield_L"
+   ],
+   "mainHand": "R",
+   "shotHand": "L",
+   "guardHand": "L",
+   "shoot": "thrust",
+   "melee": "thrust",
+   "closeupSide": "left",
+   "notes": "No gun: melee is a right punch, shoot is a shield shove (muzzle socket on the shield face), guard swings the shield across the front. The shield is one rigid bone on the left forearm; it came out of the shape stage separate from the shoulder, fused only at the grip.",
+   "bytes": 1794128
   },
   "tern": {
    "file": "tern.glb",
