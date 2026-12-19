@@ -1,21 +1,28 @@
-// INV-1..4, checked by sim and fuzz after every tick (INV-5 and INV-6 are checked per match by the tools).
+// INV-1..4 and INV-7..9, checked by sim and fuzz after every tick (INV-5 and INV-6 are checked per match by the tools).
 import { tn } from './tuning'
-import type { Side, State } from './types'
+import type { GameEvent, Side, State } from './types'
 
-export function checkInvariants(prev: State | null, s: State): string[] {
+/** Everything INV-8 says must not change during a Strike hold. */
+function frozen(s: State): string {
+  const sides = JSON.stringify(s.sides, (k, v) => (k === 'strike' ? 0 : v))
+  return sides + '|' + s.clock + '|' + JSON.stringify(s.shells) + '|' + s.surge
+}
+
+export function checkInvariants(prev: State | null, s: State, events: GameEvent[] = []): string[] {
   const e: string[] = []
   const len = tn(s, 'field.length')
+  const over = tn(s, 'overheal.max')
   for (const side of ['A', 'B'] as Side[]) {
     const sd = s.sides[side]
-    if (sd.supply < 0 || sd.supply > tn(s, 'supply.max')) e.push(`INV-1 ${side} supply ${sd.supply}`)
+    if (sd.supply < 0 || sd.supply > tn(s, 'supply.max')) e.push(`INV-9 ${side} supply ${sd.supply}`)
+    if (sd.strike < 0 || sd.strike > Math.round(tn(s, 'strike.maxSegments') * 1000)) e.push(`INV-9 ${side} strike gauge ${sd.strike}`)
     for (const u of sd.sorties) {
       const tag = `${side}${u.slot}`
-      if (!(u.hp >= 0 && u.hp <= u.def.maxHp)) e.push(`INV-1 ${tag} hp ${u.hp}`)
-      if (!(u.shield >= 0)) e.push(`INV-1 ${tag} shield ${u.shield}`)
-      if (!(u.gauge >= 0 && u.gauge <= 100)) e.push(`INV-1 ${tag} gauge ${u.gauge}`)
+      if (!(u.hp >= 0 && u.hp <= u.def.maxHp * over + 1)) e.push(`INV-1 ${tag} hp ${u.hp}`)
+      if (!(u.barrier >= 0)) e.push(`INV-1 ${tag} barrier ${u.barrier}`)
       if (!(u.x >= 0 && u.x <= len) || Number.isNaN(u.x)) e.push(`INV-1 ${tag} x ${u.x}`)
       if (u.status !== 'ready' && u.status !== 'field' && u.status !== 'repair') e.push(`INV-4 ${tag} status ${u.status}`)
-      if (u.status === 'field' && u.hp <= 0 && !s.ended) { /* downed at step 7 of the same tick; must not persist */ e.push(`INV-4 ${tag} field with 0 hull`) }
+      if (u.status === 'field' && u.hp <= 0 && !s.ended) e.push(`INV-4 ${tag} field with 0 hull`)
       if (u.status === 'repair' && u.repairLeft <= 0) e.push(`INV-4 ${tag} repair with no time left`)
     }
     for (const b of sd.bastions) if (!(b.hp >= 0 && b.hp <= b.max)) e.push(`INV-1 ${side} bastion hp ${b.hp}`)
@@ -31,5 +38,9 @@ export function checkInvariants(prev: State | null, s: State): string[] {
     }
   }
   if (prev && !(s.tick === prev.tick + 1 || (prev.ended && s.tick === prev.tick))) e.push(`INV-3 tick ${prev.tick} -> ${s.tick}`)
+  if (prev && prev.hold && s.hold && prev.hold.id === s.hold.id && frozen(prev) !== frozen(s)) e.push('INV-8 state changed during a Strike hold')
+  for (const ev of events) {
+    if (ev.type === 'structureHit' && ev['guarded'] === true && (ev['amount'] as number) > Math.round((ev['raw'] as number) * tn(s, 'warden.guard'))) e.push(`INV-7 guarded structure took ${ev['amount']} of ${ev['raw']}`)
+  }
   return e
 }

@@ -14,7 +14,7 @@ export type Area = 'self' | 'target' | 'laneAllies' | 'laneEnemies' | 'allAllies
 export type StrikeShape = 'single' | 'line' | 'areaTarget' | 'areaSelf' | 'cone'
 export type AbilityMode = 'manual' | 'onLaunch'
 export type AbilityTargeting = 'lock' | 'point' | 'anywhere' | 'self'
-export type TacticSlot = 'main' | 'sub'
+export type TacticSlotName = 'main' | 'sub'
 export type TacticTarget = 'none' | 'lane' | 'point'
 export type EffectType =
   | 'damage' | 'heal' | 'buff' | 'stun' | 'supply' | 'push' | 'repairTime'
@@ -43,7 +43,7 @@ export const AREAS: Area[] = ['self', 'target', 'laneAllies', 'laneEnemies', 'al
 export const STRIKE_SHAPES: StrikeShape[] = ['single', 'line', 'areaTarget', 'areaSelf', 'cone']
 export const ABILITY_MODES: AbilityMode[] = ['manual', 'onLaunch']
 export const ABILITY_TARGETING: AbilityTargeting[] = ['lock', 'point', 'anywhere', 'self']
-export const TACTIC_SLOTS: TacticSlot[] = ['main', 'sub']
+export const TACTIC_SLOTS: TacticSlotName[] = ['main', 'sub']
 export const TACTIC_TARGETS: TacticTarget[] = ['none', 'lane', 'point']
 export const EFFECT_TYPES: EffectType[] = [
   'damage', 'heal', 'buff', 'stun', 'supply', 'push', 'repairTime',
@@ -131,7 +131,7 @@ export interface OperatorCard {
   skill: Skill; links: string[]; signature?: string; flavor?: string
 }
 export interface TacticCard {
-  id: string; set?: number; name: string; rarity: Rarity; slot: TacticSlot; target: TacticTarget
+  id: string; set?: number; name: string; rarity: Rarity; slot: TacticSlotName; target: TacticTarget
   requiresLink?: string; text: string; effects: Effect[]; flavor?: string
 }
 

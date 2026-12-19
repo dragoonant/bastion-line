@@ -1,7 +1,7 @@
 // npm run fuzz -- --steps N [--seed S]: random legal and illegal commands at random ticks; asserts no throw and invariants.
 import { pathToFileURL } from 'node:url'
 import { advance, checkInvariants, createMatch, hashState, legalCommands, seedRng, sfc32Next } from '../src/engine'
-import type { Env, InputCommand, Setup, State } from '../src/engine'
+import type { Env, GameEvent, InputCommand, Setup, State } from '../src/engine'
 import { loadRealCards, randomDeck, fixtureDb, fixtureDecks } from './lib'
 
 const arg = (name: string, def: string): string => { const i = process.argv.indexOf(`--${name}`); return i >= 0 && process.argv[i + 1] ? process.argv[i + 1]! : def }
@@ -12,7 +12,7 @@ function garbage(rng: number[]): InputCommand {
   const types = ['launch', 'ability', 'strike', 'brace', 'tactic', 'relocate', 'recall', '', 'skill']
   const weird: unknown[] = [-1, 0, 1, 2, 4, 5, 99, NaN, Infinity, -Infinity, 1.5, '1', null, undefined, {}, [], true, 100, 101, -0.5]
   const c: Record<string, unknown> = { side: pick(['A', 'B', 'A', 'B', 'C', null, 7]), type: pick(types) }
-  for (const k of ['slot', 'lane', 'point', 'index', 'timing']) if (r() < 0.7) c[k] = r() < 0.3 ? pick(['miss', 'good', 'perfect', 'slow']) : pick(weird)
+  for (const k of ['slot', 'lane', 'point', 'depth', 'timing']) if (r() < 0.7) c[k] = r() < 0.3 ? pick(['miss', 'good', 'perfect', 'slow', 'main', 'sub', 'carrier', 'bastion', 'forward', 'deep']) : pick(weird)
   if (r() < 0.1) return null as never
   return c as unknown as InputCommand
 }
@@ -22,11 +22,11 @@ export function fuzz(steps: number, seed: number): { steps: number; matches: num
   const rng = seedRng(seed)
   const real = loadRealCards()
   const db = real?.db ?? fixtureDb
-  const envs: Env[] = ['orbit', 'ground', 'storm']
+  const envs: Env[] = ['orbit', 'ground', 'storm', 'deep']
   let done = 0, matches = 0
   while (done < steps && failures.length < 5) {
     const setup: Setup = {
-      seed: seed * 1000 + matches, env: envs[matches % 3]!, cards: db,
+      seed: seed * 1000 + matches, env: envs[matches % 4]!, cards: db,
       decks: real ? { A: randomDeck(db, rng), B: randomDeck(db, rng) } : { A: fixtureDecks[matches % 2]!, B: fixtureDecks[(matches + 1) % 2]! },
     }
     let s: State = createMatch(setup)
@@ -42,14 +42,15 @@ export function fuzz(steps: number, seed: number): { steps: number; matches: num
       }
       while (sfc32Next(rng) < 0.25) cmds.push(garbage(rng))
       const prev = s
+      let evs: GameEvent[] = []
       try {
-        s = advance(s, cmds).state
+        const r = advance(s, cmds); s = r.state; evs = r.events
       } catch (e) { failures.push(`match ${matches} tick ${prev.tick}: THROW ${(e as Error).message} cmds ${JSON.stringify(cmds)}`); break }
-      const bad = checkInvariants(prev, s)
+      const bad = checkInvariants(prev, s, evs)
       if (bad.length) { failures.push(`match ${matches} tick ${prev.tick}: ${bad.join('; ')}`); break }
       if (done % 97 === 0) {
         // a purely illegal tick must not change anything but the event list
-        const junk = [garbage(rng), { side: 'A', type: 'launch', slot: 9, lane: 0 } as InputCommand]
+        const junk = [garbage(rng), { side: 'A', type: 'launch', slot: 9, lane: 0, depth: 'carrier' } as InputCommand]
         try {
           if (hashState(advance(prev, junk).state) !== hashState(advance(prev, []).state)) failures.push(`match ${matches} tick ${prev.tick}: rejected commands changed state`)
         } catch (e) { failures.push(`THROW on junk: ${(e as Error).message}`) }

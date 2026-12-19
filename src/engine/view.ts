@@ -2,6 +2,6 @@
 import type { Side, State } from './types'
 
 export function view(s: State, side: Side): State {
-  if (!s.strikes.some((k) => k.target.side !== side && k.brace !== null)) return s
-  return { ...s, strikes: s.strikes.map((k) => (k.target.side !== side ? { ...k, brace: null } : k)) }
+  if (!s.hold || s.hold.brace === null || s.hold.side !== side) return s
+  return { ...s, hold: { ...s.hold, brace: null } }
 }

@@ -18,7 +18,7 @@ function schemaErrors(n: string, data: unknown, label: string): string[] {
   return (v.errors ?? []).map((e) => `${label}: ${e.instancePath || '/'} ${e.message}${e.params && 'allowedValues' in e.params ? ' (' + (e.params['allowedValues'] as string[]).join('|') + ')' : ''}`)
 }
 
-const RANGE: Record<string, number> = { R1: 50, O1: 39, T1: 8 }
+const RANGE: Record<string, number> = { R1: 50, O1: 39, T1: 12 }
 const POINT_EFFECTS = ['blast', 'shell', 'barrage', 'leap']
 
 function effectErrors(label: string, effects: Effect[]): string[] {

@@ -2,8 +2,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { aiCommands, buildCardDb, randomBot, sfc32Next, seedRng } from '../src/engine'
-import type { CardDb, Command, Deck, Difficulty, OperatorCard, RigCard, Side, State, TacticCard } from '../src/engine'
+import { aiCommands, buildCardDb, deckErrors, randomBot, sfc32Next, seedRng } from '../src/engine'
+import type { CardDb, Command, Deck, Difficulty, LinksData, OperatorCard, RigCard, Side, State, TacticCard } from '../src/engine'
 import { DECK_ALT, DECK_SIM, fixtureDb } from '../tests/fixtures/cards'
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -13,12 +13,20 @@ export interface RealCards { db: CardDb; starters: Record<string, Deck> | null }
 export function loadRealCards(): RealCards | null {
   const f = ['rigs', 'operators', 'tactics'].map((n) => `src/data/cards/${n}.json`)
   if (!f.every((p) => existsSync(join(root, p)))) return null
-  const db = buildCardDb(readJson(f[0]!) as RigCard[], readJson(f[1]!) as OperatorCard[], readJson(f[2]!) as TacticCard[])
+  const db = buildCardDb(readJson(f[0]!) as RigCard[], readJson(f[1]!) as OperatorCard[], readJson(f[2]!) as TacticCard[], existsSync(join(root, 'src/data/links.json')) ? (readJson('src/data/links.json') as LinksData) : undefined)
   const sp = 'src/data/cards/starters.json'
   return { db, starters: existsSync(join(root, sp)) ? (readJson(sp) as Record<string, Deck>) : null }
 }
 
 export const fixtureDecks: Deck[] = [DECK_SIM, DECK_ALT]
+
+/** A mirrored-role deck: h Hunters, b Breachers, w Wardens (h+b+w = 5) from fixture cards. */
+export function roleDeck(h: number, b: number, w: number): Deck {
+  const hunters = ['FO1', 'FO2', 'FO3', 'FO10', 'FO11'], breachers = ['FO4', 'FO5', 'FO6', 'FO12'], wardens = ['FO7', 'FO8', 'FO9', 'FO15']
+  const ops = [...hunters.slice(0, h), ...breachers.slice(0, b), ...wardens.slice(0, w)]
+  const rigs = ['FR1', 'FR4', 'FR7', 'FR3', 'FR6']
+  return { sorties: ops.map((o, i) => ({ rig: rigs[i]!, operator: o })), tactics: { main: 'FT1', sub: 'FT2' } }
+}
 export { fixtureDb }
 
 function shuffle<T>(a: T[], rng: number[]): T[] {
@@ -27,14 +35,19 @@ function shuffle<T>(a: T[], rng: number[]): T[] {
   return r
 }
 
-/** A random legal deck from any card database. */
+/** A random legal deck from any card database (retries until deckErrors is empty). */
 export function randomDeck(db: CardDb, rng: number[]): Deck {
-  const rigs = shuffle(Object.keys(db.rigs), rng)
-  const ops = shuffle(Object.keys(db.operators), rng)
-  const chosenOps: string[] = [], chars = new Set<string>()
-  for (const o of ops) { const c = db.operators[o]!.character; if (!chars.has(c)) { chars.add(c); chosenOps.push(o) } if (chosenOps.length === 5) break }
-  const tacs = shuffle(Object.keys(db.tactics), rng).slice(0, 1 + Math.floor(sfc32Next(rng) * 2))
-  return { sorties: rigs.slice(0, 5).map((r, i) => ({ rig: r, operator: chosenOps[i]! })), tactics: tacs }
+  for (let tries = 0; tries < 50; tries++) {
+    const rigs = shuffle(Object.keys(db.rigs), rng)
+    const ops = shuffle(Object.keys(db.operators), rng)
+    const chosenOps: string[] = [], chars = new Set<string>()
+    for (const o of ops) { const c = db.operators[o]!.character; if (!chars.has(c)) { chars.add(c); chosenOps.push(o) } if (chosenOps.length === 5) break }
+    const tacs = shuffle(Object.keys(db.tactics), rng)
+    const main = tacs.find((t) => db.tactics[t]!.slot === 'main'), sub = tacs.find((t) => db.tactics[t]!.slot === 'sub')
+    const deck: Deck = { sorties: rigs.slice(0, 5).map((r, i) => ({ rig: r, operator: chosenOps[i]! })), tactics: { ...(main && sfc32Next(rng) < 0.9 ? { main } : {}), ...(sub && sfc32Next(rng) < 0.9 ? { sub } : {}) } }
+    if (deckErrors(db, deck).length === 0) return deck
+  }
+  throw new Error('could not build a legal random deck')
 }
 
 export function deckFaction(db: CardDb, d: Deck): string {

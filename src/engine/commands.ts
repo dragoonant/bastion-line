@@ -1,8 +1,8 @@
 // ARCH-3: command validation and the legal-command list.
-import { lanes, onField, pickTarget, refTargetable, refX } from './core'
+import { DEPTHS, lanes, onField, refTargetable, refX } from './core'
+import { strikeTargets } from './strike'
 import { tn } from './tuning'
-import type { Command, Lane, Side, State, Timing } from './types'
-import { other } from './types'
+import type { Command, Depth, Lane, Side, SideState, Sortie, State, Timing } from './types'
 
 export const TIMINGS: Timing[] = ['miss', 'good', 'perfect']
 export const POINTS = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
@@ -10,39 +10,62 @@ export const POINTS = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
 const isInt = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n)
 const isLane = (n: unknown): n is Lane => n === 0 || n === 1
 const isTiming = (t: unknown): t is Timing => t === 'miss' || t === 'good' || t === 'perfect'
+const isDepth = (d: unknown): d is Depth => d === 'carrier' || d === 'bastion' || d === 'forward'
+const isPoint = (s: State, p: unknown): p is number => typeof p === 'number' && Number.isFinite(p) && p >= 0 && p <= tn(s, 'field.length')
 
-/** Whether a Strike by `slot` currently has a legal target (STRIKE-2). */
-export function strikeTarget(s: State, side: Side, slot: number) {
-  const u = s.sides[side].sorties[slot]!
-  const t = pickTarget(s, side, u)
-  if (!t) return null
-  if (!refTargetable(s, t)) return null
-  if (Math.abs(refX(s, t) - u.x) > tn(s, 'strike.reach')) return null
-  return t
+export function discountFor(sd: SideState, what: 'ability' | 'launch'): number {
+  let a = 0
+  for (const d of sd.discounts) if (d.what === what && d.uses > 0) { a = d.amount; break }
+  return a
 }
+export const launchCostOf = (sd: SideState, u: Sortie): number => Math.max(0, u.def.cost - discountFor(sd, 'launch'))
+export const abilityCostOf = (sd: SideState, u: Sortie): number => Math.max(0, (u.def.ability?.cost ?? 0) - discountFor(sd, 'ability'))
+export const abilityCooldown = (s: State, u: Sortie): number => u.def.ability?.cooldown ?? tn(s, 'ability.reuse')
+
+/** Whether a Strike by `slot` is currently legal for its target, segments aside. */
+export function strikeLegal(s: State, side: Side, slot: number): boolean {
+  const u = s.sides[side].sorties[slot]!
+  return onField(u) && u.hp > 0 && u.stun === 0 && strikeTargets(s, side, slot) !== null
+}
+export const strikeCost = (s: State, side: Side, slot: number): number => s.sides[side].sorties[slot]!.def.strike.cost
 
 /** Returns a rejection reason, or null when the command would be accepted this tick. */
 export function checkCommand(s: State, side: Side, c: Command): string | null {
   if (s.ended) return 'match over'
   if (!c || typeof c !== 'object') return 'malformed'
   const sd = s.sides[side]
+  if (s.hold && c.type !== 'brace' && c.type !== 'strike') return 'match held'
   switch (c.type) {
     case 'launch': {
       if (!isInt(c.slot) || c.slot < 0 || c.slot >= sd.sorties.length) return 'bad slot'
       if (!isLane(c.lane)) return 'bad lane'
+      if (!isDepth(c.depth)) return 'bad depth'
       const u = sd.sorties[c.slot]!
       if (u.status !== 'ready') return 'sortie not ready'
-      if (sd.supply < u.def.cost) return 'not enough supply'
+      if (c.depth === 'forward' && sd.bastions[c.lane].fallen) return 'no bastion to launch forward of'
+      if (sd.supply < launchCostOf(sd, u)) return 'not enough supply'
       return null
     }
     case 'ability': {
       if (!isInt(c.slot) || c.slot < 0 || c.slot >= sd.sorties.length) return 'bad slot'
       const u = sd.sorties[c.slot]!
-      if (!onField(u)) return 'sortie not on field'
+      const ab = u.def.ability
+      if (!onField(u) || u.hp <= 0) return 'sortie not on field'
+      if (!ab) return 'no ability'
+      if (ab.mode !== 'manual') return 'ability fires on launch'
+      if (u.stun > 0) return 'stunned'
       if (u.abCd > 0) return 'ability cooling down'
-      if (sd.supply < u.def.ability.cost) return 'not enough supply'
-      if (u.def.ability.target === 'point') {
-        if (typeof c.point !== 'number' || !Number.isFinite(c.point) || c.point < 0 || c.point > tn(s, 'field.length')) return 'bad point'
+      if (sd.supply < abilityCostOf(sd, u)) return 'not enough supply'
+      const range = (ab.range ?? 0) * tn(s, 'range.unit')
+      switch (ab.targeting) {
+        case 'self': break
+        case 'lock': {
+          if (!u.lock || !refTargetable(s, u.lock)) return 'no lock'
+          if (Math.abs(refX(s, u.lock) - u.x) > range) return 'lock out of range'
+          break
+        }
+        case 'point': if (!isPoint(s, c.point)) return 'bad point'; else if (Math.abs(c.point - u.x) > range) return 'point out of range'; break
+        case 'anywhere': if (!isPoint(s, c.point)) return 'bad point'; if (!isLane(c.lane)) return 'bad lane'; break
       }
       return null
     }
@@ -50,25 +73,27 @@ export function checkCommand(s: State, side: Side, c: Command): string | null {
       if (!isInt(c.slot) || c.slot < 0 || c.slot >= sd.sorties.length) return 'bad slot'
       if (!isTiming(c.timing)) return 'bad timing'
       const u = sd.sorties[c.slot]!
-      if (!onField(u) || u.lock) return 'sortie not available'
+      if (!onField(u) || u.hp <= 0) return 'sortie not on field'
       if (u.stun > 0) return 'stunned'
-      if (u.gauge < 100) return 'gauge not full'
-      if (!strikeTarget(s, side, c.slot)) return 'no target'
+      if (sd.strike < strikeCost(s, side, c.slot) * 1000) return 'not enough segments'
+      if (s.queue.some((q) => q.side === side && q.slot === c.slot) || (s.hold && s.hold.side === side && s.hold.slot === c.slot)) return 'strike already pending'
+      if (!strikeTargets(s, side, c.slot)) return 'no target'
       return null
     }
     case 'brace': {
       if (!isTiming(c.timing)) return 'bad timing'
-      if (!s.strikes.some((k) => k.target.side === side && k.brace === null)) return 'nothing to brace'
+      if (!s.hold || s.hold.side === side || s.hold.brace !== null) return 'nothing to brace'
       return null
     }
     case 'tactic': {
-      if (!isInt(c.index) || c.index < 0 || c.index >= sd.tactics.length) return 'bad index'
-      const t = sd.tactics[c.index]!
+      if (c.slot !== 'main' && c.slot !== 'sub') return 'bad slot'
+      const t = sd.tactics.find((x) => x.slot === c.slot)
+      if (!t) return 'no tactic in that slot'
       if (t.used) return 'tactic used'
       if (t.target === 'lane' && !isLane(c.lane)) return 'bad lane'
       if (t.target === 'point') {
         if (!isLane(c.lane)) return 'bad lane'
-        if (typeof c.point !== 'number' || !Number.isFinite(c.point) || c.point < 0 || c.point > tn(s, 'field.length')) return 'bad point'
+        if (!isPoint(s, c.point)) return 'bad point'
       }
       return null
     }
@@ -76,34 +101,36 @@ export function checkCommand(s: State, side: Side, c: Command): string | null {
       if (!isInt(c.slot) || c.slot < 0 || c.slot >= sd.sorties.length) return 'bad slot'
       const u = sd.sorties[c.slot]!
       if (!onField(u) || u.def.doctrine !== 'warden') return 'not a warden on the field'
-      if (u.lock) return 'locked in a strike'
+      if (u.stun > 0) return 'stunned'
       if (sd.supply < tn(s, 'warden.relocateCost')) return 'not enough supply'
       return null
     }
     default: return 'unknown command'
   }
 }
-
 export function legalCommands(s: State, side: Side): Command[] {
   const out: Command[] = []
   if (s.ended) return out
   const sd = s.sides[side]
   const push = (c: Command): void => { if (checkCommand(s, side, c) === null) out.push(c) }
   for (const u of sd.sorties) {
-    if (u.status === 'ready') for (const lane of lanes) push({ type: 'launch', slot: u.slot, lane })
+    if (u.status === 'ready') for (const lane of lanes) for (const depth of DEPTHS) push({ type: 'launch', slot: u.slot, lane, depth })
     if (u.status === 'field') {
-      if (u.def.ability.target === 'point') for (const p of POINTS) push({ type: 'ability', slot: u.slot, point: p })
-      else push({ type: 'ability', slot: u.slot })
+      const ab = u.def.ability
+      if (ab && ab.mode === 'manual') {
+        if (ab.targeting === 'point') for (const p of POINTS) push({ type: 'ability', slot: u.slot, point: p })
+        else if (ab.targeting === 'anywhere') for (const lane of lanes) for (const p of POINTS) push({ type: 'ability', slot: u.slot, point: p, lane })
+        else push({ type: 'ability', slot: u.slot })
+      }
       for (const timing of TIMINGS) push({ type: 'strike', slot: u.slot, timing })
       push({ type: 'relocate', slot: u.slot })
     }
   }
   for (const timing of TIMINGS) push({ type: 'brace', timing })
-  sd.tactics.forEach((t, index) => {
-    if (t.target === 'none') push({ type: 'tactic', index })
-    else if (t.target === 'lane') for (const lane of lanes) push({ type: 'tactic', index, lane })
-    else for (const lane of lanes) for (const point of POINTS) push({ type: 'tactic', index, lane, point })
-  })
-  void other
+  for (const t of sd.tactics) {
+    if (t.target === 'none') push({ type: 'tactic', slot: t.slot })
+    else if (t.target === 'lane') for (const lane of lanes) push({ type: 'tactic', slot: t.slot, lane })
+    else for (const lane of lanes) for (const point of POINTS) push({ type: 'tactic', slot: t.slot, lane, point })
+  }
   return out
 }
