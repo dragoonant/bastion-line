@@ -57,6 +57,7 @@ export class MatchController {
   private endTimer = 0
   private finished = false
   private quiet = false
+  private heldStart: SceneEvent | null = null
   private coachShown = new Map<string, number>()
   private coachGone = new Set<string>()
   private bastionHit = false
@@ -65,7 +66,7 @@ export class MatchController {
 
   /** `onFinish` replaces the local result flow (network play: the server decides rewards and rating). */
   constructor(readonly meta: MatchMeta, resume: MatchSnapshot | null, driver?: MatchDriver, private opts: { onFinish?: () => void } = {}) {
-    const setup: Setup = { seed: meta.seed, env: meta.env, decks: { A: meta.deckA, B: meta.deckB }, cards: db }
+    const setup: Setup = { seed: meta.seed, env: meta.env, decks: { A: meta.deckA, B: meta.deckB }, cards: db, ...(meta.handicap ? { handicap: meta.handicap } : {}) }
     this.driver = driver ?? (resume ? resumeLocalDriver(resume, meta.level) : localDriver(setup, meta.level, (meta.seed ^ 0x9e3779b9) >>> 0))
     this.driver.speed = debug.speed
     this.driver.autopilot = debug.autoplay
@@ -153,6 +154,10 @@ export class MatchController {
     const h = this.handle
     const sceneEv = this.adapter.events(state, events)
     const fast = this.fast()
+    // a Strike that opens during a debug fast-forward still gets its cut-in once the forward ends
+    const opened = sceneEv.find((e) => e.type === 'strikeStart')
+    this.heldStart = state.hold ? (opened && this.quiet ? opened : this.heldStart) : null
+    if (!this.quiet && opened) this.heldStart = null
     if (h && !this.quiet) { h.rt.pushFrame(this.adapter.frame(state)); h.rt.play(fast ? sceneEv.filter((e) => MAJOR.has(e.type)) : sceneEv) }
     let aim = useMatch.getState().aim
     let toast = useMatch.getState().toast
@@ -173,10 +178,13 @@ export class MatchController {
         case 'ability': if (mine) this.markCoach('ability'); break
         case 'rejected': if (mine && typeof e.reason === 'string') { toast = { id: this.nextId++, text: whyNot(e.reason) }; cue('ui.deny') } break
         case 'hold': {
-          if (!mine && !this.driver.remote) {
-            const ticks = typeof e.ticks === 'number' ? e.ticks : tn(state, 'strike.windup') * this.driver.hz
-            aim = { kind: 'brace', slot: typeof e.slot === 'number' ? e.slot : 0, name: String(e.name ?? 'Strike'), startedAt: performance.now(), duration: (ticks / this.driver.hz) * 1000 / this.driver.speed, result: null }
-          } else if (mine) this.markCoach('strike')
+          if (!this.driver.remote) {
+            // both rings run for the engine's window (less one tick, so a press on the mark always arrives in time)
+            const ticks = typeof e.window === 'number' ? e.window : typeof e.ticks === 'number' ? e.ticks : tn(state, 'strike.windup')
+            aim = { kind: mine ? 'strike' : 'brace', slot: typeof e.slot === 'number' ? e.slot : 0, name: String(e.name ?? 'Strike'), startedAt: performance.now(), duration: (Math.max(2, ticks - 1) / this.driver.hz) * 1000 / this.driver.speed, result: null }
+            if (!mine) cue('brace.prompt')
+          }
+          if (mine) this.markCoach('strike')
           break
         }
         case 'brace':
@@ -191,14 +199,24 @@ export class MatchController {
           const amount = typeof e.amount === 'number' ? e.amount : 0
           const b = e.brace === 'perfect' || e.brace === 'good' ? ` · braced ${e.brace}` : ''
           flash = { id: this.nextId++, text: mine ? `${t === 'miss' ? 'Strike' : t === 'perfect' ? 'Perfect Strike' : 'Good Strike'}: ${amount}${b}` : `Enemy Strike: ${amount}${b}`, tone: mine ? 'good' : b ? 'warn' : 'bad' }
-          aim = null
+          if (this.driver.remote || !aim) aim = null
+          else {
+            // leave the ring's verdict up for a moment (a ring nobody pressed reads as a miss)
+            if (!aim.result) { const v = aim.kind === 'strike' ? e.timing : e.brace; aim = { ...aim, result: v === 'perfect' || v === 'good' ? v : 'miss' } }
+            window.clearTimeout(this.aimTimer); this.clearAimSoon()
+          }
           break
         }
+        case 'strikeTiming':
+          // a timing that did not come from the ring (the debug autopilot): show what was sent
+          if (mine && aim?.kind === 'strike' && !aim.result) aim = { ...aim, result: e.timing === 'perfect' || e.timing === 'good' ? e.timing : 'miss' }
+          break
         case 'end': this.onEnd(state); break
       }
     }
     this.inbound = inbound
-    if (fast && state.tick % 5 !== 0 && !state.ended) return
+    // fast-forward: the store is refreshed every few ticks, but never at the cost of a ring opening or closing
+    if (fast && state.tick % 5 !== 0 && !state.ended && aim === useMatch.getState().aim) return
     useMatch.setState({ state, inbound, feed: this.feed.slice(), held: state.hold !== null, aim, toast, flash, coach: this.pickCoach(state) })
     if (!fast && state.tick % 30 === 0 && !state.ended) this.saveSnapshot()
   }
@@ -339,31 +357,35 @@ export class MatchController {
   // ---- Strike and brace timing --------------------------------------------------------
   /** Strike button: the client holds the field for the wind-up ring; the press sets the timing the engine receives. */
   beginStrike(slot: number): void {
-    if (useMatch.getState().aim || this.driver.ended) return
+    const open = useMatch.getState().aim
+    if ((open && !open.result) || this.driver.ended) return // (a ring that only shows its verdict is no bar)
     if (this.driver.remote) {
       // the server opens the ring and judges the press
       const no = this.driver.remote.strike(slot)
       if (no !== null) this.say(whyNot(no)); else this.markCoach('strike')
       return
     }
-    const u = this.driver.state.sides.A.sorties[slot]
-    const why = this.driver.check({ type: 'strike', slot, timing: 'good' })
-    if (!u || why !== null) { this.say(whyNot(why ?? 'sortie not on field')); return }
-    cue('strike.windup')
-    this.driver.frozen = true
-    const aim: Aim = { kind: 'strike', slot, name: u.def.strike.name, startedAt: performance.now(), duration: RING.strikeMs, result: null }
-    useMatch.setState({ aim, targeting: null })
-    this.aimTimer = window.setTimeout(() => this.resolveStrike('miss'), RING.strikeMs + 40)
+    // STRIKE-10, two-phase: declare now; the ring opens on the engine's `hold` event and the press sends the timing
+    const why = this.driver.check({ type: 'strike', slot })
+    if (why !== null) { this.say(whyNot(why)); return }
+    if (this.command({ type: 'strike', slot })) cue('strike.windup')
   }
-  private resolveStrike(timing: Timing): void {
-    const aim = useMatch.getState().aim
-    if (!aim || aim.kind !== 'strike' || aim.result) return
-    window.clearTimeout(this.aimTimer)
-    this.driver.frozen = this.pausedByUser
-    const ok = this.command({ type: 'strike', slot: aim.slot, timing })
-    useMatch.setState({ aim: ok ? { ...aim, result: timing } : null })
-    if (ok) this.aimTimer = window.setTimeout(() => { const a = useMatch.getState().aim; if (a && a.kind === 'strike') useMatch.setState({ aim: null }) }, 900)
+  // ---- the ring's own clock ------------------------------------------------------------------
+  private ringKey = -1; private ringAcc = 0; private ringLast = 0
+  /** How far the open ring has closed (0 = just opened, RING.sweet = on the mark). It runs on the wall clock but
+   *  stands still while the match is held (pause, a hidden tab, a stalled frame), so it never runs out unseen. */
+  ringP(aim: Aim): number {
+    const now = performance.now()
+    if (this.driver.remote) return Math.min(1.15, (now - aim.startedAt) / aim.duration) // the server keeps this ring's time
+    if (this.ringKey !== aim.startedAt) { this.ringKey = aim.startedAt; this.ringAcc = Math.min(100, Math.max(0, now - aim.startedAt)); this.ringLast = now }
+    else {
+      const held = !this.driver.remote && (this.driver.frozen || this.pausedByUser)
+      if (!aim.result && !held) this.ringAcc += Math.min(100, now - this.ringLast)
+      this.ringLast = now
+    }
+    return Math.min(1.15, this.ringAcc / aim.duration)
   }
+
   /** Space, S again, or a click on the ring. */
   press(): boolean {
     const aim = useMatch.getState().aim
@@ -372,25 +394,21 @@ export class MatchController {
       if (!aim.pressed && this.driver.remote.press(aim.kind)) useMatch.setState({ aim: { ...aim, pressed: true } })
       return true
     }
-    const p = (performance.now() - aim.startedAt) / aim.duration
-    const timing = judge(p)
-    if (aim.kind === 'strike') { this.resolveStrike(timing); return true }
-    const ok = this.driver.submit({ type: 'brace', timing }) === null
-    if (ok) { cue(`brace.${timing}`); useMatch.setState({ aim: { ...aim, result: timing } }) }
+    const timing = judge(this.ringP(aim))
+    const ok = this.driver.submit(aim.kind === 'strike' ? { type: 'strikeTiming', timing } : { type: 'brace', timing }) === null
+    if (ok) { if (aim.kind === 'brace') cue(`brace.${timing}`); useMatch.setState({ aim: { ...aim, result: timing } }) }
     return true
   }
-  cancelAim(): void {
-    const aim = useMatch.getState().aim
-    if (aim?.kind === 'strike' && !aim.result) { window.clearTimeout(this.aimTimer); this.driver.frozen = this.pausedByUser; useMatch.setState({ aim: null }) }
-  }
+  /** A declared Strike cannot be taken back (STRIKE-10): kept for callers, does nothing. */
+  cancelAim(): void {}
   /** S key: Strike with the selected unit, else the first unit whose Strike is legal. */
   strikeKey(): void {
     if (this.press()) return
     const s = this.driver.state
     const sel = useMatch.getState().selected
     const order = [...(sel !== null ? [sel] : []), ...s.sides.A.sorties.map((u) => u.slot)]
-    const slot = order.find((i) => this.driver.check({ type: 'strike', slot: i, timing: 'good' }) === null)
-    if (slot === undefined) { this.say(whyNot(this.driver.check({ type: 'strike', slot: sel ?? 0, timing: 'good' }) ?? 'no target')); return }
+    const slot = order.find((i) => this.driver.check({ type: 'strike', slot: i }) === null)
+    if (slot === undefined) { this.say(whyNot(this.driver.check({ type: 'strike', slot: sel ?? 0 }) ?? 'no target')); return }
     this.beginStrike(slot)
   }
 
@@ -399,7 +417,8 @@ export class MatchController {
     if (this.finished) return
     // a network match has no pause: this only opens the menu
     if (!this.driver.canHold) { useMatch.setState({ paused: on, targeting: null }); return }
-    this.cancelAim()
+    // a timing ring runs on the wall clock: no pause while one is open
+    if (on && useMatch.getState().aim && !useMatch.getState().aim?.result) return
     this.pausedByUser = on
     this.driver.frozen = on
     this.handle?.setPaused(on)
@@ -415,6 +434,7 @@ export class MatchController {
     const s = this.driver.state
     this.handle?.rt.pushFrame(this.adapter.frame(s))
     useMatch.setState({ state: s, feed: this.feed.slice(), held: s.hold !== null, coach: this.pickCoach(s) })
+    if (s.hold && this.heldStart) { this.handle?.rt.play([this.heldStart]); this.heldStart = null }
     return n
   }
 }

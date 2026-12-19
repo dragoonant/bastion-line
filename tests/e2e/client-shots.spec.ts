@@ -27,9 +27,13 @@ const shot = async (page: Page, name: string, hold = false) => {
   // the scene caps its frame step, so under software rendering a camera beat needs many frames to play out
   await page.waitForTimeout(hold ? 30_000 : 2500)
   await page.screenshot({ path: `${dir}${name}${tag}.png` })
-  if (hold) await run(page, 'b.freeze(false)')
 }
 
+// the cut-in sweeps a striped panel across the screen at its start and where it turns to the defender: wait it out
+async function wipeGone(page: Page): Promise<void> {
+  await page.waitForFunction(() => { const w = document.querySelector('.bl-wipe'); return !w || getComputedStyle(w).display === 'none' }, undefined, { polling: 'raf', timeout: 15_000 })
+  await page.waitForTimeout(350)
+}
 test('client screenshots', async ({ page }) => {
   test.setTimeout(900_000)
   await page.goto('/?quality=medium&seed=11&unlock=all')
@@ -51,6 +55,8 @@ test('client screenshots', async ({ page }) => {
   await expect(page.getByTestId('launch-match')).toBeEnabled({ timeout: 60_000 })
   await page.getByTestId('launch-match').click()
   await expect(page.getByTestId('match-loading')).toHaveCount(0, { timeout: 120_000 })
+  // from here the match only moves when this test steps it, so every run sees the same match
+  await run(page, 'b.freeze(true)')
   await shot(page, '05-match-start')
 
   // arm a card: launch zones
@@ -65,34 +71,42 @@ test('client screenshots', async ({ page }) => {
   await run(page, 'b.autopilot(true); b.advance(25); b.autopilot(false)')
   await shot(page, '07-mid-match', true)
 
-  // Strike timing: the autopilot would spend the gauge itself, so the player's side only fights (no commands)
-  // until a Strike is ready; if its units are all down, the autopilot relaunches for a moment
-  let canStrike = false
-  for (let i = 0; i < 240 && !canStrike; i++) {
-    canStrike = (await page.locator('[data-testid^="strike-"].on').count()) > 0
-    if (canStrike) break
-    await run(page, i % 12 === 11 ? 'b.autopilot(true); b.advance(3); b.autopilot(false)' : 'b.advance(0.5)')
-    await page.waitForTimeout(120)
-  }
-  expect(canStrike, 'a Strike became available').toBe(true)
-  await page.locator('[data-testid^="strike-"].on').first().click()
-  await page.waitForTimeout(450)
-  expect(await run<string | null>(page, 'return b.ui().aim ? b.ui().aim.kind : null')).toBe('strike')
-  await page.screenshot({ path: `${dir}08-strike-timing${tag}.png` })
-  await page.keyboard.press('Space')
-  await page.waitForTimeout(300)
-
   // brace: step in short slices until the enemy starts a Strike hold
   let kind: string | null = null
-  for (let i = 0; i < 1500; i++) {
-    kind = await run<string | null>(page, "b.autopilot(true); b.advance(0.1); b.autopilot(false); const k = b.ui().aim ? b.ui().aim.kind : null; if (k === 'brace') b.freeze(true); return !b.state() || b.state().ended ? 'ended' : k")
+  for (let i = 0; i < 2300; i++) {
+    // the player's side flies itself (an idle side is beaten before the easy AI ever Strikes); the brace is left to the ring
+    kind = await run<string | null>(page, `b.autopilot(true); b.advance(0.1); b.autopilot(false); const k = b.ui().aim ? b.ui().aim.kind : null; return !b.state() || b.state().ended ? 'ended' : k`)
     if (kind === 'brace' || kind === 'ended') break
   }
   expect(kind, 'the enemy started a Strike before the match ended').toBe('brace')
+  // the match stays held (the ring's clock with it) while the cut-in plays to the defender's beat, past its wipe
+  await expect(page.getByTestId('timing-ring')).toHaveAttribute('data-stage', 'defender', { timeout: 15_000 })
+  await wipeGone(page)
   await page.screenshot({ path: `${dir}09-brace${tag}.png` })
-  await run(page, 'b.freeze(false)')
   await page.keyboard.press('Space')
-  await page.waitForTimeout(400)
+  await run(page, 'b.advance(3)')
+
+  // Strike timing: the autopilot flies the player's side one tick at a time, and the moment a Strike may be declared
+  // (before the autopilot spends the gauge itself) the test presses the unit's Strike button
+  let ringOpen = false
+  for (let i = 0; i < 2300 && !ringOpen; i++) {
+    const st = await run<string>(page, "const s = b.state(); if (!s || s.ended) return 'ended'; const d = b.ctl().driver; if (!s.hold && (!b.ui().aim || b.ui().aim.result) && s.sides.A.sorties.some((u) => d.check({ type: 'strike', slot: u.slot }) === null)) return 'ready'; b.autopilot(true); b.advance(0.1); b.autopilot(false); return 'no'")
+    if (st === 'ended') break
+    if (st !== 'ready') continue
+    const btn = page.locator('[data-testid^="strike-"].on').first()
+    await expect(btn).toBeVisible({ timeout: 5000 })
+    // two-phase: the ring opens on the engine's hold, one tick after the declaration
+    await btn.click()
+    await run(page, 'b.advance(0.1)')
+    ringOpen = (await run<string | null>(page, 'return b.ui().aim && !b.ui().aim.result ? b.ui().aim.kind : null')) === 'strike'
+  }
+  expect(ringOpen, 'the Strike ring opened').toBe(true)
+  // held on the attacker's beat, after the opening wipe; the ring sits where the cut-in leaves room for it
+  await expect(page.getByTestId('timing-ring')).toHaveAttribute('data-stage', 'attacker', { timeout: 15_000 })
+  await wipeGone(page)
+  await page.screenshot({ path: `${dir}08-strike-timing${tag}.png` })
+  await page.keyboard.press('Space')
+  await run(page, 'b.advance(3)')
 
   // a Bastion down, with the field in view (no Strike cut-in running)
   let down = false

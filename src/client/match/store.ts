@@ -9,6 +9,7 @@ export type Targeting =
   | { kind: 'tactic'; slot: 'main' | 'sub'; mode: 'lane' | 'point' }
 /** A timing ring on screen: the player's Strike wind-up, or a brace against the AI's Strike. */
 export interface Aim { kind: 'strike' | 'brace'; slot: number; name: string; startedAt: number; duration: number; result: Timing | null; /** network play: the press went to the server, which judges it */ pressed?: boolean }
+export interface RingAnchors { /** which beat of the cut-in is on screen */ stage: 'attacker' | 'defender' | 'impact'; strike: { x: number; y: number; r: number }; brace: { x: number; y: number; r: number } }
 /** Network play: the opponent's connection (`until` = local time their return window ends). */
 export interface OppState { connected: boolean; until: number }
 /** The point being aimed at: lane, position along it, sideways offset (-1..1 across the lane, display only); `live` while a pointer drives it. */
@@ -29,6 +30,8 @@ export interface MatchUi {
   over: boolean
   /** network play only: null in a local match */
   opp: OppState | null
+  /** where the scene's Strike cut-in wants the timing rings (CSS pixels of the scene host); null when no cut-in plays */
+  anchors: RingAnchors | null
   /** network play: how the server closed the match (it may end without the engine's own end: concede, forfeit) */
   verdict: 'win' | 'loss' | 'draw' | null
   /** true when the clock runs on a server: no pause, concede asks first */
@@ -38,6 +41,6 @@ export interface MatchUi {
   flash: { id: number; text: string; tone: 'good' | 'bad' | 'warn' } | null
 }
 export const initialUi = (): MatchUi => ({
-  state: null, feed: [], toast: null, targeting: null, cursor: { lane: 0, x: 30, lat: 0, live: false }, inbound: [], selected: null, aim: null, held: false, paused: false, over: false, opp: null, verdict: null, remote: false, ready: false, coach: null, flash: null,
+  state: null, feed: [], toast: null, targeting: null, cursor: { lane: 0, x: 30, lat: 0, live: false }, inbound: [], selected: null, aim: null, held: false, paused: false, over: false, opp: null, anchors: null, verdict: null, remote: false, ready: false, coach: null, flash: null,
 })
 export const useMatch = create<MatchUi>(() => initialUi())

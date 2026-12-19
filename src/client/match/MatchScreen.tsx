@@ -32,6 +32,7 @@ export function MatchScreen() {
   const ready = useMatch((m) => m.ready)
   const held = useMatch((m) => m.held)
   const aim = useMatch((m) => m.aim)
+  const cut = useMatch((m) => m.anchors !== null)
   const paused = useMatch((m) => m.paused)
 
   useEffect(() => { let live = true; void loadModels().then((p) => { if (live) setProvider(p) }); return () => { live = false } }, [])
@@ -163,9 +164,10 @@ export function MatchScreen() {
     return () => window.removeEventListener('keydown', key)
   }, [showSettings])
 
+  // (a Strike cut-in is on screen: the scene reports its anchors while it plays)
   if (!meta) return null
   return (
-    <div className={'match' + (held ? ' held' : '') + (aim ? ' aiming' : '') + (settings.reducedMotion ? ' rm' : '') + (settings.colourSafe ? ' cs' : '')} data-testid="match" ref={hostRef}
+    <div className={'match' + (held ? ' held' : '') + (cut ? ' cut' : '') + (aim ? ' aiming' : '') + (settings.reducedMotion ? ' rm' : '') + (settings.colourSafe ? ' cs' : '')} data-testid="match" ref={hostRef}
       onPointerDown={fieldDown} onPointerUp={fieldUp} onPointerMove={() => window.clearTimeout(holdT.current)} onContextMenu={fieldMenu}>
       {provider !== null && <Battlefield provider={provider} quality={settings.quality} env={meta.env} onReady={onReady} callbacks={sceneCallbacks} placement={placement} viewInsets={insets} hud={sceneHud} reducedMotion={settings.reducedMotion} />}
       {aim && !aim.result && <div className="presscatch" onPointerDown={(e) => { e.stopPropagation(); ctl()?.press() }} />}

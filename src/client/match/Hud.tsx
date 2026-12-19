@@ -163,12 +163,13 @@ export function Coach() {
 /** The converging ring. The moving ring is driven straight from the clock each frame, not from React state. */
 export function TimingRing() {
   const aim = useMatch((m) => m.aim)
+  const anchors = useMatch((m) => m.anchors)
   const ring = useRef<SVGCircleElement>(null)
   useEffect(() => {
     if (!aim || aim.result) return
     let raf = 0
     const tick = () => {
-      const p = Math.min(1.15, (performance.now() - aim.startedAt) / aim.duration)
+      const p = ctl()?.ringP(aim) ?? 0
       ring.current?.setAttribute('r', String(radius(p)))
       raf = requestAnimationFrame(tick)
     }
@@ -177,11 +178,14 @@ export function TimingRing() {
   }, [aim])
   if (!aim) return null
   const brace = aim.kind === 'brace'
-  const frozenP = aim.result ? Math.min(1.15, (performance.now() - aim.startedAt) / aim.duration) : 0
+  // the scene's cut-in names a clear spot for each ring; without one the ring sits over the field's centre
+  const at = anchors ? (brace ? anchors.brace : anchors.strike) : null
+  const size = at ? Math.max(170, Math.min(300, (at.r * 2 * 260) / (2 * R_OUT))) : 260
+  const frozenP = aim.result ? ctl()?.ringP(aim) ?? 0 : 0
   return (
-    <div className={`ringwrap ${aim.kind}${aim.result ? ` done ${aim.result}` : ''}`} data-testid="timing-ring" onPointerDown={(e) => { e.stopPropagation(); ctl()?.press() }}>
+    <div className={`ringwrap ${aim.kind}${aim.result ? ` done ${aim.result}` : ''}`} data-testid="timing-ring" data-anchored={at ? '1' : '0'} data-stage={anchors?.stage ?? ''} style={at ? { left: at.x, top: at.y } : undefined} onPointerDown={(e) => { e.stopPropagation(); ctl()?.press() }}>
       <div className="ring-title">{brace ? 'Brace!' : 'Strike'}<small>{aim.name}</small></div>
-      <svg viewBox="-130 -130 260 260" width="260" height="260">
+      <svg viewBox="-130 -130 260 260" width={size} height={size}>
         <circle r={(radius(RING.sweet - RING.good) + radius(RING.sweet + RING.good)) / 2} className="band good" strokeWidth={radius(RING.sweet - RING.good) - radius(RING.sweet + RING.good)} />
         <circle r={(radius(RING.sweet - RING.perfect) + radius(RING.sweet + RING.perfect)) / 2} className="band perfect" strokeWidth={radius(RING.sweet - RING.perfect) - radius(RING.sweet + RING.perfect)} />
         <circle r={radius(RING.sweet)} className="mark" />

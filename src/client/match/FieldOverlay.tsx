@@ -42,6 +42,13 @@ export const sceneCallbacks: SceneCallbacks = {
   // sound follows engine events (matchAudio.ts), not the scene's animations
   onSurge: () => {},
   onCutIn: () => {},
+  // the staged cut-in says where its clear space is: the timing rings are drawn there
+  onCutAnchors: (a) => {
+    const cur = useMatch.getState().anchors
+    if (!a) { if (cur) useMatch.setState({ anchors: null }); return }
+    const near = (p: { x: number; y: number; r: number }, q: { x: number; y: number; r: number }): boolean => Math.abs(p.x - q.x) < 2 && Math.abs(p.y - q.y) < 2 && Math.abs(p.r - q.r) < 2
+    if (!cur || cur.stage !== a.stage || !near(cur.strike, a.strike) || !near(cur.brace, a.brace)) useMatch.setState({ anchors: { stage: a.stage, strike: { ...a.strike }, brace: { ...a.brace } } })
+  },
   onPlace: (hit) => { lastHit = hit; readout?.classList.toggle('edge', !hit.valid) },
   onPlaceAnchor: (p) => {
     if (!readout) return

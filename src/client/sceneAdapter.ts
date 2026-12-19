@@ -1,6 +1,7 @@
 // The thin seam between the engine and the 3D scene: engine state -> SceneFrame, engine events -> SceneEvent.
 // The scene never imports the engine and the engine never knows about the scene; this file is the only bridge.
 import { query, tn } from '../engine'
+import { operatorArt } from './art'
 import type { CardDb, Effect, GameEvent, Side, Sortie, State, TargetRef } from '../engine'
 import type { AbilityKind, SceneDeployable, SceneEvent, SceneFrame, SceneSortie, SceneStructure, SortieState, Timing } from '../scene/types'
 
@@ -191,9 +192,15 @@ export class SceneAdapter {
           const target = lock ? refId(lock) : source
           this.holds.set(num(e.id), { source, target })
           const shape = e.shape
+          const u = s.sides[side].sorties[slot]
+          const op = u ? this.db.operators[u.def.opId] : undefined
+          const portrait = op ? operatorArt(op) : undefined
           out.push({
             t, type: 'strikeStart', source, target, name: String(e.name ?? 'Strike'), targets: refs.map(refId), hold: num(e.ticks, hz * 2) / hz,
             ...(shape === 'single' || shape === 'line' || shape === 'areaTarget' || shape === 'areaSelf' || shape === 'cone' ? { shape } : {}),
+            // the staged cut-in: who is striking, their portrait, and which wind-up clip fits the main weapon
+            ...(u ? { operator: u.def.opName, kind: u.def.weapons.main.kind === 'melee' || u.def.class === 'brawler' ? 'melee' as const : 'ranged' as const } : {}),
+            ...(portrait ? { portrait } : {}),
           })
           break
         }
