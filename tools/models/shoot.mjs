@@ -22,14 +22,18 @@ const MOMENTS = {
   melee: [0.3, 0.467], shoot: [0.233, 0.333], hit: [0.133, 0.3], guard: [0.2, 0.333], destroyed: [0.4, 1.2],
 }
 
-let base = 'http://localhost:5290'
+// use a dev server of this repo that is already up (5290, or one an earlier run left on 5297), else start one
+let base = null
 let own = null
-const up = await fetch(base + '/tools/models/preview.html').then((r) => r.ok, () => false)
-if (!up) {
+for (const b of ['http://localhost:5290', 'http://localhost:5297']) {
+  const text = await fetch(b + '/tools/models/preview.html').then((r) => (r.ok ? r.text() : ''), () => '')
+  if (text.includes('__preview')) { base = b; break }
+}
+if (!base) {
   const { createServer } = await import('vite')
-  own = await createServer({ server: { port: 5297, strictPort: true }, logLevel: 'error' })
+  own = await createServer({ server: { port: 5298 }, logLevel: 'error' })   // not strict: takes the next free port
   await own.listen()
-  base = 'http://localhost:5297'
+  base = own.resolvedUrls.local[0].replace(/\/$/, '')
 }
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 try {

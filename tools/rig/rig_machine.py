@@ -306,7 +306,7 @@ if gap:
     f = (gap['top'] - v[:, 2]) / (gap['top'] - gap['bottom'])
     x_r = gap['R'][0] + f * (gap['R'][1] - gap['R'][0])
     x_l = gap['L'][0] + f * (gap['L'][1] - gap['L'][0])
-    under = v[:, 2] < gap['top']
+    under = (v[:, 2] < gap['top']) & (v[:, 2] > gap.get('stop', -1.0))   # 'stop': height under the hands where the rule ends
     inside = under & (v[:, 0] > x_r) & (v[:, 0] < x_l)
     dist[np.ix_(inside, arm_bones)] = 1e9
     dist[np.ix_(under & ~inside, body_bones)] = 1e9
@@ -627,6 +627,19 @@ elif shot == 'mount':
     kick['chest'] = rot('chest', pitch=-14)
     kick['head'] = rot('head', pitch=8)
     clip('shoot', [(1, {}), (7, aim), (10, kick, -0.01, 0.03), (14, aim), (21, {})], False)
+elif shot == 'check':
+    # shoulder check, for a machine with no ranged weapon: turn the shot-hand shoulder forward, drop and drive in
+    k = SIDE[shot_hand]
+    other = 'L' if shot_hand == 'R' else 'R'
+    load = {'chest': rot('chest', yaw=20 * k, pitch=-4), f'upperarm_{shot_hand}': rot(f'upperarm_{shot_hand}', pitch=14),
+            f'forearm_{shot_hand}': rot(f'forearm_{shot_hand}', pitch=-50), f'thigh_{other}': rot(f'thigh_{other}', pitch=-8)}
+    ram = {'chest': rot('chest', yaw=-38 * k, pitch=20), 'head': rot('head', pitch=-10),
+           f'upperarm_{shot_hand}': rot(f'upperarm_{shot_hand}', pitch=10, roll=8 * k),
+           f'forearm_{shot_hand}': rot(f'forearm_{shot_hand}', pitch=-70),
+           f'upperarm_{other}': rot(f'upperarm_{other}', pitch=30),
+           f'thigh_{shot_hand}': rot(f'thigh_{shot_hand}', pitch=-34), f'shin_{shot_hand}': rot(f'shin_{shot_hand}', pitch=24),
+           f'thigh_{other}': rot(f'thigh_{other}', pitch=16)}
+    clip('shoot', [(1, {}), (6, load, -0.02, 0.02), (10, ram, -0.04, -0.07), (14, ram, -0.04, -0.07), (21, {})], False)
 else:
     up, stab = thrust_poses(shot_hand, spec.get('shot_lift', spec.get('melee_lift', 60)))
     clip('shoot', [(1, {}), (6, up, -0.01, 0.015), (10, stab, -0.03, -0.045), (14, stab, -0.03, -0.045), (21, {})], False)
@@ -728,6 +741,7 @@ if out_glb == os.path.join(REPO, 'public', 'models', uid + '.glb'):
         'sockets': sorted(spec.get('sockets', {})),
         'bones': ['root'] + names,
         'mainHand': main, 'shotHand': shot_hand, 'guardHand': guard_hand, 'shoot': shot, 'melee': melee,
+        'closeupSide': {'L': 'left', 'R': 'right'}[spec.get('closeup_side', shot_hand if shot in ('arm', 'thrust') else main)],
         'notes': spec.get('notes', ''),
         'bytes': os.path.getsize(out_glb),
     }
