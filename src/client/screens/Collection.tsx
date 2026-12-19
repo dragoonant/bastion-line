@@ -60,14 +60,14 @@ export function Collection() {
   const selOwned = sel ? owned.has(sel) : false
   const problem = sel && !selOwned ? craftProblem(save.collection, save.parts, sel) : null
   const cost = sel ? craftCost(sel) : null
-  const build = () => { if (!sel) return; const why = craft(sel); setConfirm(false); if (why) { cue('ui.deny'); setMsg(why) } else { cue('ui.confirm'); setMsg(null) } }
+  const build = () => { if (!sel) return; const why = craft(sel); setConfirm(false); if (why) { cue('ui.deny'); setMsg(why) } else { cue('progress.craft'); setMsg(null) } }
   return (
     <div className="screen plain builder binder" data-testid="collection">
       <header className="bar"><h2>Collection</h2>
         <div className="seg"><button className={view === 'binder' ? 'on' : ''} data-testid="view-binder" onClick={() => setView('binder')}>Binder</button><button className={view === 'workshop' ? 'on' : ''} data-testid="view-workshop" onClick={() => setView('workshop')}>Workshop</button></div>
         <span className="partsbox" data-testid="parts"><b>{save.parts}</b> Parts</span>
         <span className="muted" data-testid="owned-count">{comp.total.have} of {comp.total.of} cards owned</span>
-        <button className="btn" data-testid="back" onClick={() => go('title')}>Back</button>
+        <button className="btn" data-testid="back" onClick={() => { cue('ui.back'); go('title') }}>Back</button>
         <button className="btn" data-testid="to-deck" onClick={() => go('deck')}>Deck builder</button>
       </header>
       <div className="builder-body">
@@ -92,7 +92,7 @@ export function Collection() {
               {selOwned ? (
                 <>
                   <p className="ok" data-testid="craft-owned">In your collection{(save.collection[sel] ?? 0) > 1 ? `: ${save.collection[sel]} copies` : ''}. A deck fields a card once.</p>
-                  {spareValue(save.collection, sel) !== null && <button className="btn" data-testid="scrap-spare" onClick={() => { cue('ui.confirm'); scrap(sel) }}>Break down a spare {nameOf(sel)} for {spareValue(save.collection, sel)} Parts</button>}
+                  {spareValue(save.collection, sel) !== null && <button className="btn" data-testid="scrap-spare" onClick={() => { cue('progress.parts'); scrap(sel) }}>Break down a spare {nameOf(sel)} for {spareValue(save.collection, sel)} Parts</button>}
                 </>
               ) : (
                 <>

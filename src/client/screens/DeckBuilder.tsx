@@ -106,7 +106,7 @@ export function DeckBuilder() {
   const preview = useMemo(() => { if (!deck || errs.length) return null; try { return createMatch({ seed: 1, env: 'orbit', decks: { A: deck, B: deck }, cards: db }) } catch { return null } }, [JSON.stringify(deck), errs.length]) // eslint-disable-line
   const completeIdx: number[] = draft ? draft.sorties.map((s, i) => (s.rig && s.operator ? i : -1)).filter((i) => i >= 0) : []
 
-  const update = (d: DeckDraft | null) => { if (!current) return; if (!d) { cue('ui.deny'); return } cue('ui.confirm'); putDeck({ ...current, draft: d }); setArmed(null) }
+  const update = (d: DeckDraft | null) => { if (!current) return; if (!d) { cue('ui.deny'); return } cue('ui.drop'); cue('ui.save'); putDeck({ ...current, draft: d }); setArmed(null) }
   const add = (id: string, slot?: number) => { if (!draft) return; update(place(draft, id, slot)) }
   const clear = (slot: number, key: 'rig' | 'operator') => { if (!draft) return; const d: DeckDraft = { sorties: draft.sorties.map((s) => ({ ...s })), tactics: { ...draft.tactics } }; delete d.sorties[slot]![key]; update(d) }
   const clearTac = (k: 'main' | 'sub') => { if (!draft) return; const d: DeckDraft = { sorties: draft.sorties, tactics: { ...draft.tactics } }; delete d.tactics[k]; update(d) }
@@ -154,7 +154,7 @@ export function DeckBuilder() {
           <span className="muted" data-testid="deck-slots">Decks {save.decks.length}/{slots}{full ? ' · more slots open with Commander level' : ''}</span>
           {current && <button className="btn small danger" data-testid="deck-delete" onClick={() => setConfirmDel(true)}>Delete</button>}
         </div>
-        <button className="btn" data-testid="back" onClick={() => go(save.starter ? 'setup' : 'title')}>{save.starter ? 'To launch orders' : 'Back'}</button>
+        <button className="btn" data-testid="back" onClick={() => { cue('ui.back'); go(save.starter ? 'setup' : 'title') }}>{save.starter ? 'To launch orders' : 'Back'}</button>
       </header>
       <div className="builder-body">
         <section className="coll">

@@ -1,7 +1,8 @@
 // The card reward (PLAN D6): a win lays out card faces and the Commander keeps one with a named button; any other
 // result hands over one card. The reveal has more weight the rarer the card is; reduced motion shows it at once.
 import { useEffect, useRef, useState } from 'react'
-import { cue } from '../audio'
+import { cue, type Cue } from '../audio'
+import type { Rarity } from '../../engine'
 import { cardOf, nameOf } from '../data'
 import { REWARDS, rarityOf } from '../progress'
 import { useApp } from '../store'
@@ -15,6 +16,9 @@ function Face({ id, scale }: { id: string; scale: number }) {
 }
 
 /** The faces a win put on offer. Nothing is kept until the named button is pressed. */
+/** The reveal sound grows with the card's rarity. */
+export const REVEAL_CUE: Record<Rarity, Cue> = { line: 'reward.line', veteran: 'reward.veteran', elite: 'reward.elite', ace: 'reward.ace', legend: 'reward.legend' }
+
 export function RewardPick({ scale = 0.6 }: { scale?: number }) {
   const pending = useApp((a) => a.save.pendingReward)
   const collection = useApp((a) => a.save.collection)
@@ -54,8 +58,9 @@ export function Reveal({ scale = 0.66, title }: { scale?: number; title?: string
   useEffect(() => {
     setOpen(false)
     if (!id) return
-    if (rm) { setOpen(true); return }
-    const t = window.setTimeout(() => { setOpen(true); cue('ui.confirm') }, 60)
+    const sound = (): void => { cue(REVEAL_CUE[rarityOf(id) ?? 'line']); if (granted && granted.converted > 0) cue('progress.parts') }
+    if (rm) { setOpen(true); sound(); return }
+    const t = window.setTimeout(() => { setOpen(true); sound() }, 60)
     return () => window.clearTimeout(t)
   }, [id, rm])
   if (!granted || !cardOf(granted.id)) return null

@@ -109,7 +109,7 @@ export function Setup() {
       </div>
       {err && <p className="problems" data-testid="setup-error">{err}</p>}
       <footer className="bar foot">
-        <button className="btn" data-testid="back" onClick={() => go('title')}>Back</button>
+        <button className="btn" data-testid="back" onClick={() => { cue('ui.back'); go('title') }}>Back</button>
         <button className="btn stamp" disabled={!sd || errs.length > 0 || !models || (campaign && rs.state === 'locked')} data-testid="launch-match" onClick={() => { if (!sd) return; cue('ui.confirm'); setErr(startMatch(campaign && rung ? { env: rung.env, level: rung.handicap.level, deckId: sd.id, rung: rung.id } : { env, level, deckId: sd.id })) }}>{!models ? 'Loading the machines' : campaign && rung ? `Launch against ${rung.commander}` : `Launch against ${cap(level)} on ${cap(env)}`}</button>
       </footer>
     </div>

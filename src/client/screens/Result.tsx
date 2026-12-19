@@ -1,7 +1,8 @@
 // After-action report on a clipboard: why the match ended, the key moments from the event log, the numbers,
 // the Commander's XP and what it opened, and the card reward. Numbers come from the engine's end event,
 // the folded event log and the progression tables.
-import { music } from '../audio'
+import { useEffect } from 'react'
+import { cue, music } from '../audio'
 import { Reveal, RewardPick } from '../components/Reward'
 import { levelInfo, RUNGS, comingUnlocks } from '../progress'
 import { outcome, type MatchResult } from '../rewards'
@@ -37,6 +38,8 @@ export function timeline(r: MatchResult, max = 9): Line[] {
 export function Result() {
   const { result, gains, granted, go, startMatch, save } = useApp()
   music('result')
+  const levelled = !!gains && gains.levelAfter > gains.levelBefore, firstParts = gains?.firstClear?.parts ?? 0
+  useEffect(() => { if (levelled) cue('progress.levelup'); if (firstParts > 0) cue('progress.parts') }, [levelled, firstParts])
   if (!result) return null
   const o = outcome(result)
   const e = result.ended
@@ -87,7 +90,7 @@ export function Result() {
             <button className="btn small" disabled={!!pending} data-testid="to-ladder" onClick={() => go('setup')}>Launch orders</button>
             <button className="btn small" disabled={!!pending} data-testid="to-collection" onClick={() => go('collection')}>Collection</button>
             <button className="btn small" disabled={!!pending} data-testid="to-deck" onClick={() => go('deck')}>Deck</button>
-            <button className="btn small" disabled={!!pending} data-testid="to-title" onClick={() => go('title')}>Title</button>
+            <button className="btn small" disabled={!!pending} data-testid="to-title" onClick={() => { cue('ui.back'); go('title') }}>Title</button>
           </div>
         </div>
       </div>

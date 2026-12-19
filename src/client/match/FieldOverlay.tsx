@@ -39,8 +39,9 @@ let lastHit: PlacementHit | null = null
 /** The scene's last placement report (the clamped point its ghost stands on). */
 export const placementHit = (): PlacementHit | null => lastHit
 export const sceneCallbacks: SceneCallbacks = {
-  onSurge: (on) => music(on ? 'surge' : 'match'),
-  onCutIn: (on) => duck(on),
+  // sound follows engine events (matchAudio.ts), not the scene's animations
+  onSurge: () => {},
+  onCutIn: () => {},
   onPlace: (hit) => { lastHit = hit; readout?.classList.toggle('edge', !hit.valid) },
   onPlaceAnchor: (p) => {
     if (!readout) return

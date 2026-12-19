@@ -4,11 +4,12 @@ import { ENGINE_VERSION, query, tn } from '../../engine'
 import type { Command, GameEvent, Lane, Setup, State, Timing } from '../../engine'
 import type { BattlefieldHandle } from '../../scene/Battlefield'
 import type { SceneEvent } from '../../scene/types'
-import { cue, duck, music } from '../audio'
+import { cue, duck, loop, music, say as sayLine } from '../audio'
 import { db } from '../data'
 import { inboundOf, launchBlock, launchCommand, launchRange } from '../launchApi'
 import type { MatchMeta, MatchSnapshot } from '../save'
 import { SceneAdapter } from '../sceneAdapter'
+import { newAudioMemo, soundsFor, type Sound } from './matchAudio'
 import { localDriver, resumeLocalDriver, type MatchDriver } from '../driver'
 import { debug, useApp } from '../store'
 import { callout, whyNot } from '../text'
@@ -27,12 +28,23 @@ type CoachId = (typeof COACH_ORDER)[number]
 const COACH_MS = 8000
 const COACH_INFO: ReadonlySet<string> = new Set(['supply', 'guard', 'surge', 'intercept'])
 
+function playSounds(list: Sound[]): void {
+  for (const x of list) {
+    if ('cue' in x) cue(x.cue)
+    else if ('say' in x) sayLine(x.say)
+    else if ('music' in x) music(x.music)
+    else if ('loop' in x) loop(x.loop, x.on)
+    else duck(x.duck)
+  }
+}
+
 let current: MatchController | null = null
 export const ctl = (): MatchController | null => current
 
 export class MatchController {
   /** whatever runs the match: the local AI match by default, or a driver handed in (network play) */
   readonly driver: MatchDriver
+  private audioMemo = newAudioMemo()
   readonly adapter = new SceneAdapter(db)
   handle: BattlefieldHandle | null = null
   private inbound: InboundMark[] = []
@@ -80,6 +92,7 @@ export class MatchController {
     document.removeEventListener('visibilitychange', this.onVisibility)
     window.removeEventListener('blur', this.onBlur)
     this.driver.dispose()
+    loop('move.thruster', false); duck(false)
     if (current === this) current = null
     this.handle = null
   }
@@ -95,7 +108,7 @@ export class MatchController {
   private fast(): boolean { return this.driver.speed > 3 || this.quiet }
 
   // ---- one engine tick ------------------------------------------------------------
-  private onTick = (state: State, events: GameEvent[]): void => {
+  private onTick = (state: State, events: GameEvent[], prev: State): void => {
     const h = this.handle
     const sceneEv = this.adapter.events(state, events)
     const fast = this.fast()
@@ -104,6 +117,9 @@ export class MatchController {
     let toast = useMatch.getState().toast
     let flash = useMatch.getState().flash
     let inbound = this.inbound.filter((m) => m.landsAtTick > state.tick)
+    // sound comes from the engine's events and state only (matchAudio.ts); nothing is cued from animations
+    if (!this.fast()) playSounds(soundsFor(prev, state, events, this.audioMemo))
+    else soundsFor(prev, state, events, this.audioMemo)
     for (const e of events) {
       const ib = inboundOf(state, e)
       if (ib) inbound = [...inbound, { id: this.nextId++, ...ib }]
@@ -111,23 +127,14 @@ export class MatchController {
       if (c) { this.feed.push({ id: this.nextId++, ...c }); if (this.feed.length > 6) this.feed.shift() }
       const mine = e.side === 'A'
       switch (e.type) {
-        case 'launch': cue(mine ? 'launch.own' : 'launch.enemy'); if (mine) this.markCoach('launch'); break
-        case 'hit': cue(e.crit === true ? 'hit.crit' : 'hit.light'); break
-        case 'structureHit': cue('hit.structure'); if ((e.target as { side?: unknown } | undefined)?.side === 'A') this.bastionHit = true; break
-        case 'downed': cue('downed'); break
-        case 'ability': cue('ability'); if (mine) this.markCoach('ability'); break
-        case 'tactic': cue('tactic'); break
-        case 'supply': break
-        case 'bastionFallen': cue('bastion.fallen'); break
-        case 'carrierExposed': cue('carrier.exposed'); break
-        case 'surge': cue('surge'); break
+        case 'launch': if (mine) this.markCoach('launch'); break
+        case 'structureHit': if ((e.target as { side?: unknown } | undefined)?.side === 'A') this.bastionHit = true; break
+        case 'ability': if (mine) this.markCoach('ability'); break
         case 'rejected': if (mine && typeof e.reason === 'string') { toast = { id: this.nextId++, text: whyNot(e.reason) }; cue('ui.deny') } break
         case 'hold': {
-          cue('strike.windup')
           if (!mine) {
             const ticks = typeof e.ticks === 'number' ? e.ticks : tn(state, 'strike.windup') * this.driver.hz
             aim = { kind: 'brace', slot: typeof e.slot === 'number' ? e.slot : 0, name: String(e.name ?? 'Strike'), startedAt: performance.now(), duration: (ticks / this.driver.hz) * 1000 / this.driver.speed, result: null }
-            cue('brace.prompt')
           } else if (mine) this.markCoach('strike')
           break
         }
@@ -140,7 +147,6 @@ export class MatchController {
           break
         case 'strike': {
           const t = e.timing === 'perfect' || e.timing === 'good' ? e.timing : 'miss'
-          cue(`strike.${t}`)
           const amount = typeof e.amount === 'number' ? e.amount : 0
           const b = e.brace === 'perfect' || e.brace === 'good' ? ` · braced ${e.brace}` : ''
           flash = { id: this.nextId++, text: mine ? `${t === 'miss' ? 'Strike' : t === 'perfect' ? 'Perfect Strike' : 'Good Strike'}: ${amount}${b}` : `Enemy Strike: ${amount}${b}`, tone: mine ? 'good' : b ? 'warn' : 'bad' }
@@ -159,9 +165,6 @@ export class MatchController {
   private onEnd(state: State): void {
     if (this.finished || !state.ended) return
     this.finished = true
-    const won = state.ended.winner === 'A'
-    cue(state.ended.winner === 'draw' ? 'match.draw' : won ? 'match.win' : 'match.loss')
-    music('result')
     useMatch.setState({ over: true, targeting: null, aim: null })
     const rm = useApp.getState().save.settings.reducedMotion
     const wait = this.fast() ? 400 : state.ended.reason === 'carrier' && !rm ? 6500 : 2200
@@ -174,7 +177,7 @@ export class MatchController {
   }
   /** Skip the end sequence (click on the end banner). */
   skipEnd(): void { if (this.finished) { window.clearTimeout(this.endTimer); this.finish(false) } }
-  concede(): void { this.finished = true; window.clearTimeout(this.endTimer); this.driver.frozen = true; this.finish(true) }
+  concede(): void { this.finished = true; window.clearTimeout(this.endTimer); this.driver.frozen = true; loop('move.thruster', false); cue('match.loss'); this.finish(true) }
 
   saveSnapshot(): void {
     if (this.driver.ended || this.finished) return

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { cue } from './client/audio'
 import { InspectLayer } from './client/components/Inspect'
 import { ctl } from './client/match/controller'
 import { MatchScreen } from './client/match/MatchScreen'
@@ -18,6 +19,16 @@ declare global { interface Window { __blc?: unknown } }
 export function App() {
   const screen = useApp((a) => a.screen)
   const settings = useApp((a) => a.save.settings)
+  useEffect(() => {
+    // a soft tick when the mouse moves onto a button (rate-limited by the audio manifest)
+    const over = (e: PointerEvent): void => {
+      if (e.pointerType !== 'mouse') return
+      const b = (e.target as Element | null)?.closest?.('button')
+      if (b && !(b as HTMLButtonElement).disabled && !b.contains(e.relatedTarget as Node | null)) cue('ui.hover')
+    }
+    document.addEventListener('pointerover', over)
+    return () => document.removeEventListener('pointerover', over)
+  }, [])
   useEffect(() => {
     // debug hooks for tests and screenshots
     window.__blc = {
