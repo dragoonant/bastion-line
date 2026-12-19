@@ -35,10 +35,10 @@ export function specDeck(db: CardDb, rng: number[], spec: DeckSpec): Deck | null
 }
 const gen = (db: CardDb, spec: DeckSpec): Gen => (rng) => { const d = specDeck(db, rng, spec); if (!d) throw new Error(`no deck for ${JSON.stringify(spec)}`); return d }
 
-export interface PairStats { games: number; x: number; y: number; draws: number; carrier: number; gauge: number; length: number; fallen: number; firstFall: number; strikes: number }
+export interface PairStats { games: number; x: number; y: number; draws: number; carrier: number; gauge: number; length: number; fallen: number; firstFall: number; early: number; strikes: number }
 export function runPair(db: CardDb, gx: Gen, gy: Gen, games: number, seed: number, tuning?: Record<string, number>): PairStats {
   const rng = seedRng(seed + 1234)
-  const o: PairStats = { games, x: 0, y: 0, draws: 0, carrier: 0, gauge: 0, length: 0, fallen: 0, firstFall: 0, strikes: 0 }
+  const o: PairStats = { games, x: 0, y: 0, draws: 0, carrier: 0, gauge: 0, length: 0, fallen: 0, firstFall: 0, early: 0, strikes: 0 }
   let ff = 0, ffN = 0
   for (let g = 0; g < games; g++) {
     const dx = gx(rng), dy = gy(rng)
@@ -51,7 +51,7 @@ export function runPair(db: CardDb, gx: Gen, gy: Gen, games: number, seed: numbe
     if (r.reason === 'carrier') o.carrier++
     else if (r.reason === 'gauge') o.gauge++
     o.length += r.clock / 10; o.fallen += r.fallen; o.strikes += r.strikes
-    if (r.firstFall >= 0) { ff += r.firstFall / 10; ffN++ }
+    if (r.firstFall >= 0) { ff += r.firstFall / 10; ffN++; if (r.firstFall < 450) o.early++ }
   }
   o.length /= games; o.fallen /= games; o.strikes /= games; o.firstFall = ffN ? ff / ffN : -1
   return o
@@ -60,7 +60,7 @@ const P = (n: number, d: number): string => (100 * n / d).toFixed(1) + '%'
 const rate = (s: PairStats): number => (s.x + s.draws / 2) / s.games
 
 function shapeTable(name: string, s: PairStats): string {
-  return `| ${name} | ${s.length.toFixed(0)} s | ${P(s.carrier, s.games)} | ${s.fallen.toFixed(2)} | ${P(s.draws, s.games)} | ${s.firstFall.toFixed(0)} s | ${s.strikes.toFixed(1)} |`
+  return `| ${name} | ${s.length.toFixed(0)} s | ${P(s.carrier, s.games)} | ${s.fallen.toFixed(2)} | ${P(s.draws, s.games)} | ${s.firstFall.toFixed(0)} s | ${P(s.early, s.games)} | ${s.strikes.toFixed(1)} |`
 }
 
 export function balance(games: number, seed: number, only: Set<string>, tuning?: Record<string, number>): { lines: string[]; flags: string[] } {
@@ -69,7 +69,7 @@ export function balance(games: number, seed: number, only: Set<string>, tuning?:
   const db = real?.db ?? fixtureDb
   const want = (k: string): boolean => only.size === 0 || only.has(k)
   const band = (label: string, v: number, lo: number, hi: number): void => { if (v < lo || v > hi) flags.push(`${label} ${(100 * v).toFixed(1)}% outside ${(100 * lo).toFixed(0)}-${(100 * hi).toFixed(0)}%`) }
-  const shapeHdr = '| decks | avg length | Carrier kills | Bastions fallen | draws | first Bastion falls | Strikes |\n|---|---|---|---|---|---|---|'
+  const shapeHdr = '| decks | avg length | Carrier kills | Bastions fallen | draws | first Bastion falls | lost before 45 s | Strikes |\n|---|---|---|---|---|---|---|---|'
 
   if (want('shape')) {
     const rows: string[] = []
@@ -78,18 +78,19 @@ export function balance(games: number, seed: number, only: Set<string>, tuning?:
       const all: PairStats[] = []
       for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) all.push(runPair(db, () => real!.starters![keys[i]!]!, () => real!.starters![keys[j]!]!, Math.max(2, Math.floor(games / 3)), seed, tuning))
       const m = (f: (s: PairStats) => number): number => all.reduce((a, s) => a + f(s), 0) / all.length
-      const agg: PairStats = { games: 1, x: 0, y: 0, draws: m((s) => s.draws / s.games), carrier: m((s) => s.carrier / s.games), gauge: 0, length: m((s) => s.length), fallen: m((s) => s.fallen), firstFall: m((s) => s.firstFall), strikes: m((s) => s.strikes) }
+      const agg: PairStats = { games: 1, x: 0, y: 0, draws: m((s) => s.draws / s.games), carrier: m((s) => s.carrier / s.games), gauge: 0, length: m((s) => s.length), fallen: m((s) => s.fallen), firstFall: m((s) => s.firstFall), early: m((s) => s.early / s.games), strikes: m((s) => s.strikes) }
       rows.push(shapeTable('real starters (3 pairings)', agg))
-      band('starters length', agg.length / 240, 170 / 240, 225 / 240); band('starters Carrier kills', agg.carrier, 0.3, 0.5); band("starters fallen", agg.fallen, 1.5, 3); band('starters draws', agg.draws, 0, 0.05)
+      band('starters length', agg.length / 240, 170 / 240, 225 / 240); band('starters Carrier kills', agg.carrier, 0.3, 0.5); band("starters fallen", agg.fallen, 1.5, 3); band('starters draws', agg.draws, 0, 0.05); if (agg.firstFall < 70 || agg.firstFall > 110) flags.push(`starters first Bastion falls at ${agg.firstFall.toFixed(0)} s (target 70-110)`); if (agg.early > 0.1) flags.push(`starters lose a Bastion before 45 s in ${(100 * agg.early).toFixed(0)}% (target under 10%)`)
     }
     const rnd = runPair(db, gen(db, {}), gen(db, {}), games, seed, tuning)
     rows.push(shapeTable('random legal real decks', rnd))
     band('random length', rnd.length / 240, 170 / 240, 225 / 240); band('random Carrier kills', rnd.carrier / rnd.games, 0.3, 0.5); band("random fallen", rnd.fallen, 1.5, 3); band('random draws', rnd.draws / rnd.games, 0, 0.05); band('random side-fair', rate(rnd), 0.45, 0.55)
     const fx = runPair(fixtureDb, () => fixtureDecks[0]!, () => fixtureDecks[0]!, games, seed, tuning)
     rows.push(shapeTable('fixture decks', fx))
-    out.push('### Match shape (normal vs normal; targets: 170-225 s, Carrier kills 30-50%, fallen 1.5-3, draws < 5%, first Bastion about 60 s)', shapeHdr, ...rows, '')
+    out.push('### Match shape (normal vs normal; targets: 170-225 s, Carrier kills 30-50%, fallen 1.5-3, draws < 5%, first Bastion 70-110 s, under 10% before 45 s)', shapeHdr, ...rows, '')
     const ffm = rnd.firstFall
-    if (ffm < 45 || ffm > 90) flags.push(`first Bastion falls after ${ffm.toFixed(0)} s (target about 60)`)
+    if (ffm < 70 || ffm > 110) flags.push(`first Bastion falls after ${ffm.toFixed(0)} s (target 70-110)`)
+    if (rnd.early / rnd.games > 0.1) flags.push(`random decks lose a Bastion before 45 s in ${P(rnd.early, rnd.games)} (target under 10%)`)
   }
 
   if (want('starters') && real?.starters) {

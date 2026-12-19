@@ -157,3 +157,21 @@ What moved: with the planner the role table, the rarity table, the faction table
 - Starters 3.5 Bastions fallen (target 1.5-3): both Carriers are open in most matches that do not end in a Carrier kill; random decks 2.3.
 - Random decks Carrier kills 52.5% (starters 35.1%): within 2.5 points; starters take priority as asked.
 - hard vs normal 62-71% depending on the deck set (65-75 target), normal vs easy 64-78%.
+
+## Starter fairness and opening pacing (RULINGS TUNE-6, TUNE-7)
+Tuning: `bastion.hp` 6000 -> 9500, `carrier.hp` 8000 -> 5000, `carrier.dps` 220 -> 240, `role.breacherVsStructure` 2.5 -> 2.3, `ai.plan.unitValue` 0.08 -> 0.06, `ai.normal.planTicks` 50 -> 70. Before: first Bastion fell at 63 s on average, 3.5 fallen, about a quarter of real-card matches lost a Bastion before 45 s. `npm run balance` now prints the share of matches that lose a Bastion before 45 s. Starter fairness came from stat bias only (concord Kestrel/Gannet/Tern/Zephyr/Mistral lower, dominion line Rigs -0.055, Redoubt -0.085); no starter list changed.
+
+Final tables (600 games per row, seed 21, normal vs normal, sides mirrored; starters repeated on seed 33):
+| table | result | target |
+|---|---|---|
+| shape, real starters | 228 s, Carrier kills 28.3%, 2.53 fallen, first fall 111 s, 4.3% before 45 s | 170-225 s, 30-50%, 2-3, 70-110 s, under 10% |
+| shape, random real decks | 181 s, 55.5%, 1.61 fallen, first fall 97 s, 13.2% before 45 s | same |
+| shape, fixtures | 214 s, 43.2%, 2.48, 109 s, 1.7% | same |
+| starters 3x3 (seed 21) | concord-dominion 53.2, concord-league 50.1, dominion-league 47.8 | 45-55 |
+| roles 2-2-1 / 3-1-1 / 1-3-1 | 48.7 / 44.7 / 56.7 overall; 3-1-1 vs 1-3-1 is 40.5 | 42-58 |
+| rarity vs all-line | veteran 62.5, elite 68.2, ace+legend 70.3 | elite 60-72 |
+| faction | 48.8 / 47.5 / 53.7 | 45-55 |
+| side A, 1000 fixtures | 50.9% | 47-53 |
+| AI | normal vs random 95-97%, hard vs normal 62%, normal vs easy about 75% | 95, 65-75, 70-80 |
+
+Still unmet: starters 228 s and 28% Carrier kills (just outside; a lower Carrier hull fixed this but pushed fixture side A to 54-56%: Carrier-kill races amplify a first-mover edge in the normal AI, easy vs easy stays at 50%, cause not found); random decks lose a Bastion before 45 s in 13% and kill the Carrier in 55%; 3-1-1 vs 1-3-1 at 40.5%; hard vs normal 62%.

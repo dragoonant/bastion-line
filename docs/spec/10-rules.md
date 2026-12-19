@@ -29,8 +29,8 @@ Later sets, not in v0.2: a once-per-match team rush gauge, a chain level that re
 
 ## 2. Battlefield (FIELD)
 - **FIELD-1** Two lanes, `0` (upper) and `1` (lower), each a line from x = 0 to x = `field.length` = 100. Side B's "forward" is decreasing x.
-- **FIELD-2** Each side has one Bastion per lane, at `field.bastionX` = 22 from its own end, with `bastion.hp` = 6000 (RULING TUNE-4).
-- **FIELD-3** Each side has one Carrier at its own end, spanning both lanes, with `carrier.hp` = 8000 (RULING TUNE-1, TUNE-4, TUNE-5).
+- **FIELD-2** Each side has one Bastion per lane, at `field.bastionX` = 22 from its own end, with `bastion.hp` = 9500 (RULINGS TUNE-4, TUNE-6).
+- **FIELD-3** Each side has one Carrier at its own end, spanning both lanes, with `carrier.hp` = 5000 (RULINGS TUNE-1, TUNE-4, TUNE-5, TUNE-6).
 - **FIELD-4** A Carrier cannot be targeted or damaged while both of its Bastions stand. Once a Bastion falls, enemy Sorties in that lane may advance past it and attack the Carrier. A fallen Bastion never returns. Structures never heal.
 - **FIELD-5** Sorties arrive at the launch position chosen (LAUNCH-7), in the lane chosen.
 - **FIELD-6** The match has an environment `env`: `orbit`, `ground`, `storm` or `deep` (undersea). It only matters through aptitude (STAT-4).
@@ -283,3 +283,5 @@ RULING: CONCEDE-1 | concede is not in `legalCommands` | the random bot would oth
 
 ## Sources
 `PLAN.md` decisions D4-D8, D23-D25; `docs/setting.md`; `docs/research/arcade-battle-systems.md`, `docs/research/arcade-card-taxonomy.md`; KB `templates/spec-10-rules.md`, `recipe.md` section 11.
+RULING: TUNE-6 | opening pacing (first Bastion falls 70-110 s, under 10% of matches lose a Bastion before 45 s, 2-3 fallen): `bastion.hp` 6000 -> 9500, `carrier.hp` 8000 -> 5000, `carrier.dps` 220 -> 240, `role.breacherVsStructure` 2.5 -> 2.3, `ai.plan.unitValue` 0.08 -> 0.06, `ai.normal.planTicks` 50 -> 70 (keeps normal above 95% against the random bot). Higher Carrier hulls dropped line-card starters below 15% Carrier kills; lower ones, or a Breacher multiplier above 2.5 with a big Bastion, gave fixture side A 54-56% because Carrier-kill races amplify a first-mover edge in the normal AI (easy vs easy stays at 50%). Hard vs normal is only about 55% (target 65-75) and `ai.hard.planTicks` stays 150 because 200 made hard prefer attacking over defending the pressured lane (AI-5 test) | FIELD-2, FIELD-3, ROLE-1, AI-5 | provisional
+RULING: TUNE-7 | starter fairness after TUNE-6 by card stat bias only (`build-cards.mjs`; a negative bias tilts a Rig toward hull): concord Kestrel -0.12, Gannet -0.10, Tern -0.15, Zephyr -0.16, Mistral -0.12; dominion Rampart, Basalt, Barbican, Flint -0.055 and Redoubt -0.085; league unchanged; no starter list changed | DECK-3 | provisional
