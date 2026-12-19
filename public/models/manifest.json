@@ -1,0 +1,351 @@
+{
+ "models": {
+  "flint": {
+   "file": "flint.glb",
+   "forward": "+X",
+   "up": "+Y",
+   "origin": "between the feet, on the floor",
+   "height": 4.0,
+   "topHeight": 4.0,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 2.0,
+     "loop": true
+    },
+    {
+     "name": "walk",
+     "duration": 0.833,
+     "loop": true
+    },
+    {
+     "name": "jump",
+     "duration": 1.033,
+     "loop": false
+    },
+    {
+     "name": "fly",
+     "duration": 0.633,
+     "loop": true
+    },
+    {
+     "name": "melee",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "shoot",
+     "duration": 0.7,
+     "loop": false
+    },
+    {
+     "name": "hit",
+     "duration": 0.467,
+     "loop": false
+    },
+    {
+     "name": "guard",
+     "duration": 0.867,
+     "loop": false
+    },
+    {
+     "name": "destroyed",
+     "duration": 1.2,
+     "loop": false
+    }
+   ],
+   "sockets": [
+    "muzzle",
+    "nozzle_L",
+    "nozzle_R"
+   ],
+   "bones": [
+    "root",
+    "pelvis",
+    "chest",
+    "head",
+    "upperarm_L",
+    "forearm_L",
+    "hand_L",
+    "thigh_L",
+    "shin_L",
+    "foot_L",
+    "upperarm_R",
+    "forearm_R",
+    "hand_R",
+    "thigh_R",
+    "shin_R",
+    "foot_R",
+    "weapon_R"
+   ],
+   "mainHand": "L",
+   "shotHand": "R",
+   "guardHand": "L",
+   "shoot": "arm",
+   "melee": "thrust",
+   "notes": "Rifle in the right hand; no blade on the concept, so melee is a left-fist punch and guard a left forearm block.",
+   "bytes": 1802016
+  },
+  "gannet": {
+   "file": "gannet.glb",
+   "forward": "+X",
+   "up": "+Y",
+   "origin": "between the feet, on the floor",
+   "height": 4.0,
+   "topHeight": 4.6,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 2.0,
+     "loop": true
+    },
+    {
+     "name": "walk",
+     "duration": 0.833,
+     "loop": true
+    },
+    {
+     "name": "jump",
+     "duration": 1.033,
+     "loop": false
+    },
+    {
+     "name": "fly",
+     "duration": 0.633,
+     "loop": true
+    },
+    {
+     "name": "melee",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "shoot",
+     "duration": 0.7,
+     "loop": false
+    },
+    {
+     "name": "hit",
+     "duration": 0.467,
+     "loop": false
+    },
+    {
+     "name": "guard",
+     "duration": 0.867,
+     "loop": false
+    },
+    {
+     "name": "destroyed",
+     "duration": 1.2,
+     "loop": false
+    }
+   ],
+   "sockets": [
+    "muzzle",
+    "nozzle_L",
+    "nozzle_R"
+   ],
+   "bones": [
+    "root",
+    "pelvis",
+    "chest",
+    "head",
+    "upperarm_L",
+    "forearm_L",
+    "hand_L",
+    "thigh_L",
+    "shin_L",
+    "foot_L",
+    "upperarm_R",
+    "forearm_R",
+    "hand_R",
+    "thigh_R",
+    "shin_R",
+    "foot_R",
+    "weapon_R",
+    "weapon_L"
+   ],
+   "mainHand": "R",
+   "shotHand": "L",
+   "guardHand": "L",
+   "shoot": "thrust",
+   "melee": "swing",
+   "notes": "No gun: shoot is a straight thrust of the left forearm blade (melee is a right-blade swing). The muzzle socket sits at the left blade tip. Wing binders are rigid with the torso.",
+   "bytes": 1841352
+  },
+  "kestrel": {
+   "file": "kestrel.glb",
+   "forward": "+X",
+   "up": "+Y",
+   "origin": "between the feet, on the floor",
+   "height": 4.0,
+   "topHeight": 4.55,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 2.0,
+     "loop": true
+    },
+    {
+     "name": "walk",
+     "duration": 0.833,
+     "loop": true
+    },
+    {
+     "name": "jump",
+     "duration": 1.033,
+     "loop": false
+    },
+    {
+     "name": "fly",
+     "duration": 0.633,
+     "loop": true
+    },
+    {
+     "name": "melee",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "shoot",
+     "duration": 0.7,
+     "loop": false
+    },
+    {
+     "name": "hit",
+     "duration": 0.467,
+     "loop": false
+    },
+    {
+     "name": "guard",
+     "duration": 0.867,
+     "loop": false
+    },
+    {
+     "name": "destroyed",
+     "duration": 1.2,
+     "loop": false
+    }
+   ],
+   "sockets": [
+    "muzzle",
+    "nozzle_L",
+    "nozzle_R"
+   ],
+   "bones": [
+    "root",
+    "pelvis",
+    "chest",
+    "head",
+    "upperarm_L",
+    "forearm_L",
+    "hand_L",
+    "thigh_L",
+    "shin_L",
+    "foot_L",
+    "upperarm_R",
+    "forearm_R",
+    "hand_R",
+    "thigh_R",
+    "shin_R",
+    "foot_R",
+    "weapon_R",
+    "weapon_L"
+   ],
+   "mainHand": "L",
+   "shotHand": "R",
+   "guardHand": "L",
+   "shoot": "arm",
+   "melee": "swing",
+   "notes": "Rifle in the right hand, blade on the left forearm. guard is a left forearm block.",
+   "bytes": 1854304
+  },
+  "mistral": {
+   "file": "mistral.glb",
+   "forward": "+X",
+   "up": "+Y",
+   "origin": "between the feet, on the floor",
+   "height": 4.0,
+   "topHeight": 4.0,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 2.0,
+     "loop": true
+    },
+    {
+     "name": "walk",
+     "duration": 0.833,
+     "loop": true
+    },
+    {
+     "name": "jump",
+     "duration": 1.033,
+     "loop": false
+    },
+    {
+     "name": "fly",
+     "duration": 0.633,
+     "loop": true
+    },
+    {
+     "name": "melee",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "shoot",
+     "duration": 0.7,
+     "loop": false
+    },
+    {
+     "name": "hit",
+     "duration": 0.467,
+     "loop": false
+    },
+    {
+     "name": "guard",
+     "duration": 0.867,
+     "loop": false
+    },
+    {
+     "name": "destroyed",
+     "duration": 1.2,
+     "loop": false
+    }
+   ],
+   "sockets": [
+    "muzzle",
+    "nozzle_L",
+    "nozzle_R"
+   ],
+   "bones": [
+    "root",
+    "pelvis",
+    "chest",
+    "head",
+    "upperarm_L",
+    "forearm_L",
+    "hand_L",
+    "thigh_L",
+    "shin_L",
+    "foot_L",
+    "upperarm_R",
+    "forearm_R",
+    "hand_R",
+    "thigh_R",
+    "shin_R",
+    "foot_R",
+    "weapon_R"
+   ],
+   "mainHand": "L",
+   "shotHand": "R",
+   "guardHand": "L",
+   "shoot": "arm",
+   "melee": "thrust",
+   "notes": "Rifle in the right hand; no blade on the concept, so melee is a left-fist punch and guard a left forearm block.",
+   "bytes": 1824836
+  }
+ },
+ "about": "Rigged machine models. Units are scene units; `height` is the top of the helmet and `topHeight` the highest point (crest, antenna or shoulder weapon). Clip durations in seconds. Copy a skinned model with SkeletonUtils.clone."
+}

@@ -18,16 +18,25 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 uid = sys.argv[1]
 spec = json.load(open(os.path.join(HERE, 'rigs.json'))).get(uid, {})
 m = trimesh.load(os.path.join(REPO, 'art', 'models', 'raw', uid, 'textured.glb'), force='mesh')
+
+
+def frame(pts):
+    """glTF (x, y up, z) -> Blender (x, -z, y), then the chassis yaw."""
+    pts = np.stack([pts[:, 0], -pts[:, 2], pts[:, 1]], axis=1)
+    a = math.radians(spec.get('yaw', 0))
+    c, s = math.cos(a), math.sin(a)
+    return np.stack([c * pts[:, 0] - s * pts[:, 1], s * pts[:, 0] + c * pts[:, 1], pts[:, 2]], axis=1)
+
+
+# centre and scale exactly as rig_machine.py does: from the mesh VERTICES (the median of the shin band). Using
+# surface samples for this shifts the frame by several hundredths, and every joint read off the printout with it.
+mv = frame(np.asarray(m.vertices))
+z0, h = mv[:, 2].min(), np.ptp(mv[:, 2])
+shin = mv[(mv[:, 2] > z0 + 0.12 * h) & (mv[:, 2] < z0 + 0.22 * h)]
+centre = np.array([np.median(shin[:, 0]), np.median(shin[:, 1]), z0])
 # sample the surface so thin, large triangles still show up in every band
 pts, _ = trimesh.sample.sample_surface(m, 400000, seed=1)
-v = np.asarray(pts)
-v = np.stack([v[:, 0], -v[:, 2], v[:, 1]], axis=1)          # glTF (x, y up, z) -> Blender (x, -z, y)
-a = math.radians(spec.get('yaw', 0))
-c, s = math.cos(a), math.sin(a)
-v = np.stack([c * v[:, 0] - s * v[:, 1], s * v[:, 0] + c * v[:, 1], v[:, 2]], axis=1)
-z0, h = v[:, 2].min(), np.ptp(v[:, 2])
-shin = v[(v[:, 2] > z0 + 0.12 * h) & (v[:, 2] < z0 + 0.22 * h)]
-v = (v - [np.median(shin[:, 0]), np.median(shin[:, 1]), z0]) / h
+v = (frame(np.asarray(pts)) - centre) / h
 step = float(sys.argv[2]) if len(sys.argv) > 2 else 0.04
 for lo in np.arange(0, 1.0, step):
     band = v[(v[:, 2] >= lo) & (v[:, 2] < lo + step)]

@@ -89,16 +89,19 @@ for (const name of ['muzzle', 'nozzle_L', 'nozzle_R']) {
   scene.add(m)
   sockets.push([o, m])
 }
-const mixer = new THREE.AnimationMixer(model)
-const actions = Object.fromEntries(gltf.animations.map((c) => [c.name, mixer.clipAction(c)]))
+let mixer = new THREE.AnimationMixer(model)
+const clips = Object.fromEntries(gltf.animations.map((c) => [c.name, c]))
 const box = new THREE.Box3().setFromObject(model)
 const size = box.getSize(new THREE.Vector3())
 const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100)
 
 function pose(clip, t) {
+  // a fresh mixer per pose: reusing one across clips left the first frame after a clip change at the rest pose
   mixer.stopAllAction()
-  const a = actions[clip]
-  if (a) { a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.play(); mixer.setTime(0); a.time = Math.min(t, a.getClip().duration); mixer.update(0) }
+  mixer.uncacheRoot(model)
+  mixer = new THREE.AnimationMixer(model)
+  const c = clips[clip]
+  if (c) { const a = mixer.clipAction(c); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.play(); a.time = Math.min(t, c.duration); mixer.update(0) }
   model.updateMatrixWorld(true)
   for (const [o, m] of sockets) o.getWorldPosition(m.position)
 }
@@ -119,23 +122,30 @@ function sheet(clip, times, yaws, rows = times.length) {
   times.forEach((t, row) => { pose(clip, t); yaws.forEach((yaw, col) => view(yaw, col * w, H - (row + 1) * h, w, h)) })
   document.getElementById('bar').textContent = `${id}  ${clip}  t = ${times.join(' s, ')} s  |  views ${yaws.join(', ')} deg  |  arrow = forward (+X)`
 }
+/** free grid: cells = [{ clip, t, yaw }], filled row by row; used for the one-image overview of every clip */
+function clipGrid(cells, cols, rows, label) {
+  const W = canvas.width, H = canvas.height, w = W / cols, h = H / rows
+  renderer.setScissorTest(false); renderer.clear()
+  cells.forEach((c, i) => { pose(c.clip, c.t); view(c.yaw, (i % cols) * w, H - (Math.floor(i / cols) + 1) * h, w, h) })
+  document.getElementById('bar').textContent = label
+}
 window.__preview = {
-  ready: true, sheet, dbg: (n) => model.getObjectByName(n).quaternion.toArray().map((v) => +v.toFixed(2)),
+  ready: true, sheet, grid: clipGrid, dbg: (n) => model.getObjectByName(n).quaternion.toArray().map((v) => +v.toFixed(2)),
   info: { clips: gltf.animations.map((c) => ({ name: c.name, duration: +c.duration.toFixed(3) })), triangles: tris, bones, size: size.toArray().map((v) => +v.toFixed(2)), min: box.min.toArray().map((v) => +v.toFixed(2)) },
 }
 
 if (!q.has('shots')) {
   const clip = q.get('clip') || 'idle'
-  const a = actions[clip]
+  const a = clips[clip]
   const clock = new THREE.Clock()
   let t = 0
   renderer.setAnimationLoop(() => {
     t += clock.getDelta()
-    const dur = a ? a.getClip().duration : 1
+    const dur = a ? a.duration : 1
     pose(clip, t % (dur + 0.4))
     renderer.setScissorTest(false); renderer.clear()
     view(q.has('yaw') ? +q.get('yaw') : 35 + t * 20, 0, 0, canvas.width, canvas.height)
-    document.getElementById('bar').textContent = `${id}  ${clip}  |  clips: ${Object.keys(actions).join(', ')}  |  ${tris} triangles, ${bones} bones`
+    document.getElementById('bar').textContent = `${id}  ${clip}  |  clips: ${Object.keys(clips).join(', ')}  |  ${tris} triangles, ${bones} bones`
   })
 }
 </script>

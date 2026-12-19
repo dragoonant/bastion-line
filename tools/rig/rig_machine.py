@@ -15,7 +15,8 @@ Reads `art/models/raw/<id>/textured.glb` (git-ignored studio output) and the joi
 
   --inspect  only normalise and render front and side views with a grid (and the joints, if the table has them) to
              `art/models/raw/<id>/rig_*.png`, for placing joints by eye.
-  default    build the skeleton, weight the mesh, key the clips and write `public/models/<id>.glb`.
+  default    build the skeleton, weight the mesh, key the clips and write `public/models/<id>.glb`, and update
+             that chassis's entry in `public/models/manifest.json`.
 
 Frame used for joints ("body frame"): Blender axes, the machine facing -Y, its left on +X, up +Z, the soles on z = 0,
 centred between the shins, and scaled so the whole mesh (crest and weapons included) is 1.0 tall. The exported model is
@@ -280,6 +281,35 @@ closest = heads[None] + t[..., None] * seg[None]
 dist = np.linalg.norm(v[:, None, :] - closest, axis=2)
 weights = np.zeros_like(dist)
 parent_of = {b[0]: b[3] for b in BONES}
+
+
+def below(top_bone):
+    """Indices of a bone and everything parented under it."""
+    got = {top_bone}
+    grew = True
+    while grew:
+        grew = False
+        for n in names:
+            if n not in got and parent_of[n] in got:
+                got.add(n)
+                grew = True
+    return [names.index(n) for n in got]
+
+
+# arm_gap: the daylight between each arm and the body, as a line per side (x at height `top`, x at height `bottom`,
+# extended below). Under `top`, a vertex on the body side can never follow an arm bone and a vertex on the arm side
+# can never follow a body or leg bone, however close that bone is. Without it hip armour follows the forearms.
+gap = spec.get('arm_gap')
+if gap:
+    arm_bones = below('upperarm_R') + below('upperarm_L')
+    body_bones = [i for i in range(len(names)) if i not in arm_bones]
+    f = (gap['top'] - v[:, 2]) / (gap['top'] - gap['bottom'])
+    x_r = gap['R'][0] + f * (gap['R'][1] - gap['R'][0])
+    x_l = gap['L'][0] + f * (gap['L'][1] - gap['L'][0])
+    under = v[:, 2] < gap['top']
+    inside = under & (v[:, 0] > x_r) & (v[:, 0] < x_l)
+    dist[np.ix_(inside, arm_bones)] = 1e9
+    dist[np.ix_(under & ~inside, body_bones)] = 1e9
 nearest = dist.argmin(1)
 claimed = np.full(len(v), -1)
 for c in spec.get('claims', []):
@@ -360,25 +390,84 @@ def rot(bone, pitch=0.0, roll=0.0, yaw=0.0):
     return q
 
 
-def key(frame, pose_map, root_z=0.0, root_y=0.0):
+FLOOR_TOL = 0.015       # how far below the floor an arm or held weapon may dip before the elbow is bent to clear it
+BONE_REST_INV = {b.name: b.matrix_local.inverted() for b in arm_data.bones}
+V_H = np.concatenate([v, np.ones((len(v), 1))], axis=1)
+MAIN_BONE = weights.argmax(1)
+
+
+ARM_VERTS = {s: np.nonzero(np.isin(MAIN_BONE, below(f'upperarm_{s}')))[0] for s in 'LR'}
+
+
+BONE_REST = {b.name: b.matrix_local.copy() for b in arm_data.bones}
+
+
+def set_pose(pose_map, root_z, root_y):
+    """Write a pose to the pose bones. No depsgraph update here: an update re-evaluates the action being built and
+    throws away the values of its first key."""
     for pb in pose:
-        q = pose_map.get(pb.name, Quaternion())
-        pb.rotation_quaternion = q
-        pb.keyframe_insert('rotation_quaternion', frame=frame)
+        pb.rotation_quaternion = pose_map.get(pb.name, Quaternion())
     pose['root'].location = (0, 0, 0)
-    pose['pelvis'].location = Vector((0, 0, 0))
     # pelvis location is in its own local frame; express a world drop/shift through its rest matrix
     pose['pelvis'].location = REST['pelvis'].inverted() @ Vector((0, root_y, root_z))
+
+
+def skin_matrices():
+    """Armature-space skinning matrix of every bone for the pose bones' current values (forward kinematics by hand)."""
+    world = {'root': BONE_REST['root']}
+    out = {}
+    for n in names:     # parents come before children in BONES
+        par = parent_of[n]
+        local = Matrix.Translation(pose[n].location) @ pose[n].rotation_quaternion.to_matrix().to_4x4()
+        world[n] = world[par] @ BONE_REST[par].inverted() @ BONE_REST[n] @ local
+        out[n] = np.array(world[n] @ BONE_REST_INV[n])
+    return out
+
+
+def low_point(side):
+    """Lowest z of one arm's vertices (weapon included) in the current pose, by linear blend skinning."""
+    idx = ARM_VERTS[side]
+    if not len(idx):
+        return 0.0
+    mats = skin_matrices()
+    out = np.zeros(len(idx))
+    for j, n in enumerate(names):
+        w = weights[idx, j]
+        if w.any():
+            out += w * (V_H[idx] @ mats[n][2])
+    return float(out.min())
+
+
+def key(frame, pose_map, root_z=0.0, root_y=0.0, clear=True):
+    pose_map = dict(pose_map)
+    set_pose(pose_map, root_z, root_y)
+    for s in 'LR' if clear else '':     # bend the elbow until the arm and what it holds are clear of the floor
+        before = low_point(s)
+        steps = 0
+        while low_point(s) < -FLOOR_TOL and steps < 8:
+            steps += 1
+            pose_map[f'forearm_{s}'] = rot(f'forearm_{s}', pitch=-12) @ pose_map.get(f'forearm_{s}', Quaternion())
+            set_pose(pose_map, root_z, root_y)
+        if steps:
+            print(f'  floor: {CURRENT[0]} frame {frame}, arm {s}: lowest point {before:+.3f} -> {low_point(s):+.3f} '
+                  f'after bending the elbow {12 * steps} degrees', flush=True)
+    for pb in pose:
+        pb.keyframe_insert('rotation_quaternion', frame=frame)
     pose['pelvis'].keyframe_insert('location', frame=frame)
 
 
-def clip(name, frames, loop):
+CURRENT = ['']
+CLIPS = []      # (name, seconds, loop) for the manifest
+
+
+def clip(name, frames, loop, clear=True):
+    CURRENT[0] = name
     act = bpy.data.actions.new(name)
     act.use_fake_user = True
     arm.animation_data_create()
     arm.animation_data.action = act
     for f, pm, *rest in frames:
-        key(f, pm, *rest)
+        key(f, pm, *rest, clear=clear)
     for fc in act.fcurves:
         for kp in fc.keyframe_points:
             kp.interpolation = 'BEZIER'
@@ -386,13 +475,17 @@ def clip(name, frames, loop):
     track.name = name
     track.strips.new(name, int(frames[0][0]), act)
     arm.animation_data.action = None
+    CLIPS.append((name, round(frames[-1][0] / FPS, 3), loop))
     return act
 
 
 main = spec.get('main_hand', 'R')
 off = 'L' if main == 'R' else 'R'
-shot_hand = spec.get('shot_hand', main)   # the arm that aims a ranged weapon
-shot = spec.get('shot', 'arm')     # 'arm': raise the weapon arm to aim; 'mount': a shoulder or hip weapon, brace and recoil
+shot_hand = spec.get('shot_hand', main)   # the arm that aims a ranged weapon (or thrusts, for shot 'thrust')
+shot = spec.get('shot', 'arm')     # 'arm': raise the weapon arm to aim; 'mount': a shoulder or hip weapon, the torso
+#                                    braces and recoils; 'thrust': no gun, a fast forward stab with shot_hand
+melee = spec.get('melee', 'swing')  # 'swing': cock the arm back and cut forward; 'thrust': draw back and lunge
+guard_hand = spec.get('guard_hand', 'L')
 
 # idle: a slow breath and a small look around (2 s loop)
 clip('idle', [
@@ -461,34 +554,61 @@ clip('jump', [
     (16, tuck()), (24, tuck()), (27, crouch(0.8), -0.07), (31, {}),
 ], False)
 
-# fly: lean into a boost with the legs trailing (0.6 s loop)
+# fly: lean into a boost with the legs trailing and the arms swept back, so held weapons trail too (0.6 s loop)
 fly = {}
 for s in 'LR':
     fly[f'thigh_{s}'] = rot(f'thigh_{s}', pitch=14)
     fly[f'shin_{s}'] = rot(f'shin_{s}', pitch=32)
     fly[f'foot_{s}'] = rot(f'foot_{s}', pitch=30)
-    fly[f'upperarm_{s}'] = rot(f'upperarm_{s}', pitch=28, roll=10 * SIDE[s])
-    fly[f'forearm_{s}'] = rot(f'forearm_{s}', pitch=-10)
-fly['pelvis'] = rot('pelvis', pitch=18)
-fly['chest'] = rot('chest', pitch=8)
-fly['head'] = rot('head', pitch=-20)
+    fly[f'upperarm_{s}'] = rot(f'upperarm_{s}', pitch=spec.get('fly_sweep', 42), roll=-12 * SIDE[s])
+    fly[f'forearm_{s}'] = rot(f'forearm_{s}', pitch=-14)
+fly['pelvis'] = rot('pelvis', pitch=28)
+fly['chest'] = rot('chest', pitch=10)
+fly['head'] = rot('head', pitch=-32)
 fly2 = dict(fly)
-fly2['chest'] = rot('chest', pitch=11)
+fly2['chest'] = rot('chest', pitch=13)
 fly2['thigh_L'] = rot('thigh_L', pitch=20)
 fly2['thigh_R'] = rot('thigh_R', pitch=10)
-clip('fly', [(1, fly, 0.02), (10, fly2, 0.035), (19, fly, 0.02)], True)
+clip('fly', [(1, fly, 0.02), (10, fly2, 0.035), (19, fly, 0.02)], True, clear=False)    # airborne: no floor
+
+
+def swing_poses(hand):
+    """Cock the arm back under the shoulder armour and turn the chest away, then cut forward across the body."""
+    other = 'L' if hand == 'R' else 'R'
+    up = {f'upperarm_{hand}': rot(f'upperarm_{hand}', pitch=spec.get('windup', 40), roll=-16 * SIDE[hand]),
+          f'forearm_{hand}': rot(f'forearm_{hand}', pitch=-55),
+          'chest': rot('chest', yaw=32 * SIDE[hand], pitch=-6),
+          f'thigh_{other}': rot(f'thigh_{other}', pitch=-18), f'shin_{other}': rot(f'shin_{other}', pitch=10)}
+    hit = {f'upperarm_{hand}': rot(f'upperarm_{hand}', pitch=-spec.get('melee_lift', 70)),
+           f'forearm_{hand}': rot(f'forearm_{hand}', pitch=-12),
+           'chest': rot('chest', yaw=-28 * SIDE[hand], pitch=14),
+           f'thigh_{other}': rot(f'thigh_{other}', pitch=-30), f'shin_{other}': rot(f'shin_{other}', pitch=20),
+           f'thigh_{hand}': rot(f'thigh_{hand}', pitch=12)}
+    return up, hit
+
+
+def thrust_poses(hand, lift):
+    """Draw the arm back, then drive it straight forward with a step: a stab, a punch, a drill or lance lunge."""
+    other = 'L' if hand == 'R' else 'R'
+    up = {f'upperarm_{hand}': rot(f'upperarm_{hand}', pitch=32),
+          f'forearm_{hand}': rot(f'forearm_{hand}', pitch=-40),
+          'chest': rot('chest', yaw=26 * SIDE[hand], pitch=-4),
+          f'thigh_{other}': rot(f'thigh_{other}', pitch=-10)}
+    hit = {f'upperarm_{hand}': rot(f'upperarm_{hand}', pitch=-lift),
+           f'forearm_{hand}': rot(f'forearm_{hand}', pitch=-6),
+           'chest': rot('chest', yaw=-24 * SIDE[hand], pitch=16),
+           f'thigh_{other}': rot(f'thigh_{other}', pitch=-32), f'shin_{other}': rot(f'shin_{other}', pitch=22),
+           f'thigh_{hand}': rot(f'thigh_{hand}', pitch=14)}
+    return up, hit
+
 
 # melee: wind up, strike, recover (0.9 s, once)
-up = {f'upperarm_{main}': rot(f'upperarm_{main}', pitch=115, roll=-10 * SIDE[main]),
-      f'forearm_{main}': rot(f'forearm_{main}', pitch=50),
-      'chest': rot('chest', yaw=25 * SIDE[main], pitch=-6),
-      f'thigh_{off}': rot(f'thigh_{off}', pitch=-18), f'shin_{off}': rot(f'shin_{off}', pitch=10)}
-hitm = {f'upperarm_{main}': rot(f'upperarm_{main}', pitch=-60),
-        f'forearm_{main}': rot(f'forearm_{main}', pitch=-15),
-        'chest': rot('chest', yaw=-25 * SIDE[main], pitch=14),
-        f'thigh_{off}': rot(f'thigh_{off}', pitch=-30), f'shin_{off}': rot(f'shin_{off}', pitch=20),
-        f'thigh_{main}': rot(f'thigh_{main}', pitch=12)}
-clip('melee', [(1, {}), (9, up, -0.01), (14, hitm, -0.04), (20, hitm, -0.04), (27, {})], False)
+if melee == 'thrust':
+    up, hitm = thrust_poses(main, spec.get('melee_lift', 60))
+    clip('melee', [(1, {}), (9, up, -0.01, 0.02), (14, hitm, -0.035, -0.06), (20, hitm, -0.035, -0.06), (27, {})], False)
+else:
+    up, hitm = swing_poses(main)
+    clip('melee', [(1, {}), (9, up, -0.01), (14, hitm, -0.04), (20, hitm, -0.04), (27, {})], False)
 
 # shoot: aim, fire with recoil, lower (0.7 s, once)
 if shot == 'arm':
@@ -497,19 +617,36 @@ if shot == 'arm':
            f'forearm_{shot_hand}': rot(f'forearm_{shot_hand}', pitch=-5),
            'chest': rot('chest', yaw=12 * SIDE[shot_hand])}
     kick = dict(aim)
-    kick[f'upperarm_{shot_hand}'] = rot(f'upperarm_{shot_hand}', pitch=-lift - 12, roll=-12 * SIDE[shot_hand])
+    kick[f'upperarm_{shot_hand}'] = rot(f'upperarm_{shot_hand}', pitch=-lift - 8, roll=-12 * SIDE[shot_hand])
     kick['chest'] = rot('chest', yaw=12 * SIDE[shot_hand], pitch=-5)
-else:
+    clip('shoot', [(1, {}), (7, aim), (10, kick, 0, 0.02), (14, aim), (21, {})], False)
+elif shot == 'mount':
     aim = {'chest': rot('chest', pitch=-4), 'thigh_L': rot('thigh_L', pitch=-10), 'thigh_R': rot('thigh_R', pitch=6),
            'shin_L': rot('shin_L', pitch=10)}
     kick = dict(aim)
-    kick['chest'] = rot('chest', pitch=-12)
-clip('shoot', [(1, {}), (7, aim), (10, kick, 0, 0.02), (14, aim), (21, {})], False)
+    kick['chest'] = rot('chest', pitch=-14)
+    kick['head'] = rot('head', pitch=8)
+    clip('shoot', [(1, {}), (7, aim), (10, kick, -0.01, 0.03), (14, aim), (21, {})], False)
+else:
+    up, stab = thrust_poses(shot_hand, spec.get('shot_lift', spec.get('melee_lift', 60)))
+    clip('shoot', [(1, {}), (6, up, -0.01, 0.015), (10, stab, -0.03, -0.045), (14, stab, -0.03, -0.045), (21, {})], False)
 
 # hit: knocked back and recover (0.45 s, once)
-clip('hit', [(1, {}), (4, {'chest': rot('chest', pitch=-16, roll=6), 'head': rot('head', pitch=-14),
+clip('hit', [(1, {}), (4, {'chest': rot('chest', pitch=-16, roll=6), 'head': rot('head', pitch=-10),
                            'upperarm_L': rot('upperarm_L', pitch=20), 'upperarm_R': rot('upperarm_R', pitch=20)}, 0, 0.03),
              (14, {})], False)
+
+# guard: bring the guard arm (a shield, or a forearm block) up in front of the chest, brace, lower (0.87 s, once;
+# the game can hold it between 0.2 s and 0.6 s)
+g = guard_hand
+block = dict(crouch(0.25))
+block[f'upperarm_{g}'] = rot(f'upperarm_{g}', pitch=-spec.get('guard_lift', 50), roll=spec.get('guard_roll', 14) * SIDE[g])
+block[f'forearm_{g}'] = rot(f'forearm_{g}', pitch=-spec.get('guard_bend', 55))
+block['chest'] = rot('chest', yaw=-16 * SIDE[g], pitch=6)
+block['head'] = rot('head', pitch=6)
+brace = dict(block)
+brace['chest'] = rot('chest', yaw=-16 * SIDE[g], pitch=1)
+clip('guard', [(1, {}), (6, block, -0.02), (10, brace, -0.02, 0.02), (18, block, -0.02), (26, {})], False)
 
 # destroyed: the knees go, the body slumps forward (1.2 s, once; the game topples the whole machine)
 slump = {'chest': rot('chest', pitch=30, roll=10), 'head': rot('head', pitch=25, roll=12)}
@@ -517,13 +654,13 @@ for s in 'LR':
     slump[f'thigh_{s}'] = rot(f'thigh_{s}', pitch=-45)
     slump[f'shin_{s}'] = rot(f'shin_{s}', pitch=80)
     slump[f'foot_{s}'] = rot(f'foot_{s}', pitch=-30)
-    slump[f'upperarm_{s}'] = rot(f'upperarm_{s}', pitch=-15, roll=-8 * SIDE[s])
-    slump[f'forearm_{s}'] = rot(f'forearm_{s}', pitch=-20)
+    slump[f'upperarm_{s}'] = rot(f'upperarm_{s}', pitch=8, roll=-12 * SIDE[s])
+    slump[f'forearm_{s}'] = rot(f'forearm_{s}', pitch=-30)
 clip('destroyed', [(1, {}), (12, crouch(0.6), -0.06), (30, slump, -0.2), (36, slump, -0.2)], False)
 
 if inspect:
     # pose tests: render the key poses
-    for name, frame in (('walk', 1), ('jump', 16), ('fly', 1), ('melee', 9), ('melee', 14), ('shoot', 10), ('destroyed', 36)):
+    for name, frame in (('walk', 1), ('jump', 16), ('fly', 1), ('melee', 9), ('melee', 14), ('shoot', 10), ('guard', 6), ('destroyed', 36)):
         arm.animation_data.action = bpy.data.actions[name]
         for tr in arm.animation_data.nla_tracks:
             tr.mute = True
@@ -558,8 +695,8 @@ for m in body.data.materials:
             bsdf.inputs['Roughness'].default_value = 0.5
 # the studio's mesh carries the path of a temporary file in its custom properties: never export it (privacy)
 for holder in (body, body.data):
-    for key in list(holder.keys()):
-        del holder[key]
+    for prop in list(holder.keys()):
+        del holder[prop]
 for tr in arm.animation_data.nla_tracks:
     tr.mute = False
 bpy.context.scene.frame_set(1)
@@ -574,6 +711,29 @@ import pack_glb  # noqa: E402
 pack_glb.pack(out_glb)
 _raw = open(out_glb, 'rb').read().lower()
 assert b'users' not in _raw and os.path.expanduser('~').lower().encode() not in _raw, 'a local path leaked into the GLB'
+# manifest: what the game needs to load this model without hard-coding (one entry per chassis, others kept)
+if out_glb == os.path.join(REPO, 'public', 'models', uid + '.glb'):
+    mpath = os.path.join(REPO, 'public', 'models', 'manifest.json')
+    manifest = json.load(open(mpath, encoding='utf-8')) if os.path.exists(mpath) else {}
+    manifest.setdefault('models', {})
+    manifest['about'] = ('Rigged machine models. Units are scene units; `height` is the top of the helmet and '
+                         '`topHeight` the highest point (crest, antenna or shoulder weapon). Clip durations in seconds. '
+                         'Copy a skinned model with SkeletonUtils.clone.')
+    manifest['models'][uid] = {
+        'file': uid + '.glb',
+        'forward': '+X', 'up': '+Y', 'origin': 'between the feet, on the floor',
+        'height': HEAD_TOP, 'topHeight': round(float(v[:, 2].max()) * k, 2),
+        'clips': [{'name': n, 'duration': d, 'loop': lp} for n, d, lp in CLIPS],
+        'sockets': sorted(spec.get('sockets', {})),
+        'bones': ['root'] + names,
+        'mainHand': main, 'shotHand': shot_hand, 'guardHand': guard_hand, 'shoot': shot, 'melee': melee,
+        'notes': spec.get('notes', ''),
+        'bytes': os.path.getsize(out_glb),
+    }
+    manifest['models'] = dict(sorted(manifest['models'].items()))
+    with open(mpath, 'w', encoding='utf-8', newline='\n') as f:
+        json.dump(manifest, f, indent=1)
+        f.write('\n')
 arm.scale = (1, 1, 1)
 arm.rotation_euler = (0, 0, 0)
 arm.location = (0, 0, 0)

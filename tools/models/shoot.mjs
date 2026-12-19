@@ -5,7 +5,8 @@
 // Uses the Vite dev server on port 5290 if one is answering, otherwise starts its own on 5297 and stops it again.
 // Uses the Playwright already installed in the repo (no browser download). Writes
 // docs/status/models/<chassis>-<clip>.png (two moments of the clip, each from the front quarter, the side and the
-// rear quarter) and docs/status/models/<chassis>-turnaround.png (front, side, back at rest).
+// rear quarter), <chassis>-overview-front.png and -overview-side.png (every clip in one image) and
+// <chassis>-turnaround.png (front, side, back at rest).
 import fs from 'node:fs'
 import path from 'node:path'
 import { chromium } from '@playwright/test'
@@ -17,8 +18,8 @@ fs.mkdirSync(out, { recursive: true })
 
 // seconds into each clip worth looking at (frame n of the bake is at n / 30 s)
 const MOMENTS = {
-  idle: [0.033, 1.0], walk: [0.033, 0.433], jump: [0.2, 0.533], fly: [0.033, 0.333],
-  melee: [0.3, 0.467], shoot: [0.233, 0.333], hit: [0.133, 0.3], destroyed: [0.4, 1.2],
+  idle: [0.04, 1.0], walk: [0.04, 0.433], jump: [0.2, 0.533], fly: [0.04, 0.333],
+  melee: [0.3, 0.467], shoot: [0.233, 0.333], hit: [0.133, 0.3], guard: [0.2, 0.333], destroyed: [0.4, 1.2],
 }
 
 let base = 'http://localhost:5290'
@@ -44,6 +45,14 @@ try {
     await page.evaluate(([n, t]) => window.__preview.sheet(n, t, [35, 90, 145]), [name, MOMENTS[name] ?? [0, 0.3]])
     await page.screenshot({ path: path.join(out, `${id}-${name}.png`) })
     console.log(`${id}-${name}.png`)
+  }
+  // two overviews: every clip at both moments, from the front quarter and from the side (for a quick review)
+  const cells = info.clips.flatMap(({ name }) => (MOMENTS[name] ?? [0, 0.3]).map((t) => ({ clip: name, t })))
+  for (const [tag, yaw] of [['overview-front', 35], ['overview-side', 90]]) {
+    const label = `${id} ${tag}: ` + info.clips.map((c) => c.name).join(', ') + ' (two moments each, left to right, top to bottom)'
+    await page.evaluate(([c, y, l]) => window.__preview.grid(c.map((x) => ({ ...x, yaw: y })), 6, 3, l), [cells, yaw, label])
+    await page.screenshot({ path: path.join(out, `${id}-${tag}.png`) })
+    console.log(`${id}-${tag}.png`)
   }
   await page.evaluate(() => window.__preview.sheet('none', [0], [0, 90, 180], 2))
   await page.screenshot({ path: path.join(out, `${id}-turnaround.png`), clip: { x: 0, y: 0, width: 1500, height: 500 } })

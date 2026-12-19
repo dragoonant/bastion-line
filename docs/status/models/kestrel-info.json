@@ -29,6 +29,10 @@
    "duration": 0.467
   },
   {
+   "name": "guard",
+   "duration": 0.867
+  },
+  {
    "name": "destroyed",
    "duration": 1.2
   }
