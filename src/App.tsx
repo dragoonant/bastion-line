@@ -5,7 +5,7 @@ import { MatchScreen } from './client/match/MatchScreen'
 import { useMatch } from './client/match/store'
 import { Collection } from './client/screens/Collection'
 import { DeckBuilder } from './client/screens/DeckBuilder'
-import { Result } from './client/screens/Result'
+import { Result, RewardScreen } from './client/screens/Result'
 import { SettingsScreen } from './client/screens/Settings'
 import { Setup } from './client/screens/Setup'
 import { Starter } from './client/screens/Starter'
@@ -27,6 +27,7 @@ export function App() {
       speed: (n: number) => { const c = ctl(); if (c) c.sim.speed = n },
       freeze: (on: boolean) => { const c = ctl(); if (c) c.sim.frozen = on },
       screen: () => useApp.getState().screen,
+      save: () => useApp.getState().save,
       ui: () => useMatch.getState(),
       ctl: () => ctl(),
       cues: () => played.slice(),
@@ -39,6 +40,7 @@ export function App() {
       {screen === 'setup' && <Setup />}
       {screen === 'match' && <MatchScreen />}
       {screen === 'result' && <Result />}
+      {screen === 'reward' && <RewardScreen />}
       {screen === 'deck' && <DeckBuilder />}
       {screen === 'collection' && <Collection />}
       {screen === 'settings' && <SettingsScreen />}

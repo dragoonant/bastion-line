@@ -1,10 +1,12 @@
-// Match setup: deck, AI level, environment, and the links your deck has switched on.
+// Launch orders: the deck, then either the campaign ladder (named Commanders beaten in order, each with their own
+// deck, AI level and field) or a free skirmish (pick the AI level and the field), and the links your deck switches on.
 import { useEffect, useState } from 'react'
 import { deckErrors, ENVS, query } from '../../engine'
 import type { Env } from '../../engine'
 import { cue, music } from '../audio'
 import { linkName } from '../components/CardFace'
-import { db } from '../data'
+import { db, FACTION_NAME } from '../data'
+import { levelInfo, rungLinks, rungDeck, RUNGS, rungState, TIERS } from '../progress'
 import { loadModels } from '../match/models'
 import { deckFromDraft, type AiLevel } from '../save'
 import { useApp } from '../store'
@@ -25,6 +27,13 @@ export function Setup() {
   const [env, setEnv] = useState<Env>('orbit')
   const [models, setModels] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  const lv = levelInfo(save.xp)
+  const cleared = save.ladder.cleared
+  const [mode, setMode] = useState<'campaign' | 'skirmish'>('campaign')
+  const [rungIdx, setRungIdx] = useState(Math.min(cleared, RUNGS.length - 1))
+  const rung = RUNGS[rungIdx]
+  const rs = rungState(rungIdx, cleared, lv.level)
+  const campaign = mode === 'campaign' && !!rung
   music('deck')
   useEffect(() => { let live = true; void loadModels().then(() => { if (live) setModels(true) }); return () => { live = false } }, [])
   const sd = save.decks.find((d) => d.id === save.selectedDeck) ?? save.decks[0]
@@ -33,7 +42,7 @@ export function Setup() {
   const links = deck && !errs.length ? query.links(db, deck) : null
   return (
     <div className="screen plain setup" data-testid="setup">
-      <header className="bar"><h2>Launch orders</h2><p className="muted">Commander {save.commander}. Choose the deck, the opposition and the field.</p></header>
+      <header className="bar"><h2>Launch orders</h2><p className="muted">Commander {save.commander} · level {lv.level} {lv.title} · ladder {cleared} of {RUNGS.length} · {save.parts} Parts</p></header>
       <div className="setup-grid">
         <section className="plate">
           <h3>Deck</h3>
@@ -43,14 +52,48 @@ export function Setup() {
           <button className="btn small" data-testid="edit-deck" onClick={() => go('deck')}>Open the deck builder</button>
         </section>
         <section className="plate">
-          <h3>Opposition</h3>
-          <div className="choices">{LEVELS.map((l) => <button key={l.id} className={'choice' + (level === l.id ? ' on' : '')} data-testid={`level-${l.id}`} onClick={() => { cue('ui.click'); setLevel(l.id) }}><b>{cap(l.id)}</b><small>{l.note}</small></button>)}</div>
-          <h3>Field</h3>
-          <div className="choices two">{ENVS.map((e) => <button key={e} className={'choice' + (env === e ? ' on' : '')} data-testid={`env-${e}`} onClick={() => { cue('ui.click'); setEnv(e) }}><b>{cap(e)}</b><small>{ENV_NOTE[e]}</small></button>)}</div>
-          <p className="muted">Each Rig has an aptitude for each field: it changes its damage and speed a little. Inspect a Rig to see its grades.</p>
+          <div className="seg"><button className={mode === 'campaign' ? 'on' : ''} data-testid="mode-campaign" onClick={() => setMode('campaign')}>Ladder</button><button className={mode === 'skirmish' ? 'on' : ''} data-testid="mode-skirmish" onClick={() => setMode('skirmish')}>Skirmish</button></div>
+          {mode === 'campaign' ? (
+            <div className="ladder" data-testid="ladder">
+              {TIERS.map((t) => (
+                <div key={t.id} className="tier">
+                  <h4>{t.name}{lv.level < t.needLevel && <em> · opens at level {t.needLevel}</em>}</h4>
+                  {RUNGS.map((r, i) => {
+                    if (r.tier !== t.id) return null
+                    const st = rungState(i, cleared, lv.level).state
+                    return (
+                      <button key={r.id} className={`rung ${st}` + (i === rungIdx ? ' on' : '')} data-testid={`rung-${i + 1}`} data-state={st} onClick={() => { cue('ui.click'); setRungIdx(i) }}>
+                        <span className="rung-n">{i + 1}</span>
+                        <span className="rung-who"><b>{r.commander}</b><small>{FACTION_NAME[r.faction]} · {cap(r.level)}</small></span>
+                        <span className="rung-st">{st === 'cleared' ? 'Beaten' : st === 'open' ? 'Open' : 'Locked'}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <>
+              <h3>Opposition</h3>
+              <div className="choices">{LEVELS.map((l) => <button key={l.id} className={'choice' + (level === l.id ? ' on' : '')} data-testid={`level-${l.id}`} onClick={() => { cue('ui.click'); setLevel(l.id) }}><b>{cap(l.id)}</b><small>{l.note}</small></button>)}</div>
+              <h3>Field</h3>
+              <div className="choices two">{ENVS.map((e) => <button key={e} className={'choice' + (env === e ? ' on' : '')} data-testid={`env-${e}`} onClick={() => { cue('ui.click'); setEnv(e) }}><b>{cap(e)}</b><small>{ENV_NOTE[e]}</small></button>)}</div>
+              <p className="muted">A skirmish is a free match against a starter deck. It still earns XP and a card.</p>
+            </>
+          )}
         </section>
         <section className="plate">
-          <h3>Links switched on</h3>
+          {campaign && rung && (
+            <div className="dossier" data-testid="dossier">
+              <h3>{rung.commander}</h3>
+              <span className="muted">{rung.title} · {FACTION_NAME[rung.faction]} · {cap(rung.level)} · {cap(rung.env)}: {ENV_NOTE[rung.env]}</span>
+              <p className="quote">{rung.line}</p>
+              <div className="pairs small">{rungDeck(rung).sorties.map((so, i) => <Mini key={i} id={so.rig} scale={0.3} />)}</div>
+              <p className="muted" data-testid="rung-links">Their links: {rungLinks(rung).join(', ') || 'none'}</p>
+              {rs.why && <p className="problems" data-testid="rung-locked">{rs.why}</p>}
+            </div>
+          )}
+          <h3>{campaign ? 'Your links' : 'Links switched on'}</h3>
           {links ? (
             <div className="links">
               {links.tags.filter((t) => t.active).map((t) => <div key={t.id} className="link on"><b>{t.name}</b><em>{t.count}/{t.threshold}</em><p>{db.links.tags[t.id]?.text}</p></div>)}
@@ -65,7 +108,7 @@ export function Setup() {
       {err && <p className="problems" data-testid="setup-error">{err}</p>}
       <footer className="bar foot">
         <button className="btn" data-testid="back" onClick={() => go('title')}>Back</button>
-        <button className="btn stamp" disabled={!sd || errs.length > 0 || !models} data-testid="launch-match" onClick={() => { if (!sd) return; cue('ui.confirm'); setErr(startMatch({ env, level, deckId: sd.id })) }}>{models ? `Launch against ${cap(level)} on ${cap(env)}` : 'Loading the machines'}</button>
+        <button className="btn stamp" disabled={!sd || errs.length > 0 || !models || (campaign && rs.state === 'locked')} data-testid="launch-match" onClick={() => { if (!sd) return; cue('ui.confirm'); setErr(startMatch(campaign && rung ? { env: rung.env, level: rung.level, deckId: sd.id, rung: rung.id } : { env, level, deckId: sd.id })) }}>{!models ? 'Loading the machines' : campaign && rung ? `Launch against ${rung.commander}` : `Launch against ${cap(level)} on ${cap(env)}`}</button>
       </footer>
     </div>
   )

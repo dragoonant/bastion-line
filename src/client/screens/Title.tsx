@@ -1,19 +1,22 @@
 // Title: the Carrier's bow at dawn, the name stencilled on the deck, menu items as launch-board switches.
 import { useState } from 'react'
 import { cue, music } from '../audio'
+import { allCardIds } from '../data'
+import { levelInfo, RUNGS } from '../progress'
 import { useApp } from '../store'
 import { clock } from '../text'
 import { query } from '../../engine'
 
 export function Title() {
-  const { save, hasSave, go, newGame, resumeMatch, setCommander, notice, dismissNotice } = useApp()
+  const { save, hasSave, owned, go, newGame, resumeMatch, setCommander, notice, dismissNotice } = useApp()
+  const lv = levelInfo(save.xp)
   const [name, setName] = useState('')
   const [confirmNew, setConfirmNew] = useState(false)
   music('title')
   const needName = !save.commander
   const m = save.match
   const deck = save.decks.find((d) => d.id === save.selectedDeck)
-  const contLabel = m ? `Match in progress: ${m.meta.deckName} against ${m.meta.enemyName}, ${clock(query.timeLeft(m.state))} left` : `Commander ${save.commander}${deck ? `, deck ${deck.name}` : ''}`
+  const contLabel = m ? `Match in progress: ${m.meta.deckName} against ${m.meta.enemyName}, ${clock(query.timeLeft(m.state))} left` : save.pendingReward ? `A card from your last win is waiting to be picked` : `Commander ${save.commander}, level ${lv.level} ${lv.title}${deck ? ` · deck ${deck.name}` : ''} · ladder ${save.ladder.cleared} of ${RUNGS.length}`
   const Item = (p: { id: string; label: string; note?: string; onClick: () => void; primary?: boolean }) => (
     <button className={'lswitch' + (p.primary ? ' primary' : '')} data-testid={p.id} onClick={() => { cue('ui.click'); p.onClick() }}><i /><span><b>{p.label}</b>{p.note && <small>{p.note}</small>}</span></button>
   )
@@ -23,10 +26,10 @@ export function Title() {
       <h1 className="logo">BASTION LINE</h1>
       <p className="tag">Hold the line. Break theirs.</p>
       <nav className="menu">
-        {hasSave && <Item id="continue" primary label="Continue" note={contLabel} onClick={() => (m ? resumeMatch() : go('setup'))} />}
+        {hasSave && <Item id="continue" primary label="Continue" note={contLabel} onClick={() => (save.pendingReward ? go('reward') : m ? resumeMatch() : go('setup'))} />}
         <Item id="new-game" primary={!hasSave} label="New game" note={hasSave ? 'Start over with a new starter deck' : 'Choose a starter deck and fly your first match'} onClick={() => (hasSave ? setConfirmNew(true) : newGame())} />
         <Item id="deck" label="Deck" note="Build, save and share decks" onClick={() => go('deck')} />
-        <Item id="collection" label="Collection" note="Every card you own" onClick={() => go('collection')} />
+        <Item id="collection" label="Collection" note={`${owned.size} of ${allCardIds().length} cards · ${save.parts} Parts · build what you are missing`} onClick={() => go('collection')} />
         <Item id="settings" label="Settings" onClick={() => go('settings')} />
       </nav>
       <p className="credit">An original game by evilgouki</p>
@@ -41,7 +44,7 @@ export function Title() {
       )}
       {confirmNew && (
         <div className="veil"><div className="clipboard"><span className="clip" /><h2>Start over?</h2>
-          <p>A new game clears your decks, your match history and any match in progress. Settings are kept.</p>
+          <p>A new game clears your decks, your collection, Parts, level, ladder progress, match history and any match in progress. Settings are kept.</p>
           <div className="col"><button className="btn danger" data-testid="new-confirm" onClick={() => { setConfirmNew(false); newGame() }}>Clear and start a new game</button><button className="btn" onClick={() => setConfirmNew(false)}>Keep my game</button></div>
         </div></div>
       )}

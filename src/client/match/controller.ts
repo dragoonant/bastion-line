@@ -169,7 +169,7 @@ export class MatchController {
   private finish(conceded: boolean): void {
     const s = this.sim.state
     const ended = s.ended ?? { winner: 'B' as const, reason: 'gauge' as const, gauges: { A: query.gauge(s, 'A'), B: query.gauge(s, 'B') } }
-    useApp.getState().finishMatch({ ended, meta: this.meta, stats: this.sim.stats, seconds: Math.round(s.clock / this.sim.hz), conceded })
+    useApp.getState().finishMatch({ ended, meta: this.meta, stats: this.sim.stats, seconds: Math.round(s.clock / this.sim.hz), conceded, hz: this.sim.hz })
   }
   /** Skip the end sequence (click on the end banner). */
   skipEnd(): void { if (this.finished) { window.clearTimeout(this.endTimer); this.finish(false) } }

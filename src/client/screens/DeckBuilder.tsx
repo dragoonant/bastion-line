@@ -12,6 +12,7 @@ import { exportDeck, importDeck } from '../deckcode'
 import { deckFromDraft, draftFromDeck, SLOTS, type DeckDraft, type SavedDeck } from '../save'
 import { blankDeck, newDeckId, useApp } from '../store'
 import { cap, deckProblem, shortName } from '../text'
+import { deckSlots, levelInfo } from '../progress'
 
 interface Filters { faction: string; role: string; cls: string; rarity: string; cost: string; link: string; text: string; owned: boolean }
 const NO_FILTERS: Filters = { faction: '', role: '', cls: '', rarity: '', cost: '', link: '', text: '', owned: true }
@@ -109,7 +110,9 @@ export function DeckBuilder() {
   const add = (id: string, slot?: number) => { if (!draft) return; update(place(draft, id, slot)) }
   const clear = (slot: number, key: 'rig' | 'operator') => { if (!draft) return; const d: DeckDraft = { sorties: draft.sorties.map((s) => ({ ...s })), tactics: { ...draft.tactics } }; delete d.sorties[slot]![key]; update(d) }
   const clearTac = (k: 'main' | 'sub') => { if (!draft) return; const d: DeckDraft = { sorties: draft.sorties, tactics: { ...draft.tactics } }; delete d.tactics[k]; update(d) }
-  const newDeck = () => { const d = blankDeck(save.decks.length + 1); putDeck(d); selectDeck(d.id) }
+  const slots = deckSlots(levelInfo(save.xp).level)
+  const full = save.decks.length >= slots
+  const newDeck = () => { if (full) return; const d = blankDeck(save.decks.length + 1); putDeck(d); selectDeck(d.id) }
 
   const onDragStart = (id: string, e: React.PointerEvent) => {
     setArmed(id); setDrag({ id, x: e.clientX, y: e.clientY })
@@ -144,10 +147,11 @@ export function DeckBuilder() {
         <div className="deckpick">
           <select value={current?.id ?? ''} data-testid="deck-select" onChange={(e) => selectDeck(e.target.value)}>{save.decks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}{!save.decks.length && <option value="">No deck yet</option>}</select>
           {current && <input value={current.name} maxLength={32} data-testid="deck-name" aria-label="Deck name" onChange={(e) => putDeck({ ...current, name: e.target.value })} />}
-          <button className="btn small" data-testid="deck-new" onClick={newDeck}>New deck</button>
-          {current && <button className="btn small" data-testid="deck-copy" onClick={() => { const d = { ...current, id: newDeckId(), name: `${current.name} copy`.slice(0, 32) }; putDeck(d); selectDeck(d.id) }}>Copy</button>}
+          <button className="btn small" data-testid="deck-new" disabled={full} onClick={newDeck}>New deck</button>
+          {current && <button className="btn small" data-testid="deck-copy" disabled={full} onClick={() => { const d = { ...current, id: newDeckId(), name: `${current.name} copy`.slice(0, 32) }; putDeck(d); selectDeck(d.id) }}>Copy</button>}
           {current && <button className="btn small" data-testid="deck-export" onClick={() => setIo({ mode: 'export', text: exportDeck(deckFromDraft(current.draft), current.name), msg: null })}>Export code</button>}
-          <button className="btn small" data-testid="deck-import" onClick={() => setIo({ mode: 'import', text: '', msg: null })}>Import code</button>
+          <button className="btn small" data-testid="deck-import" disabled={full} onClick={() => setIo({ mode: 'import', text: '', msg: null })}>Import code</button>
+          <span className="muted" data-testid="deck-slots">Decks {save.decks.length}/{slots}{full ? ' · more slots open with Commander level' : ''}</span>
           {current && <button className="btn small danger" data-testid="deck-delete" onClick={() => setConfirmDel(true)}>Delete</button>}
         </div>
         <button className="btn" data-testid="back" onClick={() => go(save.starter ? 'setup' : 'title')}>{save.starter ? 'To launch orders' : 'Back'}</button>
