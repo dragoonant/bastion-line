@@ -247,7 +247,7 @@ function strikes(s: State, side: Side, d: Difficulty, rng: number[]): Command[] 
     if (v >= threshold && (!best || v > best.v)) best = { slot: u.slot, v }
   }
   if (!best) return []
-  const c: Command = { type: 'strike', slot: best.slot, timing: sampleTiming(s, d, rng) }
+  const c: Command = { type: 'strike', slot: best.slot } // two-phase (STRIKE-10): the timing follows inside the window
   return checkCommand(s, side, c) === null ? [c] : []
 }
 
@@ -289,6 +289,7 @@ export function aiCommands(view: State, side: Side, d: Difficulty, rngIn: number
   // brace is a reaction (AI-3): it answers a hold at once
   if (view.hold) {
     if (view.hold.side !== side && view.hold.brace === null) out.push({ type: 'brace', timing: sampleTiming(view, d, rng) })
+    if (view.hold.side === side && view.hold.timing === null) out.push({ type: 'strikeTiming', timing: sampleTiming(view, d, rng) })
     const trade = strikes(view, side, d, rng)
     return { commands: [...out, ...trade], rngState: rng }
   }

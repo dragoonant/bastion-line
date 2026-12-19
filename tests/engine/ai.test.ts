@@ -48,12 +48,16 @@ describe('AI', () => {
     const N = 600
     for (const d of ['easy', 'normal', 'hard'] as const) {
       const f: Record<string, number> = { perfect: 0, good: 0, miss: 0 }; let n = 0
+      let declared = 0
+      for (let i = 0; i < N; i++) if (aiCommands(view(ready, 'A'), 'A', d, seedRng(1000 + i)).commands.some((x) => x.type === 'strike' && x.timing === undefined)) declared++
+      const two = run(ready, 1, [A({ type: 'strike', slot: 3 })]).state // STRIKE-10: the timing is a separate input inside the window
+      expect(two.hold!.timing).toBeNull()
       for (let i = 0; i < N; i++) {
-        const c = aiCommands(view(ready, 'A'), 'A', d, seedRng(1000 + i)).commands.find((x) => x.type === 'strike')
-        if (c && c.type === 'strike') { f[c.timing]!++; n++ }
+        const c = aiCommands(view(two, 'A'), 'A', d, seedRng(1000 + i)).commands.find((x) => x.type === 'strikeTiming')
+        if (c && c.type === 'strikeTiming') { f[c.timing]!++; n++ }
       }
-      if (d !== 'easy') expect(n).toBeGreaterThan(N * 0.9)
-      expect(n).toBeGreaterThan(50)
+      if (d !== 'easy') expect(declared).toBeGreaterThan(N * 0.9)
+      expect(n).toBe(N)
       const [p, g, m] = table(d)
       expect(Math.abs(f.perfect! / n - p!)).toBeLessThan(0.09); expect(Math.abs(f.good! / n - g!)).toBeLessThan(0.09); expect(Math.abs(f.miss! / n - m!)).toBeLessThan(0.09)
     }

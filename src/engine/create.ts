@@ -54,8 +54,10 @@ export function freshSortie(def: SortieDef, slot: number): Sortie {
 function makeSide(s: Pick<State, 'tuning'>, db: CardDb, setup: Setup, side: Side): SideState {
   const deck = setup.decks[side]
   const rep = evaluateLinks(db, deck)
-  const bast = (): Bastion => ({ hp: tn(s, 'bastion.hp'), max: tn(s, 'bastion.hp'), cd: 0, fallen: false, taken: 0 })
-  const carrier: Carrier = { hp: tn(s, 'carrier.hp'), max: tn(s, 'carrier.hp'), cd: [0, 0], taken: 0 }
+  const hm = setup.handicap?.[side]?.hullMult ?? 1
+  const bhp = Math.round(tn(s, 'bastion.hp') * hm), chp = Math.round(tn(s, 'carrier.hp') * hm)
+  const bast = (): Bastion => ({ hp: bhp, max: bhp, cd: 0, fallen: false, taken: 0 })
+  const carrier: Carrier = { hp: chp, max: chp, cd: [0, 0], taken: 0 }
   const sorties: Sortie[] = deck.sorties.map((_, i) => freshSortie(bakeSortie(s, db, deck, i, setup.env, rep), i))
   const tactics: TacticSlot[] = []
   for (const slot of ['main', 'sub'] as const) {
@@ -87,6 +89,11 @@ export function createMatch(setup: Setup): State {
     v: 2, tick: 0, clock: 0, rng: seedRng(setup.seed), env: setup.env, tuning, surge: false, ended: null,
     sides: { A: makeSide(t, db, setup, 'A'), B: makeSide(t, db, setup, 'B') },
     hold: null, queue: [], shells: [], nextId: 1, fieldEvent: null, fieldAnnounced: false, log: [], texts,
+  }
+  // HANDI-1: a per-side handicap is baked into the state only when the setup carries one, so plain matches hash as before
+  if (setup.handicap) {
+    const h = (x?: { supplyRate?: number; hullMult?: number }): { supplyRate: number; hullMult: number } => ({ supplyRate: Math.max(0.1, x?.supplyRate ?? 1), hullMult: Math.max(0.1, x?.hullMult ?? 1) })
+    state.handicap = { A: h(setup.handicap.A), B: h(setup.handicap.B) }
   }
   // FIELD-8: a field event may start one lane's Bastions (both sides, same lane) damaged
   if (sfc32Next(state.rng) < tn(state, 'fieldEvent.chance')) {

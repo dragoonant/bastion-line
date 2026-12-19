@@ -34,7 +34,8 @@ export function checkCommand(s: State, side: Side, c: Command): string | null {
   if (s.ended) return 'match over'
   if (!c || typeof c !== 'object') return 'malformed'
   const sd = s.sides[side]
-  if (s.hold && c.type !== 'brace' && c.type !== 'strike') return 'match held'
+  if (c.type === 'concede') return null
+  if (s.hold && c.type !== 'brace' && c.type !== 'strike' && c.type !== 'strikeTiming') return 'match held'
   switch (c.type) {
     case 'launch': {
       if (!isInt(c.slot) || c.slot < 0 || c.slot >= sd.sorties.length) return 'bad slot'
@@ -74,13 +75,18 @@ export function checkCommand(s: State, side: Side, c: Command): string | null {
     }
     case 'strike': {
       if (!isInt(c.slot) || c.slot < 0 || c.slot >= sd.sorties.length) return 'bad slot'
-      if (!isTiming(c.timing)) return 'bad timing'
+      if (c.timing !== undefined && !isTiming(c.timing)) return 'bad timing'
       const u = sd.sorties[c.slot]!
       if (!onField(u) || u.hp <= 0) return 'sortie not on field'
       if (inert(u)) return u.stun > 0 ? 'stunned' : 'recovering'
       if (sd.strike < strikeCost(s, side, c.slot) * 1000) return 'not enough segments'
       if (s.queue.some((q) => q.side === side && q.slot === c.slot) || (s.hold && s.hold.side === side && s.hold.slot === c.slot)) return 'strike already pending'
       if (!strikeTargets(s, side, c.slot)) return 'no target'
+      return null
+    }
+    case 'strikeTiming': {
+      if (!isTiming(c.timing)) return 'bad timing'
+      if (!s.hold || s.hold.side !== side || s.hold.timing !== null) return 'no timing awaited'
       return null
     }
     case 'brace': {
@@ -125,11 +131,12 @@ export function legalCommands(s: State, side: Side): Command[] {
         else if (ab.targeting === 'anywhere') for (const lane of lanes) for (const p of POINTS) push({ type: 'ability', slot: u.slot, point: p, lane })
         else push({ type: 'ability', slot: u.slot })
       }
+      push({ type: 'strike', slot: u.slot })
       for (const timing of TIMINGS) push({ type: 'strike', slot: u.slot, timing })
       push({ type: 'relocate', slot: u.slot })
     }
   }
-  for (const timing of TIMINGS) push({ type: 'brace', timing })
+  for (const timing of TIMINGS) { push({ type: 'brace', timing }); push({ type: 'strikeTiming', timing }) } // `concede` is always accepted but never listed
   for (const t of sd.tactics) {
     if (t.target === 'none') push({ type: 'tactic', slot: t.slot })
     else if (t.target === 'lane') for (const lane of lanes) push({ type: 'tactic', slot: t.slot, lane })

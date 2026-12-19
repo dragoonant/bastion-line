@@ -102,6 +102,7 @@ function useDiscount(sd: SideState, what: 'ability' | 'launch'): void {
 
 // ---------------------------------------------------------------- strike hold (STRIKE-5)
 function beginHold(s: State, ev: GameEvent[], side: Side, slot: number, timing: HoldStrike['timing'], id: number): boolean {
+  const twoPhase = timing === null
   const u = s.sides[side].sorties[slot]!
   const st = onField(u) && u.hp > 0 && !inert(u) ? strikeTargets(s, side, slot) : null
   if (!st) {
@@ -110,8 +111,9 @@ function beginHold(s: State, ev: GameEvent[], side: Side, slot: number, timing: 
     ev.push({ type: 'strikeWasted', tick: s.tick, side, slot, id })
     return false
   }
-  s.hold = { id, side, slot, timing, brace: null, ticksLeft: secToTicks(s, tn(s, 'strike.windup')), lock: st.lock, targets: st.targets, shape: u.def.strike.shape, name: u.def.strike.name }
-  ev.push({ type: 'hold', tick: s.tick, id, side, slot, name: u.def.strike.name, shape: u.def.strike.shape, timing, cost: u.def.strike.cost, target: st.lock, targets: st.targets, ticks: s.hold.ticksLeft, signature: u.def.signature, cutIn: u.def.strike.cutIn ?? null })
+  const window = secToTicks(s, tn(s, 'strike.windup'))
+  s.hold = { id, side, slot, timing, twoPhase, brace: null, ticksLeft: window, window, lock: st.lock, targets: st.targets, shape: u.def.strike.shape, name: u.def.strike.name }
+  ev.push({ type: 'hold', tick: s.tick, id, side, slot, name: u.def.strike.name, shape: u.def.strike.shape, timing, cost: u.def.strike.cost, target: st.lock, targets: st.targets, ticks: window, window, twoPhase, awaiting: twoPhase ? ['strikeTiming', 'brace'] : ['brace'], signature: u.def.signature, cutIn: u.def.strike.cutIn ?? null })
   return true
 }
 function nextHold(s: State, ev: GameEvent[]): void {
@@ -127,10 +129,10 @@ function resolveHold(s: State, ev: GameEvent[]): void {
   const res: { target: TargetRef; amount: number }[] = []
   for (const t of k.targets) {
     if (!refTargetable(s, t)) continue
-    const amt = strikeAmount(s, k.side, k.slot, k.timing, k.brace, t, sameRef(t, k.lock))
+    const amt = strikeAmount(s, k.side, k.slot, k.timing ?? 'miss', k.brace, t, sameRef(t, k.lock))
     res.push({ target: t, amount: dealDamage(s, ev, t, amt, { side: k.side, slot: k.slot }) })
   }
-  ev.push({ type: 'strike', tick: s.tick, id: k.id, side: k.side, slot: k.slot, name: k.name, shape: k.shape, timing: k.timing, brace: k.brace ?? 'none', targets: res, amount: res.reduce((a, r) => a + r.amount, 0) })
+  ev.push({ type: 'strike', tick: s.tick, id: k.id, side: k.side, slot: k.slot, name: k.name, shape: k.shape, timing: k.timing ?? 'miss', timed: k.timing !== null, braced: k.brace !== null, brace: k.brace ?? 'none', targets: res, amount: res.reduce((a, r) => a + r.amount, 0) })
   const fx = (u.def.strike.effects ?? []).filter((e) => e.type !== 'aptitudePower' && e.type !== 'killGrowth')
   if (u.hp > 0 && u.status === 'field') applyEffects(s, ev, fx, ctxFor(k.side, u, k.lock))
   if (u.hp > 0 && u.status === 'field') fireSkill(s, ev, u, 'onStrike', k.lock)
@@ -185,13 +187,25 @@ function applyCommand(s: State, ev: GameEvent[], side: Side, c: Command): boolea
       const u = sd.sorties[c.slot]!
       sd.strike -= u.def.strike.cost * 1000
       const id = s.nextId++
-      if (s.hold) { s.queue.push({ id, side, slot: c.slot, timing: c.timing }); ev.push({ type: 'strikeQueued', tick: s.tick, side, slot: c.slot, id }) }
-      else beginHold(s, ev, side, c.slot, c.timing, id)
+      if (s.hold) { s.queue.push({ id, side, slot: c.slot, timing: c.timing ?? null }); ev.push({ type: 'strikeQueued', tick: s.tick, side, slot: c.slot, id }) }
+      else beginHold(s, ev, side, c.slot, c.timing ?? null, id)
       break
     }
     case 'brace': {
       s.hold!.brace = c.timing
       ev.push({ type: 'brace', tick: s.tick, side, id: s.hold!.id, timing: c.timing })
+      break
+    }
+    case 'strikeTiming': {
+      s.hold!.timing = c.timing
+      ev.push({ type: 'strikeTiming', tick: s.tick, side, id: s.hold!.id, timing: c.timing })
+      break
+    }
+    case 'concede': {
+      const gauges = { A: gaugePct(s, 'A'), B: gaugePct(s, 'B') }
+      s.ended = { winner: other(side), reason: 'concede', gauges }
+      ev.push({ type: 'concede', tick: s.tick, side })
+      ev.push({ type: 'end', tick: s.tick, winner: other(side), reason: 'concede', gauges })
       break
     }
     case 'tactic': {
@@ -241,7 +255,7 @@ function timers(s: State, ev: GameEvent[]): void {
   const maxSeg = Math.round(tn(s, 'strike.maxSegments') * 1000)
   for (const side of ['A', 'B'] as Side[]) {
     const sd = s.sides[side]
-    sd.supplyAcc++
+    sd.supplyAcc += s.handicap ? s.handicap[side].supplyRate : 1
     if (sd.supplyAcc >= secToTicks(s, tn(s, s.surge ? 'supply.surgeInterval' : 'supply.interval'))) {
       sd.supplyAcc = 0
       if (sd.supply < tn(s, 'supply.max')) sd.supply++
@@ -266,7 +280,7 @@ function timers(s: State, ev: GameEvent[]): void {
       if (u.wbreak > 0) u.wbreak--
       if (u.undying > 0) u.undying--
       if (u.stealth > 0) u.stealth--
-      if (u.barrier > 0 && s.clock >= u.barrierUntil) u.barrier = 0
+      if (u.barrier > 0 && s.clock >= u.barrierUntil) { u.barrier = 0; ev.push({ type: 'barrierEnd', tick: s.tick, side, slot: u.slot, reason: 'time' }) }
       if (u.buffs.length) u.buffs = u.buffs.filter((b) => b.until < 0 || b.until > s.clock)
       if (u.transit > 0) {
         u.transit--
@@ -496,9 +510,11 @@ export function advance(prev: State, commands: InputCommand[] = []): AdvanceResu
   }
   if (logAdd) { s.log = logAdd; resolveDowns(s, ev, false) }
   // STRIKE-5: while a Strike holds the match, only its timer runs
+  if (s.ended) { s.tick++; return { state: s, events: ev } }
   if (s.hold) {
     s.hold.ticksLeft--
-    if (s.hold.ticksLeft <= 0) {
+    // STRIKE-10: a two-phase Strike resolves as soon as the attacker's timing and the defender's brace are both in
+    if (s.hold.ticksLeft <= 0 || (s.hold.twoPhase && s.hold.timing !== null && s.hold.brace !== null)) {
       resolveHold(s, ev)
       resolveDowns(s, ev)
       nextHold(s, ev)

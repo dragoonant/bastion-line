@@ -35,7 +35,7 @@ export function dealDamage(s: State, ev: GameEvent[], ref: TargetRef, amount: nu
     if (duelBlocks(s, src, u)) return 0
     let dmg = Math.round(amount * buffMult(s, u, 'damageTaken'))
     if (dmg <= 0) return 0
-    if (u.barrier > 0) { const ab = Math.min(u.barrier, dmg); u.barrier -= ab; dmg -= ab }
+    if (u.barrier > 0) { const ab = Math.min(u.barrier, dmg); u.barrier -= ab; dmg -= ab; if (u.barrier <= 0) { u.barrier = 0; ev.push({ type: 'barrierEnd', tick: s.tick, side: ref.side, slot: ref.slot, reason: 'broken' }) } }
     let lost = Math.min(u.hp, dmg)
     if (u.undying > 0 && lost >= u.hp) lost = u.hp - 1
     u.hp -= lost
@@ -112,7 +112,8 @@ export function landHit(s: State, ev: GameEvent[], side: Side, u: Sortie | null,
   const slot = u ? u.slot : srcSlot ?? -1
   const src: DamageSource = { side, slot }
   const lost = dealDamage(s, ev, t, hit.amount, src)
-  ev.push({ type: 'hit', tick: s.tick, source: src, target: t, weapon: hit.kind, amount: lost, crit: hit.crit, roll: hit.roll, guard: hit.guard, role: hit.role, aptitude: hit.apt, point: hit.point })
+  const wp = u ? [u.def.weapons.main, u.def.weapons.sub].find((w) => w && w.kind === hit.kind) : undefined
+  ev.push({ type: 'hit', tick: s.tick, source: src, target: t, weapon: hit.kind, sourceKind: u ? 'sortie' : 'structure', rigClass: u ? u.def.class : null, weaponRange: wp ? wp.range : null, weaponSlot: wp ? (wp === u!.def.weapons.main ? 'main' : 'sub') : null, amount: lost, crit: hit.crit, roll: hit.roll, guard: hit.guard, role: hit.role, aptitude: hit.apt, point: hit.point })
   const tu = sortieOf(s, t)
   if (tu && lost > 0 && tu.hp > 0 && tu.poise === 0 && !hit.area) {
     const want = Math.round(tn(s, `flinch.${hit.kind}`) * hz(s))

@@ -133,6 +133,7 @@ Later sets, not in v0.2: a once-per-match team rush gauge, a chain level that re
 - **STRIKE-6** Damage to each target = `power * strike.scale` (0.25) x attacker timing (`strike.timing.perfect` 1.30, `.good` 1.10, `.miss` 1.00) x brace (`strike.brace.perfect` 0.70, `.good` 0.90, `.miss` or none 1.00) x ROLE-1 x the user's `strikePower` buffs x the target's `damageTaken` x (`strike.areaShare` 0.8 for targets other than the lock). It ignores attack stats, cannot be dodged or guarded and does not crit.
 - **STRIKE-7** Then the Strike's `effects` apply: `transform` (the user's stats rise by a tier, `fixed`, until downed), a self-buff or heal, `aptitudePower` (power scales with the user's aptitude rank), `killGrowth` (power grows `tier.small` per enemy this Sortie has downed, at most `strike.killGrowthMax` 5).
 - **STRIKE-8** A queued Strike whose user was downed or whose target is gone when it begins is wasted and half its segments are refunded (`strikeWasted`); one whose lock is gone hits the next legal target.
+- **STRIKE-10** Two-phase Strike. `strike { slot }` with no `timing` declares the Strike: the `hold` event (attacker, targets, `window` ticks, `awaiting: ['strikeTiming', 'brace']`) opens a window of `strike.windup`. The attacker then sends `strikeTiming { timing }` and the defender `brace { timing }`; the Strike resolves on the tick after both are in, or when the window ends, whichever comes first. A missing input resolves as mistimed (`miss`) and unbraced. `strike { slot, timing }` (a timing given) is the single-call compatibility path: the window runs its full length as before.
 - **STRIKE-9** AI timing by difficulty (AI-3) for attack and brace alike.
 
 ## 10. Effect vocabulary (EFF)
@@ -178,6 +179,9 @@ An effect is `{ type, ...params, area? }`. `area`: `self`, `target`, `laneAllies
 - **EVT-1** Every event carries `tick`. Events are returned by `advance` in the order they happened and carry source, target, weapon kind and point, which is enough, with the state, for a client to present the match.
 
 ## 14. AI (AI)
+- **VIEW-1** `view(state, side)` carries no `log` and no `rng` (empty), hides the opponent's pending brace, and for a two-phase Strike shows the attacker's timing to the defender only as `miss` (that it was submitted, not what it was). `rng` is empty in a view, so a lookahead on a view seeds its own rolls.
+- **CONCEDE-1** `concede` is accepted from either side at any time, even during a hold: the match ends at once, the other side wins with reason `concede`, events `concede` and `end`. It is never listed by `legalCommands`.
+- **HANDI-1** `setup.handicap { A?, B? }` with `supplyRate` (multiplies Supply income) and `hullMult` (multiplies Bastion and Carrier hull) for ladder rungs. Off by default: the state then has no `handicap` field and hashes as before.
 - **AI-1** `aiCommands(view, side, difficulty, rngState) -> { commands, rngState }` is a pure function outside the engine core that reads only `view`, with its own RNG so that it never disturbs the match RNG.
 - **AI-2** It decides at most once every `ai.<difficulty>.thinkSeconds` (easy 2.0, normal 1.0, hard 0.5) of `clock`: what to launch, where and at what depth (the lane under most pressure first; Wardens first; Breachers at the Bastion depth), when to relocate a Warden (the other lane is breached and its own is quiet), when to use abilities and Tactics, and when to Strike: never into a guarded structure when a Sortie target exists, trading a Strike in answer to the enemy's, and holding segments just before Surge unless the gauge is full.
 - **AI-3** Timing skill: perfect / good / miss probabilities per difficulty in `ai.<difficulty>.timing`, for both Strikes and braces.
@@ -272,6 +276,10 @@ RULING: TUNE-5 | after free placement (LAUNCH-7): `carrier.hp` 8500 -> 8000, `ca
 
 RULING: AI-5 | the planner lives in `plan.ts` and replaces the heuristic launcher on normal and hard | the heuristic launcher plateaued at 86-88% against a random bot whose mid-field drops it could not answer, and tuning flight, recovery or Bastion fire did not move it; rollouts answer pressure directly | provisional
 RULING: AI-4c | the 95% gate is measured with mirrored decks (the same deck on both sides) because with two independent random decks a perfect AI still loses 5-9% of matches to a stronger deck; `npm run sim -- --decks mirror` | provisional
+
+RULING: STRIKE-10 | the window of a two-phase Strike is the existing `strike.windup` hold (the match clock stays stopped); both inputs early-resolve only for two-phase Strikes so legacy logs replay identically | lets a server wait for both players without a wall clock inside the engine | provisional
+RULING: VIEW-1 | the opponent's tactic ids are not hidden (ARCH-5: all information is open except pending inputs) | Tactics are public deck information in this game | provisional
+RULING: CONCEDE-1 | concede is not in `legalCommands` | the random bot would otherwise forfeit | provisional
 
 ## Sources
 `PLAN.md` decisions D4-D8, D23-D25; `docs/setting.md`; `docs/research/arcade-battle-systems.md`, `docs/research/arcade-card-taxonomy.md`; KB `templates/spec-10-rules.md`, `recipe.md` section 11.

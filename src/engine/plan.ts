@@ -3,6 +3,7 @@
 import { advance } from './advance'
 import { launchCostOf } from './commands'
 import { aliasPos, carrierX, bastionX, launchRange, snapPos } from './core'
+import { seedRng } from './rng'
 import { tn } from './tuning'
 import type { Command, Lane, Side, Sortie, State } from './types'
 import { other } from './types'
@@ -22,7 +23,9 @@ export function evaluate(s: State, side: Side): number {
   return part(side) - part(en)
 }
 
-function rollout(s: State, first: Command | null, side: Side, ticks: number): number {
+function rollout(s0: State, first: Command | null, side: Side, ticks: number): number {
+  // a view carries no RNG state (VIEW-1): rolls in the lookahead use a stream seeded from the clock, which is all the AI may know
+  const s = s0.rng.length ? s0 : { ...s0, rng: seedRng(s0.clock + 1) }
   let st = first ? advance(s, [{ ...first, side }]).state : s
   for (let i = first ? 1 : 0; i < ticks && !st.ended; i++) st = advance(st, []).state
   if (st.ended) return st.ended.winner === side ? 99 : st.ended.winner === 'draw' ? 0 : -99

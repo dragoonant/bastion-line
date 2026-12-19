@@ -9,7 +9,7 @@ const arg = (name: string, def: string): string => { const i = process.argv.inde
 function garbage(rng: number[]): InputCommand {
   const r = (): number => sfc32Next(rng)
   const pick = <T>(l: T[]): T => l[Math.floor(r() * l.length)]!
-  const types = ['launch', 'ability', 'strike', 'brace', 'tactic', 'relocate', 'recall', '', 'skill']
+  const types = ['launch', 'ability', 'strike', 'brace', 'tactic', 'relocate', 'strikeTiming', 'recall', '', 'skill']
   const weird: unknown[] = [-1, 0, 1, 2, 4, 5, 99, NaN, Infinity, -Infinity, 1.5, '1', null, undefined, {}, [], true, 100, 101, -0.5]
   const c: Record<string, unknown> = { side: pick(['A', 'B', 'A', 'B', 'C', null, 7]), type: pick(types) }
   for (const k of ['slot', 'lane', 'point', 'depth', 'timing', 'pos', 'lat']) if (r() < 0.7) c[k] = r() < 0.3 ? pick(['miss', 'good', 'perfect', 'slow', 'main', 'sub', 'carrier', 'bastion', 'forward', 'deep']) : r() < 0.3 ? r() * 120 - 10 : pick(weird)

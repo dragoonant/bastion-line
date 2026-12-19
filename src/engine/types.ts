@@ -12,18 +12,25 @@ export type Command =
   /** LAUNCH-7: `pos` is the landing distance from the owner's own Carrier line (0..100, shared lane coordinate); `depth` is a deprecated alias for a fixed `pos`; `lat` (-1..1) is stored for the 3D client and has no rules effect. */
   | { type: 'launch'; slot: number; lane: Lane; pos?: number; depth?: Depth; lat?: number }
   | { type: 'ability'; slot: number; point?: number; lane?: Lane }
-  | { type: 'strike'; slot: number; timing: Timing }
+  /** STRIKE-10: `timing` omitted = two-phase (declare now, send `strikeTiming` inside the window); `timing` given = the single-call compatibility path. */
+  | { type: 'strike'; slot: number; timing?: Timing }
+  | { type: 'strikeTiming'; timing: Timing }
+  | { type: 'concede' }
   | { type: 'brace'; timing: Timing }
   | { type: 'tactic'; slot: TacSlotName; lane?: Lane; point?: number }
   | { type: 'relocate'; slot: number }
 export type InputCommand = Command & { side: Side }
 export type LoggedCommand = InputCommand & { tick: number }
 
+export interface Handicap { supplyRate?: number; hullMult?: number }
+
 export interface Setup {
   seed: number
   env: Env
   decks: { A: Deck; B: Deck }
   tuning?: Partial<Tuning>
+  /** Per-side handicap for ladder rungs (HANDI-1), off by default: `supplyRate` multiplies Supply income, `hullMult` the Bastion and Carrier hull. */
+  handicap?: { A?: Handicap; B?: Handicap }
   /** The card database; baked into the state at creation (RULING ARCH-1 cards). */
   cards: CardDb
 }
@@ -136,18 +143,23 @@ export interface HoldStrike {
   id: number
   side: Side
   slot: number
-  timing: Timing
+  /** The attacker's timing; null while a two-phase Strike still waits for it (a miss at the end of the window). */
+  timing: Timing | null
+  /** True for a Strike declared without a timing (STRIKE-10): it resolves as soon as both inputs are in, or when the window ends. */
+  twoPhase: boolean
   brace: Timing | null
   ticksLeft: number
+  /** The window in ticks when the Strike was declared. */
+  window: number
   lock: TargetRef | null
   targets: TargetRef[]
   shape: StrikeShape
   name: string
 }
-export interface QueuedStrike { id: number; side: Side; slot: number; timing: Timing }
+export interface QueuedStrike { id: number; side: Side; slot: number; timing: Timing | null }
 export interface Shell { id: number; side: Side; slot: number; lane: Lane; x: number; radius: number; amount: number; due: number }
 
-export interface Ended { winner: Side | 'draw'; reason: 'carrier' | 'gauge' | 'draw'; gauges: { A: number; B: number } }
+export interface Ended { winner: Side | 'draw'; reason: 'carrier' | 'gauge' | 'draw' | 'concede'; gauges: { A: number; B: number } }
 
 export interface State {
   v: 2
@@ -169,6 +181,8 @@ export interface State {
   fieldAnnounced: boolean
   log: LoggedCommand[]
   texts: Record<string, string>
+  /** Present only when the setup carries a handicap (HANDI-1). */
+  handicap?: { A: { supplyRate: number; hullMult: number }; B: { supplyRate: number; hullMult: number } }
 }
 
 export interface GameEvent { type: string; tick: number; [k: string]: unknown }
