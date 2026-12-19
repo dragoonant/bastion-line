@@ -13,6 +13,7 @@ async function toMatch(page: Page, query: string) {
   await page.getByTestId('starter-concord').click()
   await page.getByTestId('starter-confirm').click()
   await expect(page.getByTestId('setup')).toBeVisible()
+  await page.getByTestId('mode-skirmish').click()
   await page.getByTestId('level-easy').click()
   await expect(page.getByTestId('launch-match')).toBeEnabled({ timeout: 60_000 })
   await page.getByTestId('launch-match').click()
