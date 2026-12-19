@@ -9,3 +9,4 @@ art/raw/
 .env.local
 *.token*
 .claude/settings.local.json
+art/refs/
