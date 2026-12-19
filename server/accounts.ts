@@ -52,7 +52,7 @@ export class Accounts {
   save(): void { this.store.schedule(FILE, () => ({ v: 1, accounts: [...this.byId.values()] }) satisfies File) }
 
   // ---- throttling ----
-  private blocked(key: string): boolean { const f = this.fails.get(key); return !!f && f.until > this.now() && f.n >= this.cfg.loginMaxFails }
+  private blocked(key: string, max = this.cfg.loginMaxFails): boolean { const f = this.fails.get(key); return !!f && f.until > this.now() && f.n >= max }
   private fail(key: string): void {
     const f = this.fails.get(key)
     if (!f || f.until <= this.now()) this.fails.set(key, { n: 1, until: this.now() + this.cfg.loginWindowMs })
@@ -83,7 +83,7 @@ export class Accounts {
   }
 
   async register(rawName: string, pass: string, ip: string): Promise<AuthResult> {
-    if (this.blocked(`reg:${ip}`)) return { ok: false, code: 'locked', msg: 'Too many new accounts from this address. Try again later.' }
+    if (this.blocked(`reg:${ip}`, this.cfg.signupMax)) return { ok: false, code: 'locked', msg: 'Too many new accounts from this address. Try again later.' }
     const name = Accounts.cleanName(rawName)
     if (!name) return { ok: false, code: 'name', msg: `A Commander name is ${LIMITS.nameMin} to ${LIMITS.nameMax} letters, digits or spaces.` }
     if (pass.length < LIMITS.passMin || pass.length > LIMITS.passMax) return { ok: false, code: 'pass', msg: `A passphrase is ${LIMITS.passMin} to ${LIMITS.passMax} characters.` }
@@ -110,7 +110,7 @@ export class Accounts {
   }
 
   guest(rawName: string | undefined, ip: string): AuthResult {
-    if (this.blocked(`guest:${ip}`)) return { ok: false, code: 'locked', msg: 'Too many guests from this address. Try again later.' }
+    if (this.blocked(`guest:${ip}`, this.cfg.signupMax)) return { ok: false, code: 'locked', msg: 'Too many guests from this address. Try again later.' }
     const base = (rawName !== undefined ? Accounts.cleanName(rawName) : null)?.slice(0, LIMITS.nameMax - 5) ?? 'Guest'
     let name = ''
     for (let i = 0; i < 20 && (!name || this.byKey.has(name.toLowerCase())); i++) name = `${base}-${randomBytes(2).toString('hex').toUpperCase()}`

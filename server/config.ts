@@ -38,6 +38,8 @@ export interface Config {
   /** login throttling: failures allowed per window, per address and per name */
   loginMaxFails: number
   loginWindowMs: number
+  /** new accounts (registered or guest) allowed per window from one address */
+  signupMax: number
   /** per-connection message rate: burst and refill per second */
   rateBurst: number
   ratePerSec: number
@@ -88,6 +90,7 @@ export const defaultConfig = (): Config => ({
   sessionTtlMs: 7 * 24 * 3600 * 1000,
   loginMaxFails: 5,
   loginWindowMs: 5 * 60 * 1000,
+  signupMax: 40,
   rateBurst: 80,
   ratePerSec: 40,
   scryptN: 16384,

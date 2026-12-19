@@ -14,7 +14,7 @@ export interface Harness { server: GameServer; url: string; http: string; dir: s
 /** Fast settings: a 2 ms tick (a 240 s match in a few seconds), short rings, cheap scrypt. */
 export async function startTestServer(over: Partial<Config> = {}): Promise<Harness> {
   const dir = mkdtempSync(join(tmpdir(), 'bl-server-'))
-  const cfg: Config = { ...defaultConfig(), port: 0, dataDir: dir, distDir: join(dir, 'no-dist'), log: false, tickMs: 2, maxCatchUp: 4, strikeMs: 40, promptGraceMs: 30, scryptN: 1024, matchmakeMs: 15, aiFillMs: 100, reconnectMs: 2000, ...over }
+  const cfg: Config = { ...defaultConfig(), port: 0, dataDir: dir, distDir: join(dir, 'no-dist'), log: false, tickMs: 2, maxCatchUp: 4, strikeMs: 40, promptGraceMs: 30, scryptN: 1024, matchmakeMs: 15, aiFillMs: 100, reconnectMs: 2000, signupMax: 100000, ...over }
   const server = new GameServer(cfg)
   const port = await server.listen()
   const url = `ws://127.0.0.1:${port}/ws`

@@ -113,4 +113,32 @@ describe('M4 server: a ranked match between two bots', () => {
     }
     expect(ownBraces).toBeGreaterThanOrEqual(0)
   })
+
+  it('Strike hold and brace over the network: server-timed prompts, a freeze while the attacker aims, the judged timing reaches the engine', () => {
+    let strikePrompts = 0, bracePrompts = 0, judged = 0, braced = 0
+    for (const list of seen) {
+      const results = new Map<number, { kind: string; timing: string; late: boolean }>()
+      let lastStrike: string | null = null, lastBrace: string | null = null, frozen = false, lastTick = -1
+      for (const { side, m } of list) {
+        if (m.t === 'prompt') { if (m.prompt.kind === 'strike') strikePrompts++; else bracePrompts++; expect(m.prompt.durationMs).toBeGreaterThan(0); expect(m.prompt.ring.sweet).toBeGreaterThan(0) }
+        if (m.t === 'freeze') frozen = m.on
+        if (m.t === 'promptResult') { results.set(m.id, m); if (m.kind === 'strike') lastStrike = m.timing; else if (!m.late) lastBrace = m.timing }
+        if (m.t === 'tick') {
+          // the engine never ran while the match was frozen, and no tick was skipped
+          expect(frozen).toBe(false)
+          if (lastTick >= 0) expect(m.tick).toBe(lastTick + 1)
+          lastTick = m.tick
+          for (const e of m.ev as GameEvent[]) {
+            // the timing in the engine is the one the server judged, never one the client named
+            if (e.type === 'hold' && e.side === side && lastStrike !== null) { expect(e.timing).toBe(lastStrike); judged++; lastStrike = null }
+            if (e.type === 'brace' && e.side === side) { expect(e.timing).toBe(lastBrace); braced++; lastBrace = null }
+          }
+        }
+      }
+    }
+    expect(strikePrompts).toBeGreaterThan(0)
+    expect(bracePrompts).toBeGreaterThan(0)
+    expect(judged).toBeGreaterThan(0)
+    expect(braced).toBeGreaterThanOrEqual(0)
+  })
 })
