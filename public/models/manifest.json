@@ -1,5 +1,92 @@
 {
  "models": {
+  "auger": {
+   "file": "auger.glb",
+   "forward": "+X",
+   "up": "+Y",
+   "origin": "between the feet, on the floor",
+   "height": 4.0,
+   "topHeight": 4.21,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 2.0,
+     "loop": true
+    },
+    {
+     "name": "walk",
+     "duration": 0.833,
+     "loop": true
+    },
+    {
+     "name": "jump",
+     "duration": 1.033,
+     "loop": false
+    },
+    {
+     "name": "fly",
+     "duration": 0.633,
+     "loop": true
+    },
+    {
+     "name": "melee",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "shoot",
+     "duration": 0.7,
+     "loop": false
+    },
+    {
+     "name": "hit",
+     "duration": 0.467,
+     "loop": false
+    },
+    {
+     "name": "guard",
+     "duration": 0.867,
+     "loop": false
+    },
+    {
+     "name": "destroyed",
+     "duration": 1.2,
+     "loop": false
+    }
+   ],
+   "sockets": [
+    "drill",
+    "muzzle",
+    "nozzle_L",
+    "nozzle_R"
+   ],
+   "bones": [
+    "root",
+    "pelvis",
+    "chest",
+    "head",
+    "upperarm_L",
+    "forearm_L",
+    "hand_L",
+    "thigh_L",
+    "shin_L",
+    "foot_L",
+    "upperarm_R",
+    "forearm_R",
+    "hand_R",
+    "thigh_R",
+    "shin_R",
+    "foot_R",
+    "drill"
+   ],
+   "mainHand": "R",
+   "shotHand": "R",
+   "guardHand": "L",
+   "shoot": "thrust",
+   "melee": "thrust",
+   "notes": "The drill replaces the right forearm and is one rigid bone named drill, lying along the drill axis: spin that node about its own length for a turning drill. Melee is a forward drill lunge; there is no gun, so shoot is a shorter drill jab. The drill and muzzle sockets sit at the drill tip.",
+   "bytes": 1781616
+  },
   "barbican": {
    "file": "barbican.glb",
    "forward": "+X",
@@ -257,6 +344,179 @@
    "melee": "swing",
    "notes": "No gun: shoot is a straight thrust of the left forearm blade (melee is a right-blade swing). The muzzle socket sits at the left blade tip. Wing binders are rigid with the torso.",
    "bytes": 1841352
+  },
+  "gimlet": {
+   "file": "gimlet.glb",
+   "forward": "+X",
+   "up": "+Y",
+   "origin": "between the feet, on the floor",
+   "height": 4.0,
+   "topHeight": 4.17,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 2.0,
+     "loop": true
+    },
+    {
+     "name": "walk",
+     "duration": 0.833,
+     "loop": true
+    },
+    {
+     "name": "jump",
+     "duration": 1.033,
+     "loop": false
+    },
+    {
+     "name": "fly",
+     "duration": 0.633,
+     "loop": true
+    },
+    {
+     "name": "melee",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "shoot",
+     "duration": 0.7,
+     "loop": false
+    },
+    {
+     "name": "hit",
+     "duration": 0.467,
+     "loop": false
+    },
+    {
+     "name": "guard",
+     "duration": 0.867,
+     "loop": false
+    },
+    {
+     "name": "destroyed",
+     "duration": 1.2,
+     "loop": false
+    }
+   ],
+   "sockets": [
+    "muzzle",
+    "nozzle_L",
+    "nozzle_R"
+   ],
+   "bones": [
+    "root",
+    "pelvis",
+    "chest",
+    "head",
+    "upperarm_L",
+    "forearm_L",
+    "hand_L",
+    "thigh_L",
+    "shin_L",
+    "foot_L",
+    "upperarm_R",
+    "forearm_R",
+    "hand_R",
+    "thigh_R",
+    "shin_R",
+    "foot_R",
+    "lance"
+   ],
+   "mainHand": "R",
+   "shotHand": "R",
+   "guardHand": "L",
+   "shoot": "thrust",
+   "melee": "thrust",
+   "notes": "The two-pronged lance is one rigid bone in the right hand. Melee is a lunge; there is no gun, so shoot is a shorter lance jab. The muzzle socket sits between the prong tips. The elbow bends to keep the prongs off the floor.",
+   "bytes": 1778836
+  },
+  "jackal": {
+   "file": "jackal.glb",
+   "forward": "+X",
+   "up": "+Y",
+   "origin": "between the feet, on the floor",
+   "height": 4.0,
+   "topHeight": 4.21,
+   "clips": [
+    {
+     "name": "idle",
+     "duration": 2.0,
+     "loop": true
+    },
+    {
+     "name": "walk",
+     "duration": 0.833,
+     "loop": true
+    },
+    {
+     "name": "jump",
+     "duration": 1.033,
+     "loop": false
+    },
+    {
+     "name": "fly",
+     "duration": 0.633,
+     "loop": true
+    },
+    {
+     "name": "melee",
+     "duration": 0.9,
+     "loop": false
+    },
+    {
+     "name": "shoot",
+     "duration": 0.7,
+     "loop": false
+    },
+    {
+     "name": "hit",
+     "duration": 0.467,
+     "loop": false
+    },
+    {
+     "name": "guard",
+     "duration": 0.867,
+     "loop": false
+    },
+    {
+     "name": "destroyed",
+     "duration": 1.2,
+     "loop": false
+    }
+   ],
+   "sockets": [
+    "muzzle",
+    "nozzle_L",
+    "nozzle_R"
+   ],
+   "bones": [
+    "root",
+    "pelvis",
+    "chest",
+    "head",
+    "upperarm_L",
+    "forearm_L",
+    "hand_L",
+    "thigh_L",
+    "shin_L",
+    "foot_L",
+    "upperarm_R",
+    "forearm_R",
+    "hand_R",
+    "thigh_R",
+    "shin_R",
+    "foot_R",
+    "weapon_R",
+    "weapon_L"
+   ],
+   "mainHand": "R",
+   "shotHand": "R",
+   "guardHand": "L",
+   "shoot": "mount",
+   "melee": "swing",
+   "notes": "The shoulder gun is rigid with the torso: shoot braces the legs and recoils the torso. The muzzle socket is at the gun mouth. A blade in each hand: melee swings the right one, guard raises the left.",
+   "bytes": 1805260
   },
   "kestrel": {
    "file": "kestrel.glb",

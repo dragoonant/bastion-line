@@ -1,4 +1,4 @@
-# Animated models: pipeline proof on kestrel (2026-12-18)
+# Animated models: nine chassis from concept image to animated GLB (2026-12-18)
 
 One chassis, `kestrel`, went from its concept image to a rigged, animated, packed GLB. This page is the record and the
 recipe for the other chassis. Owner: evilgouki. Decisions: PLAN D12, D20, D21, D22; style and gate: `docs/figures.md`.
@@ -16,7 +16,78 @@ recipe for the other chassis. Owner: evilgouki. Decisions: PLAN D12, D20, D21, D
 | `melee` | 0.9 s | no | wind-up at 0.3 s, strike at 0.47 s |
 | `shoot` | 0.7 s | no | aim at 0.23 s, recoil at 0.33 s |
 | `hit` | 0.47 s | no | knocked back and recover |
+| `guard` | 0.87 s | no | guard arm or shield up at 0.2 s, brace at 0.33 s; hold between 0.2 s and 0.6 s |
 | `destroyed` | 1.2 s | no | knees go, body slumps (ends in the slump) |
+
+## All nine chassis (second pass, same day)
+The other eight went through the same steps, and kestrel was re-baked with them, so all nine share one clip list:
+`idle, walk, jump, fly, melee, shoot, hit, guard, destroyed`. `public/models/manifest.json` (written by
+`rig_machine.py` at each bake) lists for every chassis its file, forward and up axes, height, clips with durations and
+loop flags, socket names, bone names, hands, and the `shoot` / `melee` kind, so the client need not hard-code any of it.
+
+| Chassis | Size | Triangles | Extra bones | `shoot` | `melee` | Sockets beyond the nozzles |
+| --- | --- | --- | --- | --- | --- | --- |
+| kestrel | 1.85 MB | 16,078 | `weapon_R` rifle, `weapon_L` blade | right arm aims the rifle | left blade swing | `muzzle` (rifle) |
+| mistral | 1.82 MB | 16,072 | `weapon_R` rifle | right arm aims the rifle | left punch | `muzzle` (rifle) |
+| gannet | 1.84 MB | 16,085 | `weapon_R`, `weapon_L` forearm blades | left blade thrust (no gun) | right blade swing | `muzzle` (left blade tip) |
+| rampart | 1.77 MB | 16,160 | `shield_L` on the left forearm | shield shove (no gun) | right punch | `muzzle` (shield face) |
+| barbican | 1.83 MB | 16,145 | none (howitzer rides the chest) | torso recoil, legs braced | right punch | `muzzle` (howitzer mouth, on the chest) |
+| flint | 1.80 MB | 16,147 | `weapon_R` rifle | right arm aims the rifle | left punch | `muzzle` (rifle) |
+| auger | 1.78 MB | 16,082 | `drill` on the right forearm | short drill jab (no gun) | drill lunge | `drill` and `muzzle` (drill tip) |
+| jackal | 1.81 MB | 16,091 | `weapon_R`, `weapon_L` hand blades | torso recoil (shoulder gun on the chest) | right blade swing | `muzzle` (gun mouth, on the chest) |
+| gimlet | 1.78 MB | 16,138 | `lance` in the right hand | short lance jab (no gun) | lance lunge | `muzzle` (between the prongs) |
+
+Every file: one 1024 px texture, nine clips, no local path inside (`grep -a -c -i -E "users|appdata"` prints 0 for
+all nine and the manifest). Sheets per chassis in `docs/status/models/`: `<id>-<clip>.png` for the nine clips,
+`<id>-overview-front.png` and `<id>-overview-side.png` (every clip at two moments), `<id>-turnaround.png`,
+`<id>-info.json`.
+
+**Time.** Studio: 28.6 minutes for the eight jobs, one at a time (199 to 256 s each; cutout 18 s, shape 123 to 160 s,
+paint 54 to 75 s), started with 33 to 36 GB of commit charge free and about 2 GB of GPU memory in use by the desktop.
+Joint placement and baking overlapped the studio run: 3 to 6 minutes a chassis once the tools below existed. Bake 25 s,
+screenshots 40 s.
+
+**What changed in the tools for this pass**
+- `arm_gap` in `rigs.json`: the daylight between each arm and the body as a line per side. Under its top height a
+  vertex on the body side can never follow an arm bone, and the reverse. This removed, in one key, the hip-armour and
+  thigh slivers that took many claim boxes on kestrel. Read the two x values per side from `slices.py`.
+- `slices.py` now centres and scales exactly as `rig_machine.py` does. Before, its printout was shifted by up to 0.07
+  from the rig frame (mistral), and joints read off it landed beside the limbs.
+- New spec keys: `shot` (`arm`, `mount`, `thrust`), `melee` (`swing`, `thrust`), `melee_lift`, `shot_lift`,
+  `guard_hand`, `guard_lift`, `guard_bend`, `guard_roll`, `guard_yaw`, `fly_sweep`, `windup`, `notes` (copied to the
+  manifest).
+- Floor clearance: at every key of a grounded clip the script finds the lowest point of each arm and what it holds
+  and bends that elbow in 12 degree steps until it is above the floor. It prints each correction (`floor: ...`).
+  It works on the pose values directly; an earlier version that asked Blender to re-evaluate the scene silently reset
+  the first key of every clip to the rest pose (check with `tools/rig/dump_clip.py <glb> walk thigh_L`).
+- `tools/models/gen-batch.sh <ids>`: runs the studio jobs in turn, waits while less than 30 GB of commit charge is
+  free, skips a chassis that already has a `textured.glb`. `tools/rig/look.sh <id> [yaw]`: inspect renders, contact
+  sheets (`sheet_grid.png` has the measuring grid) and cross-sections in one step. `tools/rig/bake.sh <ids>`: bake,
+  screenshots, local-path scan.
+
+**Fixed on kestrel and carried to all nine:** `fly` now leans further and sweeps both arms back, so held weapons
+trail; the `melee` wind-up cocks the arm back and low instead of up through the shoulder wing; in `destroyed` the
+elbow bends so the weapon rests on the floor instead of sinking into it.
+
+**Defects seen in the sheets (all nine)**
+- All: arms are short under large shoulder armour, so elbow bends read weakly; `hit` tips the head far back; dark
+  sole plates show from behind in `fly`; the studio's surface is soft up close.
+- kestrel: `shoot` recoil points the rifle a few degrees above level; about 60 triangles span the blade housing and
+  upper arm where the mesh is fused.
+- mistral, flint: no blade on the concept, so `melee` is a bare left punch. In `fly` the rifle still points mostly
+  down rather than trailing flat.
+- gannet: the wing binders are rigid with the torso, so a raised arm (`guard`, `shoot`) passes close in front of
+  its binder; about 45 triangles a side stretch slightly where each blade meets the hand.
+- rampart: the shield is fused to the shoulder armour in the generated mesh (65 triangles span chest and shield), so
+  a thin web stretches there when the shield swings in `guard`, `shoot` and `fly`; small at game distance. `shoot`
+  is a shield shove, not a shot.
+- barbican: the howitzer barrel does not elevate; `shoot` is only torso recoil.
+- auger: the drill does not spin in any clip (spin the `drill` node in the client); `shoot` is a shorter repeat of
+  `melee`.
+- jackal: as barbican for the shoulder gun; the left blade is idle except in `guard`.
+- gimlet: the lance shaft runs through the right forearm in the generated mesh (48 triangles span forearm and
+  lance; no visible stretch because the hand does not turn). At rest the prong tips sit on the floor. In `fly` the
+  lance swings to vertical, prongs below the feet. `shoot` is a shorter repeat of `melee`.
 
 ## Where things are
 | Path | What |
@@ -25,7 +96,10 @@ recipe for the other chassis. Owner: evilgouki. Decisions: PLAN D12, D20, D21, D
 | `tools/rig/rig_machine.py` | normalise, skeleton, stiff weights, clips, export, pack (Blender `bpy`) |
 | `tools/rig/rigs.json` | per chassis: `yaw`, `origin`, hands, joints, extra bones, claim boxes, sockets |
 | `tools/rig/pack_glb.py` | stores normals, UVs and weights at reduced precision (KHR_mesh_quantization) |
-| `tools/rig/slices.py`, `tools/rig/sheet.py` | cross-section printout and contact sheets, for placing joints |
+| `tools/rig/slices.py`, `tools/rig/sheet.py`, `tools/rig/look.sh` | cross-section printout and contact sheets, for placing joints |
+| `tools/rig/bake.sh`, `tools/rig/dump_clip.py` | bake + screenshots + path scan; print one bone's keys from a GLB |
+| `tools/models/gen-batch.sh` | several studio jobs in turn, with the commit-charge check |
+| `public/models/manifest.json` | per chassis: file, axes, height, clips, sockets, bones, weapon kinds |
 | `tools/models/preview.html`, `tools/models/shoot.mjs` | stand-alone three.js viewer and the screenshot script |
 | `art/models/raw/<id>/` | studio output and inspect renders (git-ignored; `job-log.txt` there holds local paths) |
 | `public/models/<id>.glb` | the game asset |
@@ -139,7 +213,9 @@ the whole mesh (crest and weapons included) 1.0 tall. The grid renders are in th
 | The GLB carried a temporary file path with the home folder in its `extras` | custom properties removed, `export_extras` off, and the script fails if the file contains a user path |
 | Screenshot times were off by one frame, then rows looked the same | frame n is at n / 30 s; moments in `shoot.mjs` corrected |
 
-## What the screenshots show (honest read)
+## What the kestrel screenshots showed after the first pass
+The first three defects below were fixed in the second pass (see the top section).
+
 Good: textures intact in every clip; limbs bend at shoulder, elbow, hip, knee and ankle; the rifle stays in the right
 hand and the blade on the left forearm in all eight clips; the muzzle marker stays on the muzzle; no tears or collapsed
 parts; feet stay planted in `idle`, `shoot`, `hit`.
@@ -180,12 +256,13 @@ The model already matches the seam's frame: +X forward, +Y up, origin between th
    or hip weapon), `joints`, `bones`, `claims`, `sockets`. Start from the kestrel entry and move the numbers.
 6. `--inspect` and `sheet.py` until the weight colours follow the armour and the key poses hold together; set
    `aim_lift` so the weapon is level in `rig_pose_shoot10_side.png`.
-7. Bake. No unexpected `spanning` lines; file under 2.5 MB; eight clips.
-8. `node tools/models/shoot.mjs <id>` and look at all nine images: joints, tears, textures, weapon in hand, muzzle
+7. Bake. No unexpected `spanning` lines; file under 2.5 MB; nine clips; read the `floor:` lines.
+8. `node tools/models/shoot.mjs <id>` and look at the two overview sheets and the turnaround (then single clips as needed): joints, tears, textures, weapon in hand, muzzle
    marker on the muzzle, nozzle markers on the thrusters, arrow pointing the way the machine faces.
 9. Note the defects in this file. Stop the studio by its process id after the last chassis.
 10. Privacy: `grep -a -c -i users public/models/<id>.glb` prints 0; grep the staged diff before committing.
 
-Eight to go for the first nine (D21), each with a concept in `art/concepts/`: mistral, gannet, rampart, barbican, flint,
-auger, gimlet, jackal.
-Expect about 4.5 minutes of GPU and 10 to 15 minutes of joint work each.
+All nine of the first set (D21) are done. For a new chassis: steps 3 to 8 are `bash tools/models/gen-batch.sh <id>`,
+`bash tools/rig/look.sh <id> 0` (then write the entry: copy the nearest existing one, set `arm_gap` first), and
+`bash tools/rig/bake.sh <id>`. Give every chassis a `muzzle` socket even without a gun, and say in `notes` what
+`shoot` and `melee` are. Expect about 4 minutes of GPU and 5 minutes of joint work.
