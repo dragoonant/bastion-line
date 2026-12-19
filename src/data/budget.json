@@ -17,33 +17,33 @@
   "rarityMult": {
     "rig": {
       "line": 1,
-      "veteran": 1.25,
-      "elite": 1.7,
-      "ace": 2.1,
-      "legend": 2.3
+      "veteran": 1.05,
+      "elite": 0.94,
+      "ace": 1.04,
+      "legend": 1.08
     },
     "operator": {
       "line": 1,
-      "veteran": 1.1,
-      "elite": 1.5,
-      "ace": 1.95,
-      "legend": 1.9
+      "veteran": 1.04,
+      "elite": 0.955,
+      "ace": 1,
+      "legend": 1.04
     }
   },
   "design": {
     "rig": {
       "line": 1,
-      "veteran": 1.25,
-      "elite": 1.7,
-      "ace": 2.1,
-      "legend": 2.3
+      "veteran": 1.05,
+      "elite": 0.94,
+      "ace": 1.04,
+      "legend": 1.08
     },
     "operator": {
       "line": 1,
-      "veteran": 1.1,
-      "elite": 1.5,
-      "ace": 1.95,
-      "legend": 1.9
+      "veteran": 1.04,
+      "elite": 0.955,
+      "ace": 1,
+      "legend": 1.04
     }
   }
 }

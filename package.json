@@ -13,7 +13,8 @@
     "sim": "tsx tools/sim.ts",
     "fuzz": "tsx tools/fuzz.ts",
     "server": "tsx server/index.ts",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "balance": "tsx tools/balance.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.8",

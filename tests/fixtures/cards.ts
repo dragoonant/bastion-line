@@ -117,7 +117,7 @@ export const DECK_ALT: Deck = { sorties: sorties([['FR3', 'FO5'], ['FR6', 'FO9']
 
 /** Rule tests pin the numbers they assert to the spec defaults, so tuning the shipped values never breaks a rule test. Pass `tuning: {}` to test the shipped tuning. */
 export const SPEC_PINS: Record<string, number> = {
-  'bastion.hp': 3000, 'carrier.hp': 4000, 'fieldEvent.chance': 0, 'bastion.range': 14, 'bastion.dps': 45, 'carrier.range': 18, 'carrier.dps': 90,
+  'bastion.hp': 3000, 'carrier.hp': 4000, 'fieldEvent.chance': 0, 'bastion.range': 14, 'bastion.dps': 45, 'carrier.range': 18, 'carrier.dps': 90, 'role.hunterVsBreacher': 1, 'role.hunterVsStructure': 1, 'role.breacherVsHunter': 1, 'role.breacherVsStructure': 2,
 }
 export function fixtureSetup(over: Partial<Setup> = {}): Setup {
   return { seed: 1, env: 'ground', decks: { A: DECK_MAIN, B: DECK_MAIN }, cards: fixtureDb, ...over, tuning: over.tuning ?? SPEC_PINS }

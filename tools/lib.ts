@@ -4,7 +4,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { aiCommands, buildCardDb, deckErrors, randomBot, sfc32Next, seedRng } from '../src/engine'
 import type { CardDb, Command, Deck, Difficulty, LinksData, OperatorCard, RigCard, Side, State, TacticCard } from '../src/engine'
-import { DECK_ALT, DECK_SIM, fixtureDb } from '../tests/fixtures/cards'
+import { DECK_ALT, DECK_SIM, fixtureDb as rawFixtureDb, fixtureSetup } from '../tests/fixtures/cards'
+import type { Setup } from '../src/engine'
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const readJson = (p: string): unknown => JSON.parse(readFileSync(join(root, p), 'utf8'))
@@ -27,7 +28,18 @@ export function roleDeck(h: number, b: number, w: number): Deck {
   const rigs = ['FR1', 'FR4', 'FR7', 'FR3', 'FR6']
   return { sorties: ops.map((o, i) => ({ rig: rigs[i]!, operator: o })), tactics: { main: 'FT1', sub: 'FT2' } }
 }
-export { fixtureDb }
+/** Attack scale that puts the fixture decks on the real line/veteran card scale (balance pass: fixture and real match shapes agree). */
+export const FIXTURE_SIM_SCALE = 1.6
+/** The fixture cards with melee, ranged and Strike power scaled by `k`; tests of single rules use the raw fixtures, sims and AI gates use this. */
+export function scaleCards(db: CardDb, k: number): CardDb {
+  const d = JSON.parse(JSON.stringify(db)) as CardDb
+  for (const r of Object.values(d.rigs)) { r.melee = Math.round(r.melee * k); r.ranged = Math.round(r.ranged * k); r.strike.power = Math.round(r.strike.power * k) }
+  for (const o of Object.values(d.operators)) { o.melee = Math.round(o.melee * k); o.ranged = Math.round(o.ranged * k) }
+  return d
+}
+export const fixtureDb: CardDb = scaleCards(rawFixtureDb, FIXTURE_SIM_SCALE)
+/** A fixture match setup on the sim scale. */
+export const simSetup = (over: Partial<Setup> = {}): Setup => ({ ...fixtureSetup(), cards: fixtureDb, tuning: {}, ...over })
 
 function shuffle<T>(a: T[], rng: number[]): T[] {
   const r = a.slice()

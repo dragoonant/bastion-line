@@ -1,5 +1,5 @@
 // ARCH-3: command validation and the legal-command list.
-import { DEPTHS, lanes, onField, refTargetable, refX } from './core'
+import { carrierX, inert, lanes, launchRange, onField, refTargetable, refX, resolveLaunchPos } from './core'
 import { strikeTargets } from './strike'
 import { tn } from './tuning'
 import type { Command, Depth, Lane, Side, SideState, Sortie, State, Timing } from './types'
@@ -25,7 +25,7 @@ export const abilityCooldown = (s: State, u: Sortie): number => u.def.ability?.c
 /** Whether a Strike by `slot` is currently legal for its target, segments aside. */
 export function strikeLegal(s: State, side: Side, slot: number): boolean {
   const u = s.sides[side].sorties[slot]!
-  return onField(u) && u.hp > 0 && u.stun === 0 && strikeTargets(s, side, slot) !== null
+  return onField(u) && u.hp > 0 && !inert(u) && strikeTargets(s, side, slot) !== null
 }
 export const strikeCost = (s: State, side: Side, slot: number): number => s.sides[side].sorties[slot]!.def.strike.cost
 
@@ -39,10 +39,13 @@ export function checkCommand(s: State, side: Side, c: Command): string | null {
     case 'launch': {
       if (!isInt(c.slot) || c.slot < 0 || c.slot >= sd.sorties.length) return 'bad slot'
       if (!isLane(c.lane)) return 'bad lane'
-      if (!isDepth(c.depth)) return 'bad depth'
+      if (c.depth !== undefined && !isDepth(c.depth)) return 'bad depth'
+      if (c.pos === undefined && c.depth === undefined) return 'bad pos'
+      if (c.pos !== undefined && (typeof c.pos !== 'number' || !Number.isFinite(c.pos))) return 'bad pos'
+      if (c.lat !== undefined && (typeof c.lat !== 'number' || !Number.isFinite(c.lat) || Math.abs(c.lat) > 1)) return 'bad lat'
       const u = sd.sorties[c.slot]!
       if (u.status !== 'ready') return 'sortie not ready'
-      if (c.depth === 'forward' && sd.bastions[c.lane].fallen) return 'no bastion to launch forward of'
+      if (c.pos !== undefined) { const r = launchRange(s, side, c.lane); const p = resolveLaunchPos(s, side, u, c.lane, c.pos, undefined); if (p < r.min - 1e-9 || p > r.max + 1e-9) return 'pos out of range' }
       if (sd.supply < launchCostOf(sd, u)) return 'not enough supply'
       return null
     }
@@ -53,7 +56,7 @@ export function checkCommand(s: State, side: Side, c: Command): string | null {
       if (!onField(u) || u.hp <= 0) return 'sortie not on field'
       if (!ab) return 'no ability'
       if (ab.mode !== 'manual') return 'ability fires on launch'
-      if (u.stun > 0) return 'stunned'
+      if (inert(u)) return u.stun > 0 ? 'stunned' : 'recovering'
       if (u.abCd > 0) return 'ability cooling down'
       if (sd.supply < abilityCostOf(sd, u)) return 'not enough supply'
       const range = (ab.range ?? 0) * tn(s, 'range.unit')
@@ -74,7 +77,7 @@ export function checkCommand(s: State, side: Side, c: Command): string | null {
       if (!isTiming(c.timing)) return 'bad timing'
       const u = sd.sorties[c.slot]!
       if (!onField(u) || u.hp <= 0) return 'sortie not on field'
-      if (u.stun > 0) return 'stunned'
+      if (inert(u)) return u.stun > 0 ? 'stunned' : 'recovering'
       if (sd.strike < strikeCost(s, side, c.slot) * 1000) return 'not enough segments'
       if (s.queue.some((q) => q.side === side && q.slot === c.slot) || (s.hold && s.hold.side === side && s.hold.slot === c.slot)) return 'strike already pending'
       if (!strikeTargets(s, side, c.slot)) return 'no target'
@@ -101,7 +104,7 @@ export function checkCommand(s: State, side: Side, c: Command): string | null {
       if (!isInt(c.slot) || c.slot < 0 || c.slot >= sd.sorties.length) return 'bad slot'
       const u = sd.sorties[c.slot]!
       if (!onField(u) || u.def.doctrine !== 'warden') return 'not a warden on the field'
-      if (u.stun > 0) return 'stunned'
+      if (inert(u)) return u.stun > 0 ? 'stunned' : 'recovering'
       if (sd.supply < tn(s, 'warden.relocateCost')) return 'not enough supply'
       return null
     }
@@ -114,7 +117,7 @@ export function legalCommands(s: State, side: Side): Command[] {
   const sd = s.sides[side]
   const push = (c: Command): void => { if (checkCommand(s, side, c) === null) out.push(c) }
   for (const u of sd.sorties) {
-    if (u.status === 'ready') for (const lane of lanes) for (const depth of DEPTHS) push({ type: 'launch', slot: u.slot, lane, depth })
+    if (u.status === 'ready') for (const lane of lanes) { const r = launchRange(s, side, lane); for (let i = 0; i <= 6; i++) push({ type: 'launch', slot: u.slot, lane, pos: Math.round(r.min + ((r.max - r.min) * i) / 6) }) }
     if (u.status === 'field') {
       const ab = u.def.ability
       if (ab && ab.mode === 'manual') {

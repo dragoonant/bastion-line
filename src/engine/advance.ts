@@ -2,7 +2,7 @@
 import { abilityCooldown, abilityCostOf, checkCommand, discountFor, launchCostOf } from './commands'
 import { CONTINUOUS_TRIGGERS } from './cards'
 import {
-  atPost, attackTicks, bastionX, carrierX, computeLock, dirOf, gaugePct, holdRange, lanes, launchDelay, launchX, lockedByCount, mainWeapon, nearestEnemy, onField, oneSided, postX,
+  atPost, attackTicks, bastionX, carrierX, computeLock, dirOf, flightTicks, gaugePct, holdRange, inert, lanes, launchX, lockedByCount, ownX, resolveLaunchPos, mainWeapon, nearestEnemy, onField, oneSided, postX,
   refTargetable, refX, sameRef, sharedTarget, speedOf, weaponFor,
 } from './core'
 import { freshSortie } from './create'
@@ -84,6 +84,7 @@ function arrive(s: State, ev: GameEvent[], side: Side, u: Sortie): void {
   ev.push({ type: 'arrive', tick: s.tick, side, slot: u.slot, lane: u.lane, point: u.x, how: kind })
   if (kind === 'leap') { landLeap(s, ev, side, u); return }
   if (kind === 'reloc') return
+  u.recover = Math.round(tn(s, 'launch.recovery') * tn(s, 'tick.hz')); u.landed = s.clock
   fireSkill(s, ev, u, 'onLaunch')
   if (s.surge) fireSkill(s, ev, u, 'surge')
   const ab = u.def.ability
@@ -102,7 +103,7 @@ function useDiscount(sd: SideState, what: 'ability' | 'launch'): void {
 // ---------------------------------------------------------------- strike hold (STRIKE-5)
 function beginHold(s: State, ev: GameEvent[], side: Side, slot: number, timing: HoldStrike['timing'], id: number): boolean {
   const u = s.sides[side].sorties[slot]!
-  const st = onField(u) && u.hp > 0 && u.stun === 0 ? strikeTargets(s, side, slot) : null
+  const st = onField(u) && u.hp > 0 && !inert(u) ? strikeTargets(s, side, slot) : null
   if (!st) {
     const sd = s.sides[side]
     sd.strike = Math.min(Math.round(tn(s, 'strike.maxSegments') * 1000), sd.strike + Math.round(u.def.strike.cost * 1000 * tn(s, 'strike.wasteRefund')))
@@ -155,12 +156,14 @@ function applyCommand(s: State, ev: GameEvent[], side: Side, c: Command): boolea
         }
       }
       Object.assign(u, freshSortie(u.def, u.slot))
-      u.status = 'field'; u.lane = c.lane; u.x = launchX(s, side, c.depth)
-      const warden = u.def.doctrine === 'warden'
-      u.transit = Math.max(1, launchDelay(s, warden ? 'carrier' : c.depth)); u.transitKind = 'launch'
-      u.dest = { lane: c.lane, x: warden ? postX(s, side, c.lane) : launchX(s, side, c.depth) }
+      const pos = resolveLaunchPos(s, side, u, c.lane, c.pos, c.depth)
+      const lx = ownX(s, side, pos)
+      u.status = 'field'; u.lane = c.lane; u.x = lx; u.lat = Math.round((c.lat ?? 0) * 100) / 100
+      u.transit = flightTicks(s, pos); u.transitKind = 'launch'
+      u.dest = { lane: c.lane, x: lx }
       for (const b of u.def.linkBuffs) u.buffs.push({ stat: b.stat, mult: b.mult, until: -1, tag: b.tag, kind: 'fixed' })
-      ev.push({ type: 'launch', tick: s.tick, side, slot: u.slot, lane: c.lane, depth: c.depth, cost, delay: u.transit, point: u.dest.x })
+      ev.push({ type: 'launch', tick: s.tick, side, slot: u.slot, lane: c.lane, pos, depth: c.depth ?? null, lat: u.lat, cost, delay: u.transit, point: u.dest.x })
+      ev.push({ type: 'launchInbound', tick: s.tick, side, slot: u.slot, lane: c.lane, pos, x: lx, lat: u.lat, eta: u.transit })
       break
     }
     case 'ability': {
@@ -257,6 +260,7 @@ function timers(s: State, ev: GameEvent[]): void {
       if (u.abCd > 0) u.abCd--
       if (u.atkCd > 0) u.atkCd--
       if (u.skillCd > 0) u.skillCd--
+      if (u.recover > 0) u.recover--
       if (u.stun > 0) { u.stun--; if (u.stun === 0) u.stunImm = secToTicks(s, tn(s, 'stun.immunity')) } else if (u.stunImm > 0) u.stunImm--
       if (u.poise > 0) u.poise--
       if (u.wbreak > 0) u.wbreak--
@@ -304,13 +308,14 @@ function lockPhase(s: State, ev: GameEvent[], side: Side, u: Sortie): void {
 function sortieAct(s: State, ev: GameEvent[], side: Side, u: Sortie, pend: Pending[], moves: Move[]): void {
   if (u.status !== 'field' || u.hp <= 0 || u.transit > 0) return
   continuousSkill(s, ev, side, u)
-  if (u.stun > 0) return
+  if (inert(u)) return
   const warden = u.def.doctrine === 'warden'
   const post = warden ? postX(s, side, u.lane) : 0
   const zone = tn(s, 'warden.zone')
-  const lo = warden ? post - zone : -Infinity, hi = warden ? post + zone : Infinity
+  const outside = warden && Math.abs(u.x - post) > zone
+  const lo = warden && !outside ? post - zone : -Infinity, hi = warden && !outside ? post + zone : Infinity
   const t = u.lock
-  if (!t) { if (warden) moveToward(s, u, post, 0, moves, 1, lo, hi); return }
+  if (!t || outside) { if (warden) moveToward(s, u, post, 0, moves, 1, lo, hi); return }
   const tx = refX(s, t)
   const dist = Math.abs(tx - u.x)
   const main = mainWeapon(u)

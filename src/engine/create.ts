@@ -45,7 +45,7 @@ export function freshSortie(def: SortieDef, slot: number): Sortie {
   return {
     slot, status: 'ready', def, hp: def.maxHp, lane: 0, x: 0, atkCd: 0, flinchAcc: 0, abCd: 0, skillCd: 0, everyCd: 0, stacks: 0, buffs: [],
     barrier: 0, barrierUntil: 0, stun: 0, stunImm: 0, poise: 0, wbreak: 0, undying: 0, stealth: 0, berserk: false, markUntil: 0,
-    forced: null, forcedUntil: 0, duel: null, duelUntil: 0, transit: 0, transitKind: 'launch', dest: { lane: 0, x: 0 }, leapFx: null,
+    forced: null, forcedUntil: 0, duel: null, duelUntil: 0, transit: 0, recover: 0, landed: 0, lat: 0, transitKind: 'launch', dest: { lane: 0, x: 0 }, leapFx: null,
     repairLeft: 0, skillFired: false, lock: null, kills: 0, mainOverride: null, spent: false, escalation: 0, revenge: null, abBoost: 1,
     repairPlus: 0, repairPlusUntil: 0, transformed: false, lastHit: null,
   }

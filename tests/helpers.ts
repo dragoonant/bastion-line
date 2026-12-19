@@ -23,7 +23,7 @@ export const ev = (events: GameEvent[], type: string): GameEvent[] => events.fil
 /** Puts a Sortie on the field directly (mutates the given state, which tests own). */
 export function put(s: State, side: 'A' | 'B', slot: number, p: Partial<Sortie> & { x: number; lane: 0 | 1 }): Sortie {
   const u = s.sides[side].sorties[slot]!
-  Object.assign(u, { status: 'field', hp: u.def.maxHp, atkCd: 0, transit: 0 }, p)
+  Object.assign(u, { status: 'field', hp: u.def.maxHp, atkCd: 0, transit: 0, recover: 0, landed: -100000 }, p)
   return u
 }
 export const sup = (s: State, side: 'A' | 'B', n: number): void => { s.sides[side].supply = n }

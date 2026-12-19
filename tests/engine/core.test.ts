@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { advance, createMatch, hashState, legalCommands, query, replay, view, deckErrors, buildCardDb } from '../../src/engine'
-import type { Deck } from '../../src/engine'
+import type { Deck, State } from '../../src/engine'
 import { checkCommand } from '../../src/engine/commands'
 import { DECK_ALT, DECK_SIM, DECK_MAIN, FIXTURE_LINKS, FIXTURE_OPERATORS, FIXTURE_RIGS, FIXTURE_TACTICS, fixtureDb, fixtureSetup } from '../fixtures/cards'
 import { A, B, ev, mk, playAi, put, run, seg, sup } from '../helpers'
@@ -29,7 +29,7 @@ describe('engine contract', () => {
     const legal = legalCommands(s, 'A')
     expect(legal.length).toBeGreaterThan(5)
     for (const c of legal) expect(checkCommand(s, 'A', c)).toBeNull()
-    expect(legal.some((c) => c.type === 'launch' && c.depth === 'forward')).toBe(true)
+    expect(legal.some((c) => c.type === 'launch' && c.pos !== undefined && c.pos > 60)).toBe(true)
     expect(legalCommands({ ...s, ended: { winner: 'A', reason: 'carrier', gauges: { A: 1, B: 0 } } }, 'A')).toEqual([])
   })
   it('ARCH-4 query exposes the numbers a UI shows', () => {
@@ -141,7 +141,7 @@ describe('time, victory and field', () => {
   })
   it('FIELD-3 Carriers hold their hull at their own end', () => {
     expect(mk().sides.A.carrier.max).toBe(4000)
-    expect(mk({ tuning: {} }).sides.A.carrier.max).toBe(5000)
+    expect(mk({ tuning: {} }).sides.A.carrier.max).toBe(8500)
   })
   it('FIELD-4 a Carrier is untouchable while both Bastions stand, open once one falls; Bastions never return or heal', () => {
     const s = mk(); put(s, 'A', 3, { x: 94, lane: 0 })
@@ -361,21 +361,99 @@ describe('stats and launching', () => {
     st = run(st, 12).state
     expect(st.sides.A.sorties.filter((u) => u.status === 'field' && u.lane === 0)).toHaveLength(5)
   })
-  it('LAUNCH-7 depths arrive at 6, 27 and 42 after 0.5, 1.5 and 3 s and are untargetable in flight; forward needs the Bastion', () => {
-    const at = (depth: 'carrier' | 'bastion' | 'forward'): { x: number; arrived: number } => {
+  it('LAUNCH-7 a launch lands at any legal pos after flightBase + flightPerUnit x distance, untargetable and inert in flight; the old depths are aliases', () => {
+    const at = (c: { pos?: number; depth?: 'carrier' | 'bastion' | 'forward' }): { x: number; arrived: number; s: State } => {
       let s = mk(); sup(s, 'A', 25)
-      s = run(s, 1, [A({ type: 'launch', slot: 2, lane: 0, depth })]).state
-      expect(s.sides.A.sorties[2]!.transit).toBeGreaterThan(0)
+      s = run(s, 1, [A({ type: 'launch', slot: 2, lane: 0, ...c })]).state
+      const u = () => s.sides.A.sorties[2]!
+      expect(u().transit).toBeGreaterThan(0); expect(query.sortieStats(s, 'A', 2)).toBeTruthy()
       let t = 1
-      while (s.sides.A.sorties[2]!.transit > 0) { s = run(s, 1).state; t++ }
-      return { x: s.sides.A.sorties[2]!.x, arrived: t }
+      while (u().transit > 0) { s = run(s, 1).state; t++ }
+      return { x: u().x, arrived: t, s }
     }
-    expect(Math.abs(at('carrier').x - 6)).toBeLessThan(2); expect(Math.abs(at('bastion').x - 27)).toBeLessThan(2); expect(Math.abs(at('forward').x - 42)).toBeLessThan(2)
-    expect(at('carrier').arrived).toBeLessThan(at('bastion').arrived)
-    expect(at('bastion').arrived).toBeLessThan(at('forward').arrived)
-    const s = mk(); s.sides.A.bastions[0].fallen = true
-    expect(checkCommand(s, 'A', { type: 'launch', slot: 2, lane: 0, depth: 'forward' })).toMatch(/bastion/)
-    expect(query.launchPoints(s, 'A').find((p) => p.lane === 0 && p.depth === 'forward')!.legal).toBe(false)
+    const a = at({ pos: 10 }), b = at({ pos: 40 }), c = at({ pos: 70 })
+    expect([a.x, b.x, c.x]).toEqual([10, 40, 70])
+    expect(a.arrived).toBeLessThan(b.arrived); expect(b.arrived).toBeLessThan(c.arrived)
+    // flight = round((flightBase + flightPerUnit x pos) x 10) ticks: 0.3 + 0.06 x 40 = 2.7 s
+    expect(query.launchEta(mk(), 'A', 2, 0, 40)).toBe(27)
+    expect(b.arrived).toBe(27)
+    // deprecated depth aliases land at 6, 27, 42 (a Warden at its post)
+    expect(at({ depth: 'carrier' }).x).toBe(6); expect(at({ depth: 'bastion' }).x).toBe(27); expect(at({ depth: 'forward' }).x).toBe(42)
+    // B launches from the other end
+    const s = mk(); sup(s, 'B', 25)
+    const r = run(s, 1, [B({ type: 'launch', slot: 2, lane: 1, pos: 30 })])
+    expect(ev(r.events, 'launchInbound')[0]).toMatchObject({ side: 'B', lane: 1, pos: 30, x: 70, lat: 0 })
+  })
+  it('LAUNCH-7a legal range: from the own Carrier line to short of the nearest standing enemy structure; the grid quantises pos', () => {
+    const s = mk(); sup(s, 'A', 25)
+    expect(query.launchRange(s, 'A', 0)).toEqual({ min: 2, max: 74 })
+    expect(query.launchRange(s, 'B', 1)).toEqual({ min: 2, max: 74 })
+    expect(checkCommand(s, 'A', { type: 'launch', slot: 2, lane: 0, pos: 74 })).toBeNull()
+    expect(checkCommand(s, 'A', { type: 'launch', slot: 2, lane: 0, pos: 75 })).toBe('pos out of range')
+    expect(checkCommand(s, 'A', { type: 'launch', slot: 2, lane: 0, pos: 0 })).toBe('pos out of range')
+    expect(checkCommand(s, 'A', { type: 'launch', slot: 2, lane: 0, pos: NaN })).toBe('bad pos')
+    expect(checkCommand(s, 'A', { type: 'launch', slot: 2, lane: 0 })).toBe('bad pos')
+    expect(checkCommand(s, 'A', { type: 'launch', slot: 2, lane: 0, pos: 30, lat: 2 })).toBe('bad lat')
+    s.sides.B.bastions[0].fallen = true
+    expect(query.launchRange(s, 'A', 0).max).toBe(96)
+    expect(query.launchRange(s, 'A', 1).max).toBe(74)
+    const q = mk(); sup(q, 'A', 25)
+    expect(run(q, 1, [A({ type: 'launch', slot: 2, lane: 0, pos: 30.4 })]).state.sides.A.sorties[2]!.dest.x).toBe(30)
+  })
+  it('LAUNCH-7b landing recovery: the Sortie can be hit but cannot act until launch.recovery has passed; launchInbound is public from the launch tick', () => {
+    let s = mk(); sup(s, 'A', 25)
+    const r0 = run(s, 1, [A({ type: 'launch', slot: 2, lane: 0, pos: 20, lat: 0.5 })])
+    expect(ev(r0.events, 'launchInbound')).toHaveLength(1)
+    expect(ev(r0.events, 'launchInbound')[0]).toMatchObject({ side: 'A', slot: 2, lane: 0, pos: 20, x: 20, lat: 0.5 })
+    expect((ev(r0.events, 'launchInbound')[0] as unknown as { eta: number }).eta).toBe(15)
+    s = r0.state
+    expect(view(s, 'B').sides.A.sorties[2]!.dest.x).toBe(20)
+    expect(s.sides.A.sorties[2]!.lat).toBe(0.5)
+    while (s.sides.A.sorties[2]!.transit > 0) s = run(s, 1).state
+    expect(s.sides.A.sorties[2]!.recover).toBeGreaterThan(0)
+    put(s, 'B', 1, { x: 24, lane: 0 }); s.sides.A.sorties[2]!.def = { ...s.sides.A.sorties[2]!.def, doctrine: 'hunter' }
+    const during = run(s, 3)
+    expect(ev(during.events, 'hit').filter((e) => (e.source as { side: string; slot: number }).side === 'A' && (e.source as { slot: number }).slot === 2)).toHaveLength(0)
+    const later = run(s, 12)
+    expect(ev(later.events, 'hit').some((e) => (e.source as { side: string; slot: number }).side === 'A' && (e.source as { slot: number }).slot === 2)).toBe(true)
+  })
+  it('LAUNCH-7c a Hunter holds at its landing point until an enemy comes within hunter.engage, then pursues; after hunter.holdSeconds it advances', () => {
+    let s = mk(); sup(s, 'A', 25)
+    s = run(s, 1, [A({ type: 'launch', slot: 2, lane: 0, pos: 20 })]).state
+    s.sides.A.sorties[2]!.def = { ...s.sides.A.sorties[2]!.def, doctrine: 'hunter' }
+    while (s.sides.A.sorties[2]!.transit > 0) s = run(s, 1).state
+    const lone = run(s, 60).state
+    expect(lone.sides.A.sorties[2]!.x).toBe(20); expect(lone.sides.A.sorties[2]!.lock).toBeNull()
+    const engaged = mk(); sup(engaged, 'A', 25)
+    let e = run(engaged, 1, [A({ type: 'launch', slot: 2, lane: 0, pos: 20 })]).state
+    e.sides.A.sorties[2]!.def = { ...e.sides.A.sorties[2]!.def, doctrine: 'hunter' }
+    while (e.sides.A.sorties[2]!.transit > 0) e = run(e, 1).state
+    put(e, 'B', 1, { x: 40, lane: 0 })
+    expect(run(e, 3).state.sides.A.sorties[2]!.lock).toMatchObject({ kind: 'sortie', side: 'B', slot: 1 })
+    const far = run(s, 120).state
+    expect(far.sides.A.sorties[2]!.x).toBeGreaterThan(20)
+  })
+  it('LAUNCH-7d a Warden placed away from its post walks to it and guards from there', () => {
+    let s = mk(); sup(s, 'A', 25)
+    s = run(s, 1, [A({ type: 'launch', slot: 0, lane: 0, pos: 60 })]).state
+    while (s.sides.A.sorties[0]!.transit > 0) s = run(s, 1).state
+    expect(s.sides.A.sorties[0]!.x).toBe(60)
+    const later = run(s, 400).state
+    expect(Math.abs(later.sides.A.sorties[0]!.x - 27)).toBeLessThanOrEqual(14)
+    const g = mk(); sup(g, 'A', 25)
+    let w = run(g, 1, [A({ type: 'launch', slot: 0, lane: 0, pos: 27 })]).state
+    while (w.sides.A.sorties[0]!.transit > 0) w = run(w, 1).state
+    for (let i = 0; i < 6; i++) w = run(w, 1).state
+    expect(query.guard(w).A.bastions[0]).toBe(true)
+  })
+  it('LAUNCH-7e queries: launchPreview reports the landing x, flight, recovery, enemies and inbound launches within engage range, and own support', () => {
+    const s = mk(); sup(s, 'B', 25)
+    const r = run(s, 1, [B({ type: 'launch', slot: 2, lane: 0, pos: 40 })]).state
+    const p = query.launchPreview(r, 'A', 0, 62)
+    expect(p).toMatchObject({ pos: 62, x: 62, legal: true, flightTicks: query.launchEta(r, 'A', 2, 0, 62), recoveryTicks: 5 })
+    expect(p.enemiesInRange).toHaveLength(1); expect(p.enemiesInRange[0]).toMatchObject({ slot: 2, inbound: true })
+    expect(query.launchPreview(r, 'A', 0, 20).underBastion).toBe(true); expect(query.launchPreview(r, 'A', 0, 20).enemiesInRange).toHaveLength(0)
+    expect(query.launchPoints(r, 'A').length).toBe(6)
   })
   it('LAUNCH-8 relaunching a repaired Sortie costs its full cost again', () => {
     const s = mk(); s.sides.A.sorties[2]!.status = 'ready'; s.sides.A.sorties[2]!.repairLeft = 0

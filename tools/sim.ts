@@ -8,14 +8,14 @@ import { pathToFileURL } from 'node:url'
 
 export interface MatchResult {
   winner: Side | 'draw'; reason: string; ticks: number; clock: number; fallen: number; strikes: number; spent: number; potential: number
-  guardedFalls: number; failures: string[]; state: State; setup: Setup
+  guardedFalls: number; firstFall: number; failures: string[]; state: State; setup: Setup
 }
 
 export function playMatch(setup: Setup, botA: BotName, botB: BotName, seed: number, check = true): MatchResult {
   let s = createMatch(setup)
   let ra = botSeed(seed, 'A'), rb = botSeed(seed, 'B')
   const failures: string[] = []
-  let strikes = 0, spent = 0, guardedFalls = 0
+  let strikes = 0, spent = 0, guardedFalls = 0, firstFall = -1
   while (!s.ended) {
     const a = botCommands(botA, view(s, 'A'), 'A', ra); ra = a.rngState
     const b = botCommands(botB, view(s, 'B'), 'B', rb); rb = b.rngState
@@ -26,6 +26,7 @@ export function playMatch(setup: Setup, botA: BotName, botB: BotName, seed: numb
       if (e.type === 'strike') strikes++
       if (e.type === 'hold') spent += e.cost as number
       if (e.type === 'bastionFallen') {
+        if (firstFall < 0) firstFall = s.clock
         const side = e.side as Side, lane = e.lane as 0 | 1
         if (guarded(prev, side, { kind: 'bastion', side, lane })) guardedFalls++
       }
@@ -41,7 +42,7 @@ export function playMatch(setup: Setup, botA: BotName, botB: BotName, seed: numb
   }
   const fallen = [...s.sides.A.bastions, ...s.sides.B.bastions].filter((b) => b.fallen).length
   const potential = 2 * s.clock / (tn(s, 'strike.segmentSeconds') * tn(s, 'tick.hz'))
-  return { winner: s.ended?.winner ?? 'draw', reason: s.ended?.reason ?? 'none', ticks: s.tick, clock: s.clock, fallen, strikes, spent, potential, guardedFalls, failures, state: s, setup }
+  return { winner: s.ended?.winner ?? 'draw', reason: s.ended?.reason ?? 'none', ticks: s.tick, clock: s.clock, fallen, strikes, spent, potential, guardedFalls, firstFall, failures, state: s, setup }
 }
 
 function arg(name: string, def: string): string {

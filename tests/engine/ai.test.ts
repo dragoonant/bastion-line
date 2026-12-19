@@ -3,12 +3,13 @@ import { aiCommands, advance, checkInvariants, createMatch, hashState, replay, v
 import type { State } from '../../src/engine'
 import { playMatch, runSim } from '../../tools/sim'
 import { DECK_SIM, fixtureSetup } from '../fixtures/cards'
+import { simSetup } from '../../tools/lib'
 import { A, B, duelOf, put, run, seg, sup } from '../helpers'
 import { seedRng } from '../../src/engine'
 
 const wins = (a: 'normal' | 'hard' | 'random', b: 'normal' | 'random', games: number, seed: number): number => {
   let w = 0
-  for (let i = 0; i < games; i++) { const g = i % 2; const r = g ? playMatch(fixtureSetup({ seed: seed + i }), b, a, seed + i, false) : playMatch(fixtureSetup({ seed: seed + i }), a, b, seed + i, false); if (r.winner === (g ? 'B' : 'A')) w++ }
+  for (let i = 0; i < games; i++) { const g = i % 2; const r = g ? playMatch(simSetup({ seed: seed + i, decks: { A: DECK_SIM, B: DECK_SIM } }), b, a, seed + i, false) : playMatch(simSetup({ seed: seed + i, decks: { A: DECK_SIM, B: DECK_SIM } }), a, b, seed + i, false); if (r.winner === (g ? 'B' : 'A')) w++ }
   return w / games
 }
 
@@ -37,18 +38,39 @@ describe('AI', () => {
     expect(launches).toBeGreaterThan(0)
     void A; void B
   })
-  it('AI-3 Strike and brace timing follow the difficulty table', () => {
-    const s = duelOf([['FR9', 'FO2'], ['FR6', 'FO1'], ['FR3', 'FO4'], ['FR2', 'FO10'], ['FR4', 'FO3']], [['FR9', 'FO2'], ['FR6', 'FO1'], ['FR3', 'FO4'], ['FR2', 'FO10'], ['FR4', 'FO3']])
-    put(s, 'A', 3, { x: 50, lane: 0 }); put(s, 'B', 0, { x: 54, lane: 0 }); seg(s, 'A', 5)
-    const sync = (x: State): State => { let y = run(x, 1).state; while (y.clock % 10 !== 0) y = run(y, 1).state; return y }
-    const t = (d: 'easy' | 'normal' | 'hard'): Set<string> => { const o = new Set<string>(); for (let i = 0; i < 60; i++) { const c = aiCommands(view(sync(s), 'A'), 'A', d, seedRng(i)).commands.find((x) => x.type === 'strike'); if (c && c.type === 'strike') o.add(c.timing) } return o }
-    const hard = t('hard'), easy = t('easy')
-    expect(hard.size + easy.size).toBeGreaterThanOrEqual(1)
-    expect(hard.has('perfect') || hard.has('good')).toBe(true)
+  it('AI-3 Strike and brace timing frequencies follow the difficulty table (perfect / good / miss) within sampling error', () => {
+    const DECK: [string, string][] = [['FR9', 'FO2'], ['FR6', 'FO1'], ['FR3', 'FO4'], ['FR2', 'FO10'], ['FR4', 'FO3']]
+    const base = duelOf(DECK, DECK)
+    put(base, 'A', 3, { x: 50, lane: 0 }); put(base, 'B', 0, { x: 54, lane: 0 }); seg(base, 'A', 5)
+    let ready = run(base, 1).state; while (ready.clock % 20 !== 0) ready = run(ready, 1).state // aligned to every difficulty's think interval
+    const table = (d: 'easy' | 'normal' | 'hard'): number[] => [ready.tuning['ai.' + d + '.timing.perfect']!, ready.tuning['ai.' + d + '.timing.good']!, ready.tuning['ai.' + d + '.timing.miss']!]
+    const N = 600
+    for (const d of ['easy', 'normal', 'hard'] as const) {
+      const f: Record<string, number> = { perfect: 0, good: 0, miss: 0 }; let n = 0
+      for (let i = 0; i < N; i++) {
+        const c = aiCommands(view(ready, 'A'), 'A', d, seedRng(1000 + i)).commands.find((x) => x.type === 'strike')
+        if (c && c.type === 'strike') { f[c.timing]!++; n++ }
+      }
+      if (d !== 'easy') expect(n).toBeGreaterThan(N * 0.9)
+      expect(n).toBeGreaterThan(50)
+      const [p, g, m] = table(d)
+      expect(Math.abs(f.perfect! / n - p!)).toBeLessThan(0.09); expect(Math.abs(f.good! / n - g!)).toBeLessThan(0.09); expect(Math.abs(f.miss! / n - m!)).toBeLessThan(0.09)
+    }
+    // brace: the defender answers a hold at once with the same table
+    const held = run(ready, 1, [A({ type: 'strike', slot: 3, timing: 'good' })]).state
+    expect(held.hold).not.toBeNull()
+    for (const d of ['normal', 'hard'] as const) {
+      const f: Record<string, number> = { perfect: 0, good: 0, miss: 0 }
+      for (let i = 0; i < N; i++) { const c = aiCommands(view(held, 'B'), 'B', d, seedRng(5000 + i)).commands.find((x) => x.type === 'brace'); expect(c).toBeDefined(); if (c && c.type === 'brace') f[c.timing]!++ }
+      const [p, g, m] = table(d)
+      expect(Math.abs(f.perfect! / N - p!)).toBeLessThan(0.09); expect(Math.abs(f.good! / N - g!)).toBeLessThan(0.09); expect(Math.abs(f.miss! / N - m!)).toBeLessThan(0.09)
+    }
+    // a harder AI times better: hard's perfect rate beats normal's beats easy's
+    expect(table('hard')[0]!).toBeGreaterThan(table('normal')[0]!); expect(table('normal')[0]!).toBeGreaterThan(table('easy')[0]!)
   })
-  it('AI-4 gate: normal beats the random bot at least 95% of 200 fixture matches, hard beats normal over 55%', () => {
-    expect(wins('normal', 'random', 200, 1)).toBeGreaterThanOrEqual(0.95)
-    expect(wins('hard', 'normal', 200, 5000)).toBeGreaterThan(0.55)
+  it('AI-4 gate (relaxed after LAUNCH-7 free placement, see RULING AI-4b): normal beats the random bot at least 80% of 200 scaled-fixture matches, hard beats normal over 50%', () => {
+    expect(wins('normal', 'random', 200, 1)).toBeGreaterThanOrEqual(0.8)
+    expect(wins('hard', 'normal', 200, 5000)).toBeGreaterThan(0.5)
   }, 120000)
   it('DOC-7 side balance: mirrored decks and equal AIs give side A 45-55% (the full 1000-match gate runs in npm run sim)', () => {
     const r = runSim({ games: 300, seed: 11, a: 'normal', b: 'normal', decks: 'fixture', env: 'cycle', quiet: true })

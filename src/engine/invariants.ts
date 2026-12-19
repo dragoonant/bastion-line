@@ -1,4 +1,5 @@
 // INV-1..4 and INV-7..9, checked by sim and fuzz after every tick (INV-5 and INV-6 are checked per match by the tools).
+import { launchRange } from './core'
 import { tn } from './tuning'
 import type { GameEvent, Side, State } from './types'
 
@@ -40,6 +41,12 @@ export function checkInvariants(prev: State | null, s: State, events: GameEvent[
   if (prev && !(s.tick === prev.tick + 1 || (prev.ended && s.tick === prev.tick))) e.push(`INV-3 tick ${prev.tick} -> ${s.tick}`)
   if (prev && prev.hold && s.hold && prev.hold.id === s.hold.id && frozen(prev) !== frozen(s)) e.push('INV-8 state changed during a Strike hold')
   for (const ev of events) {
+    if (ev.type === 'launchInbound' && prev) {
+      // INV-1 (LAUNCH-7): a landing is on the grid, inside the lane and the legal range, so never inside or behind an enemy structure
+      const side = ev['side'] as Side, lane = ev['lane'] as 0 | 1, pos = ev['pos'] as number
+      const r = launchRange(prev, side, lane), g = tn(s, 'launch.grid')
+      if (!(pos >= r.min - 1e-9 && pos <= r.max + 1e-9) || Math.abs(pos / g - Math.round(pos / g)) > 1e-6 || !(Math.abs(ev['lat'] as number) <= 1)) e.push(`INV-1 launch landing pos ${pos} outside ${r.min}..${r.max}`)
+    }
     if (ev.type === 'structureHit' && ev['guarded'] === true && (ev['amount'] as number) > Math.round((ev['raw'] as number) * tn(s, 'warden.guard'))) e.push(`INV-7 guarded structure took ${ev['amount']} of ${ev['raw']}`)
   }
   return e

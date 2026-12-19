@@ -15,12 +15,12 @@ const BUDGET = {
   rig: { base: 100, perCost: 30 },
   operator: { base: 70, perCost: 35 },
   rarityMult: {
-    rig: { line: 1, veteran: 1.25, elite: 1.7, ace: 2.1, legend: 2.3 },
-    operator: { line: 1, veteran: 1.1, elite: 1.5, ace: 1.95, legend: 1.9 },
+    rig: { line: 1, veteran: 1.05, elite: 0.94, ace: 1.04, legend: 1.08 },
+    operator: { line: 1, veteran: 1.04, elite: 0.955, ace: 1, legend: 1.04 },
   },
   design: {
-    rig: { line: 1, veteran: 1.25, elite: 1.7, ace: 2.1, legend: 2.3 },
-    operator: { line: 1, veteran: 1.1, elite: 1.5, ace: 1.95, legend: 1.9 },
+    rig: { line: 1, veteran: 1.05, elite: 0.94, ace: 1.04, legend: 1.08 },
+    operator: { line: 1, veteran: 1.04, elite: 0.955, ace: 1, legend: 1.04 },
   },
 };
 const RAR = { L: 'line', V: 'veteran', E: 'elite', A: 'ace', G: 'legend' };
@@ -463,9 +463,9 @@ const mkDeck = (pairs, main, sub) => ({
 });
 const STARTER_NAMES = { concord: 'Clear Skies', dominion: 'Stone Wall', league: 'Rust and Ruin' };
 const starters = {
-  concord: mkDeck([['Kestrel', 'Ilya Varen, Test Operator'], ['Tern', 'Thora Ekdal'], ['Harrier', 'Maren Solvik'], ['Gannet', 'Caius Merrow'], ['Zephyr', 'Livia Corvane']], 'Field Triage', 'Rally Cry'),
-  dominion: mkDeck([['Rampart', 'Wenzel Hroch'], ['Barbican', 'Bohdan Krall'], ['Redoubt', 'Mirek Stahl'], ['Scarp', 'Katarina Voss'], ['Basalt', 'Livia Corvane']], 'Rapid Refit', 'Cache Drop'),
-  league: mkDeck([['Auger', '"Magpie" Renko Tal'], ['Mattock', 'Katarina Voss'], ['Jackal', 'Caius Merrow'], ['Weasel', '"Sprat" Joss Harrow'], ['Gimlet', '"Tinker" Hask Brennan']], 'Field Triage', 'Cache Drop'),
+  concord: mkDeck([['Zephyr', 'Katarina Voss'], ['Tern', 'Thora Ekdal'], ['Gannet', 'Livia Corvane'], ['Mistral', 'Ilya Varen, Test Operator'], ['Kestrel', '"Magpie" Renko Tal']], 'Field Triage', 'Rally Cry'),
+  dominion: mkDeck([['Rampart', 'Caius Merrow'], ['Basalt', 'Wenzel Hroch'], ['Barbican', 'Bohdan Krall'], ['Flint', 'Mirek Stahl'], ['Redoubt', 'Livia Corvane']], 'Field Triage', 'Rally Cry'),
+  league: mkDeck([['Jackal', '"Tinker" Hask Brennan'], ['Weasel', '"Sprat" Joss Harrow'], ['Auger', '"Magpie" Renko Tal'], ['Gimlet', 'Caius Merrow'], ['Mattock', 'Katarina Voss']], 'Rapid Refit', 'Rally Cry'),
 };
 const EXAMPLES = [
   ['Gun Line', [['Mistral', 'Thora Ekdal'], ['Tern', 'Bohdan Krall, Gun Sergeant'], ['Barbican', 'Mirek Stahl'], ['Gimlet', '"Rook" Pim Ottoway, Checkmate'], ['Redoubt Guard', 'Selene Arkos']], 'Orbital Lance', 'Cleansing Flare'],

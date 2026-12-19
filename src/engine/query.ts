@@ -1,11 +1,12 @@
 // ARCH-4: every number the UI shows is computed here.
 import { abilityCostOf, launchCostOf } from './commands'
 import type { CardDb, Deck, Doctrine, Tier } from './cards'
-import { aptMult, buffMult, DEPTHS, guarded, holdRange, launchDelay, launchX, lockedByCount, lanes, oneSided, refX, roleMult, sharedTarget, tierValue as tierVal } from './core'
+import { aptMult, buffMult, DEPTHS, guarded, holdRange, launchX, flightTicks, snapPos, bastionX, carrierX, ownX, aliasPos as coreAlias, launchRange as coreRange, lockedByCount, lanes, oneSided, refX, roleMult, sharedTarget, tierValue as tierVal } from './core'
 import { evaluateLinks } from './links'
 import { strikeAmount, strikeTargets } from './strike'
 import { tn } from './tuning'
 import type { Depth, Lane, Side, State, TargetRef, Timing } from './types'
+import { other } from './types'
 import { gaugePct } from './core'
 
 export function sortieStats(s: State, side: Side, slot: number) {
@@ -63,13 +64,37 @@ export function guard(s: State) {
   return { A: g('A'), B: g('B'), multiplier: tn(s, 'warden.guard') }
 }
 
-/** LAUNCH-7: where a launch would land and how long the flight takes, per lane and depth. */
+/** LAUNCH-7 (deprecated, kept for the old three depths): where each depth alias lands and how long the flight takes. */
 export function launchPoints(s: State, side: Side) {
-  const out: { lane: Lane; depth: Depth; x: number; delaySeconds: number; legal: boolean }[] = []
+  const out: { lane: Lane; depth: Depth; pos: number; x: number; delaySeconds: number; legal: boolean }[] = []
   for (const lane of lanes) for (const depth of DEPTHS) {
-    out.push({ lane, depth, x: launchX(s, side, depth), delaySeconds: launchDelay(s, depth) / tn(s, 'tick.hz'), legal: depth !== 'forward' || !s.sides[side].bastions[lane].fallen })
+    const pos = coreAlias(s, side, lane, depth, false), r = coreRange(s, side, lane)
+    out.push({ lane, depth, pos, x: launchX(s, side, depth), delaySeconds: flightTicks(s, pos) / tn(s, 'tick.hz'), legal: pos >= r.min && pos <= r.max })
   }
   return out
+}
+/** LAUNCH-7: the legal landing distances from the own Carrier line in a lane. */
+export const launchRange = (s: State, side: Side, lane: Lane): { min: number; max: number } => coreRange(s, side, lane)
+/** LAUNCH-7: ticks of flight before a Sortie launched to `pos` lands (it then needs `launch.recovery` more before it can act). */
+export function launchEta(s: State, _side: Side, _slot: number, _lane: Lane, pos: number): number {
+  return flightTicks(s, snapPos(s, pos))
+}
+/** LAUNCH-7: what a landing at `pos` would meet right now: the landing x, flight and recovery ticks, legality, enemy Sorties and inbound enemy launches within `hunter.engage` of it, and own support there. */
+export function launchPreview(s: State, side: Side, lane: Lane, pos: number) {
+  const p = snapPos(s, pos), r = coreRange(s, side, lane), x = ownX(s, side, p), en = other(side), eng = tn(s, 'hunter.engage')
+  const near: { slot: number; distance: number; inbound: boolean; eta: number }[] = []
+  for (const e of s.sides[en].sorties) {
+    if (e.status !== 'field' || e.hp <= 0) continue
+    const inbound = e.transit > 0 && e.transitKind === 'launch'
+    const ex = inbound ? e.dest.x : e.x, el = inbound ? e.dest.lane : e.lane
+    if (el === lane && Math.abs(ex - x) <= eng) near.push({ slot: e.slot, distance: Math.round(Math.abs(ex - x) * 10) / 10, inbound, eta: inbound ? e.transit : 0 })
+  }
+  return {
+    pos: p, x, lane, legal: p >= r.min - 1e-9 && p <= r.max + 1e-9, flightTicks: flightTicks(s, p), recoveryTicks: Math.round(tn(s, 'launch.recovery') * tn(s, 'tick.hz')),
+    engage: eng, enemiesInRange: near,
+    underBastion: !s.sides[side].bastions[lane].fallen && Math.abs(x - bastionX(s, side)) <= tn(s, 'bastion.range'),
+    underCarrier: Math.abs(x - carrierX(s, side)) <= tn(s, 'carrier.range'),
+  }
 }
 
 /** LINK-8: the links a deck would have, usable by a deck builder before a match. */

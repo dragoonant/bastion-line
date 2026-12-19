@@ -12,7 +12,29 @@ export const carrierX = (s: State, side: Side): number => ownX(s, side, 0)
 export const lanes: Lane[] = [0, 1]
 export const DEPTHS: Depth[] = ['carrier', 'bastion', 'forward']
 export const launchX = (s: State, side: Side, depth: Depth = 'carrier'): number => ownX(s, side, tn(s, `launch.${depth}X`))
-export const launchDelay = (s: State, depth: Depth): number => Math.round(tn(s, `launch.${depth}Delay`) * tn(s, 'tick.hz'))
+/** Deprecated aliases of the three launch depths as a `pos` (distance from the own Carrier line); a Warden's alias is its post. */
+export function aliasPos(s: State, side: Side, lane: Lane, depth: Depth, warden: boolean): number {
+  if (warden) return Math.abs(postX(s, side, lane) - carrierX(s, side))
+  return tn(s, `launch.${depth}X`)
+}
+/** Quantise a position to the launch grid (state stays plain JSON with stable numbers). */
+export const snapPos = (s: State, pos: number): number => { const g = tn(s, 'launch.grid'); return Math.round(pos / g) * g }
+/** LAUNCH-7: legal landing distances from the own Carrier line in a lane: from `launch.minPos` up to `launch.structureGap` short of the nearest standing enemy structure. */
+export function launchRange(s: State, side: Side, lane: Lane): { min: number; max: number } {
+  const g = tn(s, 'launch.grid')
+  const enemyStruct = s.sides[other(side)].bastions[lane].fallen ? tn(s, 'field.length') : tn(s, 'field.length') - tn(s, 'field.bastionX')
+  return { min: Math.ceil(tn(s, 'launch.minPos') / g - 1e-9) * g, max: Math.floor((enemyStruct - tn(s, 'launch.structureGap')) / g + 1e-9) * g }
+}
+/** The landing position a launch command resolves to (explicit `pos`, else the deprecated `depth` alias clamped into range). */
+export function resolveLaunchPos(s: State, side: Side, u: Sortie, lane: Lane, pos: number | undefined, depth: Depth | undefined): number {
+  if (pos !== undefined) return snapPos(s, pos)
+  const r = launchRange(s, side, lane)
+  return Math.max(r.min, Math.min(r.max, snapPos(s, aliasPos(s, side, lane, depth ?? 'carrier', u.def.doctrine === 'warden'))))
+}
+/** Catapult flight in ticks to land `pos` from the own Carrier line. */
+export const flightTicks = (s: State, pos: number): number => Math.max(1, Math.round((tn(s, 'launch.flightBase') + tn(s, 'launch.flightPerUnit') * pos) * tn(s, 'tick.hz')))
+/** Cannot act: stunned or still recovering from a landing. */
+export const inert = (u: Sortie): boolean => u.stun > 0 || u.recover > 0
 export const unit = (s: State): number => tn(s, 'range.unit')
 export const tierValue = (s: State, t: Tier): number => tn(s, `tier.${t}`)
 
@@ -111,7 +133,7 @@ export function postX(s: State, side: Side, lane: Lane): number {
   return front + dirOf(side) * tn(s, 'warden.post')
 }
 export function atPost(s: State, side: Side, u: Sortie): boolean {
-  return u.status === 'field' && u.transit === 0 && u.hp > 0 && u.stun === 0 && u.def.doctrine === 'warden' && Math.abs(u.x - postX(s, side, u.lane)) <= tn(s, 'warden.zone')
+  return u.status === 'field' && u.transit === 0 && u.hp > 0 && !inert(u) && u.def.doctrine === 'warden' && Math.abs(u.x - postX(s, side, u.lane)) <= tn(s, 'warden.zone')
 }
 /** GUARD-1: is this structure currently guarded by a Warden at its post? */
 export function guarded(s: State, side: Side, r: TargetRef): boolean {
@@ -130,6 +152,9 @@ export function roleMult(s: State, att: Doctrine, target: TargetRef | Doctrine |
   if (att === 'warden' && td === 'hunter') return tn(s, 'role.wardenVsHunter')
   if (att === 'breacher' && td === 'warden') return tn(s, 'role.breacherVsWarden')
   if (att === 'breacher' && td === 'structure') return tn(s, 'role.breacherVsStructure')
+  if (att === 'hunter' && td === 'breacher') return tn(s, 'role.hunterVsBreacher')
+  if (att === 'hunter' && td === 'structure') return tn(s, 'role.hunterVsStructure')
+  if (att === 'breacher' && td === 'hunter') return tn(s, 'role.breacherVsHunter')
   return 1
 }
 
@@ -185,6 +210,10 @@ export function computeLock(s: State, side: Side, u: Sortie): TargetRef | null {
     case 'breacher': return structureInFront(s, enemy, u.lane)
     case 'hunter': {
       if (u.lock && u.lock.kind !== 'bastion' && u.lock.kind !== 'carrier' && validLock(s, side, u, u.lock)) return u.lock
+      // LAUNCH-7: a Hunter holds at its landing point and engages what comes within `hunter.engage`; after `hunter.holdSeconds` it advances as before
+      const near = nearestEnemy(s, side, u.lane, u.x, u, tn(s, 'hunter.engage'))
+      if (near) return near
+      if (s.clock - u.landed < Math.round(tn(s, 'hunter.holdSeconds') * tn(s, 'tick.hz'))) return null
       return nearestEnemy(s, side, u.lane, u.x, u) ?? structureInFront(s, enemy, u.lane)
     }
     case 'warden': {

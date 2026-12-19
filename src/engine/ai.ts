@@ -1,9 +1,10 @@
 // AI-1..4: pure AI outside the engine core. Reads only the (viewed) state and returns commands plus its own RNG state.
 import { checkCommand, legalCommands, POINTS } from './commands'
-import { atPost, guarded, lanes, onField, postX, refX, refLane, roleMult, structureInFront } from './core'
+import { aliasPos, atPost, bastionX, carrierX, guarded, inert, lanes, launchRange, onField, postX, refX, refLane, roleMult, snapPos, structureInFront } from './core'
 import { sfc32Next } from './rng'
 import { strikeTargets } from './strike'
 import { tn } from './tuning'
+import type { Doctrine } from './cards'
 import type { Command, Depth, Lane, Side, Sortie, State, TargetRef, Timing } from './types'
 import { other } from './types'
 
@@ -31,9 +32,22 @@ function engaged(s: State, side: Side, u: Sortie): boolean {
 function threat(s: State, side: Side, lane: Lane): number {
   let t = 0
   const fx = refX(s, structureInFront(s, side, lane))
-  for (const e of s.sides[other(side)].sorties) if (onField(e) && e.lane === lane) t += 1 + Math.max(0, 1 - Math.abs(e.x - fx) / 60)
+  for (const e of s.sides[other(side)].sorties) {
+    // AI-3: inbound launches are public (launchInbound), so they count at their landing point
+    const inbound = e.status === 'field' && e.transit > 0 && e.transitKind === 'launch'
+    if (!onField(e) && !inbound) continue
+    const ex = inbound ? e.dest.x : e.x, el = inbound ? e.dest.lane : e.lane
+    if (el === lane) t += (inbound ? 0.8 : 1) * (1 + Math.max(0, 1 - Math.abs(ex - fx) / 60))
+  }
   if (s.sides[side].bastions[lane].fallen) t += 1
   return t
+}
+/** Lanes where an enemy Breacher is on the field or inbound (launchInbound) and no own Warden is posted or on its way (AI-3). */
+function breachLanes(s: State, side: Side): Lane[] {
+  return lanes.filter((l) => {
+    const br = s.sides[other(side)].sorties.some((e) => e.status === 'field' && e.hp > 0 && e.def.doctrine === 'breacher' && (e.transit > 0 && e.transitKind === 'launch' ? e.dest.lane : e.lane) === l)
+    return br && !s.sides[side].sorties.some((w) => w.status === 'field' && w.hp > 0 && w.def.doctrine === 'warden' && w.lane === l)
+  })
 }
 const own = (s: State, side: Side, lane: Lane, f: (u: Sortie) => boolean): number => s.sides[side].sorties.filter((u) => u.lane === lane && (u.status === 'field') && f(u)).length
 
@@ -41,6 +55,52 @@ function surgeNear(s: State): boolean {
   if (s.surge) return false
   const left = tn(s, 'match.seconds') * tn(s, 'tick.hz') - s.clock
   return left > tn(s, 'surge.timeLeft') * tn(s, 'tick.hz') && left < (tn(s, 'surge.timeLeft') + 12) * tn(s, 'tick.hz')
+}
+
+/** Enemy Sorties in a lane, on the field or inbound (read from their `launchInbound` landing markers), as distances from this side's own Carrier line. */
+function enemiesIn(s: State, side: Side, lane: Lane): { d: number; inbound: boolean; eta: number; doctrine: string }[] {
+  const out: { d: number; inbound: boolean; eta: number; doctrine: string }[] = []
+  for (const e of s.sides[other(side)].sorties) {
+    if (e.status !== 'field' || e.hp <= 0) continue
+    const inbound = e.transit > 0 && e.transitKind === 'launch'
+    const ex = inbound ? e.dest.x : e.x, el = inbound ? e.dest.lane : e.lane
+    if (el === lane) out.push({ d: Math.abs(ex - carrierX(s, side)), inbound, eta: inbound ? e.transit : 0, doctrine: e.def.doctrine })
+  }
+  return out
+}
+
+/** AI-3: how well a doctrine does against the enemy Sorties in a lane (field or inbound), by the role table: sum of (our multiplier - theirs). */
+function counterValue(s: State, side: Side, ds: Doctrine, lane: Lane): number {
+  let v = 0
+  for (const e of s.sides[other(side)].sorties) {
+    const inbound = e.status === 'field' && e.transit > 0 && e.transitKind === 'launch'
+    if (e.status !== 'field' || e.hp <= 0) continue
+    if ((inbound ? e.dest.lane : e.lane) !== lane) continue
+    v += roleMult(s, ds, e.def.doctrine) - roleMult(s, e.def.doctrine, ds)
+  }
+  return v
+}
+
+/** AI-2: where to land a Sortie (LAUNCH-7). Defenders meet an attacker inside own Bastion support or guard, Breachers go as far forward as is safe. */
+function placement(s: State, side: Side, lane: Lane, u: Sortie, d: Difficulty, rng: number[]): number {
+  const r = launchRange(s, side, lane)
+  const bd = s.sides[side].bastions[lane].fallen ? 0 : Math.abs(bastionX(s, side) - carrierX(s, side))
+  const clamp = (p: number): number => Math.max(r.min, Math.min(r.max, snapPos(s, p)))
+  const ds = u.def.doctrine
+  const jitter = (sfc32Next(rng) - 0.5) * (d === 'easy' ? 24 : d === 'normal' ? 4 : 1)
+  const foes = enemiesIn(s, side, lane).sort((a, b) => a.d - b.d)
+  if (d === 'easy') return clamp((ds === 'warden' ? aliasPos(s, side, lane, 'bastion', true) : ds === 'hunter' ? 27 : 6 + sfc32Next(rng) * 40) + jitter)
+  if (ds === 'warden') return clamp(aliasPos(s, side, lane, 'bastion', true))
+  if (ds === 'hunter') {
+    const near = foes[0]
+    const support = bd + tn(s, 'bastion.range') * 0.6
+    if (near && near.d <= 75) return clamp(Math.min(near.d - tn(s, 'hunter.engage') * 0.35, support) + jitter)
+    return clamp(bd + tn(s, 'ai.place.hunter') + jitter)
+  }
+  // Breacher: as far forward as is safe; stay behind a Hunter-dense front
+  const front = clamp(r.max - tn(s, 'ai.place.breacher'))
+  const guard = foes.filter((f) => f.doctrine === 'hunter' && Math.abs(f.d - front) < tn(s, 'hunter.engage') * 0.5).length
+  return clamp(guard >= 2 ? front - tn(s, 'hunter.engage') * 0.5 : front)
 }
 
 function launches(s: State, side: Side, d: Difficulty, rng: number[], noise: number): Command[] {
@@ -57,10 +117,13 @@ function launches(s: State, side: Side, d: Difficulty, rng: number[], noise: num
     if (fielded === 0) v += u.def.doctrine === 'warden' ? 4 : u.def.doctrine === 'hunter' ? 3 : 1
     else if (u.def.doctrine === 'warden' && sd.sorties.some((w) => w.def.doctrine === 'warden' && w.status === 'field')) v -= 3
     if (u.def.doctrine === 'breacher' && fielded >= 1) v += 2
+    if (d !== 'easy' && u.def.doctrine === 'warden' && breachLanes(s, side).length) v += 5
     if (u.def.doctrine === 'hunter' && lanes.some((l) => s.sides[en].sorties.some((w) => w.def.doctrine === 'warden' && atPost(s, en, w) && w.lane === l))) v += 1.5
     return v + (sfc32Next(rng) - 0.5) * noise
   }
   ready.sort((a, b) => score(b) - score(a))
+  const planned: { lane: Lane; doc: string }[] = [] // launches chosen earlier in this same call, not yet on the field
+  const plannedIn = (l: Lane, f: (doc: string) => boolean): number => planned.filter((p) => p.lane === l && f(p.doc)).length
   for (const u of ready) {
     if (supply < u.def.cost) continue
     if (d !== 'easy' && supply - u.def.cost < tn(s, 'ai.reserve') - 1 && fielded > 0 && u.def.cost > 2 && !s.surge) continue
@@ -70,22 +133,17 @@ function launches(s: State, side: Side, d: Difficulty, rng: number[], noise: num
       const enemyWarden = s.sides[en].sorties.some((w) => w.lane === l && atPost(s, en, w))
       const myThreat = threat(s, side, l)
       let v = (sfc32Next(rng) - 0.5) * noise
-      if (ds === 'warden') v += myThreat * 3 - own(s, side, l, (w) => w.def.doctrine === 'warden') * 4
-      else if (ds === 'hunter') v += (enemyWarden ? 2 : 0) + myThreat * 2.5 + own(s, side, l, () => true) * -0.3
-      else v += (enemyWarden ? -2.5 : 2.5) + (s.sides[en].bastions[l].fallen ? 3 : 0) + own(s, side, l, (w) => w.def.doctrine === 'hunter') * 0.8 - myThreat * 0.5
+      if (d !== 'easy') v += counterValue(s, side, ds, l) * tn(s, 'ai.counter')
+      if (ds === 'warden') v += myThreat * 3 - (own(s, side, l, (w) => w.def.doctrine === 'warden') + plannedIn(l, (x) => x === 'warden')) * 4
+      else if (ds === 'hunter') v += (enemyWarden ? 2 : 0) + myThreat * 2.5 + (own(s, side, l, () => true) + plannedIn(l, () => true)) * -tn(s, 'ai.spread')
+      else v += (enemyWarden ? -2.5 : 2.5) + (s.sides[en].bastions[l].fallen ? 3 : 0) + own(s, side, l, (w) => w.def.doctrine === 'hunter') * 0.8 - myThreat * 0.5 - tn(s, 'ai.defenderFear') * s.sides[en].sorties.filter((w) => w.status === 'field' && w.hp > 0 && w.lane === l && w.def.doctrine !== 'breacher').length
       if (v > best) { best = v; lane = l }
     }
     const t0 = threat(s, side, 0), t1 = threat(s, side, 1)
-    if (d !== 'easy' && (ds !== 'breacher' || Math.max(t0, t1) >= 2.5)) lane = t0 >= t1 ? 0 : 1 // defend the lane under pressure first; Breachers pick the lane the enemy guards least
-    let depth: Depth = 'carrier'
-    if (d !== 'easy') {
-      if (ds === 'breacher') depth = 'bastion'
-      else if (ds === 'hunter') depth = d === 'hard' && !sd.bastions[lane].fallen && sfc32Next(rng) < tn(s, 'ai.depth.forward') ? 'forward' : 'bastion'
-      else depth = 'carrier'
-      if (depth === 'forward' && sd.bastions[lane].fallen) depth = 'bastion'
-    }
-    const c: Command = { type: 'launch', slot: u.slot, lane, depth }
-    if (checkCommand(s, side, c) === null) { out.push(c); supply -= u.def.cost }
+    if (d !== 'easy' && (ds !== 'breacher' || Math.max(t0, t1) >= 2.5)) if (Math.abs(t0 - t1) > 0.01) lane = t0 > t1 ? 0 : 1 // defend the lane under pressure first; Breachers pick the lane the enemy guards least
+    if (d !== 'easy' && ds === 'warden') { const bl = breachLanes(s, side); if (bl.length) lane = bl.length > 1 ? (threat(s, side, 0) >= threat(s, side, 1) ? 0 : 1) : bl[0]! }
+    const c: Command = { type: 'launch', slot: u.slot, lane, pos: placement(s, side, lane, u, d, rng) }
+    if (checkCommand(s, side, c) === null) { out.push(c); supply -= u.def.cost; planned.push({ lane, doc: ds }) }
   }
   return out
 }
@@ -113,7 +171,7 @@ function abilities(s: State, side: Side, d: Difficulty): Command[] {
   let supply = sd.supply
   for (const u of sd.sorties) {
     const ab = u.def.ability
-    if (!ab || ab.mode !== 'manual' || !onField(u) || u.abCd > 0 || u.stun > 0) continue
+    if (!ab || ab.mode !== 'manual' || !onField(u) || u.abCd > 0 || inert(u)) continue
     const readyCost = Math.min(99, ...sd.sorties.filter((x) => x.status === 'ready').map((x) => x.def.cost))
     if (supply < ab.cost || (d !== 'easy' && readyCost < 99 && supply - ab.cost < readyCost && !s.surge)) continue
     if (!(d === 'easy' ? engaged(s, side, u) : nearestFoe(s, side, u) <= 16)) continue
@@ -171,7 +229,7 @@ function strikes(s: State, side: Side, d: Difficulty, rng: number[]): Command[] 
   if (d !== 'easy' && surgeNear(s) && segs < max - 0.01) return []
   let best: { slot: number; v: number } | null = null
   for (const u of sd.sorties) {
-    if (!onField(u) || u.stun > 0 || segs < u.def.strike.cost - 1e-9) continue
+    if (!onField(u) || inert(u) || segs < u.def.strike.cost - 1e-9) continue
     const v = strikeValue(s, side, u.slot, d)
     if (v < 0) continue
     const trading = !!s.hold && s.hold.side !== side

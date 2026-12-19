@@ -9,7 +9,8 @@ export const SIDES: Side[] = ['A', 'B']
 export const other = (s: Side): Side => (s === 'A' ? 'B' : 'A')
 
 export type Command =
-  | { type: 'launch'; slot: number; lane: Lane; depth: Depth }
+  /** LAUNCH-7: `pos` is the landing distance from the owner's own Carrier line (0..100, shared lane coordinate); `depth` is a deprecated alias for a fixed `pos`; `lat` (-1..1) is stored for the 3D client and has no rules effect. */
+  | { type: 'launch'; slot: number; lane: Lane; pos?: number; depth?: Depth; lat?: number }
   | { type: 'ability'; slot: number; point?: number; lane?: Lane }
   | { type: 'strike'; slot: number; timing: Timing }
   | { type: 'brace'; timing: Timing }
@@ -71,6 +72,12 @@ export interface Sortie {
   duel: { side: Side; slot: number } | null
   duelUntil: number
   transit: number
+  /** Landing recovery in ticks: after a launch lands the Sortie cannot act (but can be hit) until this reaches 0 (LAUNCH-7). */
+  recover: number
+  /** Clock tick of the last landing (Hunters hold at the landing point for `hunter.holdSeconds` after it). */
+  landed: number
+  /** Sideways placement across the lane, -1..1; stored and reported for the client, no rules effect (LAUNCH-7). */
+  lat: number
   transitKind: TransitKind
   dest: { lane: Lane; x: number }
   leapFx: { radius: number; mult: number } | null

@@ -2,24 +2,24 @@
   "concord": {
     "sorties": [
       {
-        "rig": "R1-001",
-        "operator": "O1-001"
+        "rig": "R1-006",
+        "operator": "O1-015"
       },
       {
         "rig": "R1-005",
         "operator": "O1-004"
       },
       {
-        "rig": "R1-004",
-        "operator": "O1-002"
-      },
-      {
         "rig": "R1-003",
-        "operator": "O1-005"
+        "operator": "O1-003"
       },
       {
-        "rig": "R1-006",
-        "operator": "O1-003"
+        "rig": "R1-002",
+        "operator": "O1-001"
+      },
+      {
+        "rig": "R1-001",
+        "operator": "O1-027"
       }
     ],
     "tactics": {
@@ -31,6 +31,10 @@
     "sorties": [
       {
         "rig": "R1-018",
+        "operator": "O1-005"
+      },
+      {
+        "rig": "R1-019",
         "operator": "O1-016"
       },
       {
@@ -38,49 +42,45 @@
         "operator": "O1-014"
       },
       {
-        "rig": "R1-022",
+        "rig": "R1-021",
         "operator": "O1-017"
       },
       {
-        "rig": "R1-023",
-        "operator": "O1-015"
-      },
-      {
-        "rig": "R1-019",
+        "rig": "R1-022",
         "operator": "O1-003"
       }
     ],
     "tactics": {
-      "main": "T1-001",
-      "sub": "T1-003"
+      "main": "T1-002",
+      "sub": "T1-004"
     }
   },
   "league": {
     "sorties": [
       {
-        "rig": "R1-035",
-        "operator": "O1-027"
-      },
-      {
-        "rig": "R1-038",
-        "operator": "O1-015"
-      },
-      {
         "rig": "R1-036",
-        "operator": "O1-005"
+        "operator": "O1-030"
       },
       {
         "rig": "R1-039",
         "operator": "O1-028"
       },
       {
+        "rig": "R1-035",
+        "operator": "O1-027"
+      },
+      {
         "rig": "R1-037",
-        "operator": "O1-030"
+        "operator": "O1-005"
+      },
+      {
+        "rig": "R1-038",
+        "operator": "O1-015"
       }
     ],
     "tactics": {
-      "main": "T1-002",
-      "sub": "T1-003"
+      "main": "T1-001",
+      "sub": "T1-004"
     }
   }
 }

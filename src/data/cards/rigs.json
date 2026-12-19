@@ -345,10 +345,10 @@
     "rarity": "veteran",
     "class": "raider",
     "cost": 4,
-    "hp": 880,
-    "melee": 80,
-    "ranged": 52,
-    "speed": 110,
+    "hp": 740,
+    "melee": 67,
+    "ranged": 44,
+    "speed": 92,
     "aptitude": {
       "orbit": "A",
       "ground": "B",
@@ -383,10 +383,10 @@
     },
     "strike": {
       "name": "Lance of Light",
-      "text": "Strike: 3 segments, piercing line, power 1630.",
+      "text": "Strike: 3 segments, piercing line, power 1370.",
       "cost": 3,
       "shape": "line",
-      "power": 1630
+      "power": 1370
     },
     "links": [
       "vane-flight",
@@ -403,10 +403,10 @@
     "rarity": "veteran",
     "class": "marksman",
     "cost": 3,
-    "hp": 640,
-    "melee": 24,
-    "ranged": 119,
-    "speed": 62,
+    "hp": 540,
+    "melee": 20,
+    "ranged": 100,
+    "speed": 52,
     "aptitude": {
       "orbit": "B",
       "ground": "C",
@@ -442,10 +442,10 @@
     },
     "strike": {
       "name": "Gale Volley",
-      "text": "Strike: 3 segments, cone, power 2430.",
+      "text": "Strike: 3 segments, cone, power 2040.",
       "cost": 3,
       "shape": "cone",
-      "power": 2430
+      "power": 2040
     },
     "links": [
       "skerry-wing",
@@ -463,10 +463,10 @@
     "rarity": "veteran",
     "class": "raider",
     "cost": 3,
-    "hp": 810,
-    "melee": 45,
-    "ranged": 64,
-    "speed": 95,
+    "hp": 680,
+    "melee": 38,
+    "ranged": 54,
+    "speed": 80,
     "aptitude": {
       "orbit": "B",
       "ground": "A",
@@ -499,10 +499,10 @@
     },
     "strike": {
       "name": "Hooked Pass",
-      "text": "Strike: 2 segments, single target, power 1540.",
+      "text": "Strike: 2 segments, single target, power 1300.",
       "cost": 2,
       "shape": "single",
-      "power": 1540
+      "power": 1300
     },
     "links": [
       "rail-gate",
@@ -520,10 +520,10 @@
     "rarity": "veteran",
     "class": "marksman",
     "cost": 4,
-    "hp": 850,
+    "hp": 720,
     "melee": 20,
-    "ranged": 134,
-    "speed": 72,
+    "ranged": 109,
+    "speed": 60,
     "aptitude": {
       "orbit": "A",
       "ground": "A",
@@ -555,10 +555,10 @@
     },
     "strike": {
       "name": "Far Horizon",
-      "text": "Strike: 3 segments, piercing line, power 2730.",
+      "text": "Strike: 3 segments, piercing line, power 2220.",
       "cost": 3,
       "shape": "line",
-      "power": 2730
+      "power": 2220
     },
     "links": [
       "skerry-wing",
@@ -576,10 +576,10 @@
     "rarity": "veteran",
     "class": "brawler",
     "cost": 4,
-    "hp": 1370,
-    "melee": 91,
+    "hp": 1150,
+    "melee": 73,
     "ranged": 20,
-    "speed": 55,
+    "speed": 46,
     "aptitude": {
       "orbit": "A",
       "ground": "B",
@@ -614,10 +614,10 @@
     },
     "strike": {
       "name": "Long Shadow",
-      "text": "Strike: 3 segments, area around itself, radius 6, power 1710. Push enemy Sorties within 6 back 6.",
+      "text": "Strike: 3 segments, area around itself, radius 6, power 1370. Push enemy Sorties within 6 back 6.",
       "cost": 3,
       "shape": "areaSelf",
-      "power": 1710,
+      "power": 1370,
       "radius": 6,
       "effects": [
         {
@@ -645,10 +645,10 @@
     "rarity": "elite",
     "class": "brawler",
     "cost": 3,
-    "hp": 1200,
-    "melee": 126,
-    "ranged": 45,
-    "speed": 65,
+    "hp": 660,
+    "melee": 70,
+    "ranged": 25,
+    "speed": 36,
     "aptitude": {
       "orbit": "S",
       "ground": "B",
@@ -682,10 +682,10 @@
     },
     "strike": {
       "name": "Breakwater Fall",
-      "text": "Strike: 3 segments, area on the target, radius 6, power 2360. Power scales with this Rig's aptitude for the environment.",
+      "text": "Strike: 3 segments, area on the target, radius 6, power 1310. Power scales with this Rig's aptitude for the environment.",
       "cost": 3,
       "shape": "areaTarget",
-      "power": 2360,
+      "power": 1310,
       "radius": 6,
       "effects": [
         {
@@ -709,10 +709,10 @@
     "rarity": "elite",
     "class": "marksman",
     "cost": 2,
-    "hp": 1010,
+    "hp": 560,
     "melee": 20,
-    "ranged": 116,
-    "speed": 71,
+    "ranged": 55,
+    "speed": 39,
     "aptitude": {
       "orbit": "A",
       "ground": "C",
@@ -755,10 +755,10 @@
     },
     "strike": {
       "name": "Ring of Clear Air",
-      "text": "Strike: 3 segments, area around itself, radius 8, power 2180. Restore 300 hull to this Sortie.",
+      "text": "Strike: 3 segments, area around itself, radius 8, power 1030. Restore 300 hull to this Sortie.",
       "cost": 3,
       "shape": "areaSelf",
-      "power": 2180,
+      "power": 1030,
       "radius": 8,
       "effects": [
         {
@@ -784,10 +784,10 @@
     "rarity": "elite",
     "class": "brawler",
     "cost": 5,
-    "hp": 2120,
-    "melee": 151,
+    "hp": 1170,
+    "melee": 75,
     "ranged": 20,
-    "speed": 85,
+    "speed": 47,
     "aptitude": {
       "orbit": "A",
       "ground": "A",
@@ -827,10 +827,10 @@
     },
     "strike": {
       "name": "Mantle Slam",
-      "text": "Strike: 2 segments, single target, power 3330. Remove every boon from the target.",
+      "text": "Strike: 2 segments, single target, power 1660. Remove every boon from the target.",
       "cost": 2,
       "shape": "single",
-      "power": 3330,
+      "power": 1660,
       "effects": [
         {
           "type": "strip",
@@ -854,10 +854,10 @@
     "rarity": "ace",
     "class": "marksman",
     "cost": 4,
-    "hp": 1560,
-    "melee": 46,
-    "ranged": 200,
-    "speed": 120,
+    "hp": 550,
+    "melee": 23,
+    "ranged": 121,
+    "speed": 59,
     "aptitude": {
       "orbit": "B",
       "ground": "C",
@@ -892,10 +892,10 @@
     },
     "strike": {
       "name": "Eye of the Storm",
-      "text": "Strike: 4 segments, cone, power 5300. Power scales with this Rig's aptitude for the environment.",
+      "text": "Strike: 4 segments, cone, power 3210. Power scales with this Rig's aptitude for the environment.",
       "cost": 4,
       "shape": "cone",
-      "power": 5300,
+      "power": 3210,
       "effects": [
         {
           "type": "aptitudePower"
@@ -918,10 +918,10 @@
     "rarity": "ace",
     "class": "brawler",
     "cost": 5,
-    "hp": 2600,
-    "melee": 193,
+    "hp": 1290,
+    "melee": 85,
     "ranged": 20,
-    "speed": 105,
+    "speed": 52,
     "aptitude": {
       "orbit": "A",
       "ground": "A",
@@ -961,10 +961,10 @@
     },
     "strike": {
       "name": "Aegis Crush",
-      "text": "Strike: 3 segments, area around itself, radius 8, power 3620. Stun enemy Sorties within 8 for 1.5 s.",
+      "text": "Strike: 3 segments, area around itself, radius 8, power 1600. Stun enemy Sorties within 8 for 1.5 s.",
       "cost": 3,
       "shape": "areaSelf",
-      "power": 3620,
+      "power": 1600,
       "radius": 8,
       "effects": [
         {
@@ -992,10 +992,10 @@
     "rarity": "legend",
     "class": "raider",
     "cost": 4,
-    "hp": 2030,
-    "melee": 96,
-    "ranged": 147,
-    "speed": 120,
+    "hp": 760,
+    "melee": 45,
+    "ranged": 69,
+    "speed": 95,
     "aptitude": {
       "orbit": "S",
       "ground": "A",
@@ -1079,10 +1079,10 @@
     },
     "strike": {
       "name": "Zero Point",
-      "text": "Strike: 4 segments, single target, power 3890. Transform until downed: all stats up a large amount. Raise speed of this Sortie by a medium amount for 30 s.",
+      "text": "Strike: 4 segments, single target, power 1830. Transform until downed: all stats up a large amount. Raise speed of this Sortie by a medium amount for 30 s.",
       "cost": 4,
       "shape": "single",
-      "power": 3890,
+      "power": 1830,
       "signatureName": "Zero Point: Running Hot",
       "cutIn": "Ilya: Zero, run clean. Run clean.",
       "effects": [
@@ -1413,10 +1413,10 @@
     "rarity": "veteran",
     "class": "brawler",
     "cost": 3,
-    "hp": 1110,
-    "melee": 83,
+    "hp": 930,
+    "melee": 67,
     "ranged": 20,
-    "speed": 48,
+    "speed": 40,
     "aptitude": {
       "orbit": "C",
       "ground": "A",
@@ -1448,10 +1448,10 @@
     },
     "strike": {
       "name": "Ram Strike",
-      "text": "Strike: 2 segments, single target, power 1830. Stun the target for 1 s.",
+      "text": "Strike: 2 segments, single target, power 1480. Stun the target for 1 s.",
       "cost": 2,
       "shape": "single",
-      "power": 1830,
+      "power": 1480,
       "effects": [
         {
           "type": "stun",
@@ -1475,10 +1475,10 @@
     "rarity": "veteran",
     "class": "marksman",
     "cost": 4,
-    "hp": 880,
+    "hp": 740,
     "melee": 20,
-    "ranged": 131,
-    "speed": 72,
+    "ranged": 107,
+    "speed": 60,
     "aptitude": {
       "orbit": "C",
       "ground": "A",
@@ -1510,10 +1510,10 @@
     },
     "strike": {
       "name": "Heavy Round",
-      "text": "Strike: 3 segments, area on the target, radius 7, power 2670.",
+      "text": "Strike: 3 segments, area on the target, radius 7, power 2180.",
       "cost": 3,
       "shape": "areaTarget",
-      "power": 2670,
+      "power": 2180,
       "radius": 7
     },
     "links": [
@@ -1532,10 +1532,10 @@
     "rarity": "veteran",
     "class": "raider",
     "cost": 3,
-    "hp": 810,
-    "melee": 45,
-    "ranged": 64,
-    "speed": 95,
+    "hp": 680,
+    "melee": 38,
+    "ranged": 54,
+    "speed": 80,
     "aptitude": {
       "orbit": "B",
       "ground": "A",
@@ -1570,10 +1570,10 @@
     },
     "strike": {
       "name": "Sapper's Kiss",
-      "text": "Strike: 3 segments, piercing line, power 1310.",
+      "text": "Strike: 3 segments, piercing line, power 1100.",
       "cost": 3,
       "shape": "line",
-      "power": 1310
+      "power": 1100
     },
     "links": [
       "sapper-companies",
@@ -1591,10 +1591,10 @@
     "rarity": "veteran",
     "class": "marksman",
     "cost": 3,
-    "hp": 860,
+    "hp": 720,
     "melee": 20,
-    "ranged": 101,
-    "speed": 62,
+    "ranged": 82,
+    "speed": 52,
     "aptitude": {
       "orbit": "B",
       "ground": "A",
@@ -1630,10 +1630,10 @@
     },
     "strike": {
       "name": "Lockstep",
-      "text": "Strike: 2 segments, single target, power 2420.",
+      "text": "Strike: 2 segments, single target, power 1970.",
       "cost": 2,
       "shape": "single",
-      "power": 2420
+      "power": 1970
     },
     "links": [
       "northern-guns",
@@ -1651,10 +1651,10 @@
     "rarity": "veteran",
     "class": "raider",
     "cost": 2,
-    "hp": 680,
-    "melee": 38,
-    "ranged": 54,
-    "speed": 80,
+    "hp": 570,
+    "melee": 32,
+    "ranged": 46,
+    "speed": 67,
     "aptitude": {
       "orbit": "B",
       "ground": "A",
@@ -1690,10 +1690,10 @@
     },
     "strike": {
       "name": "Courser's Lance",
-      "text": "Strike: 2 segments, single target, power 1300.",
+      "text": "Strike: 2 segments, single target, power 1100.",
       "cost": 2,
       "shape": "single",
-      "power": 1300
+      "power": 1100
     },
     "links": [
       "sapper-companies",
@@ -1711,10 +1711,10 @@
     "rarity": "veteran",
     "class": "brawler",
     "cost": 4,
-    "hp": 1420,
-    "melee": 86,
+    "hp": 1200,
+    "melee": 68,
     "ranged": 20,
-    "speed": 55,
+    "speed": 46,
     "aptitude": {
       "orbit": "C",
       "ground": "A",
@@ -1752,10 +1752,10 @@
     },
     "strike": {
       "name": "Granite Fist",
-      "text": "Strike: 2 segments, single target, power 1900. Ram the target back 6 and stun it for 1 s.",
+      "text": "Strike: 2 segments, single target, power 1500. Ram the target back 6 and stun it for 1 s.",
       "cost": 2,
       "shape": "single",
-      "power": 1900,
+      "power": 1500,
       "effects": [
         {
           "type": "ram",
@@ -1781,10 +1781,10 @@
     "rarity": "elite",
     "class": "marksman",
     "cost": 3,
-    "hp": 780,
-    "melee": 32,
-    "ranged": 171,
-    "speed": 84,
+    "hp": 500,
+    "melee": 20,
+    "ranged": 86,
+    "speed": 46,
     "aptitude": {
       "orbit": "B",
       "ground": "S",
@@ -1818,10 +1818,10 @@
     },
     "strike": {
       "name": "Wallsplitter",
-      "text": "Strike: 3 segments, piercing line, power 3210. Power grows by a small amount for each enemy this Sortie has downed (up to 5).",
+      "text": "Strike: 3 segments, piercing line, power 1610. Power grows by a small amount for each enemy this Sortie has downed (up to 5).",
       "cost": 3,
       "shape": "line",
-      "power": 3210,
+      "power": 1610,
       "effects": [
         {
           "type": "killGrowth",
@@ -1845,10 +1845,10 @@
     "rarity": "elite",
     "class": "brawler",
     "cost": 4,
-    "hp": 1940,
-    "melee": 123,
+    "hp": 1070,
+    "melee": 59,
     "ranged": 20,
-    "speed": 75,
+    "speed": 41,
     "aptitude": {
       "orbit": "C",
       "ground": "S",
@@ -1886,10 +1886,10 @@
     },
     "strike": {
       "name": "Bulwark Charge",
-      "text": "Strike: 3 segments, area around itself, radius 8, power 2310. Restore 400 hull to this Sortie.",
+      "text": "Strike: 3 segments, area around itself, radius 8, power 1110. Restore 400 hull to this Sortie.",
       "cost": 3,
       "shape": "areaSelf",
-      "power": 2310,
+      "power": 1110,
       "radius": 8,
       "effects": [
         {
@@ -1915,10 +1915,10 @@
     "rarity": "ace",
     "class": "brawler",
     "cost": 3,
-    "hp": 1910,
-    "melee": 148,
+    "hp": 940,
+    "melee": 64,
     "ranged": 20,
-    "speed": 80,
+    "speed": 40,
     "aptitude": {
       "orbit": "B",
       "ground": "S",
@@ -1957,10 +1957,10 @@
     },
     "strike": {
       "name": "Sentinel's Verdict",
-      "text": "Strike: 2 segments, single target, power 3270. Duel the target for 20 s: only the two of them can hurt each other. Hit the target for up to 3 attacks of damage, rising as hull falls.",
+      "text": "Strike: 2 segments, single target, power 1410. Duel the target for 20 s: only the two of them can hurt each other. Hit the target for up to 3 attacks of damage, rising as hull falls.",
       "cost": 2,
       "shape": "single",
-      "power": 3270,
+      "power": 1410,
       "effects": [
         {
           "type": "duel",
@@ -1990,10 +1990,10 @@
     "rarity": "ace",
     "class": "raider",
     "cost": 4,
-    "hp": 1890,
-    "melee": 88,
-    "ranged": 125,
-    "speed": 120,
+    "hp": 780,
+    "melee": 43,
+    "ranged": 62,
+    "speed": 92,
     "aptitude": {
       "orbit": "B",
       "ground": "A",
@@ -2037,10 +2037,10 @@
     },
     "strike": {
       "name": "Marshal's Baton",
-      "text": "Strike: 4 segments, single target, power 3310. Power grows by a small amount for each enemy this Sortie has downed (up to 5). Raise melee of this Sortie by a medium amount for 30 s.",
+      "text": "Strike: 4 segments, single target, power 1640. Power grows by a small amount for each enemy this Sortie has downed (up to 5). Raise melee of this Sortie by a medium amount for 30 s.",
       "cost": 4,
       "shape": "single",
-      "power": 3310,
+      "power": 1640,
       "effects": [
         {
           "type": "killGrowth",
@@ -2072,10 +2072,10 @@
     "rarity": "legend",
     "class": "brawler",
     "cost": 5,
-    "hp": 2600,
-    "melee": 200,
-    "ranged": 58,
-    "speed": 115,
+    "hp": 1340,
+    "melee": 89,
+    "ranged": 20,
+    "speed": 54,
     "aptitude": {
       "orbit": "B",
       "ground": "S",
@@ -2115,10 +2115,10 @@
     },
     "strike": {
       "name": "Last Wall",
-      "text": "Strike: 4 segments, area around itself, radius 10, power 5300. Restore 600 hull to this Sortie. Cut damage taken by this Sortie by a large amount for 30 s.",
+      "text": "Strike: 4 segments, area around itself, radius 10, power 2360. Restore 600 hull to this Sortie. Cut damage taken by this Sortie by a large amount for 30 s.",
       "cost": 4,
       "shape": "areaSelf",
-      "power": 5300,
+      "power": 2360,
       "radius": 10,
       "signatureName": "Last Wall: Tarn Deep",
       "cutIn": "Brandt: Not one step.",
@@ -2390,10 +2390,10 @@
     "rarity": "veteran",
     "class": "raider",
     "cost": 3,
-    "hp": 760,
-    "melee": 69,
-    "ranged": 45,
-    "speed": 95,
+    "hp": 640,
+    "melee": 58,
+    "ranged": 38,
+    "speed": 80,
     "aptitude": {
       "orbit": "B",
       "ground": "C",
@@ -2435,10 +2435,10 @@
     },
     "strike": {
       "name": "Night Bite",
-      "text": "Strike: 2 segments, single target, power 1520. Lower speed of the target by a medium amount for 20 s.",
+      "text": "Strike: 2 segments, single target, power 1280. Lower speed of the target by a medium amount for 20 s.",
       "cost": 2,
       "shape": "single",
-      "power": 1520,
+      "power": 1280,
       "effects": [
         {
           "type": "buff",
@@ -2466,10 +2466,10 @@
     "rarity": "veteran",
     "class": "marksman",
     "cost": 3,
-    "hp": 810,
+    "hp": 680,
     "melee": 20,
-    "ranged": 106,
-    "speed": 62,
+    "ranged": 86,
+    "speed": 52,
     "aptitude": {
       "orbit": "C",
       "ground": "B",
@@ -2508,10 +2508,10 @@
     },
     "strike": {
       "name": "Long Bore",
-      "text": "Strike: 2 segments, single target, power 2540.",
+      "text": "Strike: 2 segments, single target, power 2060.",
       "cost": 2,
       "shape": "single",
-      "power": 2540
+      "power": 2060
     },
     "links": [
       "outer-lights",
@@ -2529,10 +2529,10 @@
     "rarity": "veteran",
     "class": "brawler",
     "cost": 4,
-    "hp": 1310,
-    "melee": 97,
+    "hp": 1100,
+    "melee": 78,
     "ranged": 20,
-    "speed": 55,
+    "speed": 46,
     "aptitude": {
       "orbit": "C",
       "ground": "B",
@@ -2567,10 +2567,10 @@
     },
     "strike": {
       "name": "Breaker Blow",
-      "text": "Strike: 3 segments, cone, power 1820. Berserk until downed: attack up a large amount, no dodge or guard, next repair 10 s longer.",
+      "text": "Strike: 3 segments, cone, power 1460. Berserk until downed: attack up a large amount, no dodge or guard, next repair 10 s longer.",
       "cost": 3,
       "shape": "cone",
-      "power": 1820,
+      "power": 1460,
       "effects": [
         {
           "type": "berserk"
@@ -2592,10 +2592,10 @@
     "rarity": "veteran",
     "class": "raider",
     "cost": 3,
-    "hp": 810,
-    "melee": 45,
-    "ranged": 64,
-    "speed": 95,
+    "hp": 680,
+    "melee": 38,
+    "ranged": 54,
+    "speed": 80,
     "aptitude": {
       "orbit": "B",
       "ground": "C",
@@ -2628,10 +2628,10 @@
     },
     "strike": {
       "name": "Cut and Run",
-      "text": "Strike: 2 segments, single target, power 1540.",
+      "text": "Strike: 2 segments, single target, power 1300.",
       "cost": 2,
       "shape": "single",
-      "power": 1540
+      "power": 1300
     },
     "links": [
       "pack-company",
@@ -2649,10 +2649,10 @@
     "rarity": "veteran",
     "class": "marksman",
     "cost": 3,
-    "hp": 760,
+    "hp": 640,
     "melee": 20,
-    "ranged": 111,
-    "speed": 62,
+    "ranged": 90,
+    "speed": 52,
     "aptitude": {
       "orbit": "B",
       "ground": "C",
@@ -2686,10 +2686,10 @@
     },
     "strike": {
       "name": "Cutworm Barrage",
-      "text": "Strike: 3 segments, area on the target, radius 6, power 2260.",
+      "text": "Strike: 3 segments, area on the target, radius 6, power 1840.",
       "cost": 3,
       "shape": "areaTarget",
-      "power": 2260,
+      "power": 1840,
       "radius": 6
     },
     "links": [
@@ -2708,10 +2708,10 @@
     "rarity": "veteran",
     "class": "brawler",
     "cost": 2,
-    "hp": 1060,
-    "melee": 54,
+    "hp": 890,
+    "melee": 42,
     "ranged": 20,
-    "speed": 40,
+    "speed": 34,
     "aptitude": {
       "orbit": "C",
       "ground": "B",
@@ -2747,10 +2747,10 @@
     },
     "strike": {
       "name": "Rivet Gun",
-      "text": "Strike: 2 segments, single target, power 1190. Lower speed of the target by a small amount for 20 s.",
+      "text": "Strike: 2 segments, single target, power 930. Lower speed of the target by a small amount for 20 s.",
       "cost": 2,
       "shape": "single",
-      "power": 1190,
+      "power": 930,
       "effects": [
         {
           "type": "buff",
@@ -2778,10 +2778,10 @@
     "rarity": "elite",
     "class": "brawler",
     "cost": 3,
-    "hp": 1510,
-    "melee": 120,
+    "hp": 840,
+    "melee": 57,
     "ranged": 20,
-    "speed": 65,
+    "speed": 36,
     "aptitude": {
       "orbit": "C",
       "ground": "B",
@@ -2809,10 +2809,10 @@
     },
     "strike": {
       "name": "Core Sample",
-      "text": "Strike: 2 segments, single target, power 2650. Stun the target for 1.5 s.",
+      "text": "Strike: 2 segments, single target, power 1260. Stun the target for 1.5 s.",
       "cost": 2,
       "shape": "single",
-      "power": 2650,
+      "power": 1260,
       "effects": [
         {
           "type": "stun",
@@ -2837,10 +2837,10 @@
     "rarity": "elite",
     "class": "marksman",
     "cost": 4,
-    "hp": 940,
-    "melee": 37,
-    "ranged": 195,
-    "speed": 97,
+    "hp": 520,
+    "melee": 21,
+    "ranged": 107,
+    "speed": 54,
     "aptitude": {
       "orbit": "B",
       "ground": "C",
@@ -2875,10 +2875,10 @@
     },
     "strike": {
       "name": "Pinned Down",
-      "text": "Strike: 3 segments, piercing line, power 3660. Break the main weapon of the target for 20 s.",
+      "text": "Strike: 3 segments, piercing line, power 2010. Break the main weapon of the target for 20 s.",
       "cost": 3,
       "shape": "line",
-      "power": 3660,
+      "power": 2010,
       "effects": [
         {
           "type": "weaponBreak",
@@ -2903,10 +2903,10 @@
     "rarity": "elite",
     "class": "marksman",
     "cost": 2,
-    "hp": 870,
+    "hp": 500,
     "melee": 20,
-    "ranged": 130,
-    "speed": 71,
+    "ranged": 61,
+    "speed": 39,
     "aptitude": {
       "orbit": "C",
       "ground": "B",
@@ -2958,10 +2958,10 @@
     },
     "strike": {
       "name": "Swarm Cloud",
-      "text": "Strike: 3 segments, area on the target, radius 8, power 2440. Push enemy Sorties within 8 of the target back 6.",
+      "text": "Strike: 3 segments, area on the target, radius 8, power 1140. Push enemy Sorties within 8 of the target back 6.",
       "cost": 3,
       "shape": "areaTarget",
-      "power": 2440,
+      "power": 1140,
       "radius": 8,
       "effects": [
         {
@@ -2989,10 +2989,10 @@
     "rarity": "ace",
     "class": "raider",
     "cost": 4,
-    "hp": 1800,
-    "melee": 134,
-    "ranged": 88,
-    "speed": 120,
+    "hp": 730,
+    "melee": 67,
+    "ranged": 43,
+    "speed": 92,
     "aptitude": {
       "orbit": "B",
       "ground": "C",
@@ -3034,10 +3034,10 @@
     },
     "strike": {
       "name": "Alpha Strike",
-      "text": "Strike: 2 segments, single target, power 2960. Power grows by a small amount for each enemy this Sortie has downed (up to 5).",
+      "text": "Strike: 2 segments, single target, power 1480. Power grows by a small amount for each enemy this Sortie has downed (up to 5).",
       "cost": 2,
       "shape": "single",
-      "power": 2960,
+      "power": 1480,
       "effects": [
         {
           "type": "killGrowth",
@@ -3061,10 +3061,10 @@
     "rarity": "legend",
     "class": "brawler",
     "cost": 4,
-    "hp": 2370,
-    "melee": 198,
+    "hp": 1110,
+    "melee": 83,
     "ranged": 20,
-    "speed": 101,
+    "speed": 48,
     "aptitude": {
       "orbit": "B",
       "ground": "B",
@@ -3107,10 +3107,10 @@
     },
     "strike": {
       "name": "Bottomless",
-      "text": "Strike: 4 segments, piercing line, power 5250. Transform until downed: all stats up a large amount.",
+      "text": "Strike: 4 segments, piercing line, power 2200. Transform until downed: all stats up a large amount.",
       "cost": 4,
       "shape": "line",
-      "power": 5250,
+      "power": 2200,
       "signatureName": "Bottomless: Final Price",
       "cutIn": "Magpie: Close the contract.",
       "effects": [
