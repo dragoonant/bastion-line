@@ -642,10 +642,11 @@ g = guard_hand
 block = dict(crouch(0.25))
 block[f'upperarm_{g}'] = rot(f'upperarm_{g}', pitch=-spec.get('guard_lift', 50), roll=spec.get('guard_roll', 14) * SIDE[g])
 block[f'forearm_{g}'] = rot(f'forearm_{g}', pitch=-spec.get('guard_bend', 55))
-block['chest'] = rot('chest', yaw=-16 * SIDE[g], pitch=6)
+guard_yaw = spec.get('guard_yaw', 16)   # chest turn that brings the guard shoulder forward; a big shield wants more
+block['chest'] = rot('chest', yaw=-guard_yaw * SIDE[g], pitch=6)
 block['head'] = rot('head', pitch=6)
 brace = dict(block)
-brace['chest'] = rot('chest', yaw=-16 * SIDE[g], pitch=1)
+brace['chest'] = rot('chest', yaw=-guard_yaw * SIDE[g], pitch=1)
 clip('guard', [(1, {}), (6, block, -0.02), (10, brace, -0.02, 0.02), (18, block, -0.02), (26, {})], False)
 
 # destroyed: the knees go, the body slumps forward (1.2 s, once; the game topples the whole machine)
