@@ -1,26 +1,34 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import type { AbilityKind, CameraPreset, Director, Env, QualityTier, SceneCallbacks, SceneEvent, SceneFrame, SceneSortie } from './types'
+import type { CameraPreset, Director, Env, QualityTier, SceneCallbacks, SceneEvent, SceneFrame, SceneSortie, StrikeShape } from './types'
 import { QUALITY, type QualitySettings } from './quality'
 import { Fx } from './fx'
 import { UnitView } from './units'
 import { StructureView } from './structures'
+import { DeployView } from './deploy'
 import { buildEnv, LOOKS, type EnvInstance } from './env'
 import { Overlay } from './overlay'
 import { Post } from './post'
-import { CameraRig } from './camera'
+import { CameraRig, keyExtent } from './camera'
 import { GLOW_COLORS, proceduralProvider } from './rigs/createRigModel'
 import type { ModelProvider } from './rigs/modelProvider'
-import { clamp, damp, dirOf, laneZ, lerp, R, smooth, wx } from './util'
+import { clamp, damp, dirOf, laneZ, lerp, R, smooth, UNIT_SCALE, US, wx } from './util'
 
-const ENV_NAMES: Env[] = ['orbit', 'ground', 'storm']
+const ENV_NAMES: Env[] = ['orbit', 'ground', 'storm', 'deep']
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3()
 type RGB = [number, number, number]
 
 type CutPhase = 'none' | 'windup' | 'impact' | 'recover'
-interface Cut { phase: CutPhase; t: number; src: string; tgt: string; name: string; badge: string; badgeColor: string; amount: number; w: number }
+interface Cut {
+  phase: CutPhase; t: number; src: string; tgt: string; name: string; badge: string; badgeColor: string; amount: number; w: number
+  hold: number; shape: StrikeShape; targets: string[]
+  /** defender brace ring: -1 = still converging, else the locked progress */
+  brace: number; braceRes: string; braceColor: string
+}
+type Shooter = UnitView | DeployView
+type AbilityEv = Extract<SceneEvent, { type: 'ability' }>
 const SURGE_RED = new THREE.Color(0xff3a2a)
-const NO_CUT = (): Cut => ({ phase: 'none', t: 0, src: '', tgt: '', name: '', badge: '', badgeColor: '#fff', amount: 0, w: 0 })
+const NO_CUT = (): Cut => ({ phase: 'none', t: 0, src: '', tgt: '', name: '', badge: '', badgeColor: '#fff', amount: 0, w: 0, hold: 2, shape: 'single', targets: [], brace: -1, braceRes: '', braceColor: '#fff' })
 
 export class SceneRuntime implements Director {
   readonly scene = new THREE.Scene()
@@ -38,6 +46,10 @@ export class SceneRuntime implements Director {
   time = 0
   private envs = {} as Record<Env, EnvInstance>
   private units = new Map<string, UnitView>()
+  private deploys = new Map<string, DeployView>()
+  private links: { kind: 'taunt'; src: string; tgts: string[]; t: number; acc: number }[] = []
+  private guardAcc = 0
+  private desatK = 0
   private structs = new Map<string, StructureView>()
   private unitRoot = new THREE.Group()
   private hemi = new THREE.HemisphereLight(0xffffff, 0x222233, 0.6)
@@ -118,12 +130,15 @@ export class SceneRuntime implements Director {
     this.renderer.setPixelRatio(d); this.renderer.setSize(w, h, false)
     this.post.setSize(w, h, d); this.overlay.resize(w, h)
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix()
+    this.rig.setAspect(w / h)
   }
 
   reset(): void {
     R.reseed(777)
     for (const u of this.units.values()) { u.detach(); u.dispose() }
     this.units.clear(); this.pendingLaunch.clear(); this.factionSet.clear()
+    for (const d of this.deploys.values()) { d.detach(); d.dispose() }
+    this.deploys.clear(); this.links.length = 0; this.desatK = 0
     for (const s of this.structs.values()) s.reset()
     this.fx.reset(); this.overlay.reset()
     this.fPrev = null; this.fCur = null; this.alpha = 1; this.time = 0; this.timeAbs = 0
@@ -143,9 +158,17 @@ export class SceneRuntime implements Director {
       const u = new UnitView({ id: `warm${i++}`, side: 'A', lane: 0, x: 50, hullPct: 100, shieldPct: 50, gaugePct: 0, class: c, doctrine: 'hunter', faction: f, chassis: 'warm' + c, state: 'moving' }, this.provider)
       u.attach(this.unitRoot); tmp.push(u)
     }
+    for (const t of tmp) t.warm(true)
+    const dtmp: DeployView[] = []
+    for (const kind of ['drone', 'turret'] as const) { const d = new DeployView({ id: `wd-${kind}`, owner: 'x', side: 'A', lane: 0, x: 50, kind, hullPct: 100 }, 'concord'); d.attach(this.unitRoot); dtmp.push(d) }
+    for (const s of this.structs.values()) s.warmDome(true)
+    const fan = this.fx.fans[0]; if (fan) fan.mesh.visible = true
     for (const e of ENV_NAMES) this.envs[e].group.visible = true
     this.renderer.compile(this.scene, this.camera)
-    for (const t of tmp) { t.detach(); t.dispose() }
+    if (fan) fan.mesh.visible = false
+    for (const s of this.structs.values()) s.warmDome(false)
+    for (const d of dtmp) { d.detach(); d.dispose() }
+    for (const t of tmp) { t.warm(false); t.detach(); t.dispose() }
     for (const e of ENV_NAMES) this.envs[e].group.visible = e === this.envName
   }
 
@@ -166,8 +189,25 @@ export class SceneRuntime implements Director {
     // units that vanish from the frame are removed at the next update, after this tick's `downed` event had its chance
     this.vanished.clear()
     for (const id of this.units.keys()) if (!seen.has(id)) this.vanished.add(id)
-    for (const s of frame.structures) this.structs.get(s.id)?.setHull(s.hullPct)
+    for (const s of frame.structures) { const sv = this.structs.get(s.id); if (sv) { sv.setHull(s.hullPct); sv.setGuard(!!s.guarded, s.guardedBy) } }
+    const dseen = new Set<string>()
+    for (const d of frame.deployables ?? []) {
+      dseen.add(d.id)
+      const have = this.deploys.get(d.id)
+      if (have) { have.applyFrame(d); continue }
+      const v = new DeployView(d, this.units.get(d.owner)?.faction ?? (d.side === 'A' ? 'concord' : 'dominion'))
+      v.attach(this.unitRoot); this.deploys.set(d.id, v)
+      const gp = v1.set(v.pos.x, 0.2, v.pos.z)
+      this.fx.ring(gp, v.glowColor(), 1, 8, 0.6, 0.9); this.fx.sparks(gp, 16, 0.6, 1.0, 1.4, 9, 0.5, 0.18); this.fx.glow(v.chest, 8, 0.6, 1.0, 1.4, 0.3, 0.8)
+    }
+    for (const id of [...this.deploys.keys()]) if (!dseen.has(id)) this.removeDeploy(id, true)
     if (!frame.surge && this.surge) { this.surge = false; this.callbacks.onSurge?.(false) }
+  }
+
+  private removeDeploy(id: string, boom: boolean): void {
+    const v = this.deploys.get(id); if (!v) return
+    if (boom) { this.fx.explosion(v.chest, 0.9); this.fx.debrisSpray(v.chest, 10, 0.6); this.fx.sparks(v.chest, 14, 1.4, 0.8, 0.3, 10, 0.5, 0.2) }
+    v.detach(); v.dispose(); this.deploys.delete(id)
   }
 
   play(events: SceneEvent[]): void { for (const e of events) this.handle(e) }
@@ -197,7 +237,7 @@ export class SceneRuntime implements Director {
   }
 
   private switchEnv(e: Env): void {
-    this.envName = e
+    this.envName = e; this.fx.deep = e === 'deep'
     for (const n of ENV_NAMES) this.envs[n].group.visible = n === e
     this.applyLook()
   }
@@ -209,15 +249,19 @@ export class SceneRuntime implements Director {
     return out.set(s.pos.x + dirOf(s.side) * 8, 5, 0)
   }
   private targetPoint(id: string, out: THREE.Vector3): THREE.Vector3 | null {
-    const u = this.units.get(id); if (u) return out.copy(u.chest)
+    const u = this.shooter(id); if (u) return out.copy(u.chest)
     return this.structPos(id, out)
   }
   private enemyNearOf(id: string): THREE.Vector3 | null {
     const me = this.units.get(id); if (!me) return null
+    return this.nearestEnemy(me.side, me.lane, me.pos.x)
+  }
+  private nearestEnemy(side: 'A' | 'B', lane: number, px: number): THREE.Vector3 | null {
     let best: UnitView | null = null, bd = 1e9
-    for (const u of this.units.values()) { if (u.side === me.side || u.deadT >= 0 || u.lane !== me.lane) continue; const d = Math.abs(u.pos.x - me.pos.x); if (d < bd) { bd = d; best = u } }
+    for (const u of this.units.values()) { if (u.side === side || u.deadT >= 0 || u.lane !== lane) continue; const d = Math.abs(u.pos.x - px); if (d < bd) { bd = d; best = u } }
     return best ? best.chest : null
   }
+  private shooter(id: string): Shooter | undefined { return this.units.get(id) ?? this.deploys.get(id) }
   private aimFor(s: StructureView, range: number): THREE.Vector3 | null {
     let best: UnitView | null = null, bd = range
     for (const u of this.units.values()) {
@@ -228,7 +272,7 @@ export class SceneRuntime implements Director {
     }
     return best ? best.chest : null
   }
-  private col(u: UnitView): RGB { const c = new THREE.Color(u.glowColor()); return [c.r, c.g, c.b] }
+  private col(u: Shooter): RGB { const c = new THREE.Color(u.glowColor()); return [c.r, c.g, c.b] }
 
   // ---- event handling -----------------------------------------------------------
   private handle(e: SceneEvent): void {
@@ -241,12 +285,12 @@ export class SceneRuntime implements Director {
         break
       }
       case 'hit': this.doHit(e.source, e.target, e.amount, e.crit, e.weapon); break
-      case 'structureHit': this.doStructureHit(e.source, e.target, e.amount, !!e.crit, e.weapon ?? 'ranged'); break
-      case 'downed': { const u = this.units.get(e.id); if (u) { u.die(fx); this.overlay.callout(`${u.side === 'A' ? 'Blue' : 'Red'} sortie down`, u.side) } break }
-      case 'ability': this.doAbility(e.source, e.name, e.kind, e.point); break
+      case 'structureHit': this.doStructureHit(e.source, e.target, e.amount, !!e.crit, e.weapon ?? 'ranged', !!e.deflected); break
+      case 'downed': { if (this.deploys.has(e.id)) { this.removeDeploy(e.id, true); break } const u = this.units.get(e.id); if (u) { u.die(fx); this.overlay.callout(`${u.side === 'A' ? 'Blue' : 'Red'} sortie down`, u.side) } break }
+      case 'ability': this.doAbility(e); break
       case 'skill': {
         const u = this.units.get(e.source); if (!u) break
-        fx.ring(v1.set(u.pos.x, u.pos.y - 1, u.pos.z), u.glowColor(), 2, 7, 0.6, 0.8, u.pos.y + 3)
+        fx.ring(v1.set(u.pos.x, u.pos.y - 1, u.pos.z), u.glowColor(), 3, 10, 0.6, 0.8, u.pos.y + 4)
         this.overlay.callout(e.name, u.side)
         break
       }
@@ -263,7 +307,8 @@ export class SceneRuntime implements Director {
         fx.flash = Math.max(fx.flash, 0.08)
         break
       }
-      case 'strikeStart': this.startStrike(e.source, e.target, e.name); break
+      case 'strikeStart': this.startStrike(e.source, e.target, e.name, e.shape ?? 'single', e.targets ?? [], e.hold ?? 2); break
+      case 'brace': this.doBrace(e.timing); break
       case 'strike': this.doStrike(e.source, e.target, e.timing, e.brace, e.amount); break
       case 'bastionFallen': {
         const s = this.structs.get(e.id); if (!s) break
@@ -290,25 +335,28 @@ export class SceneRuntime implements Director {
     }
   }
 
-  private impact(tgt: UnitView | undefined, pos: THREE.Vector3, amount: number, crit: boolean, src: THREE.Vector3 | null, weapon: 'melee' | 'ranged'): void {
+  /** damage numbers grow with camera distance so they still read in the overview */
+  private numScale(p: THREE.Vector3): number { return clamp(this.camera.position.distanceTo(p) / 95, 1, 1.7) }
+
+  private impact(tgt: UnitView | DeployView | undefined, pos: THREE.Vector3, amount: number, crit: boolean, src: THREE.Vector3 | null, weapon: 'melee' | 'ranged'): void {
     const fx = this.fx
     fx.smallBurst(pos, crit ? 2 : 1.5, crit ? 1.2 : 0.8, crit ? 0.3 : 0.35, crit ? 1.7 : 1.1)
     if (weapon === 'melee') fx.sparks(pos, 10, 1.8, 1.1, 0.5, 11, 0.45, 0.16)
-    if (tgt) {
+    if (tgt instanceof UnitView) {
       tgt.flashV = 1
       if (tgt.shieldPct > 0.5 && src) tgt.shieldRipple(src)
-      this.overlay.number(tgt.top, crit ? `${amount}!` : String(amount), crit ? 'crit' : 'dmg')
-    }
+      this.overlay.number(tgt.top, crit ? `${amount}!` : String(amount), crit ? 'crit' : 'dmg', this.numScale(tgt.top))
+    } else if (tgt) this.overlay.number(tgt.top, String(amount), crit ? 'crit' : 'dmg', this.numScale(tgt.top))
     if (crit) { fx.shake = Math.max(fx.shake, 0.35); fx.chroma = Math.max(fx.chroma, 0.55); fx.glow(pos, 4.5, 1.6, 1.2, 0.5, 0.16, 0.9) }
   }
 
   private doHit(srcId: string, tgtId: string, amount: number, crit: boolean, weapon: 'melee' | 'ranged'): void {
     const fx = this.fx
-    const su = this.units.get(srcId), tu = this.units.get(tgtId)
+    const su = this.shooter(srcId), tu = this.shooter(tgtId)
     if (!tu) return
     const tp = tu.chest.clone()
     const sp = su ? su.chest.clone() : tp.clone().add(new THREE.Vector3(-dirOf(tu.side) * 14, 0, 0))
-    su?.kickAttack(weapon)
+    if (su instanceof UnitView) su.kickAttack(weapon); else su?.kickAttack()
     const c: RGB = su ? this.col(su) : [1, 1, 1]
     if (weapon === 'melee') {
       const fw = v2.copy(tp).sub(sp).setY(0).normalize()
@@ -352,18 +400,34 @@ export class SceneRuntime implements Director {
     }
   }
 
-  private doStructureHit(srcId: string, tgtId: string, amount: number, crit: boolean, weapon: 'melee' | 'ranged'): void {
+  private doStructureHit(srcId: string, tgtId: string, amount: number, crit: boolean, weapon: 'melee' | 'ranged', deflected: boolean): void {
     const fx = this.fx
     const s = this.structs.get(tgtId); if (!s) return
-    const su = this.units.get(srcId)
+    const su = this.shooter(srcId)
     const from = su ? su.chest.clone() : null
-    if (su) su.kickAttack(weapon)
+    if (su instanceof UnitView) su.kickAttack(weapon); else su?.kickAttack()
+    if (deflected && s.kind === 'bastion') {
+      // GUARD-1: the Warden's cover turns the shot aside on the dome
+      const p = s.domePoint(from, new THREE.Vector3()), n = s.domeN.clone()
+      const cc: RGB = su ? this.col(su) : [1, 0.8, 0.4]
+      const land = () => {
+        s.domeHit(n); s.flash = Math.max(s.flash, 0.15)
+        fx.ricochet(p, n.x, n.y, n.z, 0.5, 0.95, 1.0); fx.ring(v4.set(p.x, 0.3, p.z), 0x7fe6ff, 1, 5, 0.35, 0.5)
+        this.overlay.number(new THREE.Vector3(p.x, p.y + 2.5, p.z), String(amount), 'block', this.numScale(p))
+      }
+      if (su) {
+        const mz = su.muzzleWorld(v3).clone()
+        fx.glow(mz, 2.4, cc[0], cc[1], cc[2], 0.1)
+        const dur = fx.tracer(mz, p, cc[0], cc[1], cc[2], 150, 3, 0.18); fx.after(dur, land)
+      } else land()
+      return
+    }
     const d = dirOf(s.side)
     const p = new THREE.Vector3(s.kind === 'bastion' ? s.pos.x - d * 3.5 : s.pos.x + d * 11.6, 4 + R.next() * 3, s.kind === 'bastion' ? (from ? clamp(from.z, s.pos.z - 4, s.pos.z + 4) : s.pos.z) : clamp(from ? from.z : 0, -14, 14))
     const c: RGB = su ? this.col(su) : [1, 0.8, 0.4]
     const fire = () => {
       s.hit(fx, amount, from); fx.smallBurst(p, 1.7, 0.85, 0.3, 1.6)
-      this.overlay.number(new THREE.Vector3(p.x, p.y + 2.5, p.z), String(amount), crit ? 'crit' : 'dmg')
+      this.overlay.number(new THREE.Vector3(p.x, p.y + 2.5, p.z), String(amount), crit ? 'crit' : 'dmg', this.numScale(p))
       if (crit) fx.shake = Math.max(fx.shake, 0.25)
       if (s.kind === 'carrier' && !s.exposed) fx.ring(new THREE.Vector3(p.x, p.y, p.z), GLOW_COLORS[s.side === 'A' ? 'concord' : 'dominion'], 1, 6, 0.4, 0.5)
     }
@@ -379,8 +443,10 @@ export class SceneRuntime implements Director {
     } else fire()
   }
 
-  private doAbility(srcId: string, name: string, kind: AbilityKind, point?: number): void {
+  private doAbility(e: AbilityEv): void {
+    const { source: srcId, name, kind, point } = e
     const fx = this.fx
+    const tus = (e.targets ?? []).map((id) => this.units.get(id)).filter((x): x is UnitView => !!x)
     const u = this.units.get(srcId); if (!u) return
     const c = this.col(u); const gc = u.glowColor()
     this.overlay.callout(name, u.side)
@@ -453,31 +519,107 @@ export class SceneRuntime implements Director {
         fx.spawnDrones(srcId, 3, gc, 7)
         fx.ring(v2.set(u.pos.x, 0, u.pos.z), gc, 1, 6, 0.5, 0.7)
         break
+      case 'pierce': {
+        // EFF-9: one line shot through everything in the lane
+        u.kickAttack('ranged'); u.recoil = 1.5
+        const mz = u.muzzleWorld(v2).clone()
+        fx.glow(mz, 5, c[0] * 1.5, c[1] * 1.5, c[2] * 1.5, 0.35, 0.9); fx.sparks(mz, 16, c[0], c[1], c[2], 6, 0.5, 0.14)
+        let far: UnitView | null = null
+        for (const t of tus) if (!far || Math.abs(t.pos.x - u.pos.x) > Math.abs(far.pos.x - u.pos.x)) far = t
+        const end = (far ? far.chest.clone() : pt.clone())
+        const dir = end.clone().sub(mz).setY(0); if (dir.lengthSq() < 0.01) dir.set(dirOf(u.side), 0, 0)
+        end.addScaledVector(dir.normalize(), 7)
+        fx.after(0.3, () => {
+          const a = u.muzzleWorld(new THREE.Vector3()).clone()
+          fx.beam(a, end, c[0] * 1.4, c[1] * 1.4, c[2] * 1.4, 0.5, 0.8)
+          fx.streaks.add({ a0: a.clone().setY(0.15), b0: end.clone().setY(0.15), width: 1.2, life: 0.9, r: 1.5, g: 0.6, b: 0.15, hold: 0.4, alpha: 0.45 })
+          fx.glow(a, 7, c[0] * 1.5, c[1] * 1.5, c[2] * 1.5, 0.28, 0.9)
+          fx.shake = Math.max(fx.shake, 0.45); fx.chroma = 0.55
+          tus.forEach((t, i) => fx.after(0.05 + i * 0.07, () => {
+            t.flashV = 1; fx.smallBurst(t.chest, c[0] * 1.6, c[1] * 1.6, c[2] * 1.6, 1.5); fx.sparks(t.chest, 16, c[0], c[1], c[2], 12, 0.5, 0.16)
+            fx.ring(v4.set(t.pos.x, 0.3, t.pos.z), gc, 1, 9, 0.5, 0.9)
+          }))
+        })
+        break
+      }
+      case 'cone': {
+        // EFF-10: a fan of force sweeping out in front of the caster
+        u.kickAttack('melee'); u.lunge = 1
+        let reach = 26
+        for (const t of tus) reach = Math.max(reach, Math.hypot(t.pos.x - u.pos.x, t.pos.z - u.pos.z) + 5)
+        fx.fan(v2.set(u.pos.x, 0, u.pos.z), u.heading, reach, gc, 0.95)
+        fx.glow(u.chest, 8, c[0], c[1], c[2], 0.3); fx.sparks(u.chest, 24, c[0], c[1], c[2], 13, 0.5, 0.16)
+        fx.shake = Math.max(fx.shake, 0.4)
+        for (const t of tus) fx.after(clamp(Math.hypot(t.pos.x - u.pos.x, t.pos.z - u.pos.z) / reach, 0, 1) * 0.3, () => {
+          t.flashV = 1; fx.smallBurst(t.chest, c[0] * 1.5, c[1] * 1.5, c[2] * 1.5, 1.4); fx.sparks(t.chest, 14, c[0], c[1], c[2], 11, 0.5, 0.16)
+        })
+        break
+      }
+      case 'taunt': {
+        // LOCK-6: every named enemy is pulled onto this machine
+        const tc = 0xff7a3a
+        fx.ring(v2.set(u.pos.x, 0.3, u.pos.z), tc, 2, 20, 0.8, 0.9); fx.after(0.15, () => fx.ring(v2.set(u.pos.x, 0.3, u.pos.z), tc, 2, 14, 0.7, 0.8))
+        fx.glow(u.chest, 10, 1.6, 0.6, 0.2, 0.35, 0.8)
+        for (const t of tus) {
+          fx.ring(v4.set(t.pos.x, 0.3, t.pos.z), tc, 5, 2, 0.5, 0.8)
+          for (let i = 0; i < 3; i++) fx.after(i * 0.08, () => fx.streaks.add({ a0: t.chest.clone(), b0: u.chest.clone(), a1: t.chest.clone(), b1: u.chest.clone().lerp(t.chest, 0.2), width: 0.5, life: 0.5, r: 1.7, g: 0.55, b: 0.15, fadeEnds: true }))
+          t.flashV = 0.6
+        }
+        this.links.push({ kind: 'taunt', src: srcId, tgts: e.targets ?? [], t: e.seconds ?? 4, acc: 0 })
+        break
+      }
+      case 'mark': {
+        // LOCK-7: a targeting beam, then the reticle (drawn by the target while `marked`)
+        const mz = u.muzzleWorld(v2).clone()
+        for (const t of tus) {
+          fx.beam(mz, t.top.clone(), 1.6, 0.35, 0.22, 0.12, 0.35)
+          fx.ring(v4.set(t.pos.x, 0.3, t.pos.z), 0xff4a30, 10, 3, 0.6, 0.9); fx.glow(t.chest, 10, 1.6, 0.3, 0.2, 0.3, 0.9); t.flashV = 0.6
+        }
+        break
+      }
+      case 'leap': u.startLeap(fx, e.toLane ?? u.lane); break
+      case 'deploy':
+        fx.ring(v2.set(u.pos.x, 0.3, u.pos.z), gc, 1, 8, 0.6, 0.9); fx.glow(u.chest, 6, c[0], c[1], c[2], 0.25, 0.8); fx.sparks(u.chest, 14, c[0], c[1], c[2], 8, 0.4, 0.14)
+        break
+      case 'stealth':
+        fx.ring(v2.set(u.pos.x, 0.3, u.pos.z), 0x7fe6ff, 6, 1.5, 0.6, 0.8); fx.glow(u.chest, 9, 0.4, 0.9, 1.3, 0.35, 0.8); fx.sparks(u.chest, 24, 0.5, 1.0, 1.4, 6, 0.8, 0.16)
+        break
     }
   }
 
   private aura(a: UnitView, color: number): void {
     const fx = this.fx
     const c = new THREE.Color(color)
-    for (let i = 0; i < 3; i++) fx.after(i * 0.14, () => fx.ring(new THREE.Vector3(a.pos.x, 0.3, a.pos.z), color, 2.2, 3.2, 0.7, 0.9, 6))
+    for (let i = 0; i < 3; i++) fx.after(i * 0.14, () => fx.ring(new THREE.Vector3(a.pos.x, 0.3, a.pos.z), color, 3.4, 5.2, 0.7, 0.9, 9))
     const n = fx.n(26)
     for (let i = 0; i < n; i++) {
       const th = R.next() * 6.28
-      fx.add.emit({ x: a.pos.x + Math.cos(th) * 2.2, y: a.pos.y - 0.5 + R.next(), z: a.pos.z + Math.sin(th) * 2.2, vy: R.range(2.5, 6), life: R.range(0.7, 1.2), size0: 0.5, size1: 0.15, r0: c.r * 1.6, g0: c.g * 1.6, b0: c.b * 1.6, a0: 0.8 })
+      fx.add.emit({ x: a.pos.x + Math.cos(th) * 3.6, y: a.pos.y - 0.5 + R.next() * 2, z: a.pos.z + Math.sin(th) * 3.6, vy: R.range(2.5, 6), life: R.range(0.7, 1.2), size0: 0.5, size1: 0.15, r0: c.r * 1.6, g0: c.g * 1.6, b0: c.b * 1.6, a0: 0.8 })
     }
     fx.glow(a.chest, 6, c.r, c.g, c.b, 0.4, 0.6)
   }
 
   // ---- strike cut-in -------------------------------------------------------------
-  private startStrike(src: string, tgt: string, name: string): void {
+  private startStrike(src: string, tgt: string, name: string, shape: StrikeShape, targets: string[], hold: number): void {
     if (this.cut.phase !== 'none') this.endCut(true)
     const u = this.units.get(src)
-    this.cut = { ...NO_CUT(), phase: 'windup', src, tgt, name }
+    this.cut = { ...NO_CUT(), phase: 'windup', src, tgt, name, shape, targets, hold }
     this.callbacks.onCutIn?.(true)
     this.cutSub = u ? `${u.cls} sortie` : ''
   }
+  /** the defender's brace result lands during the hold: the ring freezes with its verdict */
+  private doBrace(timing: 'miss' | 'good' | 'perfect'): void {
+    const c = this.cut; if (c.phase !== 'windup') return
+    c.brace = this.ringAt(c.t, c.hold, 0.12)
+    c.braceRes = timing === 'perfect' ? 'PERFECT' : timing === 'good' ? 'GOOD' : 'MISS'
+    c.braceColor = timing === 'miss' ? '#ff6a5a' : timing === 'perfect' ? '#8ff2ff' : '#bfe9ff'
+    const tu = this.units.get(c.tgt)
+    if (tu && timing !== 'miss') { tu.setShieldBoost(); tu.shieldRipple(v1.set(tu.pos.x - dirOf(tu.side) * 4, tu.pos.y + 2, tu.pos.z)) }
+    this.fx.ring(v2.set(tu?.pos.x ?? 0, 0.3, tu?.pos.z ?? 0), 0x7fe6ff, 2, 11, 0.5, 0.9)
+  }
+  private ringAt(t: number, hold: number, lag = 0): number { return clamp((t - 0.35) / Math.max(0.5, hold - 0.7 + lag * 2), 0, 1) }
   private endCut(hard = false): void {
-    if (hard) { this.cut = NO_CUT(); this.rig.cutW = 0; this.dimK = 0; this.worldScale = 1 }
+    if (hard) { this.cut = NO_CUT(); this.rig.cutW = 0; this.dimK = 0; this.desatK = 0; this.worldScale = 1 }
     else { this.cut.phase = 'recover'; this.cut.t = 0 }
     this.callbacks.onCutIn?.(false)
   }
@@ -508,6 +650,20 @@ export class SceneRuntime implements Director {
       fx.after(0.08, () => fx.slash(sc, fw.x, fw.z, 5.0 * strong, c[0], c[1], c[2], -0.7, 0.4, 0.8))
       if (cls === 'raider') fx.streaks.add({ a0: (su?.chest ?? from).clone(), b0: target.clone(), width: 1.6, life: 0.4, r: c[0], g: c[1], b: c[2], fadeEnds: true })
     }
+    if (this.cut.shape !== 'single') {
+      const others = this.cut.targets.map((id) => this.units.get(id)).filter((x): x is UnitView => !!x && x.id !== tgtId)
+      const gcol = su ? su.glowColor() : 0xffffff
+      if (this.cut.shape === 'line') {
+        let far: UnitView | null = null
+        for (const t of others) if (!far || Math.abs(t.pos.x - from.x) > Math.abs(far.pos.x - from.x)) far = t
+        if (far) { const e2 = far.chest.clone(); e2.addScaledVector(e2.clone().sub(from).setY(0).normalize(), 8); fx.beam(from, e2, c[0] * 1.3, c[1] * 1.3, c[2] * 1.3, 0.9 * strong, 0.9) }
+      } else if (this.cut.shape === 'cone') {
+        const yaw = su ? su.heading : 0
+        fx.fan(v2.set(su ? su.pos.x : from.x, 0, su ? su.pos.z : from.z), yaw, 42, gcol, 1.0)
+      } else if (this.cut.shape === 'areaSelf') fx.ring(v2.set(su ? su.pos.x : from.x, 0.3, su ? su.pos.z : from.z), gcol, 2, 30, 0.9, 0.9)
+      else fx.ring(v2.set(target.x, 0.3, target.z), gcol, 2, 30, 0.9, 0.9)
+      for (const t of others) fx.after(0.1, () => { t.flashV = 1; fx.explosion(t.chest, 1.4); fx.debrisSpray(t.chest, 10, 0.7) })
+    }
     fx.after(0.05, () => {
       fx.explosion(target, 2.6 * strong); fx.ring(new THREE.Vector3(target.x, 0, target.z), 0xffd8a0, 1, 22 * strong, 0.7, 0.9); fx.scorch(target, 6); fx.debrisSpray(target, 30, 1.2)
       fx.shake = Math.max(fx.shake, braced ? 0.6 : 1.3); fx.flash = Math.max(fx.flash, braced ? 0.14 : 0.28); fx.chroma = 1
@@ -521,21 +677,23 @@ export class SceneRuntime implements Director {
 
   private updateCut(dt: number): void {
     const c = this.cut
-    if (c.phase === 'none') { this.rig.cutW = damp(this.rig.cutW, 0, 8, dt); this.dimK = damp(this.dimK, 0, 8, dt); this.worldScale = damp(this.worldScale, 1, 8, dt); return }
+    if (c.phase === 'none') { this.rig.cutW = damp(this.rig.cutW, 0, 8, dt); this.desatK = damp(this.desatK, 0, 10, dt); this.dimK = damp(this.dimK, 0, 8, dt); this.worldScale = damp(this.worldScale, 1, 8, dt); return }
     c.t += dt
     const su = this.units.get(c.src)
     const tp = this.targetPoint(c.tgt, v2) ?? v2.set(0, 2.5, 0)
     const origin = su ? su.pos : tp
     if (c.phase === 'windup') {
-      const k = smooth(c.t / 0.3)
-      c.w = k; this.worldScale = lerp(1, 0.1, k); this.dimK = k
-      if (c.t > 2.4) this.endCut()
+      // the hold (STRIKE-4): the whole match stands still and drains of colour while both rings close
+      const k = smooth(c.t / 0.35)
+      c.w = k; this.worldScale = lerp(1, 0.035, k); this.dimK = 0.7 * k; this.desatK = k
+      if (c.t > c.hold + 1.2) this.endCut()
     } else if (c.phase === 'impact') {
       this.worldScale = c.t < 0.5 ? 0.22 : lerp(0.22, 0.6, smooth((c.t - 0.5) / 0.4))
+      this.desatK = Math.max(0, 1 - c.t / 0.18)
       c.w = 1; this.dimK = 0.55
       if (c.t > 1.0) this.endCut()
     } else if (c.phase === 'recover') {
-      const k = smooth(c.t / 0.55); c.w = 1 - k
+      const k = smooth(c.t / 0.55); c.w = 1 - k; this.desatK = 0
       this.worldScale = lerp(0.6, 1, k); this.dimK = 0.55 * (1 - k)
       if (c.t >= 0.55) { c.phase = 'none'; c.w = 0 }
     }
@@ -546,13 +704,17 @@ export class SceneRuntime implements Director {
     const lat = v4.set(-fwd.z, 0, fwd.x)
     const chest = su ? su.chest : tp
     if (c.phase === 'windup' || (c.phase === 'recover' && this.cutWasWindup)) {
-      const kk = clamp(c.t / 1.6, 0, 1)
-      this.rig.cutPos.copy(chest).addScaledVector(fwd, 9.5 - 2.6 * kk).addScaledVector(lat, 4.6 - 1.2 * kk); this.rig.cutPos.y = chest.y - 0.9 + kk * 0.5
-      this.rig.cutTarget.copy(chest).addScaledVector(lat, -0.3); this.rig.cutTarget.y += 0.35
-      this.rig.cutFov = 38 - 11 * kk
+      // two-shot: attacker and defender share the frame from the camera side, easing in over the hold
+      const kk = clamp(c.t / Math.max(0.5, c.hold), 0, 1)
+      const mid = v1.copy(chest).lerp(tp, 0.5)
+      const sep = Math.hypot(tp.x - chest.x, tp.z - chest.z)
+      if (lat.z < 0) lat.negate()
+      this.rig.cutPos.copy(mid).addScaledVector(lat, (sep * 0.62 + 11 * US) * (1 - 0.12 * kk)).addScaledVector(fwd, -sep * 0.08); this.rig.cutPos.y = mid.y + 1.6 * US + 2 * kk
+      this.rig.cutTarget.copy(mid); this.rig.cutTarget.y += 0.3
+      this.rig.cutFov = 34 - 4 * kk
     } else {
       const kk = clamp(c.t / 1.0, 0, 1)
-      this.rig.cutPos.copy(tp).addScaledVector(fwd, 8 - 1.5 * kk).addScaledVector(lat, 12 - 1.5 * kk); this.rig.cutPos.y = tp.y + 3.2
+      this.rig.cutPos.copy(tp).addScaledVector(fwd, (8 - 1.5 * kk) * US).addScaledVector(lat, (12 - 1.5 * kk) * US); this.rig.cutPos.y = tp.y + 3.2 * US
       this.rig.cutTarget.copy(tp); this.rig.cutTarget.y += 0.5
       this.rig.cutFov = 34 - 4 * kk
     }
@@ -604,6 +766,40 @@ export class SceneRuntime implements Director {
       this.focusTmp.x += u.pos.x * w; this.focusTmp.z += u.pos.z * w; fightN += w
       if (u.lane === 0) { this.lf0.x += u.pos.x; l0++ } else { this.lf1.x += u.pos.x; l1++ }
     }
+    for (const [id, d] of this.deploys) {
+      d.update(fdt, this.time, this.fx, this.nearestEnemy(d.side, d.lane, d.pos.x))
+      if (d.hullPct <= 0 && !this.vanished.has(id)) { /* the frame removes it */ }
+    }
+    for (let i = this.links.length - 1; i >= 0; i--) {
+      const l = this.links[i]!
+      l.t -= fdt; l.acc -= fdt
+      const src = this.units.get(l.src)
+      if (l.t <= 0 || !src || src.deadT >= 0) { this.links.splice(i, 1); continue }
+      if (l.acc <= 0) {
+        l.acc = 0.12
+        for (const tid of l.tgts) {
+          const t = this.units.get(tid); if (!t || t.deadT >= 0) continue
+          const a = v1.copy(t.top), b = v2.copy(src.chest); a.lerp(b, 0.0)
+          this.fx.streaks.add({ a0: a, b0: v3.copy(a).lerp(b, 0.14), a1: v4.copy(a).lerp(b, 0.86), b1: b, width: 0.45, life: 0.2, r: 2.2, g: 0.6, b: 0.15, fadeEnds: true })
+          this.fx.glow(t.top, 2.6, 1.8, 0.45, 0.12, 0.14, 0.8)
+        }
+      }
+    }
+    this.guardAcc -= fdt
+    if (this.guardAcc <= 0) {
+      this.guardAcc = 0.06
+      for (const s of this.structs.values()) {
+        if (!s.guarded || !s.guardBy || s.fallen || s.collapsing) continue
+        const w = this.units.get(s.guardBy); if (!w || w.deadT >= 0) continue
+        const a = v1.copy(w.chest), b = v2.set(s.pos.x, 6 * 1.45, s.pos.z)
+        const ph = (this.timeAbs * 0.9) % 1
+        const col = new THREE.Color(w.glowColor())
+        for (let k = 0; k < 3; k++) {
+          const s0 = (ph + k / 3) % 1, s1 = Math.min(1, s0 + 0.14)
+          this.fx.streaks.add({ a0: v3.copy(a).lerp(b, s0), b0: v4.copy(a).lerp(b, s1), width: 0.22, life: 0.09, r: col.r * 1.4, g: col.g * 1.4, b: col.b * 1.4, fadeEnds: true })
+        }
+      }
+    }
     if (fightN > 0) { this.focusTmp.multiplyScalar(1 / fightN); this.focus.x = damp(this.focus.x, this.focusTmp.x, 2, dt); this.focus.z = damp(this.focus.z, this.focusTmp.z, 2, dt) }
     else { this.focus.x = damp(this.focus.x, 0, 1, dt); this.focus.z = damp(this.focus.z, 0, 1, dt) }
     if (this.interestT > 0) { this.interestT -= dt; const k = clamp(this.interestT / 1.2, 0, 1) * 0.9; this.focus.x = lerp(this.focus.x, this.interest.x, k); this.focus.z = lerp(this.focus.z, this.interest.z, k) }
@@ -623,7 +819,7 @@ export class SceneRuntime implements Director {
     this.rim.intensity = (L.rimI + fl * 3 + surgeP * this.surgeLight * 1.2) * dim
     this.rim.color.setHex(L.rimColor).lerp(SURGE_RED, this.surgeLight * (0.4 + 0.4 * surgeP))
     this.scene.environmentIntensity = (L.envI + fl * 0.6) * dim
-    this.cutKey.intensity = 70 * this.dimK; this.cutRim.intensity = 90 * this.dimK
+    this.cutKey.intensity = 70 * this.dimK * (1 - 0.5 * this.desatK); this.cutRim.intensity = 90 * this.dimK * (1 - 0.4 * this.desatK)
     const fog = this.scene.fog as THREE.FogExp2
     fog.density = L.fogDensity * (1 - this.dimK * 0.3)
     if (this.surgeLight > 0.01) fog.color.setRGB(((L.fogColor >> 16) & 255) / 255 + 0.06 * surgeP * this.surgeLight, ((L.fogColor >> 8) & 255) / 255, (L.fogColor & 255) / 255)
@@ -677,11 +873,14 @@ export class SceneRuntime implements Director {
       lines: c.phase === 'windup' ? smooth((wt - 0.15) / 0.4) * (0.5 + 0.25 * Math.sin(this.timeAbs * 40)) : c.phase === 'impact' ? 0.9 * (1 - smooth(c.t / 0.9)) : 0,
       name: c.name, sub: this.cutSub,
       nameK: c.phase === 'windup' ? smooth((wt - 0.1) / 0.3) : c.phase === 'impact' ? 1 : c.phase === 'recover' ? 1 - smooth(c.t / 0.3) : 0,
-      ring: c.phase === 'windup' ? clamp((wt - 0.25) / 1.25, 0, 1) : -1,
+      ring: c.phase === 'windup' ? this.ringAt(wt, c.hold) : -1,
+      braceRing: c.phase === 'windup' && wt > 0.3 ? (c.brace >= 0 ? c.brace : this.ringAt(wt, c.hold, 0.12)) : -1,
+      braceResult: c.braceRes, braceColor: c.braceColor, hold: c.phase === 'windup' && wt > 0.35,
       wipe: c.phase === 'windup' ? wt / 0.4 : -1,
       badge: c.badge, badgeColor: c.badgeColor,
       badgeK: c.phase === 'impact' ? smooth(c.t / 0.12) * (1 - smooth((c.t - 0.7) / 0.3)) : 0,
     })
+    ov.setGauges(this.fCur?.gauges ?? null, c.phase === 'none' && this.rig.cutW < 0.02)
     ov.setSurge(this.surge, this.timeAbs)
     if (this.endT >= 0) {
       this.endT += dt
@@ -693,8 +892,8 @@ export class SceneRuntime implements Director {
   /** draw one frame (no sim step) */
   render(): void {
     this.post.set({
-      bloomThreshold: LOOKS[this.envName].bloomThreshold, bloomStrength: LOOKS[this.envName].bloomStrength * (1 + this.dimK * 0.5),
-      chroma: this.fx.chroma, flash: this.fx.flash, time: this.timeAbs, cut: smooth(this.rig.cutW),
+      bloomThreshold: LOOKS[this.envName].bloomThreshold, bloomStrength: LOOKS[this.envName].bloomStrength * (1 + this.dimK * 0.5 - this.desatK * 0.6),
+      chroma: this.fx.chroma, flash: this.fx.flash, time: this.timeAbs, cut: smooth(this.rig.cutW), sat: 1 - 0.88 * this.desatK,
       vig: 0.36 + this.surgeLight * 0.12,
       tint: this.surgeLight > 0.02 ? [1 + 0.08 * this.surgeLight, 1 - 0.04 * this.surgeLight, 1 - 0.06 * this.surgeLight] : undefined,
     })
@@ -708,6 +907,19 @@ export class SceneRuntime implements Director {
   }
   unitCount(): number { return this.units.size }
 
+  /** screen-space numbers for tests: how tall machines are (fraction of the screen height), whether the key structures are in frame */
+  measure(): { machinePct: { id: string; pct: number }[]; key: { minX: number; maxX: number; minY: number; maxY: number }; units?: { id: string; x: number; y: number; z: number; stealth: boolean; marked: boolean; flash: number }[] } {
+    this.camera.updateMatrixWorld(); this.camera.updateProjectionMatrix()
+    const out: { id: string; pct: number }[] = []
+    const a = new THREE.Vector3(), b = new THREE.Vector3()
+    for (const u of this.units.values()) {
+      if (u.deadT >= 0) continue
+      a.set(u.pos.x, u.pos.y, u.pos.z).project(this.camera); b.set(u.pos.x, u.pos.y + 4 * UNIT_SCALE, u.pos.z).project(this.camera)
+      out.push({ id: u.id, pct: Math.abs(b.y - a.y) / 2 * 100 })
+    }
+    return { machinePct: out, key: keyExtent(this.camera), units: [...this.units.values()].map((u) => ({ id: u.id, x: +u.pos.x.toFixed(1), y: +u.pos.y.toFixed(1), z: +u.pos.z.toFixed(1), stealth: u.stealth, marked: u.marked, flash: +u.flashV.toFixed(2) })) } as ReturnType<SceneRuntime['measure']>
+  }
+
   dispose(): void {
     this.overlay.dispose(); this.post.dispose()
     for (const u of this.units.values()) u.dispose()
@@ -720,6 +932,11 @@ function disposeTree(o: THREE.Object3D): void {
     const m = n as THREE.Mesh
     if (m.geometry) m.geometry.dispose()
     const mat = m.material as THREE.Material | THREE.Material[] | undefined
-    if (mat) for (const x of Array.isArray(mat) ? mat : [mat]) x.dispose()
+    if (mat) {
+      for (const x of Array.isArray(mat) ? mat : [mat]) {
+        for (const v of Object.values(x as unknown as Record<string, unknown>)) if (v && (v as THREE.Texture).isTexture) (v as THREE.Texture).dispose()
+        x.dispose()
+      }
+    }
   })
 }

@@ -40,3 +40,18 @@ Overlay: Play/Pause (also Space), Restart, time scrub, environment, camera prese
 - Sorties that vanish from a frame without a `downed` event are removed instantly; Relocating machines fade out with no destination effect.
 - The stencil face (Saira Stencil One) is not bundled yet; the page falls back to Impact with a CSS stencil mask.
 - Ground skyline and storm sky are simple; planet is a shader sphere, not a texture.
+
+## Polish pass (camera, skies, depth-pass visuals, fonts, real model)
+
+- **Camera**: the overview is fitted from the key points (both Carriers, four Bastions) for any aspect (16:9 and 4:3 checked, `__bl.measure()` reports machine height % and the key-point extent); Carrier A sits bottom-left. New `horizon` preset. Machines are about 6-8% of screen height in the overview.
+- **Environments**: `orbit | ground | storm | deep`. Ground has layered ridgelines, a ruined skyline, haze and a sun glow; storm has rolling cloud decks, deterministic lightning and rain streaks; deep is undersea (caustics, light shafts, kelp, pipelines, bubbles from thrusters).
+- **Seam additions** (`src/scene/types.ts`): `Env` gains `deep`; `AbilityKind` gains `pierce cone taunt mark leap deploy stealth`; `SceneSortie.stealth/marked`; `SceneDeployable` + `frame.deployables`; `SceneStructure.guarded/guardedBy`; `frame.gauges`; `structureHit.deflected`; `strikeStart.shape/targets/hold`; new `brace` event.
+- **Demo additions**: guarded Bastion (hex dome, guard link, deflected shots shown as cyan "block" numbers), taunt lines, mark reticle, stealth launch with reveal, leap, deployed turret and drone, piercing line, cone, shared Strike gauge readout (segments), and the two-sided Strike hold (field frozen and desaturated, attacker ring and defender brace ring, then the hit).
+- **Typeface**: Saira Stencil One and Barlow Condensed (SIL OFL 1.1) self-hosted in `src/scene/fonts/` with the licence files; no CDN.
+- **Machine colours**: every chassis takes its own hue/lightness step inside the faction palette (procedural and GLB), so machines of one faction no longer read as one paint job.
+- **GLB models** (`src/scene/rigs/glbProvider.ts`): reads `public/models/manifest.json` (falls back to `kestrel.glb`), clones with `SkeletonUtils`, one `AnimationMixer` per instance, clips driven by state (idle, fly while moving, shoot, melee, hit on flinch, jump on leap, destroyed on down), flame cones at the `nozzle_*` sockets, `muzzle` socket for shots. Concord units use kestrel for now. `?models=box` forces the stand-ins; a missing or failed GLB falls back per chassis. CPU update cost is unchanged (0.41 ms box, 0.42 ms GLB per frame at Medium, 120-frame average; render figures under software GL are not meaningful).
+- **Tests**: `tests/e2e/battlefield.spec.ts` boots the page, waits for `__blReady`, checks a non-blank canvas and that the overview frames the key structures.
+
+New screenshots: 17 guarded Bastion deflect, 18 taunt, 19 mark, 20 stealth, 21 leap, 22 deployed drone and turret, 23 pierce, 24 cone, 25 Strike gauge, 26-27 deep, 28 ground horizon, 29 storm lightning, 30 overview at 4:3, 31 Medium, 32 Low, 33 braced hold, 34 real-model overview, 35 Strike hold close-up on kestrel. 09 is now the two-sided hold.
+
+Known gaps: the stealth ghost is subtle at lane distance; the Surge/hold bloom can still run hot on bright planet backgrounds; only kestrel has a GLB so far.

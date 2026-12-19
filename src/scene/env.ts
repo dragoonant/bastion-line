@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Env } from './types'
 import type { Billboards, Streaks } from './particles'
 import { canvasTex, LANE_Z, R, Rng, wx } from './util'
+import { glowDisc, horizonLayer } from './horizon'
 import type { QualitySettings } from './quality'
 
 export interface EnvLook {
@@ -15,8 +16,9 @@ export interface EnvLook {
 
 export const LOOKS: Record<Env, EnvLook> = {
   orbit: { hemiSky: 0x7f9bd8, hemiGround: 0x1a1830, hemiI: 0.32, keyColor: 0xfff1de, keyI: 1.35, keyPos: [-50, 70, 55], rimColor: 0x4f8cff, rimI: 1.1, rimPos: [60, 30, -70], fogColor: 0x070a14, fogDensity: 0.0006, exposure: 1.05, bloomThreshold: 1.35, bloomStrength: 0.55, envI: 0.38 },
-  ground: { hemiSky: 0xffb48a, hemiGround: 0x3a2a3a, hemiI: 0.42, keyColor: 0xffc08a, keyI: 1.6, keyPos: [-60, 36, 50], rimColor: 0x7d8fe0, rimI: 1.0, rimPos: [70, 22, -60], fogColor: 0x7a5058, fogDensity: 0.0042, exposure: 1.1, bloomThreshold: 1.4, bloomStrength: 0.5, envI: 0.36 },
-  storm: { hemiSky: 0x7a8aa0, hemiGround: 0x30241a, hemiI: 0.34, keyColor: 0xffe2b0, keyI: 1.1, keyPos: [-40, 50, 50], rimColor: 0x9ab6ff, rimI: 1.0, rimPos: [50, 30, -60], fogColor: 0x30261c, fogDensity: 0.0078, exposure: 1.0, bloomThreshold: 1.35, bloomStrength: 0.55, envI: 0.3 },
+  ground: { hemiSky: 0xffb48a, hemiGround: 0x3a2a3a, hemiI: 0.42, keyColor: 0xffc08a, keyI: 1.6, keyPos: [-60, 36, 50], rimColor: 0x7d8fe0, rimI: 1.0, rimPos: [70, 22, -60], fogColor: 0x8a5a58, fogDensity: 0.0040, exposure: 1.1, bloomThreshold: 1.4, bloomStrength: 0.5, envI: 0.36 },
+  deep: { hemiSky: 0x3a9aa6, hemiGround: 0x061c22, hemiI: 0.5, keyColor: 0xa6ecff, keyI: 1.25, keyPos: [-20, 80, 30], rimColor: 0x3fd8c0, rimI: 1.2, rimPos: [50, 20, -60], fogColor: 0x0e4048, fogDensity: 0.0078, exposure: 1.0, bloomThreshold: 1.3, bloomStrength: 0.6, envI: 0.34 },
+  storm: { hemiSky: 0x8a98b0, hemiGround: 0x3a2c20, hemiI: 0.55, keyColor: 0xffe2b0, keyI: 1.5, keyPos: [-40, 50, 50], rimColor: 0x9ab6ff, rimI: 1.1, rimPos: [50, 30, -60], fogColor: 0x54402c, fogDensity: 0.0052, exposure: 1.0, bloomThreshold: 1.35, bloomStrength: 0.55, envI: 0.3 },
 }
 
 export interface EnvCtx { time: number; dt: number; billboards: Billboards; smoke: Billboards; streaks: Streaks; q: QualitySettings; camera: THREE.Camera }
@@ -29,12 +31,13 @@ export interface EnvInstance {
 
 const skyVert = `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix*modelViewMatrix*vec4(position,1.0); gl_Position = p.xyww; }`
 const skyFrag = `
-uniform float uMode; uniform float uTime; uniform float uFlash; varying vec3 vDir;
+uniform float uMode; uniform float uTime; uniform float uFlash; uniform vec3 uBolt; varying vec3 vDir;
 float h31(vec3 p){ p = fract(p*0.3183099+vec3(0.1,0.2,0.3)); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float vn(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
   return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
              mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
 float fbm(vec3 p){ float a=0.5, s=0.0; for(int i=0;i<5;i++){ s+=a*vn(p); p*=2.07; a*=0.5; } return s; }
+float fbm3(vec3 p){ float a=0.5, s=0.0; for(int i=0;i<3;i++){ s+=a*vn(p); p*=2.07; a*=0.5; } return s; }
 void main(){
   vec3 d = normalize(vDir);
   vec3 col = vec3(0.0);
@@ -47,31 +50,54 @@ void main(){
     float n = fbm(d*3.2+vec3(2.0,1.0,0.0));
     vec3 neb = mix(vec3(0.10,0.05,0.22), vec3(0.04,0.22,0.38), vn(d*2.0+3.0)) * band * (0.35+1.4*n);
     col = vec3(st) * vec3(0.9,0.95,1.1) + neb + vec3(0.004,0.006,0.012);
-  } else if(uMode < 1.5){ // ground dusk
+  } else if(uMode < 1.5){ // ground dusk: dusty rose horizon, violet zenith, low sun, banded clouds
     float y = d.y;
-    vec3 hor = vec3(1.0,0.50,0.26), mid = vec3(0.42,0.24,0.40), top = vec3(0.04,0.07,0.17);
-    col = mix(hor, mid, smoothstep(0.0,0.22,y)); col = mix(col, top, smoothstep(0.18,0.8,y));
-    vec3 sun = normalize(vec3(0.55,0.06,-0.78));
+    vec3 hor = vec3(0.60,0.37,0.34), mid = vec3(0.42,0.24,0.42), top = vec3(0.05,0.07,0.19);
+    col = mix(hor, mid, smoothstep(0.0,0.20,y)); col = mix(col, top, smoothstep(0.16,0.75,y));
+    vec3 sun = normalize(vec3(0.55,0.07,-0.78));
     float sd = max(dot(d,sun),0.0);
-    col += vec3(1.0,0.6,0.28)*pow(sd,18.0)*0.9 + vec3(1.0,0.85,0.6)*pow(sd,400.0)*3.0;
+    col += vec3(1.0,0.52,0.24)*pow(sd,9.0)*0.95 + vec3(1.0,0.72,0.42)*pow(sd,60.0)*0.9 + vec3(1.0,0.9,0.7)*pow(sd,900.0)*4.0;
     float cl = fbm(vec3(d.x*4.0/(0.25+abs(d.y)),d.y*14.0,d.z*4.0/(0.25+abs(d.y)) )+vec3(uTime*0.01,0.0,0.0));
     float cm = smoothstep(0.45,0.8,cl) * smoothstep(0.0,0.12,y) * (1.0-smoothstep(0.35,0.7,y));
     col = mix(col, mix(vec3(0.25,0.13,0.25), vec3(1.0,0.55,0.3), pow(sd,3.0)), cm*0.7);
-    col += step(y,0.0)*0.0;
-  } else { // storm
+    col = mix(col, vec3(0.62,0.38,0.36), exp(-max(y,0.0)*14.0)*0.55);
+  } else if(uMode < 2.5){ // storm: three rolling cloud decks, lightning lighting them from within
     float y = d.y;
-    vec3 hor = vec3(0.42,0.30,0.20), top = vec3(0.04,0.05,0.07);
-    col = mix(hor, top, smoothstep(0.0,0.5,y));
-    float cl = fbm(vec3(d.x*3.0/(0.3+abs(d.y)), d.y*8.0, d.z*3.0/(0.3+abs(d.y)))+vec3(uTime*0.03,0.0,uTime*0.02));
-    col *= 0.45 + cl*1.1;
-    col += vec3(0.55,0.62,0.9)*uFlash*(0.3+cl*1.4);
+    vec3 hor = vec3(0.52,0.37,0.22), zen = vec3(0.02,0.03,0.05);
+    col = mix(hor, zen, smoothstep(0.0,0.5,y));
+    float lit = uFlash * exp(-(1.0-dot(d, normalize(uBolt)))*5.0);
+    float flashAll = uFlash*0.22;
+    vec3 acc = col;
+    for(int k=0;k<3;k++){
+      float fk = float(k);
+      vec2 p = d.xz / (max(d.y,0.0) + 0.09 + fk*0.13) * (1.5 - 0.3*fk) + vec2(uTime*(0.05+0.035*fk), uTime*0.018*(1.0+fk));
+      float n = fbm(vec3(p*1.15, fk*3.1 + uTime*0.012));
+      float dens = smoothstep(0.38, 0.72, n) * smoothstep(-0.01, 0.07, y);
+      float thick = smoothstep(0.40, 0.92, n);
+      vec3 cc = mix(vec3(0.30,0.22,0.16), vec3(0.012,0.015,0.026), thick*thick);
+      cc += vec3(0.62,0.70,1.0) * (lit*(0.35+1.7*thick) + flashAll);
+      cc += vec3(0.55,0.34,0.18) * (1.0-thick) * (1.0 - smoothstep(0.0,0.4,y)) * 0.55;
+      acc = mix(acc, cc, dens*(0.9-0.1*fk));
+    }
+    col = acc + vec3(0.55,0.62,0.95)*lit*0.4;
+    col = mix(col, vec3(0.40,0.30,0.20), exp(-max(y,0.0)*8.0)*0.5);
+  } else { // deep: surface light far above, blue-green water column, shafts
+    float y = d.y;
+    vec3 abyss = vec3(0.004,0.03,0.045), mid = vec3(0.02,0.15,0.19), surf = vec3(0.10,0.52,0.54);
+    col = mix(abyss, mid, smoothstep(-0.6,0.15,y)); col = mix(col, surf, smoothstep(0.05,0.95,y)*0.9);
+    float ang = atan(d.z, d.x);
+    float sh = vn(vec3(ang*7.0, 0.0, uTime*0.05)) * vn(vec3(ang*17.0+3.0, 1.0, uTime*0.08));
+    col += vec3(0.25,0.85,0.8) * pow(sh,1.6) * smoothstep(0.02,0.6,y) * 0.7;
+    float rip = fbm3(vec3(d.x/(y+0.3)*2.0 + uTime*0.04, d.z/(y+0.3)*2.0, uTime*0.03));
+    col += vec3(0.2,0.72,0.66) * smoothstep(0.5,0.95,y) * rip * 0.7;
+    col = mix(col, vec3(0.03,0.16,0.20), exp(-abs(y)*5.0)*0.65);
   }
   gl_FragColor = vec4(col, 1.0);
 }`
 
 function skyDome(mode: number): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } {
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uMode: { value: mode }, uTime: { value: 0 }, uFlash: { value: 0 } },
+    uniforms: { uMode: { value: mode }, uTime: { value: 0 }, uFlash: { value: 0 }, uBolt: { value: new THREE.Vector3(0.2, 0.5, -0.8) } },
     vertexShader: skyVert, fragmentShader: skyFrag, side: THREE.BackSide, depthWrite: false, fog: false,
   })
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 20), mat)
@@ -83,7 +109,7 @@ function skyDome(mode: number): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } 
 function laneTexture(env: Env, lane: 0 | 1): THREE.CanvasTexture {
   const W = 2048, H = 160
   return canvasTex(W, H, (g) => {
-    const rail = env === 'orbit' ? '#46e0ff' : env === 'ground' ? '#e9e4d4' : '#cfc3a4'
+    const rail = env === 'orbit' ? '#46e0ff' : env === 'ground' ? '#e9e4d4' : env === 'deep' ? '#7fe8d4' : '#cfc3a4'
     const alpha = env === 'storm' ? 0.78 : 1
     g.clearRect(0, 0, W, H)
     g.globalAlpha = env === 'orbit' ? 0.5 : 0.4
@@ -292,25 +318,28 @@ function buildOrbit(q: QualitySettings): EnvInstance {
   return inst
 }
 
+const _va = new THREE.Vector3(), _vb = new THREE.Vector3(), _vc = new THREE.Vector3(), _vd = new THREE.Vector3()
+const resFor = (q: QualitySettings): number => (q.envDetail >= 1 ? 4096 : q.envDetail > 0.5 ? 3072 : 2048)
+
 function buildGround(q: QualitySettings): EnvInstance {
   const group = new THREE.Group()
   const sky = skyDome(1); group.add(sky.mesh)
-  const tex = groundTexture([112, 92, 80], [60, 46, 44], 3); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(7, 4)
-  const plane = new THREE.Mesh(new THREE.PlaneGeometry(900, 520), new THREE.MeshStandardMaterial({ map: tex, color: 0xffffff, roughness: 0.95, metalness: 0.05, envMapIntensity: 0.4 }))
+  // low sun on the far side of the field, partly hidden by the ruined skyline
+  group.add(glowDisc(new THREE.Vector3(0.55, 0.075, -0.78), 880, 640, new THREE.Color(1.0, 0.5, 0.22).multiplyScalar(0.85), -9))
+  group.add(glowDisc(new THREE.Vector3(0.55, 0.075, -0.78), 870, 170, new THREE.Color(1.0, 0.85, 0.55).multiplyScalar(1.4), -9))
+  const tex = groundTexture([112, 92, 80], [60, 46, 44], 3); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(22, 12)
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(2600, 1500), new THREE.MeshStandardMaterial({ map: tex, color: 0xffffff, roughness: 0.95, metalness: 0.05, envMapIntensity: 0.4 }))
   plane.rotation.x = -Math.PI / 2; plane.position.y = 0; group.add(plane)
-  // citadel skyline (silhouettes with lit windows)
-  const win = windowsTexture()
-  const bMat = new THREE.MeshStandardMaterial({ color: 0x3a3340, roughness: 0.9, metalness: 0.2, emissive: 0xffffff, emissiveMap: win, emissiveIntensity: 1.4, flatShading: true })
-  const nB = Math.round(110 * q.envDetail) + 24
-  const sk = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), bMat, nB)
+  // layered horizon: far ridgelines, then two ruined skylines with depth haze, then dark wreck silhouettes
+  const res = resFor(q)
+  group.add(
+    horizonLayer({ kind: 'ridge', radius: 860, height: 300, y0: -70, seed: 5, top: '#b3786d', base: '#9b6761', relief: 0.40, res, renderOrder: -8 }),
+    horizonLayer({ kind: 'ridge', radius: 760, height: 260, y0: -60, seed: 9, top: '#94615f', base: '#8f5e5d', relief: 0.34, res, renderOrder: -7 }),
+    horizonLayer({ kind: 'ruins', radius: 660, height: 330, y0: -45, seed: 21, top: '#6d4458', base: '#8d5b5f', lit: '#ffc99a', litDensity: 0.10, relief: 0.42, res, renderOrder: -6 }),
+    horizonLayer({ kind: 'ruins', radius: 520, height: 300, y0: -40, seed: 33, top: '#33263a', base: '#6e4652', lit: '#ffb868', litDensity: 0.26, relief: 0.34, res, renderOrder: -5 }),
+    horizonLayer({ kind: 'wrecks', radius: 360, height: 140, y0: -14, seed: 44, top: '#1c1520', base: '#4a3340', relief: 0.5, res: Math.round(res * 0.75), renderOrder: -4 }),
+  )
   const rng = new Rng(41)
-  for (let i = 0; i < nB; i++) {
-    const x = -420 + (i / nB) * 840 + rng.sym(6)
-    const z = -240 - rng.next() * 90
-    const hh = 18 + Math.pow(rng.next(), 2.2) * 120 + (Math.abs(x) < 120 ? 25 : 0)
-    dummy.position.set(x, hh / 2 - 2, z); dummy.scale.set(8 + rng.next() * 16, hh, 8 + rng.next() * 16); dummy.rotation.set(0, rng.next() * 0.4, 0); dummy.updateMatrix(); sk.setMatrixAt(i, dummy.matrix)
-  }
-  group.add(sk)
   // ruined walls and rocks near the field
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x4a4048, roughness: 0.95, flatShading: true })
   const nR = Math.round(70 * q.envDetail) + 10
@@ -336,31 +365,41 @@ function buildGround(q: QualitySettings): EnvInstance {
 function buildStorm(q: QualitySettings): EnvInstance {
   const group = new THREE.Group()
   const sky = skyDome(2); group.add(sky.mesh)
-  const geo = new THREE.PlaneGeometry(900, 520, 150, 90); geo.rotateX(-Math.PI / 2)
+  const geo = new THREE.PlaneGeometry(1500, 900, 220, 120); geo.rotateX(-Math.PI / 2)
   const p = geo.getAttribute('position')
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i)
     const play = 1 - Math.min(1, Math.max(0, (Math.abs(z) - 14) / 24)) // 1 inside the lanes
-    const dune = Math.sin(x * 0.021 + z * 0.012) * 9 + Math.sin(x * 0.053 - z * 0.037) * 3.2 + Math.sin(z * 0.045) * 6 + Math.max(0, Math.abs(z) - 40) * 0.12
+    const dune = Math.sin(x * 0.021 + z * 0.012) * 3.6 + Math.sin(x * 0.053 - z * 0.037) * 1.5 + Math.sin(z * 0.045) * 2.2 + Math.max(0, Math.abs(z) - 40) * 0.02
     p.setY(i, dune * (1 - play) - 0.02 * play + (Math.sin(x * 0.4 + z * 0.1) * 0.05) * play)
   }
   geo.computeVertexNormals()
-  const sand = groundTexture([128, 98, 62], [80, 56, 34], 8); sand.wrapS = sand.wrapT = THREE.RepeatWrapping; sand.repeat.set(9, 5)
+  const sand = groundTexture([158, 122, 82], [96, 70, 44], 8); sand.wrapS = sand.wrapT = THREE.RepeatWrapping; sand.repeat.set(15, 9)
   group.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: sand, roughness: 1, metalness: 0, envMapIntensity: 0.25 })))
+  const res = resFor(q)
+  group.add(
+    horizonLayer({ kind: 'dunes', radius: 860, height: 260, y0: -60, seed: 12, top: '#6b5238', base: '#4d3a28', relief: 0.30, res, renderOrder: -8 }),
+    horizonLayer({ kind: 'dunes', radius: 700, height: 240, y0: -50, seed: 14, top: '#4d3a28', base: '#3d2e22', relief: 0.26, res, renderOrder: -7 }),
+    horizonLayer({ kind: 'pylons', radius: 560, height: 260, y0: -40, seed: 17, top: '#2b221b', base: '#40301f', relief: 0.40, res, renderOrder: -6, opacity: 0.9 }),
+    horizonLayer({ kind: 'wrecks', radius: 400, height: 150, y0: -16, seed: 19, top: '#17110e', base: '#34261a', relief: 0.5, res: Math.round(res * 0.75), renderOrder: -5 }),
+  )
   // distant wrecks and pylons silhouettes
   const wMat = new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: 1, flatShading: true })
   const rng = new Rng(77)
   for (let i = 0; i < 14; i++) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(3 + rng.next() * 5, 14 + rng.next() * 40, 3 + rng.next() * 5), wMat)
-    m.position.set(rng.sym(300), 7, -90 - rng.next() * 160); m.rotation.set(rng.sym(0.2), rng.next() * 3, rng.sym(0.25)); group.add(m)
+    const hh = 14 + rng.next() * 34
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.5 + rng.next() * 0.8, 2 + rng.next() * 2.4, hh, 5), wMat)
+    m.position.set(rng.sym(300), hh * 0.45, -70 - rng.next() * 170); m.rotation.set(rng.sym(0.22), rng.next() * 3, rng.sym(0.3)); group.add(m)
   }
   const inst: EnvInstance = {
     group, flash: 0,
     update(c) {
       sky.mat.uniforms.uTime!.value = c.time
-      // deterministic lightning: bolts at pseudo-random times
+      // deterministic lightning: bolts at pseudo-random times, each with its own place in the cloud deck
       const slot = Math.floor(c.time / 2.6)
       const hs = Math.sin(slot * 91.7 + 3.1) * 43758.5453; const h = hs - Math.floor(hs)
+      const h2s = Math.sin(slot * 17.3 + 8.9) * 12543.17; const h2 = h2s - Math.floor(h2s)
+      const bx = (h2 - 0.5) * 300, bz = -(130 + ((h * 7.31) % 1) * 110)
       const ph = c.time - slot * 2.6
       let f = 0
       if (h > 0.35) {
@@ -369,6 +408,7 @@ function buildStorm(q: QualitySettings): EnvInstance {
         if (d > 0 && d < 0.9) f = Math.max(Math.exp(-d * 9) * (0.6 + 0.4 * Math.sin(d * 70)), 0)
       }
       inst.flash = f; sky.mat.uniforms.uFlash!.value = f
+      ;(sky.mat.uniforms.uBolt!.value as THREE.Vector3).set(bx, 170, bz)
       // blown sand: fast low streaks and puffs
       const n = Math.floor(c.dt * 60 * c.q.particleScale + R.next())
       for (let i = 0; i < n; i++) {
@@ -377,18 +417,27 @@ function buildStorm(q: QualitySettings): EnvInstance {
       }
       const ns = Math.floor(c.dt * 35 * c.q.particleScale + R.next())
       for (let i = 0; i < ns; i++) {
-        const a = new THREE.Vector3(R.range(-80, 70), R.range(0.3, 14), R.range(-32, 44))
-        const b = a.clone(); b.x += R.range(4, 12)
-        const b1 = b.clone().addScalar(0); b1.x += 26; const a1 = a.clone(); a1.x += 26
-        c.streaks.add({ a0: a, b0: b, a1, b1, width: 0.05, life: 0.35, r: 0.9, g: 0.75, b: 0.5, alpha: 0.35, fadeEnds: true })
+        _va.set(R.range(-80, 70), R.range(0.3, 14), R.range(-32, 44)); _vb.copy(_va); _vb.x += R.range(4, 12)
+        _vc.copy(_va); _vc.x += 26; _vd.copy(_vb); _vd.x += 26
+        c.streaks.add({ a0: _va, b0: _vb, a1: _vc, b1: _vd, width: 0.05, life: 0.35, r: 0.9, g: 0.75, b: 0.5, alpha: 0.35, fadeEnds: true })
+      }
+      // rain: steep, slightly wind-slanted streaks across the whole field volume
+      const nr = Math.floor(c.dt * 210 * c.q.particleScale + R.next())
+      for (let i = 0; i < nr; i++) {
+        _va.set(R.range(-110, 100), R.range(30, 70), R.range(-60, 85)); _vb.set(_va.x + 1.1, _va.y - 7, _va.z)
+        _vc.set(_va.x + 7, _va.y - 36, _va.z); _vd.set(_vb.x + 7, _vb.y - 36, _vb.z)
+        c.streaks.add({ a0: _va, b0: _vb, a1: _vc, b1: _vd, width: 0.1, life: 0.55 + R.next() * 0.2, r: 0.55, g: 0.65, b: 0.85, alpha: 0.22 + f * 0.5, fadeEnds: true })
       }
       if (f > 0.5 && R.next() < c.dt * 40) {
-        // visible bolt from clouds to the far dunes
-        const bx = R.range(-120, 120), bz = -R.range(120, 220)
-        let px = bx, py = 160, pz = bz
-        for (let k = 0; k < 9; k++) {
-          const nx = px + R.sym(10), ny = py - 20, nz = pz + R.sym(8)
-          c.streaks.add({ a0: new THREE.Vector3(px, py, pz), b0: new THREE.Vector3(nx, ny, nz), width: 0.9, life: 0.18, r: 1.4, g: 1.5, b: 2.4 })
+        // a forked bolt from the clouds to the far dunes, where the sky is brightest
+        let px = bx, py = 190, pz = bz
+        for (let k = 0; k < 10; k++) {
+          const nx = px + R.sym(10), ny = py - 19, nz = pz + R.sym(8)
+          _va.set(px, py, pz); _vb.set(nx, ny, nz)
+          c.streaks.add({ a0: _va, b0: _vb, width: 0.9, life: 0.18, r: 1.4, g: 1.5, b: 2.4 })
+          if (k === 4 && R.next() < 0.7) { // a side fork
+            _vc.set(nx, ny, nz); _vd.set(nx + R.sym(40), ny - 60, nz + R.sym(10)); c.streaks.add({ a0: _vc, b0: _vd, width: 0.55, life: 0.14, r: 1.1, g: 1.2, b: 2.0 })
+          }
           px = nx; py = ny; pz = nz
         }
       }
@@ -397,8 +446,114 @@ function buildStorm(q: QualitySettings): EnvInstance {
   return inst
 }
 
+const causticFrag = `
+uniform float uTime; varying vec2 vP;
+vec2 h2(vec2 p){ p = vec2(dot(p,vec2(127.1,311.7)), dot(p,vec2(269.5,183.3))); return fract(sin(p)*43758.5453); }
+float edge(vec2 p, float t){
+  vec2 i=floor(p), f=fract(p); float d1=8.0, d2=8.0;
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+    vec2 g=vec2(float(x),float(y)); vec2 o=0.5+0.5*sin(t+6.2831*h2(i+g)); vec2 r=g+o-f; float d=dot(r,r);
+    if(d<d1){ d2=d1; d1=d; } else if(d<d2){ d2=d; }
+  }
+  return sqrt(d2)-sqrt(d1);
+}
+void main(){
+  float c = pow(1.0-smoothstep(0.0,0.34,edge(vP*0.085, uTime*0.55)), 2.4) * 0.8 + pow(1.0-smoothstep(0.0,0.36,edge(vP*0.16+7.0, uTime*0.8+3.0)), 2.4) * 0.55;
+  float fade = (1.0-smoothstep(32.0,66.0,abs(vP.y))) * (1.0-smoothstep(70.0,118.0,abs(vP.x)));
+  gl_FragColor = vec4(vec3(0.30,0.95,0.88)*c*fade*0.26, 1.0);
+}`
+const shaftFrag = `
+uniform float uA; uniform float uTime; varying vec2 vUv;
+void main(){
+  float across = smoothstep(0.0,0.5,vUv.x)*smoothstep(1.0,0.5,vUv.x);
+  float along = smoothstep(0.0,0.25,vUv.y)*pow(vUv.y,0.7);
+  float stripes = 0.65 + 0.35*sin(vUv.x*23.0 + uTime*0.4)*sin(vUv.x*9.0 - uTime*0.23);
+  float a = across*across*along*stripes*uA;
+  gl_FragColor = vec4(vec3(0.35,0.95,0.9)*a, a);
+}`
+
+function buildDeep(q: QualitySettings): EnvInstance {
+  const group = new THREE.Group()
+  const sky = skyDome(3); group.add(sky.mesh)
+  const rng = new Rng(88)
+  const silt = groundTexture([78, 122, 118], [32, 62, 68], 13); silt.wrapS = silt.wrapT = THREE.RepeatWrapping; silt.repeat.set(20, 11)
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(2400, 1400), new THREE.MeshStandardMaterial({ map: silt, color: 0xcfe6e0, roughness: 0.98, metalness: 0, envMapIntensity: 0.25 }))
+  floor.rotation.x = -Math.PI / 2; group.add(floor)
+  // caustic light web projected onto the seabed under the field
+  const cm = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+    vertexShader: `varying vec2 vP; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vP = w.xz; gl_Position = projectionMatrix*viewMatrix*w; }`,
+    fragmentShader: causticFrag,
+  })
+  const caustics = new THREE.Mesh(new THREE.PlaneGeometry(260, 150).rotateX(-Math.PI / 2), cm); caustics.position.y = 0.045; caustics.renderOrder = 0; group.add(caustics)
+  // slow shafts of surface light
+  const shafts: THREE.ShaderMaterial[] = []
+  const nSh = Math.round(9 * Math.max(0.4, q.envDetail))
+  for (let i = 0; i < nSh; i++) {
+    const m = new THREE.ShaderMaterial({ uniforms: { uA: { value: 0.3 }, uTime: { value: 0 } }, vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`, fragmentShader: shaftFrag, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(10 + rng.next() * 16, 170), m)
+    mesh.position.set(-120 + (i / Math.max(1, nSh - 1)) * 240 + rng.sym(10), 65, -22 - rng.next() * 85); mesh.rotation.set(0, rng.sym(0.7), 0.26 + rng.sym(0.06)); mesh.renderOrder = -3
+    group.add(mesh); shafts.push(m)
+  }
+  // pipelines on pylons crossing the seabed behind the field
+  const steel = new THREE.MeshStandardMaterial({ color: 0x28444a, roughness: 0.7, metalness: 0.7, flatShading: true, envMapIntensity: 0.6 })
+  const seam = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 1.0, 0.85).multiplyScalar(1.6), fog: true })
+  for (const [z, r, y] of [[-46, 2.6, 6.5], [-82, 4.2, 9.5]] as const) {
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 360, 12), steel); pipe.rotation.z = Math.PI / 2; pipe.position.set(0, y, z); group.add(pipe)
+    const nS = 13
+    const bands = new THREE.InstancedMesh(new THREE.CylinderGeometry(r * 1.06, r * 1.06, 0.5, 12), seam, nS)
+    const legs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), steel, nS)
+    for (let i = 0; i < nS; i++) {
+      const x = -150 + i * 25
+      dummy.position.set(x, y, z); dummy.rotation.set(0, 0, Math.PI / 2); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); bands.setMatrixAt(i, dummy.matrix)
+      dummy.position.set(x + 8, y / 2 - 0.5, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(r * 1.1, y, r * 2.2); dummy.updateMatrix(); legs.setMatrixAt(i, dummy.matrix)
+    }
+    group.add(bands, legs)
+  }
+  // kelp: three-segment swaying strands
+  const kelpMat = new THREE.MeshStandardMaterial({ color: 0x1d5a3c, roughness: 0.85, metalness: 0, emissive: 0x0a3a2c, emissiveIntensity: 0.6, flatShading: true })
+  const nK = Math.round(80 * q.envDetail) + 14
+  const segGeo = new THREE.CylinderGeometry(0.28, 0.5, 1, 5, 1).translate(0, 0.5, 0)
+  const segs = [0, 1, 2].map(() => { const m = new THREE.InstancedMesh(segGeo, kelpMat, nK); m.frustumCulled = false; group.add(m); return m })
+  const kelp = Array.from({ length: nK }, (_, i) => ({
+    x: rng.sym(150), z: i % 4 === 0 ? 26 + rng.next() * 60 : -(24 + rng.next() * 90), h: 9 + rng.next() * 26, ph: rng.next() * 6.28, sp: 0.5 + rng.next() * 0.5, w: 0.7 + rng.next() * 1.0,
+  }))
+  const inst: EnvInstance = {
+    group, flash: 0,
+    update(c) {
+      sky.mat.uniforms.uTime!.value = c.time; cm.uniforms.uTime!.value = c.time
+      for (let i = 0; i < shafts.length; i++) { shafts[i]!.uniforms.uTime!.value = c.time + i * 3.7; shafts[i]!.uniforms.uA!.value = 0.22 + 0.12 * Math.sin(c.time * 0.31 + i * 1.9) }
+      for (let i = 0; i < nK; i++) {
+        const k = kelp[i]!
+        let x = k.x, y = 0, z = k.z, ang = 0
+        const sway = Math.sin(c.time * k.sp + k.ph) * 0.2 + Math.sin(c.time * 0.37 + k.ph * 2) * 0.1
+        for (let s = 0; s < 3; s++) {
+          ang += sway * (0.7 + s * 0.35)
+          const L = k.h / 3
+          dummy.position.set(x, y, z); dummy.rotation.set(Math.sin(c.time * 0.23 + k.ph) * 0.08, 0, ang); dummy.scale.set(k.w * (1 - s * 0.22), L, k.w * (1 - s * 0.22)); dummy.updateMatrix(); segs[s]!.setMatrixAt(i, dummy.matrix)
+          x += -Math.sin(ang) * L; y += Math.cos(ang) * L
+        }
+      }
+      for (const m of segs) m.instanceMatrix.needsUpdate = true
+      // marine snow drifting slowly, and the odd bubble climbing from the seabed
+      const ns = Math.floor(c.dt * 55 * c.q.particleScale + R.next())
+      for (let i = 0; i < ns; i++) c.billboards.emit({ x: R.range(-100, 95), y: R.range(0.5, 38), z: R.range(-45, 80), vx: R.range(0.15, 0.55), vy: R.range(-0.15, 0.3), vz: R.sym(0.15), life: R.range(6, 10), size0: R.range(0.1, 0.22), r0: 0.7, g0: 1.0, b0: 0.95, a0: 0.38 })
+      const nb = Math.floor(c.dt * 5 * c.q.particleScale + R.next())
+      for (let i = 0; i < nb; i++) c.billboards.emit({ x: R.range(-90, 90), y: 0.3, z: R.range(-50, 60), vx: R.sym(0.2), vy: R.range(2.5, 4.5), vz: R.sym(0.2), life: R.range(5, 8), size0: R.range(0.25, 0.5), r0: 0.6, g0: 1.0, b0: 0.95, a0: 0.3 })
+    },
+  }
+  // far silhouettes
+  const res = resFor(q)
+  group.add(
+    horizonLayer({ kind: 'ridge', radius: 860, height: 300, y0: -70, seed: 61, top: '#1d6670', base: '#10474f', relief: 0.34, res, renderOrder: -8 }),
+    horizonLayer({ kind: 'pylons', radius: 640, height: 300, y0: -50, seed: 62, top: '#155560', base: '#0f4650', relief: 0.5, res, renderOrder: -7 }),
+    horizonLayer({ kind: 'towers', radius: 480, height: 300, y0: -34, seed: 63, top: '#0b3a45', base: '#0e4650', lit: '#7fffe0', litDensity: 0.22, relief: 0.4, res, renderOrder: -6 }),
+  )
+  return inst
+}
+
 export function buildEnv(env: Env, q: QualitySettings): EnvInstance {
-  const e = env === 'orbit' ? buildOrbit(q) : env === 'ground' ? buildGround(q) : buildStorm(q)
+  const e = env === 'orbit' ? buildOrbit(q) : env === 'ground' ? buildGround(q) : env === 'storm' ? buildStorm(q) : buildDeep(q)
   e.group.add(makeLanes(env))
   return e
 }

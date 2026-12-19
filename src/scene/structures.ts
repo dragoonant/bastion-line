@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import type { Faction, Lane, Side } from './types'
 import { PALETTES } from './rigs/createRigModel'
 import type { Fx } from './fx'
-import { clamp, damp, laneZ, R, wx } from './util'
+import { BASTION_SCALE, clamp, damp, laneZ, R, wx } from './util'
+import { shieldFrag, shieldVert } from './units'
 
 const bx = new Map<string, THREE.BufferGeometry>()
 const B = (w: number, h: number, d: number) => { const k = `${w},${h},${d}`; let g = bx.get(k); if (!g) { g = new THREE.BoxGeometry(w, h, d); bx.set(k, g) } return g }
@@ -66,16 +67,21 @@ export class StructureView {
   private lamps: THREE.Mesh[] = []
   private nextPD = 0
   readonly radius: number
+  /** GUARD-1: a Warden at its post makes this Bastion take a quarter damage: drawn as a hex dome, a ground ring and a link */
+  guarded = false; guardBy: string | undefined
+  private dome: THREE.Mesh | null = null; private domeMat: THREE.ShaderMaterial | null = null; private domeRing: THREE.Mesh | null = null
+  private domeRip: THREE.Vector4[] = []; private ripI = 0; private domeK = 0; private domeFlash = 0
+  readonly domeR = 8.4 * BASTION_SCALE
 
   constructor(id: string, side: Side, kind: 'bastion' | 'carrier', lane?: Lane) {
     this.id = id; this.side = side; this.kind = kind; this.lane = lane
     this.dir = side === 'A' ? 1 : -1
     this.group.add(this.body)
-    if (kind === 'bastion') { this.pos.set(wx(side === 'A' ? 22 : 78), 0, laneZ(lane ?? 0)); this.radius = 5; this.buildBastion() }
+    if (kind === 'bastion') { this.pos.set(wx(side === 'A' ? 22 : 78), 0, laneZ(lane ?? 0)); this.radius = 5 * BASTION_SCALE; this.buildBastion(); this.group.scale.setScalar(BASTION_SCALE); this.buildDome() }
     else { this.pos.set(wx(side === 'A' ? 0 : 100) + (side === 'A' ? -11.5 : 11.5), 0, 0); this.radius = 22; this.buildCarrier() }
     this.group.position.copy(this.pos)
     this.body.rotation.y = side === 'A' ? 0 : Math.PI
-    this.top.copy(this.pos); this.top.y = kind === 'bastion' ? 11 : 12
+    this.top.copy(this.pos); this.top.y = kind === 'bastion' ? 11 * BASTION_SCALE : 12
     this.setFaction(side === 'A' ? 'concord' : 'dominion')
   }
 
@@ -88,11 +94,45 @@ export class StructureView {
     this.accentMats.push(m); return m
   }
 
+  private buildDome(): void {
+    for (let i = 0; i < 4; i++) this.domeRip.push(new THREE.Vector4(0, 1, 0, -1))
+    this.domeMat = new THREE.ShaderMaterial({
+      uniforms: { uColor: { value: new THREE.Color(0x35e6ff) }, uA: { value: 0 }, uRip: { value: this.domeRip }, uT: { value: 0 } },
+      vertexShader: shieldVert, fragmentShader: shieldFrag, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false,
+    })
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 30, 14, 0, Math.PI * 2, 0, Math.PI / 2), this.domeMat)
+    this.dome.scale.setScalar(8.4); this.dome.position.y = 0.4; this.dome.visible = false; this.dome.renderOrder = 19
+    this.group.add(this.dome)
+    this.domeRing = new THREE.Mesh(new THREE.RingGeometry(8.0, 8.4, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))
+    this.domeRing.position.y = 0.14; this.domeRing.visible = false; this.domeRing.renderOrder = 4
+    this.group.add(this.domeRing)
+  }
+  setGuard(on: boolean, by?: string): void { this.guarded = on; this.guardBy = on ? by : undefined }
+  /** warm-up helper: show the dome so its program compiles */
+  warmDome(on: boolean): void { if (this.dome) this.dome.visible = on; if (this.domeRing) this.domeRing.visible = on }
+  /** a shot that the guard turns aside: ripple + flash on the dome; returns the point on the dome where it landed */
+  readonly domeN = new THREE.Vector3()
+  /** where a shot from `from` meets the dome; leaves the outward normal in domeN */
+  domePoint(from: THREE.Vector3 | null, out: THREE.Vector3): THREE.Vector3 {
+    const dx = from ? from.x - this.pos.x : -this.dir, dz = from ? from.z - this.pos.z : 0
+    const l = Math.hypot(dx, dz) || 1
+    const e = 0.3 + R.next() * 0.4
+    this.domeN.set((dx / l) * Math.cos(e), Math.sin(e), (dz / l) * Math.cos(e))
+    return out.set(this.pos.x + this.domeN.x * this.domeR, 0.4 + this.domeN.y * this.domeR, this.pos.z + this.domeN.z * this.domeR)
+  }
+  /** the ripple + flash of a shot turned aside at normal n */
+  domeHit(n: THREE.Vector3): void {
+    this.domeRip[this.ripI]!.set(n.x, n.y, n.z, 0); this.ripI = (this.ripI + 1) % 4
+    this.domeFlash = 1
+  }
+
   setFaction(f: Faction): void {
     const p = PALETTES[f]
     for (const m of this.accentMats) m.color.setHex(p.glow).multiplyScalar((m as THREE.MeshBasicMaterial & { mult: number }).mult)
     this.stdMats[0]?.color.setHex(p.primary); this.stdMats[1]?.color.setHex(p.secondary)
     if (this.barrierMat) this.barrierMat.uniforms.uColor!.value.setHex(p.glow)
+    if (this.domeMat) this.domeMat.uniforms.uColor!.value.setHex(p.glow)
+    if (this.domeRing) (this.domeRing.material as THREE.MeshBasicMaterial).color.setHex(p.glow).multiplyScalar(1.6)
   }
 
   private buildBastion(): void {
@@ -239,6 +279,8 @@ export class StructureView {
     this.body.scale.setScalar(1)
     if (this.barrier) { this.barrier.visible = true; this.barrierMat!.uniforms.uA!.value = 1 }
     this.barrierFlicker = 0
+    this.guarded = false; this.guardBy = undefined; this.domeK = 0; this.domeFlash = 0
+    for (const r of this.domeRip) r.w = -1
   }
 
   setHull(pct: number): void { this.hullPct = pct }
@@ -248,6 +290,19 @@ export class StructureView {
     this.flash = Math.max(0, this.flash - dt * 6)
     for (const m of this.stdMats) { m.emissive.setRGB(this.flash * 0.9, this.flash * 0.7, this.flash * 0.5); m.emissiveIntensity = this.flash > 0.01 ? 1.2 : 0 }
     if (this.barrierMat) this.barrierMat.uniforms.uT!.value = time
+    // guard dome
+    if (this.dome && this.domeMat && this.domeRing) {
+      const on = this.guarded && !this.fallen && this.collapseT < 0 && this.destroyT < 0
+      this.domeK = damp(this.domeK, on ? 1 : 0, 4, dt)
+      this.domeFlash = Math.max(0, this.domeFlash - dt * 3.2)
+      const vis = this.domeK > 0.03
+      this.dome.visible = vis; this.domeRing.visible = vis
+      if (vis) {
+        this.domeMat.uniforms.uA!.value = this.domeK * (0.55 + this.domeFlash * 1.3 + 0.08 * Math.sin(time * 3))
+        for (const r of this.domeRip) if (r.w >= 0) { r.w += dt * 1.6; if (r.w >= 1) r.w = -1 }
+        ;(this.domeRing.material as THREE.MeshBasicMaterial).opacity = this.domeK * (0.5 + this.domeFlash * 0.5 + 0.12 * Math.sin(time * 4))
+      }
+    }
     // barrier states
     if (this.barrier && this.barrierMat) {
       if (this.exposed) {

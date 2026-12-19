@@ -1,43 +1,150 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { Faction, RigClass } from '../types'
-import { createRigModel } from './createRigModel'
+import { hashStr } from '../util'
+import { createRigModel, GLOW_COLORS } from './createRigModel'
 import type { ModelProvider, RigModel } from './modelProvider'
 
 /**
- * GLB provider for finished machines (art pipeline output). Usage, before the scene is shown:
- *   const p = await createGlbProvider({ 'kestrel': '/assets/models/kestrel.glb' })
- *   <Battlefield provider={p} />
- * Chassis without a GLB (or whose load failed) fall back to the procedural stand-in.
- * Conventions expected of a GLB: +X forward, +Y up, origin between the feet, about 4 units tall,
- * optional empty nodes named `muzzle`, `nozzle_*`. The decoder is set (meshopt) or optimised files
- * would silently fall back to the stand-in.
+ * GLB provider for finished, animated machines (art pipeline output).
+ *   const p = await createGlbProvider({ kestrel: '/models/kestrel.glb' }, { concordFallback: 'kestrel' })
+ * Conventions: +X forward, +Y up, origin between the feet, helmet top at about 4.0, sockets named `muzzle`,
+ * `nozzle_L`, `nozzle_R`, clips idle / walk / jump / fly / melee / shoot / hit / destroyed. Skinned meshes are cloned
+ * with SkeletonUtils, one AnimationMixer per instance. Chassis with no GLB (or a failed load) use the box stand-in.
+ * The meshopt decoder is set so optimised files do not silently fall back.
  */
-export async function createGlbProvider(urls: Record<string, string>): Promise<ModelProvider> {
+export interface GlbOptions {
+  /** use this loaded chassis for every unit of the faction whose own chassis has no GLB (demo stand-in) */
+  factionFallback?: Partial<Record<Faction, string>>
+}
+interface Loaded { scene: THREE.Object3D; clips: THREE.AnimationClip[]; height: number }
+
+/** reads public/models/manifest.json when present: { chassisName: { file, height, ... } } or { models: { ... } } */
+export async function loadManifest(base = '/models/'): Promise<Record<string, string>> {
+  try {
+    const r = await fetch(`${base}manifest.json`)
+    if (!r.ok) return {}
+    const j = await r.json() as Record<string, unknown>
+    const m = (j.models ?? j.chassis ?? j) as Record<string, { file?: string } | string>
+    const out: Record<string, string> = {}
+    for (const [k, v] of Object.entries(m)) {
+      const f = typeof v === 'string' ? v : v && typeof v === 'object' ? v.file : undefined
+      if (f && /\.glb$/i.test(f)) out[k.replace(/\.glb$/i, '')] = f.startsWith('/') || f.startsWith('http') ? f : `${base}${f}`
+    }
+    return out
+  } catch { return {} }
+}
+
+export async function createGlbProvider(urls: Record<string, string>, opt: GlbOptions = {}): Promise<ModelProvider> {
   const loader = new GLTFLoader()
   loader.setMeshoptDecoder(MeshoptDecoder)
-  const loaded = new Map<string, THREE.Object3D>()
+  const loaded = new Map<string, Loaded>()
   await Promise.all(Object.entries(urls).map(async ([chassis, url]) => {
-    try { loaded.set(chassis, (await loader.loadAsync(url)).scene) } catch { /* keep stand-in */ }
+    try {
+      const g = await loader.loadAsync(url)
+      const box = new THREE.Box3().setFromObject(g.scene)
+      loaded.set(chassis, { scene: g.scene, clips: g.animations, height: Math.max(0.5, box.max.y) })
+    } catch { /* keep stand-in */ }
   }))
+  const pick = (chassis: string, faction: Faction): string | null =>
+    loaded.has(chassis) ? chassis : (opt.factionFallback?.[faction] && loaded.has(opt.factionFallback[faction]!) ? opt.factionFallback[faction]! : null)
   return {
     has: (c) => loaded.has(c),
     create(chassis: string, faction: Faction, cls: RigClass): RigModel {
-      const src = loaded.get(chassis)
+      const key = pick(chassis, faction)
+      const src = key ? loaded.get(key) : undefined
       if (!src) return createRigModel(chassis, faction, cls)
-      const root = new THREE.Group()
-      const inst = src.clone(true)
-      root.add(inst)
-      const muzzle = inst.getObjectByName('muzzle') ?? new THREE.Object3D()
-      if (!muzzle.parent) { muzzle.position.set(2, 2, 0); inst.add(muzzle) }
-      const nozzles: THREE.Object3D[] = []
-      inst.traverse((o) => { if (o.name.startsWith('nozzle')) nozzles.push(o) })
-      if (!nozzles.length) { const n = new THREE.Object3D(); n.position.set(-1, 2, 0); inst.add(n); nozzles.push(n) }
-      return {
-        root, height: 4, muzzle, armR: new THREE.Group(), armL: new THREE.Group(), head: new THREE.Group(), nozzles,
-        setFlash() { /* GLB flash handled by emissive override in a later pass */ }, setThrust() {}, setGlow() {}, dispose() {},
-      }
+      return buildGlbModel(src, chassis, faction)
     },
+  }
+}
+
+const findClip = (clips: THREE.AnimationClip[], name: string) => clips.find((c) => c.name.toLowerCase() === name) ?? clips.find((c) => c.name.toLowerCase().includes(name))
+
+function buildGlbModel(src: Loaded, chassis: string, faction: Faction): RigModel {
+  const root = new THREE.Group()
+  const inst = SkeletonUtils.clone(src.scene)
+  const scale = 4 / src.height
+  inst.scale.setScalar(scale)
+  root.add(inst)
+  // own materials per instance (flash, tint) with a hue/lightness step per chassis name so a shared GLB still reads as different machines
+  const h = hashStr(chassis)
+  const dh = ((h % 13) - 6) / 6 * 0.05, dl = (((h >> 5) % 9) - 4) / 4 * 0.06
+  const mats: THREE.MeshStandardMaterial[] = []
+  inst.traverse((o) => {
+    const m = o as THREE.Mesh
+    if (!m.isMesh) return
+    m.frustumCulled = false
+    const own = (Array.isArray(m.material) ? m.material : [m.material]).map((x) => {
+      const c = x.clone() as THREE.MeshStandardMaterial
+      if (c.color && c.isMeshStandardMaterial && !(c.emissiveIntensity > 0 && c.emissive.getHex() !== 0)) {
+        const o2 = { h: 0, s: 0, l: 0 }; c.color.getHSL(o2); c.color.setHSL((o2.h + dh + 1) % 1, o2.s, Math.min(0.92, Math.max(0.05, o2.l + dl)))
+      }
+      if (c.isMeshStandardMaterial) mats.push(c)
+      return c
+    })
+    m.material = Array.isArray(m.material) ? own : own[0]!
+  })
+  const muzzle = inst.getObjectByName('muzzle') ?? new THREE.Object3D()
+  if (!muzzle.parent) { muzzle.position.set(2, 2, 0); inst.add(muzzle) }
+  const nozzles: THREE.Object3D[] = []
+  inst.traverse((o) => { if (o.name.startsWith('nozzle')) nozzles.push(o) })
+  if (!nozzles.length) { const n = new THREE.Object3D(); n.position.set(-1, 2, 0); inst.add(n); nozzles.push(n) }
+  // thruster flames at the sockets (additive cones, scaled by thrust)
+  const glow = new THREE.Color(GLOW_COLORS[faction])
+  const flameGeo = new THREE.ConeGeometry(0.16, 1, 10, 1, true); flameGeo.translate(0, 0.5, 0)
+  const flameMats: THREE.MeshBasicMaterial[] = []
+  const flames: THREE.Mesh[] = []
+  for (const n of nozzles) {
+    const fm = new THREE.MeshBasicMaterial({ color: glow.clone().multiplyScalar(2.2), transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })
+    const f = new THREE.Mesh(flameGeo, fm)
+    f.rotation.z = Math.PI / 2 // cone axis (+Y) points backwards (-X)
+    f.scale.set(1 / scale, 1 / scale, 1 / scale)
+    n.add(f); flames.push(f); flameMats.push(fm)
+  }
+
+  // animation: base loop (idle / fly) plus one-shots that return to it
+  const mixer = new THREE.AnimationMixer(inst)
+  const act = (name: string) => { const c = findClip(src.clips, name); return c ? mixer.clipAction(c) : null }
+  const A = { idle: act('idle'), fly: act('fly') ?? act('walk'), jump: act('jump'), melee: act('melee'), shoot: act('shoot'), hit: act('hit'), destroyed: act('destroyed') }
+  let cur: THREE.AnimationAction | null = null
+  let base: THREE.AnimationAction | null = A.idle
+  let moving = false, dead = false
+  const fadeTo = (a: THREE.AnimationAction | null, t = 0.18) => {
+    if (!a || a === cur) return
+    a.reset().fadeIn(t).play()
+    cur?.fadeOut(t)
+    cur = a
+  }
+  for (const k of ['melee', 'shoot', 'hit', 'jump', 'destroyed'] as const) { const a = A[k]; if (a) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true } }
+  mixer.addEventListener('finished', () => { if (!dead) fadeTo(base, 0.15) })
+  fadeTo(base, 0)
+  mixer.update(Math.random() * 0.8)
+  let thrust = 0
+  return {
+    root, height: 4, muzzle, armR: new THREE.Group(), armL: new THREE.Group(), head: new THREE.Group(), nozzles,
+    update(dt: number) { mixer.update(dt) },
+    setLocomotion(m: boolean) {
+      if (m === moving) return
+      moving = m; base = m ? (A.fly ?? A.idle) : A.idle
+      // only change the loop when no one-shot is playing
+      if (cur === A.idle || cur === A.fly || !cur) fadeTo(base, 0.25)
+    },
+    play(clip) {
+      if (dead) return
+      const a = A[clip]; if (!a) return
+      if (clip === 'destroyed') dead = true
+      fadeTo(a, clip === 'hit' ? 0.05 : 0.08)
+    },
+    setFlash(v: number) { for (const m of mats) { m.emissive.setRGB(v, v * 0.92, v * 0.8); m.emissiveIntensity = v > 0.01 ? 0.55 : (m.userData.baseEI ?? 0) } },
+    setThrust(v: number, time: number) {
+      thrust = v
+      for (let i = 0; i < flames.length; i++) { const f = flames[i]!; const s = (0.4 + 2.0 * v) * (0.9 + 0.1 * Math.sin(time * 40 + i)); f.scale.set(0.9 / scale, s / scale, 0.9 / scale); flameMats[i]!.opacity = 0.35 + 0.45 * Math.min(1, v) }
+      void thrust
+    },
+    setGlow() {},
+    dispose() { mixer.stopAllAction(); for (const m of mats) m.dispose(); for (const m of flameMats) m.dispose(); flameGeo.dispose() },
   }
 }

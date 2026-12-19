@@ -26,7 +26,7 @@ if (!(await reachable(url))) {
   for (let i = 0; i < 60 && !(await reachable(url)); i++) await new Promise((r) => setTimeout(r, 500))
 }
 
-// name, script time, environment, camera preset
+// name, script time, environment, camera preset, [options { w, h, quality }]
 const SHOTS = [
   ['01-overview-orbit', 26, 'orbit', 'overview'],
   ['02-overview-ground', 26, 'ground', 'overview'],
@@ -36,29 +36,56 @@ const SHOTS = [
   ['06-ability-beam', 14.5, 'orbit', 'lane1'],
   ['07-shield-heal', 17.25, 'orbit', 'lane1'],
   ['08-stun-and-blast', 22.0, 'orbit', 'follow'],
-  ['09-strike-cutin-windup', 34.0, 'orbit', 'overview'],
-  ['10-strike-impact', 34.62, 'orbit', 'overview'],
+  ['09-strike-hold-two-sided', 34.85, 'orbit', 'overview'],
+  ['10-strike-impact', 35.12, 'orbit', 'overview'],
   ['11-bastion-explosion', 48.0, 'ground', 'follow'],
   ['12-surge', 53.5, 'orbit', 'overview'],
-  ['13-braced-strike', 61.7, 'storm', 'overview'],
+  ['13-braced-strike', 62.12, 'storm', 'overview'],
   ['14-carrier-destruction', 87.0, 'orbit', 'overview'],
   ['15-carrier-final-blast', 89.2, 'orbit', 'overview'],
   ['16-carrier-aftermath', 91.8, 'orbit', 'overview'],
+  ['17-guarded-bastion-deflect', 41.05, 'orbit', 'lane1'],
+  ['18-taunt-lines', 52.6, 'orbit', 'lane1'],
+  ['19-mark-reticle', 11.2, 'orbit', 'lane1'],
+  ['20-stealth-shimmer', 12, 'orbit', 'lane1'],
+  ['21-leap', 24.5, 'orbit', 'overview'],
+  ['22-deployed-drone-turret', 28, 'orbit', 'lane1'],
+  ['23-pierce-line', 57.5, 'orbit', 'lane1'],
+  ['24-cone', 64.25, 'orbit', 'lane1'],
+  ['25-strike-gauge-overview', 30, 'orbit', 'overview'],
+  ['26-deep-overview', 26, 'deep', 'overview'],
+  ['27-deep-lane', 14.5, 'deep', 'lane1'],
+  ['28-ground-horizon', 26, 'ground', 'horizon'],
+  ['29-storm-lightning', 45.35, 'storm', 'horizon'],
+  ['30-overview-4x3', 26, 'orbit', 'overview', { w: 1200, h: 900 }],
+  ['31-medium-quality', 26, 'orbit', 'overview', { quality: 'medium' }],
+  ['32-low-quality', 26, 'orbit', 'overview', { quality: 'low' }],
+  ['33-strike-hold-braced', 61.8, 'orbit', 'overview'],
+  ['34-glb-overview', 20, 'orbit', 'overview'],
+  ['35-glb-strike-closeup-kestrel', 34.3, 'orbit', 'overview'],
 ]
 
+const custom = arg('shot', '')
+if (custom) for (const c of custom.split(',')) { const [n, t, e, cm] = c.split(':'); SHOTS.push([n, Number(t), e, cm]) }
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] })
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 })
+let curQ = quality
 page.on('pageerror', (e) => console.log('PAGE ERROR', e.message))
 page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log('console', m.type(), m.text().slice(0, 300)) })
-await page.goto(`${url}?autoplay=0&quality=${quality}`)
+await page.goto(`${url}?autoplay=0&quality=${quality}&models=${arg('models', 'glb')}`)
 await page.waitForFunction(() => window.__blReady === true, null, { timeout: 180000 })
 await page.addStyleTag({ content: '.ui,.hud{display:none!important}' })
 const t0 = Date.now()
-for (const [name, t, env, cam] of SHOTS) {
+await page.evaluate(() => document.fonts.ready)
+for (const [name, t, env, cam, opt] of SHOTS) {
   if (only?.length && !only.some((o) => name.includes(o))) continue
   const s = Date.now()
+  const w = opt?.w ?? 1600, h = opt?.h ?? 900, q = opt?.quality ?? quality
+  await page.setViewportSize({ width: w, height: h })
+  if (q !== curQ) { await page.evaluate((qq) => window.__bl.setQuality(qq), q); curQ = q }
   await page.evaluate(([e, c]) => { window.__bl.setEnv(e); window.__bl.setCamera(c) }, [env, cam])
   await page.evaluate((tt) => window.__bl.seek(tt), t)
+  await page.evaluate(() => window.__bl.renderNow())
   await page.evaluate(() => window.__bl.renderNow())
   await page.screenshot({ path: resolve(outDir, `${name}.png`) })
   console.log(`${name} t=${t} ${env}/${cam} ${(Date.now() - s) / 1000}s`)

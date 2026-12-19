@@ -1,8 +1,10 @@
 import { StrictMode, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '../styles/base.css'
+import './fonts/fonts.css'
 import { Battlefield, type BattlefieldHandle } from './Battlefield'
 import type { CameraPreset, Env, QualityTier } from './types'
+import type { ModelProvider } from './rigs/modelProvider'
 import { DEMO_DURATION, eventsBetween, frameAt, FRAME_DT } from './demo/script'
 
 const params = new URLSearchParams(location.search)
@@ -51,6 +53,18 @@ class Player {
   }
 }
 
+/** ?models=glb (default): use public/models/*.glb when the files load, else the box stand-ins; ?models=box forces stand-ins */
+let provider: ModelProvider | undefined
+async function loadProvider(): Promise<void> {
+  if (params.get('models') === 'box') return
+  try {
+    const { createGlbProvider, loadManifest } = await import('./rigs/glbProvider')
+    const urls = await loadManifest()
+    if (!urls.kestrel) { const r = await fetch('/models/kestrel.glb', { method: 'HEAD' }); if (r.ok) urls.kestrel = '/models/kestrel.glb' }
+    if (Object.keys(urls).length) provider = await createGlbProvider(urls, { factionFallback: { concord: 'kestrel' } })
+  } catch { /* stand-ins */ }
+}
+
 function App() {
   const hRef = useRef<BattlefieldHandle | null>(null)
   const pRef = useRef<Player | null>(null)
@@ -84,6 +98,7 @@ function App() {
         for (let i = 0; i < n; i++) { const a = performance.now(); p.tick(1 / 60); h.rt.update(1 / 60); const b = performance.now(); h.rt.render(); h.rt.post.composer.renderer.getContext().finish(); const c = performance.now(); u += b - a; r += c - b }
         return { updateMs: u / n, renderMs: r / n }
       },
+      measure: () => h.rt.measure(),
       info: () => ({ ...h.rt.info, ...h.frameMs() }),
       duration: DEMO_DURATION,
       get t() { return p.t },
@@ -127,17 +142,17 @@ function App() {
 
   return (
     <>
-      <Battlefield quality={quality} driver={driver} onReady={onReady} />
+      <Battlefield provider={provider} quality={quality} driver={driver} onReady={onReady} />
       <div className="ui top">
         <div className="grp">
           <Btn label={playing ? 'Pause' : 'Play'} onClick={toggle} />
           <Btn label="Restart" onClick={restart} />
         </div>
         <div className="grp">
-          {(['orbit', 'ground', 'storm'] as Env[]).map((e) => <Btn key={e} on={env === e} label={e} onClick={() => chooseEnv(e)} />)}
+          {(['orbit', 'ground', 'storm', 'deep'] as Env[]).map((e) => <Btn key={e} on={env === e} label={e} onClick={() => chooseEnv(e)} />)}
         </div>
         <div className="grp">
-          {(['overview', 'lane0', 'lane1', 'follow'] as CameraPreset[]).map((c) => <Btn key={c} on={cam === c} label={c === 'overview' ? 'Overview' : c === 'follow' ? 'Follow' : `Lane ${Number(c.slice(4)) + 1}`} onClick={() => chooseCam(c)} />)}
+          {(['overview', 'lane0', 'lane1', 'follow', 'horizon'] as CameraPreset[]).map((c) => <Btn key={c} on={cam === c} label={c === 'overview' ? 'Overview' : c === 'follow' ? 'Follow' : c === 'horizon' ? 'Horizon' : `Lane ${Number(c.slice(4)) + 1}`} onClick={() => chooseCam(c)} />)}
         </div>
         <div className="grp">
           {(['high', 'medium', 'low'] as QualityTier[]).map((q) => <Btn key={q} on={quality === q} label={q} onClick={() => chooseQ(q)} />)}
@@ -154,4 +169,4 @@ function App() {
   )
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
+void loadProvider().then(() => createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>))

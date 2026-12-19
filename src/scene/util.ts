@@ -4,7 +4,10 @@ import type { Lane, Side } from './types'
 /** The 100-unit field maps to FIELD_LEN world units along X; lanes sit at +-LANE_Z. */
 export const WORLD_PER_UNIT = 1.3
 export const LANE_Z = 7.5
-export const UNIT_SCALE = 1.4 // a machine is ~4 world units tall before this scale (stand-in readability)
+export const UNIT_SCALE = 2.3 // a machine is ~4 world units tall before this scale (about 9.2 after: >= 6% of screen height in the overview at 16:9 and 4:3)
+/** every hand-tuned machine-relative size below was authored at 1.4: multiply by this */
+export const US = UNIT_SCALE / 1.4
+export const BASTION_SCALE = 1.45
 export const wx = (x: number): number => (x - 50) * WORLD_PER_UNIT
 export const laneZ = (l: Lane | number): number => (l === 0 ? -LANE_Z : LANE_Z)
 export const dirOf = (s: Side): number => (s === 'A' ? 1 : -1)

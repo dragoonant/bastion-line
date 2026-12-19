@@ -10,16 +10,17 @@ const FinalShader = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
     uVig: { value: 0.42 }, uChroma: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 },
-    uTint: { value: new THREE.Vector3(1, 1, 1) }, uAspect: { value: 1.78 }, uCut: { value: 0 },
+    uTint: { value: new THREE.Vector3(1, 1, 1) }, uAspect: { value: 1.78 }, uCut: { value: 0 }, uSat: { value: 1 },
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uVig; uniform float uChroma; uniform float uFlash; uniform float uTime; uniform vec3 uTint; uniform float uAspect; uniform float uCut; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uVig; uniform float uChroma; uniform float uFlash; uniform float uTime; uniform vec3 uTint; uniform float uAspect; uniform float uCut; uniform float uSat; varying vec2 vUv;
   float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
   void main(){
     vec2 c = vUv-0.5; float r = length(c*vec2(uAspect*0.5+0.5,1.0));
     vec2 off = c*(uChroma*0.0045 + r*r*0.0025);
     vec3 col = vec3(texture2D(tDiffuse, vUv+off).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv-off).b);
     col *= uTint;
+    float lum = dot(col, vec3(0.299,0.587,0.114)); col = mix(vec3(lum), col, uSat);
     // gentle contrast curve
     col = mix(col, col*col*(3.0-2.0*col), 0.22 + uCut*0.2);
     float vig = smoothstep(0.95, 0.25, r*(1.0+uVig));
@@ -64,11 +65,12 @@ export class Post {
     this.bloom.resolution.set(w * this.q.bloomScale, h * this.q.bloomScale)
     this.final.uniforms.uAspect!.value = w / h
   }
-  set(o: { bloomThreshold: number; bloomStrength: number; chroma: number; flash: number; time: number; cut: number; vig?: number; tint?: [number, number, number] }): void {
+  set(o: { bloomThreshold: number; bloomStrength: number; chroma: number; flash: number; time: number; cut: number; sat?: number; vig?: number; tint?: [number, number, number] }): void {
     this.bloom.threshold = o.bloomThreshold; this.bloom.strength = this.q.bloom ? o.bloomStrength * (this.q.bloomStrength / 0.55) : 0
     this.final.uniforms.uChroma!.value = this.q.chromatic ? o.chroma : 0
     this.final.uniforms.uFlash!.value = Math.min(0.5, o.flash)
     this.final.uniforms.uTime!.value = (o.time * 7.0) % 100; this.final.uniforms.uCut!.value = o.cut
+    this.final.uniforms.uSat!.value = o.sat ?? 1
     if (o.vig !== undefined) this.final.uniforms.uVig!.value = o.vig
     const t = o.tint ?? [1, 1, 1]; this.final.uniforms.uTint!.value.set(t[0], t[1], t[2])
   }

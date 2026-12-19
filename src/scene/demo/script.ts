@@ -1,11 +1,13 @@
-import type { AbilityKind, Env, Faction, Lane, RigClass, SceneEvent, SceneFrame, SceneSortie, SceneStructure, Side, SortieState, Doctrine } from '../types'
+import type { AbilityKind, Env, Faction, Lane, RigClass, SceneDeployable, SceneEvent, SceneFrame, SceneSortie, SceneStructure, Side, SortieState, Doctrine } from '../types'
 
 /**
  * A deterministic, hand-authored 92 second fake match (no engine). Frames at 10 Hz plus events.
  * Everything the scene can show is exercised here: launches from both carriers into both lanes,
  * all three classes, crits, one ability of each kind, a shield, a stun, a heal, a Warden holding at
  * a Bastion, a Bastion falling, the Carrier exposed, Surge, two Strikes (one perfect, one braced),
- * downed units and a destroyed Carrier.
+ * downed units and a destroyed Carrier. The depth pass adds: a guarded Bastion (dome + link, shots
+ * deflected), a taunt, a mark, a stealth launch with a reveal and a leap, a deployed turret and drone, a
+ * piercing line, a cone, the shared Strike gauge and the two-sided Strike hold.
  */
 export const DEMO_DURATION = 92
 export const FRAME_DT = 0.1
@@ -17,9 +19,11 @@ interface Actor {
   path: KF
   gauge?: KF; shield?: KF
   states?: [number, number, SortieState][]
+  stealth?: [number, number][]
+  marked?: [number, number][]
 }
 interface Duel { src: string; tgt: string; t0: number; t1: number; every: number; amount: number; weapon?: 'melee' | 'ranged'; critEvery?: number }
-interface StructDuel { src: string; tgt: string; t0: number; t1: number; every: number; total: number; weapon: 'melee' | 'ranged'; critEvery?: number }
+interface StructDuel { src: string; tgt: string; t0: number; t1: number; every: number; total: number; weapon: 'melee' | 'ranged'; critEvery?: number; deflected?: boolean }
 
 const A = (o: Partial<Actor> & Pick<Actor, 'id' | 'cls' | 'lane' | 'chassis' | 'launch' | 'hp' | 'path'>): Actor =>
   ({ side: 'A', faction: 'concord', doctrine: 'hunter', ...o })
@@ -28,34 +32,41 @@ const B = (o: Partial<Actor> & Pick<Actor, 'id' | 'cls' | 'lane' | 'chassis' | '
 
 const ACTORS: Actor[] = [
   A({ id: 'A-kestrel', cls: 'marksman', lane: 1, chassis: 'kestrel', launch: 2, hp: 2200, path: [[2, 6], [8, 38], [90, 38]], gauge: [[2, 0], [33, 100], [33.05, 0], [90, 70]], shield: [[0, 0]] }),
-  A({ id: 'A-mistral', cls: 'brawler', lane: 0, chassis: 'mistral', launch: 3, hp: 3600, path: [[3, 6], [9, 50], [20.5, 50], [24, 66], [31, 66], [32.5, 73], [47, 73], [49, 96], [90, 96]], gauge: [[3, 0], [60, 60], [90, 60]] }),
-  A({ id: 'A-swift', cls: 'raider', lane: 1, chassis: 'swift', launch: 9, down: 68, hp: 1800, path: [[9, 6], [15, 50], [24, 50], [25, 62], [90, 62]], states: [[19, 22, 'moving']] }),
-  A({ id: 'A-aegis', cls: 'brawler', lane: 1, chassis: 'aegis', launch: 36, hp: 3000, path: [[36, 6], [47, 66], [90, 66]], doctrine: 'hunter' }),
-  B({ id: 'B-basalt', cls: 'brawler', lane: 0, chassis: 'basalt', launch: 3.5, down: 20.2, hp: 2600, path: [[3.5, 94], [9, 52], [21, 52]] }),
-  B({ id: 'B-rampart', cls: 'marksman', lane: 1, chassis: 'rampart', launch: 4, down: 34.6, hp: 2000, path: [[4, 94], [9, 58], [40, 58]], shield: [[0, 0], [12, 0], [12.4, 70], [20, 20], [22, 0]] }),
-  B({ id: 'B-jackal', cls: 'raider', lane: 1, chassis: 'jackal', launch: 8, hp: 2100, faction: 'league', path: [[8, 94], [15, 68], [90, 68]], states: [[19, 22, 'stunned'], [60, 61.5, 'strikeWindup']], gauge: [[8, 0], [60, 100], [60.05, 0], [90, 40]] }),
+  A({ id: 'A-mistral', cls: 'brawler', lane: 0, chassis: 'mistral', launch: 3, hp: 3600, path: [[3, 6], [9, 49], [20.5, 49], [24, 62], [31, 62], [32.5, 69], [47, 69], [49, 96], [90, 96]], gauge: [[3, 0], [60, 60], [90, 60]] }),
+  A({ id: 'A-swift', cls: 'raider', lane: 1, chassis: 'swift', launch: 9, down: 68, hp: 1800, path: [[9, 6], [15, 50], [90, 50]] }),
+  A({ id: 'A-aegis', cls: 'brawler', lane: 1, chassis: 'aegis', launch: 36, hp: 3000, path: [[36, 6], [47, 65], [90, 65]], doctrine: 'hunter' }),
+  A({ id: 'A-wraith', cls: 'raider', lane: 1, chassis: 'wraith', launch: 5, hp: 1700, path: [[5, 6], [12, 30], [22, 44], [24, 44], [25, 58], [90, 58]], stealth: [[5, 22]], states: [[24, 25, 'relocating']] }),
+  B({ id: 'B-basalt', cls: 'brawler', lane: 0, chassis: 'basalt', launch: 3.5, down: 20.2, hp: 2600, path: [[3.5, 94], [9, 55], [21, 55]] }),
+  B({ id: 'B-rampart', cls: 'marksman', lane: 1, chassis: 'rampart', launch: 4, down: 35.1, hp: 2000, path: [[4, 94], [9, 66], [40, 66]], shield: [[0, 0], [12, 0], [12.4, 70], [20, 20], [22, 0]], marked: [[10.4, 35]] }),
+  B({ id: 'B-jackal', cls: 'raider', lane: 1, chassis: 'jackal', launch: 8, hp: 2100, faction: 'league', path: [[8, 94], [15, 58], [90, 58]], states: [[19, 22, 'stunned'], [60, 62, 'strikeWindup']], gauge: [[8, 0], [60, 100], [60.05, 0], [90, 40]] }),
   B({ id: 'B-auger', cls: 'marksman', lane: 0, chassis: 'auger', launch: 12, down: 30.6, hp: 1700, faction: 'league', path: [[12, 94], [17, 68], [40, 68]] }),
-  B({ id: 'B-bulwark', cls: 'brawler', lane: 1, chassis: 'bulwark', launch: 6, hp: 3200, doctrine: 'warden', path: [[6, 94], [9, 73], [90, 73]] }),
-  B({ id: 'B-magpie', cls: 'brawler', lane: 0, chassis: 'magpie', launch: 36, down: 76, hp: 1900, faction: 'league', path: [[36, 94], [41, 60], [47, 30], [50, 24], [90, 24]] }),
+  B({ id: 'B-bulwark', cls: 'brawler', lane: 1, chassis: 'bulwark', launch: 6, hp: 3200, doctrine: 'warden', path: [[6, 94], [9, 72], [90, 72]] }),
+  B({ id: 'B-magpie', cls: 'brawler', lane: 0, chassis: 'magpie', launch: 36, down: 76, hp: 1900, faction: 'league', path: [[36, 94], [41, 60], [47, 32], [50, 30], [90, 30]] }),
 ]
 
 const DUELS: Duel[] = [
   { src: 'A-mistral', tgt: 'B-basalt', t0: 9.4, t1: 20, every: 0.8, amount: 215, weapon: 'melee' },
   { src: 'B-basalt', tgt: 'A-mistral', t0: 9.6, t1: 20, every: 0.8, amount: 120, weapon: 'melee' },
   { src: 'B-auger', tgt: 'A-mistral', t0: 17.5, t1: 30, every: 1.4, amount: 85, weapon: 'ranged' },
-  { src: 'A-kestrel', tgt: 'B-rampart', t0: 9.5, t1: 32.9, every: 1.4, amount: 62, weapon: 'ranged' },
-  { src: 'B-rampart', tgt: 'A-kestrel', t0: 9.8, t1: 33, every: 1.4, amount: 52, weapon: 'ranged' },
-  { src: 'A-swift', tgt: 'B-jackal', t0: 15.5, t1: 60, every: 1.0, amount: 27, weapon: 'ranged' },
-  { src: 'B-jackal', tgt: 'A-swift', t0: 15.7, t1: 59.9, every: 1.0, amount: 29, weapon: 'ranged' },
-  { src: 'B-jackal', tgt: 'A-swift', t0: 62, t1: 67.9, every: 1.0, amount: 70, weapon: 'ranged' },
+  { src: 'A-kestrel', tgt: 'B-rampart', t0: 9.5, t1: 34.9, every: 1.4, amount: 62, weapon: 'ranged' },
+  { src: 'B-rampart', tgt: 'A-kestrel', t0: 9.8, t1: 32.9, every: 1.4, amount: 52, weapon: 'ranged' },
+  { src: 'A-swift', tgt: 'B-jackal', t0: 15.5, t1: 59.9, every: 1.0, amount: 27, weapon: 'ranged' },
+  { src: 'B-jackal', tgt: 'A-swift', t0: 15.7, t1: 49.4, every: 1.0, amount: 29, weapon: 'ranged' },
+  { src: 'B-jackal', tgt: 'A-aegis', t0: 49.9, t1: 53.9, every: 0.9, amount: 30, weapon: 'ranged' },
+  { src: 'B-jackal', tgt: 'A-swift', t0: 54.6, t1: 59.9, every: 1.0, amount: 29, weapon: 'ranged' },
+  { src: 'B-jackal', tgt: 'A-swift', t0: 62.6, t1: 67.9, every: 1.0, amount: 70, weapon: 'ranged' },
   { src: 'A-aegis', tgt: 'B-bulwark', t0: 47.5, t1: 90, every: 0.8, amount: 60, weapon: 'melee' },
   { src: 'B-bulwark', tgt: 'A-aegis', t0: 47.7, t1: 90, every: 0.8, amount: 38, weapon: 'melee' },
   { src: 'B-bastion-0', tgt: 'A-mistral', t0: 32.8, t1: 47, every: 1.6, amount: 40, weapon: 'ranged' },
   { src: 'A-bastion-0', tgt: 'B-magpie', t0: 52, t1: 75.9, every: 1.8, amount: 60, weapon: 'ranged' },
+  { src: 'A-turret-1', tgt: 'B-jackal', t0: 16.8, t1: 43.8, every: 1.5, amount: 20, weapon: 'ranged' },
+  { src: 'B-jackal', tgt: 'A-turret-1', t0: 38, t1: 43.9, every: 1.0, amount: 90, weapon: 'ranged' },
+  { src: 'A-drone-1', tgt: 'B-jackal', t0: 27.5, t1: 49, every: 1.2, amount: 14, weapon: 'ranged' },
 ]
 const SDUELS: StructDuel[] = [
   { src: 'A-mistral', tgt: 'B-bastion-0', t0: 32.8, t1: 47, every: 0.8, total: 3000, weapon: 'melee', critEvery: 7 },
-  { src: 'A-kestrel', tgt: 'B-bastion-1', t0: 38, t1: 80, every: 1.4, total: 1500, weapon: 'ranged' },
+  { src: 'A-wraith', tgt: 'B-bastion-0', t0: 26, t1: 46, every: 1.2, total: 500, weapon: 'ranged' },
+  { src: 'A-kestrel', tgt: 'B-bastion-1', t0: 38, t1: 80, every: 1.4, total: 380, weapon: 'ranged', deflected: true },
   { src: 'B-magpie', tgt: 'A-bastion-0', t0: 50, t1: 76, every: 1.2, total: 1800, weapon: 'melee' },
   { src: 'A-mistral', tgt: 'B-carrier', t0: 50, t1: 84.2, every: 0.8, total: 6000, weapon: 'melee', critEvery: 9 },
 ]
@@ -63,16 +74,24 @@ const SDUELS: StructDuel[] = [
 interface Heal { t: number; id: string; amount: number }
 const HEALS: Heal[] = [{ t: 17, id: 'A-kestrel', amount: 520 }, { t: 17.1, id: 'A-swift', amount: 300 }]
 
-const ABILITIES: { t: number; src: string; name: string; kind: AbilityKind; point?: number }[] = [
+type AbilityRow = { t: number; src: string; name: string; kind: AbilityKind; point?: number; targets?: string[]; to?: number; toLane?: Lane; seconds?: number; deploy?: 'drone' | 'turret' }
+const ABILITIES: AbilityRow[] = [
   { t: 12, src: 'B-rampart', name: 'Bulwark Field', kind: 'shield' },
   { t: 14, src: 'A-kestrel', name: 'Lance Burst', kind: 'beam', point: 60 },
   { t: 17, src: 'A-kestrel', name: 'Field Repair', kind: 'heal' },
   { t: 19, src: 'A-swift', name: 'Arc Snare', kind: 'stun', point: 68 },
   { t: 21.5, src: 'B-auger', name: 'Cluster Salvo', kind: 'blast', point: 52 },
   { t: 24, src: 'A-swift', name: 'Afterburn', kind: 'dash' },
-  { t: 26, src: 'A-kestrel', name: 'Sentry Wing', kind: 'drones' },
+  { t: 5.2, src: 'A-wraith', name: 'Ghost Drive', kind: 'stealth', seconds: 17 },
+  { t: 10.2, src: 'A-kestrel', name: 'Painted Target', kind: 'mark', targets: ['B-rampart'], seconds: 24.6 },
+  { t: 16, src: 'A-swift', name: 'Plant Turret', kind: 'deploy', deploy: 'turret' },
+  { t: 24, src: 'A-wraith', name: 'Skyhook Leap', kind: 'leap', to: 58, toLane: 0, seconds: 1 },
+  { t: 26.5, src: 'A-kestrel', name: 'Hover Sentry', kind: 'deploy', deploy: 'drone' },
+  { t: 41, src: 'A-aegis', name: 'Sentry Wing', kind: 'drones' },
   { t: 44, src: 'A-aegis', name: 'Rally Cry', kind: 'buff' },
-  { t: 57, src: 'A-kestrel', name: 'Lance Burst', kind: 'beam', point: 76 },
+  { t: 49, src: 'A-aegis', name: 'Hold Their Eyes', kind: 'taunt', targets: ['B-jackal', 'B-bulwark'], seconds: 5 },
+  { t: 57, src: 'A-kestrel', name: 'Spear Line', kind: 'pierce', point: 76, targets: ['B-jackal', 'B-bulwark'] },
+  { t: 64, src: 'A-aegis', name: 'Wave Breaker', kind: 'cone', targets: ['B-jackal', 'B-bulwark'] },
   { t: 70, src: 'A-aegis', name: 'Bulwark Field', kind: 'shield' },
   { t: 72, src: 'A-aegis', name: 'Field Repair', kind: 'heal' },
 ]
@@ -80,6 +99,12 @@ const ABILITIES: { t: number; src: string; name: string; kind: AbilityKind; poin
 // tiny deterministic generator for damage variation
 let seed = 4242
 const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296 }
+
+const inWin = (w: [number, number][] | undefined, t: number): boolean => !!w && w.some(([s, e]) => t >= s && t < e)
+
+/** the shared Strike gauges (segments); each Strike spends its cost */
+const GAUGE_A: KF = [[0, 0], [10, 0.6], [33, 2.3], [33.05, 0.3], [60, 2.2], [92, 3.6]]
+const GAUGE_B: KF = [[0, 0], [20, 1.0], [59.9, 2.2], [60.05, 0.2], [92, 1.4]]
 
 function lerpKF(kf: KF, t: number): number {
   if (t <= kf[0]![0]) return kf[0]![1]
@@ -114,10 +139,10 @@ function buildEvents(): SceneEvent[] {
       const crit = (i + 1) % (d.critEvery ?? 8) === 0
       const amt = last ? d.total - acc : per
       acc += amt
-      ev.push({ type: 'structureHit', t, source: d.src, target: d.tgt, amount: amt, crit, weapon: d.weapon })
+      ev.push({ type: 'structureHit', t, source: d.src, target: d.tgt, amount: amt, crit, weapon: d.weapon, deflected: d.deflected })
     })
   }
-  for (const ab of ABILITIES) ev.push({ type: 'ability', t: ab.t, source: ab.src, name: ab.name, kind: ab.kind, point: ab.point })
+  for (const ab of ABILITIES) ev.push({ type: 'ability', t: ab.t, source: ab.src, name: ab.name, kind: ab.kind, point: ab.point, targets: ab.targets, to: ab.to, toLane: ab.toLane, seconds: ab.seconds, deploy: ab.deploy })
   ev.push(
     { type: 'skill', t: 8, source: 'B-rampart', name: 'Veteran Aim' },
     { type: 'skill', t: 20.5, source: 'A-mistral', name: 'Kill Rush' },
@@ -125,14 +150,17 @@ function buildEvents(): SceneEvent[] {
     { type: 'tactic', t: 30, side: 'A', name: 'Orbital Sweep', lane: 0, point: 68 },
     { type: 'downed', t: 20.2, id: 'B-basalt' },
     { type: 'downed', t: 30.6, id: 'B-auger' },
-    { type: 'strikeStart', t: 33, source: 'A-kestrel', target: 'B-rampart', name: 'Halo Lance' },
-    { type: 'strike', t: 34.5, source: 'A-kestrel', target: 'B-rampart', timing: 'perfect', brace: 'none', amount: 640 },
-    { type: 'downed', t: 34.6, id: 'B-rampart' },
+    { type: 'strikeStart', t: 33, source: 'A-kestrel', target: 'B-rampart', name: 'Halo Lance', shape: 'line', targets: ['B-rampart', 'B-jackal', 'B-bulwark'], hold: 2 },
+    { type: 'brace', t: 34.7, target: 'B-rampart', timing: 'miss' },
+    { type: 'strike', t: 35, source: 'A-kestrel', target: 'B-rampart', timing: 'perfect', brace: 'miss', amount: 640 },
+    { type: 'downed', t: 35.1, id: 'B-rampart' },
+    { type: 'downed', t: 43.95, id: 'A-turret-1' },
     { type: 'bastionFallen', t: 47, id: 'B-bastion-0' },
     { type: 'carrierExposed', t: 47.6, id: 'B-carrier' },
     { type: 'surge', t: 52 },
-    { type: 'strikeStart', t: 60, source: 'B-jackal', target: 'A-swift', name: 'Razor Cascade' },
-    { type: 'strike', t: 61.5, source: 'B-jackal', target: 'A-swift', timing: 'good', brace: 'perfect', amount: 190 },
+    { type: 'strikeStart', t: 60, source: 'B-jackal', target: 'A-swift', name: 'Razor Cascade', shape: 'single', hold: 2 },
+    { type: 'brace', t: 61.65, target: 'A-swift', timing: 'perfect' },
+    { type: 'strike', t: 62, source: 'B-jackal', target: 'A-swift', timing: 'good', brace: 'perfect', amount: 190 },
     { type: 'downed', t: 68, id: 'A-swift' },
     { type: 'downed', t: 76, id: 'B-magpie' },
     { type: 'end', t: 84.4, winner: 'A' },
@@ -176,6 +204,7 @@ export function frameAt(t: number, env: Env = 'orbit'): SceneFrame {
       shieldPct: a.shield ? lerpKF(a.shield, t) : 0,
       gaugePct: a.gauge ? lerpKF(a.gauge, t) : Math.min(60, 2.5 * (t - a.launch)),
       class: a.cls, doctrine: a.doctrine, faction: a.faction, chassis: a.chassis, state, targetId: target,
+      stealth: inWin(a.stealth, t), marked: inWin(a.marked, t),
     })
   }
   const structures: SceneStructure[] = []
@@ -185,14 +214,24 @@ export function frameAt(t: number, env: Env = 'orbit'): SceneFrame {
       const id = `${side}-bastion-${lane}`
       const fallen = id === 'B-bastion-0' && t >= 47
       const dmg = damageUpTo(id, t)
-      structures.push({ id, side, kind: 'bastion', lane, hullPct: fallen ? 0 : Math.max(2, 100 - (dmg / STRUCT_HP.bastion!) * 100), fallen })
+      const guarded = id === 'B-bastion-1' && t >= 9
+      structures.push({ id, side, kind: 'bastion', lane, hullPct: fallen ? 0 : Math.max(2, 100 - (dmg / STRUCT_HP.bastion!) * 100), fallen, guarded, guardedBy: guarded ? 'B-bulwark' : undefined })
     }
     const cid = `${side}-carrier`
     const dmg = damageUpTo(cid, t)
     const hp = Math.max(0, 100 - (dmg / STRUCT_HP.carrier!) * 100)
     structures.push({ id: cid, side, kind: 'carrier', hullPct: cid === 'B-carrier' && t >= endT ? 0 : cid === 'B-carrier' ? Math.max(1.5, hp) : hp, fallen: cid === 'B-carrier' && t >= endT })
   }
-  return { time: t, env, sorties, structures, surge: t >= 52 }
+  const deployables: SceneDeployable[] = []
+  if (t >= 16 && t < 44) deployables.push({ id: 'A-turret-1', owner: 'A-swift', side: 'A', lane: 1, x: 44, kind: 'turret', hullPct: Math.max(4, 100 - (damageUpTo('A-turret-1', t) / 560) * 100) })
+  if (t >= 26.5 && t < 50) deployables.push({ id: 'A-drone-1', owner: 'A-kestrel', side: 'A', lane: 1, x: lerpKF(ACTORS[0]!.path, t) + 3, kind: 'drone', hullPct: 100 })
+  return {
+    time: t, env, sorties, structures, surge: t >= 52, deployables,
+    gauges: {
+      A: { segments: lerpKF(GAUGE_A, t), max: 5, cost: 2 },
+      B: { segments: lerpKF(GAUGE_B, t), max: 5, cost: 2 },
+    },
+  }
 }
 
 /** events with from < t <= to (an event at t = 0 is included by passing from = -1) */

@@ -57,10 +57,14 @@ export function createRigModel(chassis: string, faction: Faction, cls: RigClass)
 
   const std = (color: number, metal: number, rough: number) =>
     new THREE.MeshStandardMaterial({ color, metalness: metal, roughness: rough, flatShading: true, envMapIntensity: 0.9 })
-  const mPrim = std(pal.primary, 0.3, 0.5)
-  const mSec = std(pal.secondary, 0.35, 0.45)
-  const mTrim = std(pal.trim, 0.8, 0.32)
-  const mDark = std(pal.dark, 0.6, 0.55)
+  // every chassis gets its own slice of the faction palette: a hue/lightness step on the body and the accent, so
+  // two machines of one faction never read as the same paint job
+  const vary = (hex: number, dh: number, ds: number, dl: number) => { const c = new THREE.Color(hex); const o = { h: 0, s: 0, l: 0 }; c.getHSL(o); return c.setHSL((o.h + dh + 1) % 1, Math.min(1, Math.max(0, o.s + ds)), Math.min(0.9, Math.max(0.06, o.l + dl))).getHex() }
+  const hv = ((h % 13) - 6) / 6, hs = (((h >> 4) % 11) - 5) / 5, hl = (((h >> 8) % 9) - 4) / 4
+  const mPrim = std(vary(pal.primary, hv * 0.045, hs * 0.1, hl * 0.09), 0.3, 0.5)
+  const mSec = std(vary(pal.secondary, -hv * 0.07, hs * 0.08, hl * 0.07), 0.35, 0.45)
+  const mTrim = std(vary(pal.trim, hs * 0.03, 0, hl * 0.06), 0.8, 0.32)
+  const mDark = std(vary(pal.dark, hv * 0.03, 0, hl * 0.04), 0.6, 0.55)
   const glowCol = new THREE.Color(pal.glow)
   const mGlow = new THREE.MeshBasicMaterial({ color: glowCol.clone().multiplyScalar(3) })
   const mats = [mPrim, mSec, mTrim, mDark]

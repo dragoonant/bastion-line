@@ -19,6 +19,12 @@ export interface RigModel {
   setThrust(v: number, time: number): void
   setGlow(v: number): void
   dispose(): void
+  /** animated models (GLB): advance the mixer */
+  update?(dt: number): void
+  /** locomotion: true while the machine is travelling (fly clip), false when holding (idle clip) */
+  setLocomotion?(moving: boolean): void
+  /** one-shot clips that return to the base loop; 'destroyed' stays */
+  play?(clip: 'shoot' | 'melee' | 'hit' | 'jump' | 'destroyed'): void
 }
 
 export interface ModelProvider {

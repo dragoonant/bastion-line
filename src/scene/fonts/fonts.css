@@ -1,0 +1,4 @@
+/* Self-hosted, SIL Open Font License 1.1 (see the OFL-*.txt files next to this one). No CDN. */
+@font-face { font-family: "Saira Stencil One"; src: url("./saira-stencil-one-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Barlow Condensed"; src: url("./barlow-condensed-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Barlow Condensed"; src: url("./barlow-condensed-latin-700-normal.woff2") format("woff2"); font-weight: 700 800; font-style: normal; font-display: swap; }
