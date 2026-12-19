@@ -39,7 +39,12 @@ function laneOf(s: State, r: TargetRef): number {
   return 0
 }
 
+/** The structure's fire range in field units, for the scene's range rings (the scene reads `range` when it has it). */
+function withRange(st: SceneStructure, range: number | undefined): void { if (typeof range === 'number') Object.assign(st, { range }) }
+
 export function toFrame(db: CardDb, s: State): SceneFrame {
+  // the engine's own field layout: where each structure stands and how far its guns reach
+  const layout = query.fieldLayout(s)
   const sorties: SceneSortie[] = []
   const deployables: SceneDeployable[] = []
   const structures: SceneStructure[] = []
@@ -73,10 +78,12 @@ export function toFrame(db: CardDb, s: State): SceneFrame {
     for (const lane of [0, 1] as const) {
       const b = sd.bastions[lane]
       const st: SceneStructure = { id: bastionId(side, lane), side, kind: 'bastion', lane, hullPct: pct(b.hp, b.max), fallen: b.fallen }
+      withRange(st, layout[side].bastions.find((x) => x.lane === lane)?.range)
       if (g[side].bastions[lane]) { st.guarded = true; const w = warden(lane); if (w) st.guardedBy = w }
       structures.push(st)
     }
     const c: SceneStructure = { id: carrierId(side), side, kind: 'carrier', hullPct: pct(sd.carrier.hp, sd.carrier.max), fallen: sd.carrier.hp <= 0 }
+    withRange(c, layout[side].carrier.range)
     if (g[side].carrier) { c.guarded = true; const w = warden(null); if (w) c.guardedBy = w }
     structures.push(c)
   }

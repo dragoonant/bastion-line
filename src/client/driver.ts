@@ -4,7 +4,7 @@
 // The local match against the AI (MatchSim in sim.ts) is one implementation; a network driver can be another
 // without touching the match screen: it would forward submit() to a server and call onTick with each
 // authoritative tick it receives.
-import type { Command, Difficulty, GameEvent, Setup, Side, State } from '../engine'
+import type { Command, Difficulty, GameEvent, Setup, Side, State, Timing } from '../engine'
 import { MatchSim } from './sim'
 import type { MatchStats } from './stats'
 
@@ -12,6 +12,27 @@ export type TickListener = (state: State, events: GameEvent[], prev: State) => v
 
 /** What a local driver needs to be rebuilt after a reload. */
 export interface DriverSnapshot { state: State; aiRng: number[]; stats: MatchStats }
+
+/** One timing ring opened by whoever runs the clock (a server): the press is judged there, not here. */
+export interface DriverPrompt { id: number; kind: 'strike' | 'brace'; slot: number; name: string; durationMs: number }
+/** How a network match ended, in the local player's terms. */
+export interface DriverEnd { outcome: 'win' | 'loss' | 'draw'; reason: string }
+/** What a driver adds when the clock runs somewhere else (network play). The match screen uses these when present:
+ *  the Strike and the brace go through the remote timing rings, there is no pause, and the match ends when the
+ *  remote side says so. */
+export interface RemoteHooks {
+  /** ask to Strike with the Sortie in `slot`; a `strike` prompt follows. Returns the reason when it cannot. */
+  strike(slot: number): string | null
+  /** press the open ring now */
+  press(kind?: 'strike' | 'brace'): boolean
+  concede(): void
+  onPrompt: ((p: DriverPrompt) => void) | null
+  onPromptResult: ((r: { id: number; kind: 'strike' | 'brace'; timing: Timing; late: boolean }) => void) | null
+  onReject: ((reason: string) => void) | null
+  /** the opponent dropped (`connected` false, with the ms they have left to return) or came back */
+  onOpponent: ((connected: boolean, graceMs: number) => void) | null
+  onEnd: ((end: DriverEnd) => void) | null
+}
 
 export interface MatchDriver {
   /** the side this client plays */
@@ -41,6 +62,8 @@ export interface MatchDriver {
   /** state to resume from after a reload, or null when the driver cannot resume (a network match rejoins instead) */
   snapshot(): DriverSnapshot | null
   dispose(): void
+  /** present only when the clock runs elsewhere (network play) */
+  readonly remote?: RemoteHooks
 }
 
 /** The local match against the AI: the player is side A, the AI plays side B on its own RNG state. */
