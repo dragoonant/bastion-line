@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bastion Line - battlefield prototype</title>
+    <style>
+      html, body, #root { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: "Barlow Condensed", "Arial Narrow", Impact, sans-serif; }
+      #root { position: relative; }
+      .ui { position: fixed; left: 0; right: 0; display: flex; gap: 10px; padding: 10px 14px; z-index: 5; pointer-events: none; }
+      .ui.top { top: 0; flex-wrap: wrap; }
+      .ui.bot { bottom: 0; align-items: center; background: linear-gradient(transparent, rgba(0,0,0,.55)); padding-bottom: 12px; }
+      .ui > *, .grp > * { pointer-events: auto; }
+      .grp { display: flex; gap: 2px; background: rgba(20,26,34,.82); padding: 3px; clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%, 0 8px); }
+      .bt { background: #2b3644; color: #e9e4d4; border: 0; padding: 5px 12px; font: 700 15px/1 "Barlow Condensed", "Arial Narrow", Impact, sans-serif; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
+      .bt:hover { background: #3a4a5e; }
+      .bt.on { background: #f2b81c; color: #1c2430; }
+      .clock { color: #e9e4d4; font: 700 16px "Barlow Condensed", Impact, sans-serif; letter-spacing: .1em; min-width: 38px; text-align: center; text-shadow: 0 1px 2px #000; }
+      input[type=range] { flex: 1; accent-color: #f2b81c; }
+      .hud { position: fixed; left: 14px; top: 52px; z-index: 5; color: #7dffb0; font: 600 14px/1.2 Consolas, monospace; background: rgba(0,0,0,.6); padding: 4px 8px; }
+      .load { position: fixed; inset: 0; display: grid; place-items: center; background: #000; color: #e9e4d4; font: 700 28px Impact, sans-serif; letter-spacing: .4em; z-index: 9; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/scene/page.tsx"></script>
+  </body>
+</html>

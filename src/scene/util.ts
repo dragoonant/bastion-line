@@ -1,0 +1,53 @@
+import * as THREE from 'three'
+import type { Lane, Side } from './types'
+
+/** The 100-unit field maps to FIELD_LEN world units along X; lanes sit at +-LANE_Z. */
+export const WORLD_PER_UNIT = 1.3
+export const LANE_Z = 7.5
+export const UNIT_SCALE = 1.4 // a machine is ~4 world units tall before this scale (stand-in readability)
+export const wx = (x: number): number => (x - 50) * WORLD_PER_UNIT
+export const laneZ = (l: Lane | number): number => (l === 0 ? -LANE_Z : LANE_Z)
+export const dirOf = (s: Side): number => (s === 'A' ? 1 : -1)
+
+export const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v))
+export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
+export const smooth = (t: number): number => { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c) }
+export const easeOut = (t: number): number => 1 - Math.pow(1 - clamp(t, 0, 1), 3)
+export const damp = (cur: number, target: number, rate: number, dt: number): number =>
+  lerp(cur, target, 1 - Math.exp(-rate * dt))
+
+/** Small deterministic PRNG so the scene is reproducible for screenshots. */
+export class Rng {
+  private s: number
+  constructor(seed = 12345) { this.s = seed >>> 0 || 1 }
+  next(): number {
+    let t = (this.s += 0x6d2b79f5)
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  range(a: number, b: number): number { return a + (b - a) * this.next() }
+  sym(a: number): number { return (this.next() * 2 - 1) * a }
+  reseed(seed: number): void { this.s = seed >>> 0 || 1 }
+}
+export const R = new Rng(777) // shared effect rng (seeded again on reset)
+
+export function hashStr(s: string): number {
+  let h = 2166136261
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) }
+  return h >>> 0
+}
+
+export const tmpV = new THREE.Vector3()
+export const tmpV2 = new THREE.Vector3()
+export const tmpC = new THREE.Color()
+
+export function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, srgb = true): THREE.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = w; c.height = h
+  draw(c.getContext('2d')!, w, h)
+  const t = new THREE.CanvasTexture(c)
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 4
+  return t
+}
