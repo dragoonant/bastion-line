@@ -283,6 +283,7 @@ export class SceneRuntime implements Director {
   pushFrame(frame: SceneFrame): void {
     this.fPrev = this.fCur ?? frame; this.fCur = frame; this.alpha = 0
     if (!this.envOverride && frame.env !== this.envName) this.switchEnv(frame.env)
+    if (frame.factions) for (const sd of ['A', 'B'] as const) if (!this.factionSet.has(sd)) { this.factionSet.add(sd); for (const x of this.structs.values()) if (x.side === sd) x.setFaction(frame.factions[sd]) }
     const seen = new Set<string>()
     for (const s of frame.sorties) {
       seen.add(s.id)
@@ -815,9 +816,9 @@ export class SceneRuntime implements Director {
     }
     {
       fx.explosion(target, 2.6 * strong); fx.ring(new THREE.Vector3(target.x, 0, target.z), 0xffd8a0, 1, 22 * strong, 0.7, 0.9); fx.scorch(target, 6); fx.debrisSpray(target, 30, 1.2)
-      fx.shake = Math.max(fx.shake, (braced ? 0.6 : 1.3) * [0.7, 1, 1.4][this.cut.size]!); fx.flash = Math.max(fx.flash, (braced ? 0.07 : 0.15) * (0.8 + 0.2 * this.cut.size)); fx.chroma = 1
+      fx.shake = Math.max(fx.shake, (braced ? 0.6 : 1.3) * [0.7, 1, 1.4][this.cut.size]!); fx.flash = Math.max(fx.flash, (braced ? 0.03 : 0.07) * (0.8 + 0.2 * this.cut.size)); fx.chroma = 1
       if (tu) {
-        tu.holdNoFlash = false; tu.flashV = 0.6
+        tu.holdNoFlash = false; tu.flashV = 0.4
         if (braced) { tu.setShieldBoost(); tu.shieldRipple(from); tu.shieldRipple(new THREE.Vector3(tu.pos.x, 0, tu.pos.z + 3)); fx.ring(new THREE.Vector3(tu.pos.x, 0, tu.pos.z), 0x7fe6ff, 1, 12, 0.5, 1); fx.glow(tu.chest, 11, 0.5, 1.0, 1.4, 0.3, 0.9) }
       } else this.structs.get(tgtId)?.hit(fx, amount, from)
       this.overlay.number(new THREE.Vector3(target.x, target.y + 3.5, target.z), String(amount), 'big', 0.8 + 0.25 * this.cut.size)
@@ -904,7 +905,7 @@ export class SceneRuntime implements Director {
         composeTwo(this.rig.cutPos, this.rig.cutTarget, origin, c.bA, tu ? tu.pos : tp, tu ? c.bB : DEFAULT_BOUNDS, c.zs, FOV, aspect, 10, push)
         fw = 0.6
       }
-      lay = { ...LAY0, machineX: 0.5, lineX: 0.5, bar: BAR, panelSide: 'l', plate: { x: 0.54, y: 0.2 } }
+      lay = { ...LAY0, machineX: 0.5, lineX: 0.5, bar: BAR, panelSide: 'l', plate: { x: 0.04, y: 0.13 } }
       fill = 0.62
     }
     this.rig.cutFov = FOV

@@ -157,3 +157,11 @@ Durations follow `strikeStart.hold`; nothing is hard-coded except the 0.58 split
 - **Bystanders** are hidden during the cut; only the machine in frame is drawn.
 - **Own rings:** with `hud.strikeRings` off, `callbacks.onCutAnchors(CutAnchors | null)` reports `stage`, the safe rect, the STRIKE and BRACE ring centres and radius, the name plate, the machine rect and the hold left, in CSS pixels of the host, whenever they move.
 - Strips: `node tools/scene/strikes.mjs [--only a,b] [--kill]` writes four-frame strips (wind-up, timing, brace, impact; plus kill with `--kill`) with and without a bottom inset (56 px top, 230 px bottom) to `docs/status/scene/strikes/` (ignored by git); contact sheets in `docs/status/scene/strike-sheets/`. The 13 chassis shot: albatross, tern, zephyr, kestrel-zero (Concord); tarn-wall, granite, scarp, barbican (Dominion); deepbore, weasel, cutworm, auger, gimlet (League).
+
+### Cut-in leftovers (follow-up)
+- The verdict badge (PERFECT / BRACED ...) now sits at the plate anchor (`CutAnchors.plate`), not a fixed top-left spot; on impact the plate anchor is the top-left of the safe rect.
+- The hazard wipe is drawn under the plate, rings and portrait, so it never crosses a ring.
+- Impact flash softened (screen flash 0.07 / 0.03 braced, hit tint 0.4); max over-240 share now 2.9% of pixels or less across all shots.
+- Impact frame: camera across the line between the two machines on a long lens; both stay in frame (`strike-sheets/pair*.png`, frames 4 and 5).
+- `SceneFrame.factions?: { A, B }` starts Carriers and Bastions in faction colours from the first frame (`11-carrier-faction-start.png`, League side); without it the colours are learnt from the first Sortie.
+- Stealthed Sorties are more solid (opacity about 0.6) and flash less when hit (`06-ability-beam.png`, `08-stun-and-blast.png`).

@@ -294,7 +294,7 @@ export function frameAt(t: number, env: Env = 'orbit'): SceneFrame {
   if (t >= 16 && t < 44) deployables.push({ id: 'A-turret-1', owner: 'A-swift', side: 'A', lane: 1, x: 44, kind: 'turret', hullPct: Math.max(4, 100 - (damageUpTo('A-turret-1', t) / 560) * 100) })
   if (t >= 26.5 && t < 50) deployables.push({ id: 'A-drone-1', owner: 'A-kestrel', side: 'A', lane: 1, x: lerpKF(ACTORS[0]!.path, t) + 3, kind: 'drone', hullPct: 100 })
   return {
-    time: t, env, sorties, structures, surge: t >= 52, deployables,
+    time: t, env, sorties, structures, surge: t >= 52, factions: { A: 'concord', B: bFaction(match) }, deployables,
     gauges: {
       A: { segments: lerpKF(GAUGE_A, t), max: 5, cost: 2 },
       B: { segments: lerpKF(GAUGE_B, t), max: 5, cost: 2 },

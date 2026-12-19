@@ -82,6 +82,8 @@ export interface SceneFrame {
   sorties: SceneSortie[]
   structures: SceneStructure[]
   surge: boolean
+  /** each side's faction, known from the first frame so Carriers and Bastions start in faction colours (else learnt from the first Sortie) */
+  factions?: { A: Faction; B: Faction }
   deployables?: SceneDeployable[]
   /** one shared Strike gauge per side */
   gauges?: Record<Side, SceneGauge>

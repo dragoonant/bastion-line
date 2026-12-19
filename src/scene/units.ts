@@ -365,7 +365,7 @@ export class UnitView {
     this.model.head.rotation.y = damp(this.model.head.rotation.y, clamp(d * 0.6, -0.5, 0.5), 8, dt)
     // flash, thrust, glow
     this.flashV = this.holdNoFlash ? 0 : Math.max(0, this.flashV - dt * 7)
-    this.model.setFlash(this.flashV)
+    this.model.setFlash(this.flashV * (1 - 0.65 * this.stealthK))
     if (this.flashV > this.prevFlash + 0.4) this.model.play?.('hit')
     this.prevFlash = this.flashV
     this.model.setLocomotion?.(speedN > 0.12 || this.state === 'moving')
@@ -400,7 +400,7 @@ export class UnitView {
     // stealth ghosting and the reveal burst; mark reticle
     this.stealthK = damp(this.stealthK, this.stealth ? 1 : 0, this.stealth ? 5 : 9, dt)
     if (this.stealthK > 0.005 || this.wasStealth) {
-      this.setGhost(this.stealthK * (0.9 + 0.1 * Math.sin(time * 31 + this.phase)))
+      this.setGhost(this.stealthK * (0.58 + 0.07 * Math.sin(time * 31 + this.phase)))
       if (this.stealth) {
         this.glintT -= dt
         if (this.glintT <= 0) {

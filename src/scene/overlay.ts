@@ -52,7 +52,7 @@ const CSS = `
 .bl-gauge.ready .cell i{background:#ffe27a;box-shadow:0 0 10px #ffd34a}
 .bl-gauge .cell.cost{outline:1px solid rgba(255,226,122,.0)}
 .bl-wipe{position:absolute;inset:-10%;display:none;background:repeating-linear-gradient(115deg,#f2b81c 0 38px,#1b1f24 38px 76px);transform-origin:50% 50%}
-.bl-badge{position:absolute;left:4%;top:14%;text-align:left;font-family:"Saira Stencil One",Impact,sans-serif;font-size:58px;letter-spacing:.2em;text-shadow:0 4px 0 rgba(0,0,0,.7),0 0 26px currentColor;display:none}
+.bl-badge{position:absolute;text-align:left;font-family:"Saira Stencil One",Impact,sans-serif;font-size:58px;letter-spacing:.2em;text-shadow:0 4px 0 rgba(0,0,0,.7),0 0 26px currentColor;display:none}
 .bl-end{position:absolute;left:0;right:0;top:30%;text-align:center;font-family:"Saira Stencil One",Impact,sans-serif;font-size:84px;letter-spacing:.14em;color:#e9e4d4;text-shadow:0 4px 0 #000;display:none}
 .bl-surge{position:absolute;left:0;right:0;top:0;height:6px;display:none;background:repeating-linear-gradient(90deg,#e5483b 0 40px,#1b1f24 40px 80px)}
 .bl-surge-t{position:absolute;left:50%;top:14px;transform:translateX(-50%);font-size:22px;font-weight:800;letter-spacing:.5em;color:#ff6a5a;text-shadow:0 0 12px rgba(255,60,40,.7);display:none}
@@ -146,7 +146,7 @@ export class Overlay {
     }
     this.gauges = { A: mkGauge('A'), B: mkGauge('B') }
     this.badge = document.createElement('div'); this.badge.className = 'bl-badge'; this.ci.appendChild(this.badge)
-    this.wipe = document.createElement('div'); this.wipe.className = 'bl-wipe'; this.safe.appendChild(this.wipe)
+    this.wipe = document.createElement('div'); this.wipe.className = 'bl-wipe'; this.safe.insertBefore(this.wipe, this.ci)
     this.surgeBar = document.createElement('div'); this.surgeBar.className = 'bl-surge'; this.root.appendChild(this.surgeBar)
     this.surgeT = document.createElement('div'); this.surgeT.className = 'bl-surge-t'; this.surgeT.textContent = 'SURGE'; this.root.appendChild(this.surgeT)
     this.endEl = document.createElement('div'); this.endEl.className = 'bl-end'; this.root.appendChild(this.endEl)
@@ -305,6 +305,7 @@ export class Overlay {
     }
     this.holdEl.style.display = c.hold ? 'block' : 'none'
     if (c.hold) this.holdEl.style.opacity = String(0.55 + 0.45 * Math.sin(performance.now() / 160))
+    this.badge.style.left = `${(L.plate.x * 100).toFixed(1)}%`; this.badge.style.top = `${(L.plate.y * 100).toFixed(1)}%`
     this.badge.style.display = c.badgeK > 0 ? 'block' : 'none'; this.badge.textContent = c.badge; this.badge.style.color = c.badgeColor
     this.badge.style.opacity = String(Math.min(1, c.badgeK * 2)); this.badge.style.transform = `scale(${1 + (1 - Math.min(1, c.badgeK * 4)) * 0.6})`
     this.wipe.style.display = c.wipe >= 0 && c.wipe <= 1 ? 'block' : 'none'
