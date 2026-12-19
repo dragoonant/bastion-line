@@ -62,6 +62,8 @@ export interface SceneStructure {
   lane?: Lane
   /** field x (0..100) along the lane; Bastions only. Absent = the default 17.5 (A) / 82.5 (B) */
   x?: number
+  /** fire range in field units (the engine's fieldLayout range: Bastion 14, Carrier 18). Absent = the scene's art default (22 / 32) */
+  range?: number
   hullPct: number
   fallen: boolean
   /** GUARD-1: a friendly Warden is at its post, so this structure takes a quarter damage */

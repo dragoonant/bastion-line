@@ -61,6 +61,12 @@ void main(){
     float cm = smoothstep(0.45,0.8,cl) * smoothstep(0.0,0.12,y) * (1.0-smoothstep(0.35,0.7,y));
     col = mix(col, mix(vec3(0.25,0.13,0.25), vec3(1.0,0.55,0.3), pow(sd,3.0)), cm*0.7);
     col = mix(col, vec3(0.62,0.38,0.36), exp(-max(y,0.0)*14.0)*0.55);
+    { // high cirrus streaks catching the last light, first stars near the zenith
+      float ci = fbm3(vec3(d.x*2.0/(0.3+y)+uTime*0.004, y*38.0, d.z*2.0/(0.3+y)));
+      col += mix(vec3(0.9,0.45,0.3), vec3(0.55,0.4,0.7), smoothstep(0.1,0.6,y)) * smoothstep(0.55,0.85,ci) * smoothstep(0.12,0.3,y) * (1.0-smoothstep(0.6,0.95,y)) * 0.35;
+      vec3 q = d*210.0; vec3 c = floor(q); float hh = h31(c);
+      if(hh>0.985){ vec3 f = fract(q)-0.5; col += vec3(0.9,0.9,1.0)*smoothstep(0.3,0.0,length(f))*(hh-0.985)*40.0*smoothstep(0.35,0.7,y); }
+    }
   } else if(uMode < 2.5){ // storm: three rolling cloud decks, lightning lighting them from within
     float y = d.y;
     vec3 hor = vec3(0.52,0.37,0.22), zen = vec3(0.02,0.03,0.05);
@@ -81,6 +87,12 @@ void main(){
     }
     col = acc + vec3(0.55,0.62,0.95)*lit*0.4;
     col = mix(col, vec3(0.40,0.30,0.20), exp(-max(y,0.0)*8.0)*0.5);
+    { // a bruised sun smeared behind the deck, and rain curtains hanging from the cloud base on the horizon
+      vec3 sun = normalize(vec3(-0.5,0.06,-0.8)); float sd = max(dot(d,sun),0.0);
+      col += vec3(0.85,0.45,0.2) * (pow(sd,14.0)*0.5 + pow(sd,120.0)*0.7) * (1.0-smoothstep(0.0,0.35,y)*0.7);
+      float rain = fbm3(vec3(atan(d.z,d.x)*9.0+uTime*0.05, y*3.0, 0.0));
+      col = mix(col, vec3(0.26,0.2,0.16), smoothstep(0.5,0.85,rain) * (1.0-smoothstep(0.0,0.2,abs(y-0.04))) * 0.45);
+    }
   } else { // deep: surface light far above, blue-green water column, shafts
     float y = d.y;
     vec3 abyss = vec3(0.004,0.03,0.045), mid = vec3(0.02,0.15,0.19), surf = vec3(0.10,0.52,0.54);
@@ -367,6 +379,7 @@ function buildGround(q: QualitySettings): EnvInstance {
     horizonLayer({ kind: 'ridge', radius: 860, height: 300, y0: -70, seed: 5, top: '#b3786d', base: '#9b6761', relief: 0.40, res, renderOrder: -8 }),
     horizonLayer({ kind: 'ridge', radius: 760, height: 260, y0: -60, seed: 9, top: '#94615f', base: '#8f5e5d', relief: 0.34, res, renderOrder: -7 }),
     horizonLayer({ kind: 'ruins', radius: 660, height: 330, y0: -45, seed: 21, top: '#6d4458', base: '#8d5b5f', lit: '#ffc99a', litDensity: 0.10, relief: 0.42, res, renderOrder: -6 }),
+    horizonLayer({ kind: 'towers', radius: 590, height: 420, y0: -50, seed: 27, top: '#4d3048', base: '#7e4f58', lit: '#ffd6a0', litDensity: 0.18, relief: 0.62, res, renderOrder: -5.5 }),
     horizonLayer({ kind: 'ruins', radius: 520, height: 300, y0: -40, seed: 33, top: '#33263a', base: '#6e4652', lit: '#ffb868', litDensity: 0.26, relief: 0.34, res, renderOrder: -5 }),
     horizonLayer({ kind: 'wrecks', radius: 360, height: 140, y0: -14, seed: 44, top: '#1c1520', base: '#4a3340', relief: 0.5, res: Math.round(res * 0.75), renderOrder: -4 }),
   )

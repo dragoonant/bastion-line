@@ -114,7 +114,7 @@ function App() {
       /** screen px of a lane point / a Sortie / a structure (client anchors) */
       projectLane: (side: 'A' | 'B', lane: 0 | 1, pos: number, lat = 0, y = 0) => h.rt.projectLane(side, lane, pos, lat, y),
       unprojectScreen: (side: 'A' | 'B', x: number, y: number) => h.rt.unprojectScreen(side, x, y),
-      projectEntity: (id: string, part?: 'top' | 'chest' | 'ground') => h.rt.projectEntity(id, part),
+      projectEntity: (id: string, part?: 'top' | 'chest' | 'ground', offset?: { x?: number; y?: number; z?: number }) => h.rt.projectEntity(id, part, offset),
       placementInfo: () => h.rt.placementInfo(),
       demoPlan: () => demoPlan(),
       /** put any unit into a Strike hold now (roster close-ups) */

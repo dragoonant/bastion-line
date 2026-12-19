@@ -105,6 +105,7 @@ export class PlacementTool {
   private surfaces: { lane: Lane; mat: THREE.ShaderMaterial; mesh: THREE.Mesh }[] = []
   private ring: THREE.Mesh; private ringFill: THREE.Mesh
   private dashes: THREE.InstancedMesh
+  private rangeRings: { ring: THREE.Mesh; fill: THREE.Mesh }[] = []
   private ghost: UnitView | null = null; private ghostKey = ''
   private k = 0; private t = 0
   private cur = { lane: 0 as Lane, pos: 0.3, lat: 0, has: false }
@@ -125,6 +126,13 @@ export class PlacementTool {
     for (const m of [this.ring, this.ringFill]) { m.renderOrder = 5; m.position.y = 0.22; this.group.add(m) }
     this.dashes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.35, 0.8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), 34)
     this.dashes.frustumCulled = false; this.dashes.renderOrder = 5; this.group.add(this.dashes)
+    for (let i = 0; i < 8; i++) {
+      const col = new THREE.Color(0xffffff)
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))
+      const fill = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.035, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))
+      for (const m of [ring, fill]) { m.renderOrder = 3; m.position.y = 0.17; m.visible = false; this.group.add(m) }
+      this.rangeRings.push({ ring, fill })
+    }
     this.label = document.createElement('div')
     this.label.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;display:none;transform:translate(-50%,-100%);padding:4px 10px;font:700 15px/1.1 "Saira Condensed","Arial Narrow",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#e8fbff;background:rgba(6,14,24,.78);border:1px solid rgba(110,230,255,.7);border-left-width:4px;white-space:nowrap'
     host.appendChild(this.label)
@@ -153,6 +161,18 @@ export class PlacementTool {
       this.ensureGhost(spec)
       if (!was) { this.cur.has = false }
       this.label.textContent = spec.label ?? ''
+    }
+  }
+  /** faint fire-range rings of the Bastions and Carriers (called every frame by the runtime while placing) */
+  setRanges(list: { x: number; z: number; r: number; side: Side }[]): void {
+    for (let i = 0; i < this.rangeRings.length; i++) {
+      const e = list[i], rr = this.rangeRings[i]!
+      const on = !!e && this.active
+      rr.ring.visible = rr.fill.visible = on
+      if (!e) continue
+      rr.ring.position.set(e.x, 0.17, e.z); rr.fill.position.copy(rr.ring.position)
+      rr.ring.scale.set(e.r, 1, e.r); rr.fill.scale.copy(rr.ring.scale)
+      for (const m of [rr.ring, rr.fill]) (m.material as THREE.MeshBasicMaterial).color.setHex(e.side === this.spec?.side ? 0x7fe0ff : 0xff9a50)
     }
   }
   /** snap fade (tests and scrubbing) */

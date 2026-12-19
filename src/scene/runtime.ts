@@ -16,10 +16,10 @@ import type { ModelProvider } from './rigs/modelProvider'
 import { steerLateral } from './lanes'
 import { LAT_REACH, LandingMarkers, PlacementTool, posToX } from './placement'
 import { LANE_Z } from './util'
-import { laneToWorld, worldToLane, BASTION_SCALE, clamp, damp, dirOf, laneZ, lerp, R, smooth, UNIT_SCALE, US, wx } from './util'
+import { WORLD_PER_UNIT, laneToWorld, worldToLane, BASTION_SCALE, clamp, damp, dirOf, laneZ, lerp, R, smooth, UNIT_SCALE, US, wx } from './util'
 
 const ENV_NAMES: Env[] = ['orbit', 'ground', 'storm', 'deep']
-const _pj = new THREE.Vector3(), _pj2 = new THREE.Vector3(), _ndc = new THREE.Vector2(), _ray = new THREE.Raycaster(), _plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+const _pj3 = new THREE.Vector3(), _pj = new THREE.Vector3(), _pj2 = new THREE.Vector3(), _ndc = new THREE.Vector2(), _ray = new THREE.Raycaster(), _plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3()
 type RGB = [number, number, number]
 
@@ -96,12 +96,17 @@ export class SceneRuntime implements Director {
     return worldToLane(side, _pj.x, _pj.z)
   }
   /** screen anchor of a Sortie or structure: 'top' is above its head/roof, 'ground' at its feet */
-  projectEntity(id: string, part: 'top' | 'chest' | 'ground' = 'top'): ScreenPoint | null {
+  projectEntity(id: string, part: 'top' | 'chest' | 'ground' = 'top', offset?: { x?: number; y?: number; z?: number }): ScreenPoint | null {
+    let p: THREE.Vector3 | null = null
     const u = this.units.get(id)
-    if (u) return this.toScreen(part === 'top' ? u.top : part === 'chest' ? u.chest : _pj2.set(u.pos.x, 0, u.pos.z))
-    const s = this.structs.get(id)
-    if (s) return this.toScreen(part === 'top' ? s.top : part === 'chest' ? _pj2.set(s.pos.x, 5, s.pos.z) : _pj2.set(s.pos.x, 0, s.pos.z))
-    return null
+    if (u) p = part === 'top' ? _pj3.copy(u.top) : part === 'chest' ? _pj3.copy(u.chest) : _pj3.set(u.pos.x, 0, u.pos.z)
+    else {
+      const s = this.structs.get(id)
+      if (s) p = part === 'top' ? _pj3.copy(s.top) : part === 'chest' ? _pj3.set(s.pos.x, 5, s.pos.z) : _pj3.set(s.pos.x, 0, s.pos.z)
+    }
+    if (!p) return null
+    if (offset) p.add(_pj2.set(offset.x ?? 0, offset.y ?? 0, offset.z ?? 0))
+    return this.toScreen(p)
   }
   private markers = new LandingMarkers()
   private placement!: PlacementTool
@@ -281,7 +286,7 @@ export class SceneRuntime implements Director {
     // units that vanish from the frame are removed at the next update, after this tick's `downed` event had its chance
     this.vanished.clear()
     for (const id of this.units.keys()) if (!seen.has(id)) this.vanished.add(id)
-    for (const s of frame.structures) { const sv = this.structs.get(s.id); if (sv) { if (s.x !== undefined) sv.setFieldX(s.x); sv.setHull(s.hullPct); sv.setGuard(!!s.guarded, s.guardedBy) } }
+    for (const s of frame.structures) { const sv = this.structs.get(s.id); if (sv) { if (s.x !== undefined) sv.setFieldX(s.x); sv.fieldRange = s.range; sv.setHull(s.hullPct); sv.setGuard(!!s.guarded, s.guardedBy) } }
     const dseen = new Set<string>()
     for (const d of frame.deployables ?? []) {
       dseen.add(d.id)
@@ -929,6 +934,16 @@ export class SceneRuntime implements Director {
     const env = this.envs[this.envName]
     env.update({ time: this.time, dt: fdt, billboards: this.fx.add, smoke: this.fx.smoke, streaks: this.fx.streaks, q: this.q, camera: this.camera })
     this.fx.update(fdt)
+    if (this.placement.active) {
+      const rl: { x: number; z: number; r: number; side: Side }[] = []
+      for (const s of this.structs.values()) {
+        if (s.fallen || s.destroyed) continue
+        const rr = (s.fieldRange ?? (s.kind === 'bastion' ? 22 : 32)) * WORLD_PER_UNIT
+        if (s.kind === 'bastion') rl.push({ x: s.pos.x, z: s.pos.z, r: rr, side: s.side })
+        else for (const lane of [0, 1] as const) rl.push({ x: wx(s.side === 'A' ? 0 : 100), z: laneZ(lane), r: rr, side: s.side })
+      }
+      this.placement.setRanges(rl)
+    }
     this.markers.update(fdt); this.placement.update(dt)
     let surgeP = 0
     if (this.surge) { surgeP = 0.5 + 0.5 * Math.sin(this.timeAbs * 4.5); this.surgeLight = damp(this.surgeLight, 1, 3, dt) } else this.surgeLight = damp(this.surgeLight, 0, 3, dt)

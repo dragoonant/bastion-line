@@ -15,7 +15,8 @@ export interface BattlefieldHandle {
   /** screen px in the scene host -> lane/pos/lat, or null when the ray misses the deck plane */
   unprojectScreen(side: Side, x: number, y: number): LanePoint | null
   /** screen anchor of a Sortie or structure id */
-  projectEntity(id: string, part?: 'top' | 'chest' | 'ground'): ScreenPoint | null
+  /** `offset` is a world-space shift (x along the lane, y up, z across) applied before projecting, e.g. { y: 2 } for a label above the head */
+  projectEntity(id: string, part?: 'top' | 'chest' | 'ground', offset?: { x?: number; y?: number; z?: number }): ScreenPoint | null
   /** last real frame durations in ms (rolling) */
   frameMs(): { avg: number; max: number; fps: number }
 }
@@ -83,7 +84,7 @@ export function Battlefield(props: BattlefieldProps) {
       renderNow: () => rt.render(),
       projectLane: (s, l, p, lat, y) => rt.projectLane(s, l, p, lat, y),
       unprojectScreen: (s, x, y) => rt.unprojectScreen(s, x, y),
-      projectEntity: (id, part) => rt.projectEntity(id, part),
+      projectEntity: (id, part, offset) => rt.projectEntity(id, part, offset),
       frameMs: () => { const n = ring.length || 1; const avg = ring.reduce((a, b) => a + b, 0) / n; return { avg, max: Math.max(0, ...ring), fps: 1000 / Math.max(avg, 0.001) } },
     }
     handle.current = h

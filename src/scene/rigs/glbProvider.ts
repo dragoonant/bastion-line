@@ -165,7 +165,7 @@ function buildGlbModel(src: Loaded, chassis: string, faction: Faction, seed?: st
       if (drill && (clip === 'melee' || clip === 'shoot')) spinBoost = 0.9
       fadeTo(a, clip === 'hit' ? 0.05 : 0.08)
     },
-    setFlash(v: number) { for (const m of mats) { const f = Math.min(v, 1) * 0.55; m.emissive.setRGB(f, f * 0.92, f * 0.8); m.emissiveIntensity = v > 0.01 ? 0.6 : (m.userData.baseEI ?? 0) } },
+    setFlash(v: number) { for (const m of mats) { const f = Math.min(v, 1) * 0.3; m.emissive.setRGB(f, f * 0.7, f * 0.45); m.emissiveIntensity = v > 0.01 ? 0.6 : (m.userData.baseEI ?? 0) } },
     setThrust(v: number, time: number) {
       void v
       void time

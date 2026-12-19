@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { Faction, Lane, Side } from './types'
 import { PALETTES } from './rigs/createRigModel'
 import type { Fx } from './fx'
-import { BASTION_SCALE, bastionX, CARRIER_HALF_X, CARRIER_XS, CARRIER_YS, CARRIER_ZS, LANE_W, LANE_Z, clamp, damp, laneZ, mergeStaticChildren, R, wx } from './util'
+import { WORLD_PER_UNIT, BASTION_SCALE, bastionX, CARRIER_HALF_X, CARRIER_XS, CARRIER_YS, CARRIER_ZS, LANE_W, LANE_Z, clamp, damp, laneZ, mergeStaticChildren, R, wx } from './util'
 import { shieldFrag, shieldVert } from './units'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
@@ -107,6 +107,8 @@ export class StructureView {
     this.setFaction(side === 'A' ? 'concord' : 'dominion')
   }
   /** the frame's field x for this structure (Bastions only; the Carrier is fixed behind its line) */
+  /** fire range in field units from the frame; undefined = art default */
+  fieldRange: number | undefined = undefined
   setFieldX(x: number): void {
     if (this.kind !== 'bastion') return
     const w = wx(x)
@@ -368,7 +370,7 @@ export class StructureView {
     }
     // turrets: aim and fire at the nearest enemy sortie
     const alive = !this.fallen && this.destroyT < 0 && this.collapseT < 0
-    const range = this.kind === 'bastion' ? 27 : 38
+    const range = this.fieldRange !== undefined ? this.fieldRange * WORLD_PER_UNIT : this.kind === 'bastion' ? 27 : 38
     this.fireT -= dt
     const target = alive ? aim(this, range) : null
     for (let i = 0; i < this.turrets.length; i++) {

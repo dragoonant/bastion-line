@@ -283,12 +283,12 @@ export function frameAt(t: number, env: Env = 'orbit'): SceneFrame {
       const fallen = id === 'B-bastion-0' && t >= 47
       const dmg = damageUpTo(id, t)
       const guarded = id === 'B-bastion-1' && t >= 9
-      structures.push({ id, side, kind: 'bastion', lane, x: side === 'A' ? 17.5 : 82.5, hullPct: fallen ? 0 : Math.max(2, 100 - (dmg / STRUCT_HP.bastion!) * 100), fallen, guarded, guardedBy: guarded ? 'B-bulwark' : undefined })
+      structures.push({ id, side, kind: 'bastion', lane, x: side === 'A' ? 17.5 : 82.5, range: 22, hullPct: fallen ? 0 : Math.max(2, 100 - (dmg / STRUCT_HP.bastion!) * 100), fallen, guarded, guardedBy: guarded ? 'B-bulwark' : undefined })
     }
     const cid = `${side}-carrier`
     const dmg = damageUpTo(cid, t)
     const hp = Math.max(0, 100 - (dmg / STRUCT_HP.carrier!) * 100)
-    structures.push({ id: cid, side, kind: 'carrier', hullPct: cid === 'B-carrier' && t >= endT ? 0 : cid === 'B-carrier' ? Math.max(1.5, hp) : hp, fallen: cid === 'B-carrier' && t >= endT })
+    structures.push({ id: cid, side, kind: 'carrier', range: 32, hullPct: cid === 'B-carrier' && t >= endT ? 0 : cid === 'B-carrier' ? Math.max(1.5, hp) : hp, fallen: cid === 'B-carrier' && t >= endT })
   }
   const deployables: SceneDeployable[] = []
   if (t >= 16 && t < 44) deployables.push({ id: 'A-turret-1', owner: 'A-swift', side: 'A', lane: 1, x: 44, kind: 'turret', hullPct: Math.max(4, 100 - (damageUpTo('A-turret-1', t) / 560) * 100) })
