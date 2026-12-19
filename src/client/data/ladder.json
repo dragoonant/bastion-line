@@ -1,5 +1,5 @@
 {
-  "_doc": "The campaign ladder: twelve opposing Commanders in three tiers, beaten in order. Each rung has a stated plan and a hand-checked deck of real cards that fits it: same faction, at least two links switched on, rarer by tier. Every deck must pass deckErrors (tests/client/progress.test.ts). handicap is the difficulty dial: level is the AI level; supplyPct and hullPct are reserved for a per-side modifier (null = none; the engine has no per-side setup modifier yet, so they are not applied). env is the battlefield, line what the Commander says on the board. tiers[].needLevel is the Commander level that opens the tier.",
+  "_doc": "The campaign ladder: twelve opposing Commanders in three tiers, beaten in order. Each rung has a stated plan and a hand-checked deck of real cards that fits it: same faction, at least two links switched on, rarer by tier. Every deck must pass deckErrors (tests/client/progress.test.ts). handicap is the difficulty dial: level is the AI level; supplyPct and hullPct are that Commander's Supply income and Bastion/Carrier hull as a percentage of normal (null = 100), passed to the engine as setup.handicap.B (HANDI-1). They were set with src/client/tools/ladder_tune.mts so that the win rate of the three starter decks on the autopilot steps down the ladder, and are measured with src/client/tools/ladder_climb.mts; measure again after a balance pass. env is the battlefield, line what the Commander says on the board. tiers[].needLevel is the Commander level that opens the tier.",
   "tiers": [
     {
       "id": "picket",
@@ -74,8 +74,8 @@
       "env": "ground",
       "handicap": {
         "level": "easy",
-        "supplyPct": null,
-        "hullPct": null
+        "supplyPct": 75,
+        "hullPct": 88
       },
       "deck": {
         "sorties": [
@@ -118,8 +118,8 @@
       "env": "storm",
       "handicap": {
         "level": "easy",
-        "supplyPct": null,
-        "hullPct": null
+        "supplyPct": 175,
+        "hullPct": 138
       },
       "deck": {
         "sorties": [
@@ -162,8 +162,8 @@
       "env": "deep",
       "handicap": {
         "level": "easy",
-        "supplyPct": null,
-        "hullPct": null
+        "supplyPct": 65,
+        "hullPct": 83
       },
       "deck": {
         "sorties": [
@@ -206,8 +206,8 @@
       "env": "orbit",
       "handicap": {
         "level": "normal",
-        "supplyPct": null,
-        "hullPct": null
+        "supplyPct": 130,
+        "hullPct": 115
       },
       "deck": {
         "sorties": [
@@ -250,8 +250,8 @@
       "env": "storm",
       "handicap": {
         "level": "normal",
-        "supplyPct": null,
-        "hullPct": null
+        "supplyPct": 65,
+        "hullPct": 83
       },
       "deck": {
         "sorties": [
@@ -294,8 +294,8 @@
       "env": "ground",
       "handicap": {
         "level": "normal",
-        "supplyPct": null,
-        "hullPct": null
+        "supplyPct": 75,
+        "hullPct": 88
       },
       "deck": {
         "sorties": [
@@ -338,8 +338,8 @@
       "env": "deep",
       "handicap": {
         "level": "normal",
-        "supplyPct": null,
-        "hullPct": null
+        "supplyPct": 80,
+        "hullPct": 90
       },
       "deck": {
         "sorties": [
@@ -382,8 +382,8 @@
       "env": "orbit",
       "handicap": {
         "level": "hard",
-        "supplyPct": null,
-        "hullPct": null
+        "supplyPct": 110,
+        "hullPct": 105
       },
       "deck": {
         "sorties": [
@@ -426,8 +426,8 @@
       "env": "ground",
       "handicap": {
         "level": "hard",
-        "supplyPct": null,
-        "hullPct": null
+        "supplyPct": 85,
+        "hullPct": 93
       },
       "deck": {
         "sorties": [
@@ -470,8 +470,8 @@
       "env": "storm",
       "handicap": {
         "level": "hard",
-        "supplyPct": null,
-        "hullPct": null
+        "supplyPct": 90,
+        "hullPct": 95
       },
       "deck": {
         "sorties": [
@@ -514,8 +514,8 @@
       "env": "deep",
       "handicap": {
         "level": "hard",
-        "supplyPct": null,
-        "hullPct": null
+        "supplyPct": 115,
+        "hullPct": 108
       },
       "deck": {
         "sorties": [

@@ -4,11 +4,11 @@ import { deckErrors, ENGINE_VERSION } from '../engine'
 import type { Deck, Env } from '../engine'
 import { setVolumes } from './audio'
 import { allCardIds, db, starters, deckFaction, FACTION_NAME, starterIds } from './data'
-import { craftCard, scrapSpare, tacticsOpen, grantCard, levelInfo, REWARDS, rollOffer, rungDeck, RUNGS, rungState, starterCollection, unlocksAt, xpFor, type Gains } from './progress'
+import { craftCard, scrapSpare, tacticsOpen, grantCard, levelInfo, REWARDS, rollOffer, rungDeck, rungHandicap, RUNGS, rungState, starterCollection, unlocksAt, xpFor, type Gains } from './progress'
 import { historyEntry, onMatchEnd, outcome, type MatchResult } from './rewards'
 import { browserStorage, deckFromDraft, draftFromDeck, emptyDraft, freshSave, loadSave, writeSave, type AiLevel, type MatchMeta, type MatchSnapshot, type SaveData, type SavedDeck, type Settings } from './save'
 
-export type Screen = 'title' | 'starter' | 'setup' | 'match' | 'result' | 'reward' | 'deck' | 'collection' | 'settings' | 'online' | 'onlineResult'
+export type Screen = 'title' | 'starter' | 'setup' | 'match' | 'result' | 'reward' | 'deck' | 'collection' | 'settings' | 'online' | 'onlineResult' | 'onlineDeck'
 const params = new URLSearchParams(typeof location !== 'undefined' ? location.search : '')
 export const debug = {
   unlockAll: params.get('unlock') === 'all',
@@ -118,7 +118,7 @@ export const useApp = create<AppState>((set, get) => {
         // a campaign match: the ladder Commander's own deck, AI level and battlefield
         const st = rungState(ri, sv.ladder.cleared, levelInfo(sv.xp).level)
         if (st.state === 'locked') return st.why ?? 'That Commander is not open yet.'
-        meta = { seed, env: r.env, level: r.handicap.level, deckId, deckName: sd.name, deckA, deckB: rungDeck(r), enemyName: r.commander, rung: r.id }
+        meta = { seed, env: r.env, level: r.handicap.level, deckId, deckName: sd.name, deckA, deckB: rungDeck(r), enemyName: r.commander, rung: r.id, ...(rungHandicap(r) ? { handicap: rungHandicap(r)! } : {}) }
       } else {
         // a skirmish: a starter deck of another faction, chosen by the seed
         const mine = deckFaction(deckA)

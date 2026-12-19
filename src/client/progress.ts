@@ -190,3 +190,13 @@ export function xpFor(outcome: Outcome, firstClear: boolean, t: ProgressionTable
   void t
   return matchXp(outcome) + (firstClear ? r.firstClear.xp : 0)
 }
+
+/** The engine's per-side handicap for a rung (HANDI-1): the ladder Commander's Supply income and structure hull as
+ *  fractions of the normal values. Undefined when the rung plays at par, so a par match hashes as a plain one. */
+export function rungHandicap(r: Rung): { B: { supplyRate?: number; hullMult?: number } } | undefined {
+  const { supplyPct, hullPct } = r.handicap
+  const b: { supplyRate?: number; hullMult?: number } = {}
+  if (typeof supplyPct === 'number' && supplyPct !== 100) b.supplyRate = supplyPct / 100
+  if (typeof hullPct === 'number' && hullPct !== 100) b.hullMult = hullPct / 100
+  return b.supplyRate === undefined && b.hullMult === undefined ? undefined : { B: b }
+}

@@ -68,3 +68,23 @@ Scene owner:
 
 ## Update
 The match screen now uses the scene placement ghost, view insets, HUD switches and entity anchors, and the reward loop (collection, card rewards, workshop, ladder, Commander level, save version 3) is built: see `M3-client.md`.
+
+## Update: two-phase Strike, staged cut-in, ladder handicap
+
+- **Two-phase Strike (STRIKE-10) offline.** The Strike button declares (`{ type: 'strike', slot }`); the ring opens on the engine's `hold` event and the press sends `strikeTiming`. When the AI Strikes, the same hold opens the brace ring and the press sends `brace`: both are real second inputs inside the engine's window, and a ring nobody presses resolves as the engine says (miss / unbraced). The ring's clock stands still while the match is held (pause, hidden tab, stalled frame). A declared Strike cannot be taken back. Fixed on the way: a ring that opened during a fast-forward tick was dropped by the store throttle, and a ring that only showed its verdict blocked the next Strike.
+- **Cut-in.** See `docs/status/client/M4-online.md` (second pass): Operator, portrait and kind go to the scene; rings sit at `onCutAnchors`.
+- **Ladder handicap (HANDI-1).** `ladder.json` `handicap.supplyPct` / `hullPct` are passed as `setup.handicap.B` (`rungHandicap`), kept in the match meta so a resumed match is the same match, and shown in words on the launch orders. Values were searched with `npx tsx src/client/tools/ladder_tune.mts` and measured with `npx tsx src/client/tools/ladder_climb.mts --games 30` (starter deck on the debug autopilot, which is the engine's AI at normal, against each rung's deck, AI level and handicap):
+
+| rung | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| AI level | easy | easy | easy | easy | normal | normal | normal | normal | hard | hard | hard | hard |
+| Supply % / hull % | 100/100 | 75/88 | 175/138 | 65/83 | 130/115 | 65/83 | 75/88 | 80/90 | 110/105 | 85/93 | 90/95 | 115/108 |
+| Concord wins | 93% | 100% | 87% | 47% | 93% | 63% | 67% | 60% | 30% | 30% | 30% | 7% |
+| Dominion wins | 83% | 93% | 67% | 53% | 80% | 60% | 53% | 57% | 27% | 27% | 13% | 23% |
+| League wins | 100% | 53% | 77% | 70% | 27% | 83% | 13% | 0% | 60% | 10% | 30% | 13% |
+| mean | 92% | 82% | 77% | 57% | 67% | 69% | 44% | 39% | 39% | 22% | 24% | 14% |
+
+  The mean steps down the ladder in bands (easy rungs about 80%, normal about 55%, hard about 25%); single matchups still swing (League against rungs 5, 7 and 8). The numbers move with every balance pass (rungs 5 and 6 were searched again after one landed mid-task): run the two tools again after one.
+- Tests: `tests/client/strike2.test.ts` (two-phase flow on the local driver, the cut-in fields, handicap passing and its effect in the engine).
+- Screenshots 01 to 11 retaken; 08 and 09 now show the staged cut-in with the ring at the scene's anchor (attacker beat with the Operator portrait, defender beat for the brace).
+

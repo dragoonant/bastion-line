@@ -6,7 +6,7 @@ import type { Env } from '../../engine'
 import { cue, music } from '../audio'
 import { linkName } from '../components/CardFace'
 import { db, FACTION_NAME } from '../data'
-import { tacticsOpen, levelInfo, rungLinks, rungDeck, RUNGS, rungState, TIERS, PROGRESSION } from '../progress'
+import { tacticsOpen, levelInfo, rungLinks, rungDeck, rungHandicap, RUNGS, rungState, TIERS, PROGRESSION, type Rung } from '../progress'
 import { loadModels } from '../match/models'
 import { deckFromDraft, type AiLevel } from '../save'
 import { useApp } from '../store'
@@ -19,6 +19,12 @@ const LEVELS: { id: AiLevel; note: string }[] = [
   { id: 'hard', note: 'Quick, and rarely misses the ring' },
 ]
 const ENV_NOTE: Record<Env, string> = { orbit: 'Open space over Halcyon', ground: 'The scarred plain at dusk', storm: 'Dunes under a lightning front', deep: 'The undersea trench' }
+
+/** What the rung's handicap does, in words (the numbers are the ladder data's own). */
+const handicapText = (r: Rung): string => {
+  const part = (v: number | null, what: string): string | null => (v == null || v === 100 ? null : `${what} ${v > 100 ? '+' : '−'}${Math.abs(v - 100)}%`)
+  return `This Commander's handicap: ${[part(r.handicap.supplyPct, 'Supply income'), part(r.handicap.hullPct, 'hull')].filter(Boolean).join(', ')}`
+}
 
 export function Setup() {
   const { save, go, startMatch, selectDeck } = useApp()
@@ -88,6 +94,7 @@ export function Setup() {
             <div className="dossier" data-testid="dossier">
               <h3>{rung.commander}</h3>
               <span className="muted">{rung.title} · {FACTION_NAME[rung.faction]} · {cap(rung.handicap.level)} · {cap(rung.env)}: {ENV_NOTE[rung.env]}</span>
+              {rungHandicap(rung) && <span className="muted" data-testid="rung-handicap">{handicapText(rung)}</span>}
               <p className="quote">{rung.line}</p>
               <p className="plan" data-testid="rung-plan"><b>Their plan:</b> {rung.planText}</p>
               <div className="pairs small">{rungDeck(rung).sorties.map((so, i) => <Mini key={i} id={so.rig} scale={0.3} />)}</div>
