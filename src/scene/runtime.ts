@@ -12,7 +12,7 @@ import { Overlay, type CutLayout } from './overlay'
 import { composeSubject, composeTwo, DEFAULT_BOUNDS, type Bounds } from './cutcam'
 import { ChargeFx } from './charge'
 import { Post } from './post'
-import { CameraRig, FREE, isPlayerCam, keyExtent } from './camera'
+import { CameraRig, emptyLaneBox, FREE, isPlayerCam, keyExtent, type LaneBox } from './camera'
 import { GLOW_COLORS, proceduralProvider } from './rigs/createRigModel'
 import type { ModelProvider } from './rigs/modelProvider'
 import { steerLateral } from './lanes'
@@ -158,6 +158,7 @@ export class SceneRuntime implements Director {
   private timeAbs = 0
   private factionSet = new Set<string>()
   private focusTmp = new THREE.Vector3(); private lf0 = new THREE.Vector3(); private lf1 = new THREE.Vector3()
+  private laneRaw: [LaneBox, LaneBox] = [emptyLaneBox(0), emptyLaneBox(1)]
 
   constructor(private renderer: THREE.WebGLRenderer, host: HTMLElement, tier: QualityTier = 'high', provider: ModelProvider = proceduralProvider) {
     this.q = QUALITY[tier]; this.provider = provider
@@ -1033,6 +1034,7 @@ export class SceneRuntime implements Director {
     }
     let fightN = 0; this.focusTmp.set(0, 0, 0)
     let l0 = 0, l1 = 0; this.lf0.set(0, 0, 0); this.lf1.set(0, 0, 0)
+    for (const b of this.laneRaw) { b.x0 = Infinity; b.x1 = -Infinity; b.z0 = Infinity; b.z1 = -Infinity }
     for (const [id, u] of this.units) {
       const tpos = u.targetId ? this.targetPoint(u.targetId, v3) : null
       u.update(fdt, this.time, this.fx, tpos, this.camera)
@@ -1041,6 +1043,7 @@ export class SceneRuntime implements Director {
       const w = u.state === 'attacking' || u.state === 'strikeWindup' ? 3 : 1
       this.focusTmp.x += u.pos.x * w; this.focusTmp.z += u.pos.z * w; fightN += w
       if (u.lane === 0) { this.lf0.x += u.pos.x; l0++ } else { this.lf1.x += u.pos.x; l1++ }
+      if (!u.flying) { const b = this.laneRaw[u.lane === 0 ? 0 : 1]; b.x0 = Math.min(b.x0, u.pos.x); b.x1 = Math.max(b.x1, u.pos.x); b.z0 = Math.min(b.z0, u.pos.z); b.z1 = Math.max(b.z1, u.pos.z) }
     }
     this.cutAnim(dt)
     for (const [id, d] of this.deploys) {
@@ -1082,6 +1085,11 @@ export class SceneRuntime implements Director {
     if (this.interestT > 0) { this.interestT -= dt; const k = clamp(this.interestT / 1.2, 0, 1) * 0.9; this.focus.x = lerp(this.focus.x, this.interest.x, k); this.focus.z = lerp(this.focus.z, this.interest.z, k) }
     this.laneFocus[0].x = damp(this.laneFocus[0].x, l0 ? this.lf0.x / l0 : 0, 2, dt)
     this.laneFocus[1].x = damp(this.laneFocus[1].x, l1 ? this.lf1.x / l1 : 0, 2, dt)
+    for (const lane of [0, 1] as const) {
+      const raw = this.laneRaw[lane], box = this.rig.laneBox[lane]
+      const t = raw.x0 <= raw.x1 ? raw : emptyLaneBox(lane)
+      box.x0 = damp(box.x0, t.x0, 1.6, dt); box.x1 = damp(box.x1, t.x1, 1.6, dt); box.z0 = damp(box.z0, t.z0, 1.6, dt); box.z1 = damp(box.z1, t.z1, 1.6, dt)
+    }
     const aim = (s: StructureView, range: number) => this.aimFor(s, range)
     for (const s of this.structs.values()) s.update(fdt, this.time, this.fx, aim)
     const env = this.envs[this.envName]
@@ -1132,7 +1140,7 @@ export class SceneRuntime implements Director {
     const u = this.units.get(this.trackId)
     const up = !!u && u.deadT < 0 && !u.gone
     if (up && u) {
-      this.rig.orbit.set(u.pos.x, Math.max(0, u.pos.y) + 4, u.pos.z)
+      this.rig.orbit.set(u.pos.x, Math.max(0, u.pos.y) + 2.4 * US, u.pos.z)
       this.trackLostT = -1
       return
     }

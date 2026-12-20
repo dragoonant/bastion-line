@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Lane, PlacementHit, PlacementSpec, SceneCallbacks, Side } from './types'
-import { LAT_REACH, dirOf, FIELD_LEN, LANE_W, laneZ, posToX, wx, WORLD_PER_UNIT, xToPos } from './util'
+import { LAT_REACH, dirOf, FIELD_LEN, LANE_W, laneZ, posToX, wx, WORLD_PER_UNIT, xToPos, UNIT_SCALE } from './util'
 import { UnitView } from './units'
 import { LANE_HALF } from './lanes'
 import { GLOW_COLORS } from './rigs/createRigModel'
@@ -9,8 +9,8 @@ import type { ModelProvider } from './rigs/modelProvider'
 /** pointer lateral reach: lat +-1 maps to +-LAT_REACH world units from the lane centre */
 export { LAT_REACH }
 const SIDE_COL: Record<Side, number> = { A: 0x35e0ff, B: 0xffb030 }
-const LAUNCH_Y = 5.8 * 3.3
-const HOVER = 1.3 * 3.3
+const LAUNCH_Y = 5.8 * UNIT_SCALE
+const HOVER = 1.3 * UNIT_SCALE
 
 export { posToX, xToPos }
 

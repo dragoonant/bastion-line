@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { CameraPreset } from './types'
-import { BASTION_SCALE, BASTION_X, CARRIER_HALF_X, CARRIER_YS, clamp, damp, LANE_W, LANE_Z, lerp, wx } from './util'
+import { BASTION_SCALE, BASTION_X, CARRIER_HALF_X, CARRIER_YS, clamp, damp, LANE_W, LANE_Z, lerp, US, wx } from './util'
 
 /** The points the default camera must keep on screen: both Carriers, all four Bastions and both launch rails. */
 function keyPoints(): THREE.Vector3[] {
@@ -69,7 +69,17 @@ export function fitOverview(aspect: number): Framing {
 }
 
 /** limits of the player's free camera: how close and how far, how low and how steep, and how far off the field it can wander */
-export const FREE = { minDist: 14, maxDist: 360, minPitch: 0.1, maxPitch: 1.45, maxX: 135, maxZ: 95, maxY: 30, trackDist: 62, fov: 40 }
+export const FREE = { minDist: 8, maxDist: 360, minPitch: 0.1, maxPitch: 1.45, maxX: 135, maxZ: 95, maxY: 30, trackDist: 34, fov: 40 }
+
+/** world-space box around one lane's machines (x along the field, z across it); the lane shots fit it */
+export interface LaneBox { x0: number; x1: number; z0: number; z1: number }
+/** an empty lane: Bastion to Bastion */
+export const emptyLaneBox = (lane: 0 | 1): LaneBox => {
+  const z = lane === 0 ? -LANE_Z : LANE_Z
+  return { x0: wx(BASTION_X) - 6, x1: wx(100 - BASTION_X) + 6, z0: z - 8, z1: z + 8 }
+}
+/** the narrowest a lane shot gets (world units along the field): one machine alone is still seen with its ground around it */
+export const LANE_MIN_SPAN = 30
 
 /** true for the presets the player drives (pan, turn, zoom) */
 export const isPlayerCam = (p: CameraPreset): boolean => p === 'free' || p === 'track'
@@ -86,6 +96,8 @@ export class CameraRig {
   /** 'free' and 'track': the camera orbits `orbit` (track: the runtime moves it onto the machine) at yaw / pitch / dist */
   readonly orbit = new THREE.Vector3(0, 1, 0)
   yaw = -0.26; pitch = 0.87; dist = 150; freeFov = FREE.fov
+  /** 'lane0' / 'lane1': the box around that lane's machines, kept up to date (and smoothed) by the runtime */
+  readonly laneBox: [LaneBox, LaneBox] = [emptyLaneBox(0), emptyLaneBox(1)]
   /** 0 right after a change of preset, rising to 1: a player camera glides there first, then follows input closely */
   private ease = 1
   /** cut-in layer */
@@ -148,8 +160,21 @@ export class CameraRig {
         this.dt.set(f.target.x + dr(1.4, 0.05), f.target.y, f.target.z + dr(0.6, 0.043)); this.dfov = f.fov; break
       }
       case 'lane0': case 'lane1': {
-        const f = laneFocus[this.preset === 'lane0' ? 0 : 1]
-        this.dp.set(f.x - 40 + dr(3, 0.11), 50 + dr(1, 0.13), f.z + 74); this.dt.set(f.x + 4, 2, f.z + 2); this.dfov = 40; break
+        // fit the box around the lane's machines: three-quarter from side A's flank, steeper for the far lane so the near one does not cover it
+        const lane = this.preset === 'lane0' ? 0 : 1
+        // a long lens from well up keeps the machines at both ends of the box about the same size
+        const b = this.laneBox[lane], fov = 28
+        const span = Math.max(LANE_MIN_SPAN, b.x1 - b.x0 + 14 * US), depth = Math.max(16, b.z1 - b.z0 + 8 * US)
+        const pitch = lane === 0 ? 0.95 : 0.82, yaw = -0.2
+        const th = Math.tan((fov * Math.PI) / 360), tw = th * this.aspect
+        // across: the span (a little foreshortened by the yaw) fills about 0.82 of the width; up: the depth, foreshortened by the pitch, plus a machine's height
+        const dw = (span * Math.cos(yaw) * 0.5) / (tw * 0.82)
+        const dh = ((depth * Math.sin(pitch) + 6 * US) * 0.5) / (th * 0.8)
+        const dist = Math.max(dw, dh)
+        const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, cp = Math.cos(pitch)
+        this.dt.set(cx + dr(0.6, 0.09), 1.5 * US, cz)
+        this.dp.set(this.dt.x + Math.sin(yaw) * cp * dist + dr(1, 0.11), this.dt.y + Math.sin(pitch) * dist + dr(0.4, 0.13), cz + Math.cos(yaw) * cp * dist)
+        this.dfov = fov; break
       }
       case 'carrierA': // from above and behind side A's Carrier, down both lanes toward the enemy
         this.dp.set(wx(0) - CARRIER_HALF_X * 2.6 + dr(1.2, 0.07), 46 + dr(0.6, 0.09), 14 + dr(1.2, 0.05)); this.dt.set(wx(38), 0, 2); this.dfov = 50; break
@@ -158,7 +183,8 @@ export class CameraRig {
       case 'horizon': // low and wide, looking across the field at the sky: the showcase for the environments
         this.dp.set(-62 + dr(3, 0.07), 12 + dr(0.8, 0.09), 72 + dr(2, 0.05)); this.dt.set(18 + dr(2, 0.04), 26, -80); this.dfov = 54; break
       case 'unit':
-        this.dp.set(focus.x + this.unitDir * 20 + dr(1.2, 0.2), 19 + dr(0.5, 0.17), focus.z + 44 * this.unitSide + dr(1, 0.13)); this.dt.set(focus.x + this.unitDir * 0.5, 6.2, focus.z); this.dfov = 30; break
+      { const k = US / (3.3 / 1.4) // authored for the first build's machine size
+        this.dp.set(focus.x + this.unitDir * 20 * k + dr(1.2 * k, 0.2), 19 * k + dr(0.5 * k, 0.17), focus.z + 44 * k * this.unitSide + dr(1 * k, 0.13)); this.dt.set(focus.x + this.unitDir * 0.5 * k, 6.2 * k, focus.z); this.dfov = 30; break }
       case 'follow':
         this.dp.set(focus.x - 44 + dr(2, 0.17), 38 + dr(0.8, 0.2), focus.z + 70 + dr(1.5, 0.12)); this.dt.set(focus.x + 3, 3.2, focus.z); this.dfov = 36; break
       case 'free': case 'track': {

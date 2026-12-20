@@ -1,4 +1,4 @@
-import { LANE_W } from './util'
+import { LANE_W, US } from './util'
 import type { UnitView } from './units'
 import type { StructureView } from './structures'
 
@@ -12,7 +12,7 @@ import type { StructureView } from './structures'
  */
 export const LANE_HALF = LANE_W / 2
 const EDGE = LANE_HALF - 5.5 // keep machines clear of the lane rails
-const MIN_SEP = 8.6
+const MIN_SEP = 3.65 * US // about one machine and a half apart
 const BASTION_CLEAR = 9
 
 /** 0, +1, -1, +2, -2 ... */

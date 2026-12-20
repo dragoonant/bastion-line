@@ -13,7 +13,7 @@ export const FIELD_LEN = 100 * WORLD_PER_UNIT
 /** carriers are scaled to span both lanes */
 export const CARRIER_XS = 1.45, CARRIER_YS = 1.45, CARRIER_ZS = 2.45
 export const CARRIER_HALF_X = 11.5 * CARRIER_XS
-export const UNIT_SCALE = 3.3 // a machine is ~4 world units tall before this scale (about 9.2 after: >= 6% of screen height in the overview at 16:9 and 4:3)
+export const UNIT_SCALE = 1.65 // a machine is ~4 world units tall before this scale (about 4.6 after): half the first build's 3.3, so the field reads big and the machines zip across it
 /** every hand-tuned machine-relative size below was authored at 1.4: multiply by this */
 export const US = UNIT_SCALE / 1.4
 /** a Bastion is about a third of the lane width across */

@@ -66,7 +66,7 @@ export class MatchController {
 
   /** `onFinish` replaces the local result flow (network play: the server decides rewards and rating). */
   constructor(readonly meta: MatchMeta, resume: MatchSnapshot | null, driver?: MatchDriver, private opts: { onFinish?: () => void } = {}) {
-    const setup: Setup = { seed: meta.seed, env: meta.env, decks: { A: meta.deckA, B: meta.deckB }, cards: db, ...(meta.handicap ? { handicap: meta.handicap } : {}) }
+    const setup: Setup = { seed: meta.seed, env: meta.env, decks: { A: meta.deckA, B: meta.deckB }, cards: db, ...(meta.handicap ? { handicap: meta.handicap } : {}), ...(Object.keys(debug.tune).length ? { tuning: debug.tune } : {}) }
     this.driver = driver ?? (resume ? resumeLocalDriver(resume, meta.level) : localDriver(setup, meta.level, (meta.seed ^ 0x9e3779b9) >>> 0))
     this.driver.speed = debug.speed
     this.driver.autopilot = debug.autoplay
