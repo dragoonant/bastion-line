@@ -7,6 +7,7 @@ import { levelInfo, RUNGS } from '../progress'
 import { useApp } from '../store'
 import { clock } from '../text'
 import { query } from '../../engine'
+import { TitleFilm } from '../components/TitleFilm'
 
 export function Title() {
   const { save, hasSave, owned, go, newGame, resumeMatch, setCommander, notice, dismissNotice } = useApp()
@@ -27,6 +28,7 @@ export function Title() {
   return (
     <div className="screen title" data-testid="title">
       <div className="dawn" /><div className="sun" /><div className="sea" /><div className="bow"><i /><i /><i /></div>
+      <TitleFilm still={save.settings.reducedMotion} />
       <h1 className="logo">BASTION LINE</h1>
       <p className="tag">Hold the line. Break theirs.</p>
       <nav className="menu">
