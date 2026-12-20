@@ -8,7 +8,7 @@ import { cue, duck, loop, music, say as sayLine } from '../audio'
 import { db } from '../data'
 import { inboundOf, launchBlock, launchCommand, launchRange } from '../launchApi'
 import type { MatchMeta, MatchSnapshot } from '../save'
-import { SceneAdapter } from '../sceneAdapter'
+import { SceneAdapter, sortieId } from '../sceneAdapter'
 import { newAudioMemo, soundsFor, type Sound } from './matchAudio'
 import { localDriver, resumeLocalDriver, type DriverEnd, type MatchDriver } from '../driver'
 import { debug, useApp } from '../store'
@@ -121,6 +121,7 @@ export class MatchController {
     h.rt.reset()
     h.rt.setEnv(this.meta.env)
     h.rt.setCamera('commander')
+    h.rt.onFollowChange = () => useMatch.setState({ following: null })
     h.rt.pushFrame(this.adapter.frame(this.driver.state))
     useMatch.setState({ ready: true })
     this.last = performance.now()
@@ -130,6 +131,7 @@ export class MatchController {
     window.addEventListener('blur', this.onBlur)
   }
   dispose(): void {
+    if (this.handle) this.handle.rt.onFollowChange = null
     window.clearInterval(this.timer); window.clearTimeout(this.aimTimer); window.clearTimeout(this.endTimer)
     document.removeEventListener('visibilitychange', this.onVisibility)
     window.removeEventListener('blur', this.onBlur)
@@ -214,6 +216,8 @@ export class MatchController {
         case 'end': this.onEnd(state); break
       }
     }
+    const fs = useMatch.getState().following
+    if (fs !== null && state.sides.A.sorties[fs]?.status !== 'field') this.unfollow(true) // downed, recalled or sent to repair
     this.inbound = inbound
     // fast-forward: the store is refreshed every few ticks, but never at the cost of a ring opening or closing
     if (fast && state.tick % 5 !== 0 && !state.ended && aim === useMatch.getState().aim) return
@@ -294,6 +298,26 @@ export class MatchController {
     return true
   }
   cancel(): void { useMatch.setState({ targeting: null }) }
+  // ---- camera follow (tap a deployed card) ----------------------------------------------------
+  /** Follow this machine: a smooth move to centre it, then tracking. The same slot again returns to the previous view; another slot switches. */
+  follow(slot: number): boolean {
+    const u = this.driver.state.sides.A.sorties[slot]
+    const h = this.handle
+    if (!u || !h || u.status !== 'field') return false
+    const cur = useMatch.getState().following
+    if (cur === slot) { this.unfollow(true); return true }
+    h.rt.followUnit(sortieId('A', slot))
+    useMatch.setState({ following: slot, selected: slot, targeting: null })
+    cue('ui.arm')
+    return true
+  }
+  /** Leave follow mode; `restore` returns to exactly the view the player had before. */
+  unfollow(restore = true): boolean {
+    if (useMatch.getState().following === null) return false
+    this.handle?.rt.followUnit(null, restore)
+    useMatch.setState({ following: null })
+    return true
+  }
   /** Number key or card click: arm a ready card for launch, or select a fielded unit. */
   arm(slot: number): void {
     const u = this.driver.state.sides.A.sorties[slot]
@@ -303,6 +327,7 @@ export class MatchController {
       if (ui.targeting?.kind === 'launch' && ui.targeting.slot === slot) { useMatch.setState({ targeting: null }); return }
       const why = this.launchBlock(slot)
       if (why) { this.say(whyNot(why)); return }
+      this.unfollow(true)
       cue('ui.arm')
       const cur = ui.cursor
       const lane: Lane = launchRange(this.driver.state, 'A', cur.lane) ? cur.lane : cur.lane === 0 ? 1 : 0

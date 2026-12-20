@@ -119,6 +119,25 @@ export class SceneRuntime implements Director {
   }
   setMinimap(on: boolean): void { this.mini.setVisible(on) }
   panToField(fieldX: number, z: number): void { this.rig.panTo(fieldX, z) }
+  // ---- follow mode (the player taps a deployed card): the view centres on one machine and tracks it ----
+  private followId: string | null = null
+  /** told when follow ends without the caller asking (the player panned or zoomed, or the machine is gone) */
+  onFollowChange: ((id: string | null) => void) | null = null
+  get following(): string | null { return this.followId }
+  followUnit(id: string | null, restore = true): void {
+    if (id === null) { if (this.followId !== null) { this.followId = null; this.rig.endFollow(restore) } return }
+    if (this.rig.preset !== 'commander') return
+    this.followId = id; this.followT0 = performance.now(); this.rig.beginFollow(); this.updateFollow()
+  }
+  private updateFollow(): void {
+    if (this.followId === null) return
+    const u = this.units.get(this.followId)
+    if (u && u.deadT < 0) this.rig.followWorld(u.pos.x, u.pos.z)
+    else if (u) { this.followId = null; this.rig.endFollow(true); this.onFollowChange?.(null) }
+    else if (performance.now() - this.followT0 > 2500) { this.followId = null; this.rig.endFollow(true); this.onFollowChange?.(null) } // never appeared
+  }
+  private followT0 = 0
+  private _followHook = (this.rig.onFollowEnd = () => { this.followId = null; this.onFollowChange?.(null) })
   get viewState(): { side: Side; x: number; z: number; zoom: number } { const c = this.rig.cmd; return { side: c.side, x: c.x, z: c.z, zoom: this.rig.zoom } }
   /** world point under a screen pixel on the deck (null when the ray misses) */
   groundAt(px: number, py: number, out: THREE.Vector3): THREE.Vector3 | null {
@@ -1129,7 +1148,7 @@ export class SceneRuntime implements Director {
       this.cutKey.position.copy(this.camera.position).add(v3.set(0, 4, 0)); this.cutKey.intensity = 22
       this.cutRim.position.set(this.focus.x - this.rig.unitDir * 12, 12, this.focus.z - 12); this.cutRim.intensity = 26
     }
-    this.rig.desired(this.timeAbs, this.focus, this.laneFocus); this.rig.step(dt); this.camDt = dt
+    this.updateFollow(); this.rig.desired(this.timeAbs, this.focus, this.laneFocus); this.rig.step(dt); this.camDt = dt
     this.updateBeat(dt)
     this.placeCamera()
     this.updateOverlay(dt)
