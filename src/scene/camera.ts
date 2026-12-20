@@ -9,10 +9,9 @@ function keyPoints(): THREE.Vector3[] {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [0, h]) pts.push(new THREE.Vector3(cx + sx * hx, y, cz + sz * hz))
   }
   const half = LANE_Z + LANE_W / 2
-  // the Carrier models are up to 43 deep and 36 high, placed with their front edge on the field line: keep the front 3/4 of the hull and the lower hull in view
-  const cx = 21.6, ch = 30
-  box(wx(0) - cx, 0, cx * 0.75, half - 4, ch) // Carrier A
-  box(wx(100) + cx, 0, cx * 0.75, half - 4, ch) // Carrier B
+  // frame the lanes; the Carriers (up to 43 deep, 36 high) may crop at the screen edge: only their bows (the first 12 units past the field line, catapults and launch sockets) must stay in view
+  box(wx(0) - 6, 0, 6, half - 6, 18) // Carrier A bow
+  box(wx(100) + 6, 0, 6, half - 6, 18) // Carrier B bow
   for (const bx of [BASTION_X, 100 - BASTION_X]) for (const z of [-LANE_Z, LANE_Z]) box(wx(bx), z, 5.8 * BASTION_SCALE, 5.8 * BASTION_SCALE, 11.5 * BASTION_SCALE) // four Bastions
   for (const x of [0, 100]) for (const z of [-LANE_Z, LANE_Z]) pts.push(new THREE.Vector3(wx(x), 9, z)) // machines at the rail heads
   return pts

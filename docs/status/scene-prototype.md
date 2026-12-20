@@ -205,3 +205,7 @@ keeps the old box blocks (`?models=box` forces the blocks). Each side shows its 
 - `half-health-bastion-dominion`, `half-health-bastion-league`: damaged map, smoke and sparks.
 - `collapse-1-charges` to `collapse-6-wreck`: Bastion collapse on the ground map; `collapse-orbit-burst`, `collapse-orbit-after` on orbit.
 - `carrier-destroy-1-blasts` to `-4-wreck` (orbit), `carrier-destroy-ground-2-split`, `-4-wreck`.
+
+### Overview framing (revised)
+The overview camera frames the lanes (about two thirds of the width) plus only the first 12 units of each Carrier (bow, catapult and launch sockets); the rest of a Carrier may crop at the screen edge. The Carriers keep their 1:1 size. Camera key points: `camera.ts` `keyPoints()`.
+The `storm` map is intentionally the dark-sand map: the cloud decks and lightning live in the sky dome and show in the `horizon` camera (`29-storm-lightning`); from the raised overview only the darker ground, pylons and blowing sand are in frame.
