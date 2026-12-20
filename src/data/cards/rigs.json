@@ -2154,8 +2154,8 @@
     "rarity": "line",
     "class": "brawler",
     "cost": 3,
-    "hp": 890,
-    "melee": 62,
+    "hp": 700,
+    "melee": 81,
     "ranged": 20,
     "speed": 38,
     "aptitude": {
@@ -2190,10 +2190,10 @@
     },
     "strike": {
       "name": "Drill Bite",
-      "text": "Strike: 2 segments, single target, power 1490.",
+      "text": "Strike: 2 segments, single target, power 1940.",
       "cost": 2,
       "shape": "single",
-      "power": 1490
+      "power": 1940
     },
     "links": [
       "deepcut-clan",
@@ -2211,8 +2211,8 @@
     "rarity": "line",
     "class": "raider",
     "cost": 2,
-    "hp": 540,
-    "melee": 44,
+    "hp": 500,
+    "melee": 48,
     "ranged": 30,
     "speed": 64,
     "aptitude": {
@@ -2233,10 +2233,10 @@
     },
     "strike": {
       "name": "Snap Bite",
-      "text": "Strike: 2 segments, single target, power 1060.",
+      "text": "Strike: 2 segments, single target, power 1150.",
       "cost": 2,
       "shape": "single",
-      "power": 1060
+      "power": 1150
     },
     "links": [
       "pack-company",
@@ -2254,9 +2254,9 @@
     "rarity": "line",
     "class": "marksman",
     "cost": 3,
-    "hp": 650,
+    "hp": 500,
     "melee": 20,
-    "ranged": 81,
+    "ranged": 96,
     "speed": 49,
     "aptitude": {
       "orbit": "C",
@@ -2288,10 +2288,10 @@
     },
     "strike": {
       "name": "Pin Shot",
-      "text": "Strike: 2 segments, single target, power 1940.",
+      "text": "Strike: 2 segments, single target, power 2300.",
       "cost": 2,
       "shape": "single",
-      "power": 1940
+      "power": 2300
     },
     "links": [
       "outer-lights",
@@ -2309,8 +2309,8 @@
     "rarity": "line",
     "class": "brawler",
     "cost": 4,
-    "hp": 1100,
-    "melee": 68,
+    "hp": 880,
+    "melee": 90,
     "ranged": 20,
     "speed": 44,
     "aptitude": {
@@ -2327,10 +2327,10 @@
     },
     "strike": {
       "name": "Haymaker",
-      "text": "Strike: 2 segments, single target, power 1630.",
+      "text": "Strike: 2 segments, single target, power 2160.",
       "cost": 2,
       "shape": "single",
-      "power": 1630
+      "power": 2160
     },
     "links": [
       "deepcut-clan",
@@ -2347,9 +2347,9 @@
     "rarity": "line",
     "class": "raider",
     "cost": 3,
-    "hp": 650,
+    "hp": 500,
     "melee": 36,
-    "ranged": 51,
+    "ranged": 66,
     "speed": 76,
     "aptitude": {
       "orbit": "B",
@@ -2369,10 +2369,10 @@
     },
     "strike": {
       "name": "Quick Knife",
-      "text": "Strike: 2 segments, single target, power 1220.",
+      "text": "Strike: 2 segments, single target, power 1580.",
       "cost": 2,
       "shape": "single",
-      "power": 1220
+      "power": 1580
     },
     "links": [
       "pack-company",

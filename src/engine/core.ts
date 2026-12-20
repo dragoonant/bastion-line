@@ -141,6 +141,14 @@ export function guarded(s: State, side: Side, r: TargetRef): boolean {
   if (r.kind === 'carrier') return s.sides[side].sorties.some((u) => s.sides[side].bastions[u.lane].fallen && atPost(s, side, u))
   return false
 }
+/** LOCK-3a: a Warden on a foray may keep a lock (and fight) up to `warden.leash` from its post; while breaking off, only inside its circle. */
+export function wardenReach(s: State, u: Sortie): number {
+  return (u.foray ?? 0) < 0 ? tn(s, 'warden.zone') : tn(s, 'warden.leash')
+}
+/** LOCK-3a: radius around the post inside which a Warden picks up a NEW lock: `warden.alert`, or its circle while breaking off. */
+export function wardenAlert(s: State, u: Sortie): number {
+  return (u.foray ?? 0) < 0 ? tn(s, 'warden.zone') : tn(s, 'warden.alert')
+}
 export const hasWarden = (s: State, side: Side, lane: Lane): boolean => s.sides[side].sorties.some((u) => u.lane === lane && atPost(s, side, u))
 
 // ---- doctrine multipliers (ROLE-1) ----
@@ -190,8 +198,8 @@ export function computeLock(s: State, side: Side, u: Sortie): TargetRef | null {
   const enemy = other(side)
   const warden = u.def.doctrine === 'warden'
   const post = warden ? postX(s, side, u.lane) : 0
-  const zone = tn(s, 'warden.zone')
-  const inZone = (r: TargetRef): boolean => !warden || Math.abs(refX(s, r) - post) <= zone
+  const reach = warden ? wardenReach(s, u) : Infinity
+  const inZone = (r: TargetRef): boolean => !warden || Math.abs(refX(s, r) - post) <= reach
   // duel (LOCK-9)
   if (u.duel && u.duelUntil > s.clock) {
     const d: TargetRef = { kind: 'sortie', side: u.duel.side, slot: u.duel.slot }
@@ -218,7 +226,7 @@ export function computeLock(s: State, side: Side, u: Sortie): TargetRef | null {
     }
     case 'warden': {
       if (u.lock && (u.lock.kind === 'sortie' || u.lock.kind === 'summon') && validLock(s, side, u, u.lock) && inZone(u.lock)) return u.lock
-      return nearestEnemy(s, side, u.lane, u.x, u, zone, post)
+      return nearestEnemy(s, side, u.lane, u.x, u, wardenAlert(s, u), post)
     }
   }
 }

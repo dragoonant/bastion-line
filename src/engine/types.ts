@@ -83,6 +83,8 @@ export interface Sortie {
   recover: number
   /** Clock tick of the last landing (Hunters hold at the landing point for `hunter.holdSeconds` after it). */
   landed: number
+  /** LOCK-3a: ticks a Warden has spent off its post on the current foray; -1 = breaking off and returning to the post. 0 for other doctrines. */
+  foray: number
   /** Sideways placement across the lane, -1..1; stored and reported for the client, no rules effect (LAUNCH-7). */
   lat: number
   transitKind: TransitKind

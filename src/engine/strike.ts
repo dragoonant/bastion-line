@@ -1,5 +1,5 @@
 // STRIKE-2..7: targets and damage of a Strike. Pure.
-import { attackerDuelBlocks, buffMult, dirOf, mainWeapon, postX, refTargetable, refX, roleMult, sameRef } from './core'
+import { attackerDuelBlocks, buffMult, dirOf, mainWeapon, postX, refTargetable, refX, roleMult, sameRef, wardenReach } from './core'
 import { enemiesIn } from './effects'
 import { tn } from './tuning'
 import type { Side, State, TargetRef, Timing } from './types'
@@ -15,7 +15,7 @@ export function strikeTargets(s: State, side: Side, slot: number): StrikeTargets
   const reach = tn(s, m.kind === 'melee' ? 'strike.reach.melee' : 'strike.reach.ranged')
   const warden = u.def.doctrine === 'warden'
   const post = warden ? postX(s, side, u.lane) : 0
-  const zone = tn(s, 'warden.zone')
+  const zone = warden ? wardenReach(s, u) : Infinity
   const okX = (x: number): boolean => !warden || Math.abs(x - post) <= zone
   const lockOk = !!lock && lock.side !== side && refTargetable(s, lock) && Math.abs(refX(s, lock) - u.x) <= reach && okX(refX(s, lock)) && !attackerDuelBlocks(s, u, lock)
   const rad = st.radius ?? tn(s, 'strike.radius')

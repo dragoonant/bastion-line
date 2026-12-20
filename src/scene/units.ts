@@ -66,8 +66,12 @@ export class UnitView {
   doctrine = 'hunter'
   targetId: string | undefined
   flashV = 0; recoil = 0; lunge = 0; raise = 0
-  /** lateral placement across the lane (presentation only): stable slot, current and target offset from the lane centre */
-  slot = 0; lat = 0; latTarget = 0
+  /** lateral placement across the lane (presentation only, see lanes.ts): slot, current offset from the lane centre, goal, sideways speed */
+  slot = 0; lat = 0; latTarget = 0; latVel = 0
+  /** free roaming (lanes.ts): wander goal and its timer, per-unit random seed and counter */
+  roam = Number.NaN; roamT = 0; roamSeed = 0; roamN = 0
+  /** the machine target the lateral goal is built around, the side it approaches from, and a marksman's firing spot */
+  engaged: string | undefined = undefined; flankSide: 1 | -1 = 1; spot = 0; spotT = 0
   launchT = -1; launchFrom = 0
   /** deck height of the launch (the Carrier model's launch_start socket when it has one) */
   launchY = LAUNCH_Y
@@ -106,6 +110,7 @@ export class UnitView {
     this.model = provider.create(s.chassis, s.faction, s.class, s.id)
     this.placeholder = !provider.has(s.chassis)
     this.phase = (hashStr(s.id) % 628) / 100
+    this.roamSeed = hashStr(s.id)
     this.strafeAmp = this.cls === 'brawler' ? 2.4 : this.cls === 'marksman' ? 4.8 : 5.4
     this.model.root.scale.setScalar(UNIT_SCALE)
     this.lean.add(this.model.root)
@@ -355,6 +360,7 @@ export class UnitView {
     let want = this.side === 'A' ? 0 : Math.PI
     if (targetPos && this.state !== 'moving') want = Math.atan2(-(targetPos.z - this.pos.z), targetPos.x - this.pos.x)
     else if (targetPos) want = Math.atan2(-(targetPos.z - this.pos.z) * 0.35, targetPos.x - this.pos.x)
+    else if (this.state === 'moving' && Math.abs(this.latVel) > 0.6) want = Math.atan2(-this.latVel * 0.8, dir * Math.max(3, Math.abs(this.vel))) // turn into a sideways drift
     let d = want - this.heading; d = Math.atan2(Math.sin(d), Math.cos(d))
     this.heading += d * clamp(dt * 7, 0, 1)
     this.root.position.copy(this.pos)
@@ -363,7 +369,7 @@ export class UnitView {
     const speedN = clamp(Math.abs(this.vel) / 7, 0, 1.2)
     const targetLean = -0.22 * speedN - launchBoost * 0.3 + (this.state === 'stunned' ? Math.sin(time * 25) * 0.1 : 0)
     this.lean.rotation.z = damp(this.lean.rotation.z, targetLean, 8, dt)
-    this.lean.rotation.x = damp(this.lean.rotation.x, this.strafeCur * 0.02 + (this.state === 'stunned' ? Math.sin(time * 19) * 0.1 : 0), 6, dt)
+    this.lean.rotation.x = damp(this.lean.rotation.x, this.strafeCur * 0.02 + this.latVel * 0.012 * dir + (this.state === 'stunned' ? Math.sin(time * 19) * 0.1 : 0), 6, dt)
     // arms
     const aim = this.cls === 'marksman' ? 1.0 : 0.6
     this.model.armR.rotation.z = damp(this.model.armR.rotation.z, (this.state === 'attacking' || this.state === 'strikeWindup' ? aim : 0.1) + this.raise * (this.cls === 'brawler' ? 0.3 : 0.2) - this.recoil * 0.2, 14, dt)
