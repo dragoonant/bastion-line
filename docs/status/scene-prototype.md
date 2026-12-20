@@ -165,3 +165,43 @@ Durations follow `strikeStart.hold`; nothing is hard-coded except the 0.58 split
 - Impact frame: camera across the line between the two machines on a long lens; both stay in frame (`strike-sheets/pair*.png`, frames 4 and 5).
 - `SceneFrame.factions?: { A, B }` starts Carriers and Bastions in faction colours from the first frame (`11-carrier-faction-start.png`, League side); without it the colours are learnt from the first Sortie.
 - Stealthed Sorties are more solid (opacity about 0.6) and flash less when hit (`06-ability-beam.png`, `08-stun-and-blast.png`).
+
+## Structures: the six GLB Bastions and Carriers (replaces the block stand-ins)
+
+`public/models/structures/manifest.json` (read-only art output) lists three Bastions and three Carriers. They load lazily like the
+chassis (`src/scene/rigs/structureProvider.ts`: manifest, `GLTFLoader` with the meshopt decoder, damaged map as `flipY=false` sRGB texture).
+The page preloads the match's two factions before it shows the scene (`structureAssets.ensure`); anything not yet loaded, or that fails,
+keeps the old box blocks (`?models=box` forces the blocks). Each side shows its own faction's pair from `SceneFrame.factions`
+(`StructureView.setFaction` requests the model; no seam change). `src/scene/structureModel.ts` is one placed instance.
+
+- **Placement by bounds.** Models are 1:1 world units, +X toward the field. A Carrier's centre is `field line -/+ bounds.max.x`, so its front
+  edge is on the field line whatever its depth (Dominion 43 deep, Concord 33, League 33). Bastions keep the frame's `x`. Side B gets a half
+  turn about Y (the Concord Bastion is symmetric; Dominion and League face +X). The camera key points (`camera.ts`) use the 43-deep, 30-high
+  Carrier box, so both Carriers stay in the overview at 16:9 and 4:3.
+- **Gear and thrusters.** `orbit` is the only orbital map: the `gear` node (Dominion tracks, League leg cradle) is hidden, `thruster_*`
+  sockets burn (additive cones, flicker), and the League hull is lowered so its underside is about 3 above the deck (it sat 6.9 up).
+  Ground, storm and deep show the gear and no thruster glow. Concord has no gear and always hovers on its thrusters. `nozzle_*` main
+  engines burn on every map.
+- **Launch.** Units appear at `launch_start_<lane>` (the socket whose world z matches the lane, so side B's half turn is handled), at its
+  deck height, with a streak to `launch_end_*` and lamps chasing along the rail (`UnitView.startLaunch(fx, lp)`).
+- **Turrets and muzzles.** Each `turret_i` yaws about +Y toward its target relative to `restYawDeg`; shots and flashes start at the
+  `muzzle_*` empties (twin barrels alternate), tinted by faction. Carriers' guns act as point defence.
+- **Damage.** At 55% hull or less the material map swaps to `<id>-damaged.jpg` (same UVs); smoke, fire and sparks come out of random hull points.
+- **Collapse and destruction.** A Bastion shakes, blasts inside, then bursts: its `piece_*` chunks and turrets are thrown out, tumble, bounce
+  once with a dust ring and smoke, and burn for 14 s; smoke and fire also pour out of the roof holes under the removed turrets and the broken
+  edges of the chunks, which hides the open inside faces. A Carrier blasts for 2.4 s, then its six hull sections split; on ground maps they
+  crash with explosions and scorch marks, on the orbital map they fall away burning. The slow-motion beat camera for Bastions now films from
+  the field side (the old side ended inside a Dominion Carrier).
+- **Check.** Over-bright pixels (luminance above 240) stay under 0.5% in every structure shot (limit 12%). Hardware GL (RTX 5080,
+  1600x900 High, `tools/scene/perf.mjs`): 59-60 fps rAF with the demo, 10 and 20 units; frame cost about 1.5-3 ms (the very first frame after
+  load costs about 15 ms while the programs compile).
+- **Defects seen** (from the art notes, all as expected): chunks are single shells, so a very close look at a landed chunk shows its inside;
+  League Carrier `turret_1` has no barrel, so it only turns; there is no pitch (each turret is one mesh).
+
+### Structure screenshots (`docs/status/scene/structures/`, `node tools/scene/shots.mjs --out structures --shot name:t:env:cam[:match|a-b]`)
+
+- `ov-<concord-dominion|concord-league|dominion-league>-<orbit|ground|storm|deep>.png`: overview of each matchup on each map (12).
+- `launch-concord-orbit`, `launch-concord-ground`: lane-level launches off the Concord catapult (`launch_start` to `launch_end`); `launch-dominion-ground`, `launch-league-orbit` are the same moment 0.9 s later with the far side's structures and inbound markers.
+- `half-health-bastion-dominion`, `half-health-bastion-league`: damaged map, smoke and sparks.
+- `collapse-1-charges` to `collapse-6-wreck`: Bastion collapse on the ground map; `collapse-orbit-burst`, `collapse-orbit-after` on orbit.
+- `carrier-destroy-1-blasts` to `-4-wreck` (orbit), `carrier-destroy-ground-2-split`, `-4-wreck`.

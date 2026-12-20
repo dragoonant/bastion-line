@@ -13,7 +13,7 @@ const arg = (k, d) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i
 const only = arg('only', '')?.split(',').filter(Boolean)
 const quality = arg('quality', 'high')
 const root = resolve(import.meta.dirname, '../..')
-const outDir = resolve(root, 'docs/status/scene')
+const outDir = resolve(root, 'docs/status/scene', arg('out', ''))
 mkdirSync(outDir, { recursive: true })
 
 let url = arg('url', 'http://localhost:5290/battlefield.html')
@@ -99,7 +99,7 @@ const SHOTS = [
 ]
 
 const custom = arg('shot', '')
-if (custom) for (const c of custom.split(',')) { const [n, t, e, cm] = c.split(':'); SHOTS.push([n, Number(t), e, cm]) }
+if (custom) for (const c of custom.split(',')) { const [n, t, e, cm, sd] = c.split(':'); SHOTS.push([n, Number(t), e, cm, sd ? (sd.includes('-') ? { sides: sd } : { match: sd }) : undefined]) }
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] })
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 })
 const metric = await browser.newPage()
@@ -126,11 +126,11 @@ let curQ = quality
 page.on('pageerror', (e) => console.log('PAGE ERROR', e.message))
 page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log('console', m.type(), m.text().slice(0, 300)) })
 const pages = { dominion: page }
-let leaguePage = null
-async function openPage(pg, match) {
+const extra = new Map()
+async function openPage(pg, match, sides = '') {
   pg.on('pageerror', (e) => console.log('PAGE ERROR', e.message))
   pg.on('console', (m) => { if (m.type() === 'error') console.log('console', m.type(), m.text().slice(0, 300)) })
-  await pg.goto(`${url}?autoplay=0&quality=${quality}&models=${arg('models', 'glb')}&match=${match}`)
+  await pg.goto(`${url}?autoplay=0&quality=${quality}&models=${arg('models', 'glb')}&match=${match}${sides ? `&sides=${sides}` : ''}`)
   await pg.waitForFunction(() => window.__blReady === true, null, { timeout: 180000 })
   await pg.addStyleTag({ content: '.ui,.hud{display:none!important}' })
   await pg.evaluate(() => document.fonts.ready)
@@ -142,7 +142,7 @@ for (const [name, t, env, cam, opt] of SHOTS) {
   const s = Date.now()
   const w = opt?.w ?? 1600, h = opt?.h ?? 900, q = opt?.quality ?? quality
   let pg = page
-  if (opt?.match === 'league') { if (!leaguePage) { leaguePage = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 }); await openPage(leaguePage, 'league') } pg = leaguePage }
+  { const key = `${opt?.match ?? 'dominion'}|${opt?.sides ?? ''}`; if (key !== 'dominion|') { if (!extra.has(key)) { const np = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 }); await openPage(np, opt?.match ?? 'dominion', opt?.sides ?? ''); extra.set(key, np) } pg = extra.get(key) } }
   await pg.setViewportSize({ width: w, height: h })
   if (q !== curQ) { await pg.evaluate((qq) => window.__bl.setQuality(qq), q); curQ = q }
   await pg.evaluate(([e, c]) => { window.__bl.setEnv(e); window.__bl.setCamera(c) }, [env, cam])

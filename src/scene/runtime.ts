@@ -22,6 +22,7 @@ import { WORLD_PER_UNIT, laneToWorld, worldToLane, BASTION_SCALE, clamp, damp, d
 
 const ENV_NAMES: Env[] = ['orbit', 'ground', 'storm', 'deep']
 const _pj3 = new THREE.Vector3(), _pj = new THREE.Vector3(), _pj2 = new THREE.Vector3(), _ndc = new THREE.Vector2(), _ray = new THREE.Raycaster(), _plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+const _lpA = new THREE.Vector3(), _lpB = new THREE.Vector3()
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3()
 type RGB = [number, number, number]
 
@@ -188,6 +189,7 @@ export class SceneRuntime implements Director {
       const c = new StructureView(`${side}-carrier`, side, 'carrier'); this.structs.set(c.id, c); this.scene.add(c.group)
       for (const lane of [0, 1] as const) { const b = new StructureView(`${side}-bastion-${lane}`, side, 'bastion', lane); this.structs.set(b.id, b); this.scene.add(b.group) }
     }
+    for (const s of this.structs.values()) s.setOrbital(this.envName === 'orbit')
     this.post = new Post(renderer, this.scene, this.camera, this.q)
     this.post.hooks = {
       begin: () => {
@@ -339,15 +341,17 @@ export class SceneRuntime implements Director {
     // slow orbit around the point, always from the field side so the action is in front
     const ang = (k - 0.5) * (b.kind === 'carrier' ? 0.7 : 0.5)
     const r = b.kind === 'carrier' ? 100 : 62, h = b.kind === 'carrier' ? 46 : 28
-    const base = b.dir > 0 ? Math.PI : 0 // look from the field toward the structure
+    // Bastions are filmed from the field side (the Carrier models behind them are tall and deep); the Carrier from beyond its flank
+    const base = (b.dir > 0) === (b.kind === 'carrier') ? Math.PI : 0
     const a = base + ang + (b.kind === 'carrier' ? 0.75 * b.dir * -1 : 0.55 * b.dir * -1)
     this.beatPos.set(b.pos.x + Math.cos(a) * r * 0.8, h + k * 3, b.pos.z + Math.sin(a) * r + 6)
-    this.beatTarget.set(b.pos.x, b.kind === 'carrier' ? 10 : 8, b.pos.z * 0.7)
+    this.beatTarget.set(b.pos.x, b.kind === 'carrier' ? 16 : 8, b.pos.z * 0.7)
     this.beatFov = b.kind === 'carrier' ? 48 : 42
   }
 
   private switchEnv(e: Env): void {
     this.envName = e; this.fx.deep = e === 'deep'
+    for (const s of this.structs.values()) s.setOrbital(e === 'orbit')
     for (const n of ENV_NAMES) this.envs[n].group.visible = n === e
     this.applyLook()
   }
@@ -385,7 +389,9 @@ export class SceneRuntime implements Director {
   private col(u: Shooter): RGB { const c = new THREE.Color(u.glowColor()); return [c.r, c.g, c.b] }
 
   private launch(u: UnitView, p: { eta: number; x: number; lat: number } | null): void {
-    if (p) u.startFlight(this.fx, p.eta, p.x, p.lat); else u.startLaunch(this.fx)
+    const c = this.structs.get(`${u.side}-carrier`)
+    const lp = c && c.launchPoints(u.lane, _lpA, _lpB) ? { start: _lpA, end: _lpB } : null
+    if (p) u.startFlight(this.fx, p.eta, p.x, p.lat, lp); else u.startLaunch(this.fx, lp)
   }
 
   // ---- event handling -----------------------------------------------------------

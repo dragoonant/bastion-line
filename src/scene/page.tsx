@@ -5,11 +5,13 @@ import './fonts/fonts.css'
 import { Battlefield, type BattlefieldHandle } from './Battlefield'
 import type { CameraPreset, Env, QualityTier, SceneCallbacks } from './types'
 import type { ModelProvider } from './rigs/modelProvider'
-import { DEMO_DURATION, demoPlan, eventsBetween, frameAt, FRAME_DT, match, matchChassis, MATCHES, setMatch, type Match } from './demo/script'
+import { structureAssets } from './rigs/structureProvider'
+import { DEMO_DURATION, demoPlan, eventsBetween, frameAt, FRAME_DT, match, matchChassis, matchFactions, MATCHES, setMatch, setSides, type Match } from './demo/script'
 
 const params = new URLSearchParams(location.search)
 const matchParam = params.get('match') as Match | null
 if (matchParam && MATCHES.includes(matchParam)) setMatch(matchParam)
+{ const sd = params.get('sides')?.split('-'); const F = ['concord', 'dominion', 'league']; if (sd && sd.length === 2 && sd.every((x) => F.includes(x))) setSides(sd[0] as 'concord', sd[1] as 'concord') }
 const autoplay = params.get('autoplay') !== '0'
 const perf = params.get('perf') === 'hud'
 
@@ -58,7 +60,9 @@ class Player {
 /** ?models=glb (default): use public/models/*.glb when the files load, else the box stand-ins; ?models=box forces stand-ins */
 let provider: ModelProvider | undefined
 async function loadProvider(): Promise<void> {
-  if (params.get('models') === 'box') return
+  if (params.get('models') === 'box') { structureAssets.enabled = false; return }
+  // the six structures: preloaded for the match's factions before the scene shows; the box blocks stand in for any that fail
+  await structureAssets.ensure(matchFactions(match)).catch(() => undefined)
   try {
     const { createGlbProvider, loadManifest } = await import('./rigs/glbProvider')
     const urls = await loadManifest()

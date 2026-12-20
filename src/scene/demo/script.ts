@@ -77,6 +77,11 @@ const CAST: Record<string, Record<Match, string>> = {
   'B-magpie': { dominion: 'rampart', league: 'auger', dominion2: 'scarp', league2: 'weasel' },
 }
 const bFaction = (m: Match): Faction => (m.startsWith('league') ? 'league' : 'dominion')
+/** the factions of both sides in a match (the page preloads their structure models) */
+let sideOverride: { A?: Faction; B?: Faction } = {}
+/** show another faction's structures on a side (screenshots of the third matchup); the machines keep the match's cast */
+export function setSides(a?: Faction, b?: Faction): void { sideOverride = { A: a, B: b } }
+export const matchFactions = (m: Match): Faction[] => [sideOverride.A ?? 'concord', sideOverride.B ?? bFaction(m)]
 function cast(m: Match): Actor[] {
   return BASE.map((a) => {
     const chassis = CAST[a.id]![m]
@@ -294,7 +299,7 @@ export function frameAt(t: number, env: Env = 'orbit'): SceneFrame {
   if (t >= 16 && t < 44) deployables.push({ id: 'A-turret-1', owner: 'A-swift', side: 'A', lane: 1, x: 44, kind: 'turret', hullPct: Math.max(4, 100 - (damageUpTo('A-turret-1', t) / 560) * 100) })
   if (t >= 26.5 && t < 50) deployables.push({ id: 'A-drone-1', owner: 'A-kestrel', side: 'A', lane: 1, x: lerpKF(ACTORS[0]!.path, t) + 3, kind: 'drone', hullPct: 100 })
   return {
-    time: t, env, sorties, structures, surge: t >= 52, factions: { A: 'concord', B: bFaction(match) }, deployables,
+    time: t, env, sorties, structures, surge: t >= 52, factions: { A: sideOverride.A ?? 'concord', B: sideOverride.B ?? bFaction(match) }, deployables,
     gauges: {
       A: { segments: lerpKF(GAUGE_A, t), max: 5, cost: 2 },
       B: { segments: lerpKF(GAUGE_B, t), max: 5, cost: 2 },

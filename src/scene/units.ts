@@ -69,6 +69,8 @@ export class UnitView {
   /** lateral placement across the lane (presentation only): stable slot, current and target offset from the lane centre */
   slot = 0; lat = 0; latTarget = 0
   launchT = -1; launchFrom = 0
+  /** deck height of the launch (the Carrier model's launch_start socket when it has one) */
+  launchY = LAUNCH_Y
   /** optional lateral hint from the frame (-1..1 across the lane; +1 = the +z rail); undefined = own slotting */
   latHint: number | undefined = undefined
   /** catapult flight to a placed landing point (seconds); -1 = not flying */
@@ -193,24 +195,29 @@ export class UnitView {
     this.pos.set(wx(x), HOVER, laneZ(this.lane) + this.lat); this.prev.copy(this.pos); this.root.position.copy(this.pos)
   }
 
-  startLaunch(fx: Fx): void {
+  startLaunch(fx: Fx, lp?: { start: THREE.Vector3; end: THREE.Vector3 } | null): void {
     // appears on the carrier deck, thrown out along the rail
     this.launchT = 0
     const front = this.side === 'A' ? wx(0) : wx(100)
-    this.launchFrom = front - dirOf(this.side) * 11.5
-    this.pos.x = this.launchFrom; this.pos.y = LAUNCH_Y
+    if (lp) { this.launchFrom = lp.start.x; this.launchY = lp.start.y + 2.4 } else { this.launchFrom = front - dirOf(this.side) * 11.5; this.launchY = LAUNCH_Y }
+    this.pos.x = this.launchFrom; this.pos.y = this.launchY
     this.root.position.copy(this.pos); this.root.visible = true
     const a = this.pos.clone(); const b = a.clone(); b.x += dirOf(this.side) * 18; a.y += 2.2; b.y += 2.2
+    if (lp) {
+      // the catapult: a streak from launch_start to launch_end and on, with its lamps chasing along the rail
+      a.copy(lp.start); b.copy(lp.end); b.addScaledVector(_cat.copy(lp.end).sub(lp.start).normalize(), 12); a.y += 2.2; b.y += 2.2
+      for (let i = 0; i < 5; i++) { const k = i / 4, p = new THREE.Vector3().copy(lp.start).lerp(lp.end, k); p.y += 0.6; fx.after(i * 0.07, () => fx.glow(p, 4.2, 0.6, 1.1, 1.8, 0.16)) }
+    }
     fx.streaks.add({ a0: a, b0: b, width: 0.9, life: 0.5, r: 0.7, g: 1.1, b: 1.8, fadeEnds: true, alpha: 0.9 })
     fx.glow(this.pos, 8, 0.6, 1.0, 1.6, 0.25)
   }
 
   /** launch along a catapult arc to a placed landing point: field x, lateral offset in world units */
-  startFlight(fx: Fx, eta: number, toX: number, toLat: number): void {
-    this.startLaunch(fx)
+  startFlight(fx: Fx, eta: number, toX: number, toLat: number, lp?: { start: THREE.Vector3; end: THREE.Vector3 } | null): void {
+    this.startLaunch(fx, lp)
     this.launchT = -1
     this.flightT = 0; this.flightEta = Math.max(0.3, eta); this.recoverT = -1
-    this.flightFrom.set(this.launchFrom, LAUNCH_Y, laneZ(this.lane))
+    this.flightFrom.set(this.launchFrom, this.launchY, laneZ(this.lane))
     this.flightTo.set(wx(toX), HOVER, laneZ(this.lane) + toLat)
     this.lat = toLat; this.latTarget = toLat; this.latHint = toLat / 14.5
     this.pos.copy(this.flightFrom); this.root.position.copy(this.pos)
@@ -288,7 +295,7 @@ export class UnitView {
       const k = clamp(this.launchT / 0.75, 0, 1)
       const e = easeOut(k)
       xw = this.launchFrom + (wx(this.fieldX) - this.launchFrom) * Math.min(1, e + 0.0)
-      hoverY = LAUNCH_Y + (hoverY - LAUNCH_Y) * smoothS(k)
+      hoverY = this.launchY + (hoverY - this.launchY) * smoothS(k)
       launchBoost = 1 - k
       if (this.launchT > 0.75) this.launchT = -1
       if (R.next() < 0.5) fx.glow(this.pos, 3.6 * launchBoost + 1, 0.5, 0.9, 1.5, 0.12, 0.5)
@@ -462,5 +469,6 @@ export class UnitView {
 }
 const _bb = new THREE.Box3()
 const smoothS = (t: number) => t * t * (3 - 2 * t)
+const _cat = new THREE.Vector3()
 const HOVER = 1.3 * US, LAUNCH_Y = 5.8 * US
 const _chest = new THREE.Vector3(), _top = new THREE.Vector3(), _np = new THREE.Vector3(), _v = new THREE.Vector3()
