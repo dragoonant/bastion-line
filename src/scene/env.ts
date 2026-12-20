@@ -406,6 +406,22 @@ function buildGround(q: QualitySettings): EnvInstance {
   return inst
 }
 
+/** low ochre haze for the storm map: thin over the lanes, thick toward the field edges, drifting with the wind (+x); lightning lifts it */
+const hazeFrag = `
+uniform float uT; uniform float uFlash; uniform float uK; uniform vec3 uCol; varying vec2 vP;
+float h21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
+float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
+void main(){
+  vec2 w = vP - vec2(uT*7.0, uT*1.2);
+  float n = vn(w*0.022)*0.55 + vn(w*0.06+7.0)*0.3 + vn(w*0.15+3.0)*0.15;
+  float ex = smoothstep(58.0, 110.0, abs(vP.x)), ez = smoothstep(36.0, 70.0, abs(vP.y));
+  float edge = max(ex, ez);
+  float wgt = 0.06 + 0.94*edge;
+  float a = smoothstep(0.25, 0.8, n) * wgt * uK * (1.0 - 0.5*uFlash);
+  float lim = 1.0 - smoothstep(190.0, 330.0, length(vP*vec2(0.75,1.0)));
+  gl_FragColor = vec4(uCol*(1.0+uFlash*1.6), a*lim);
+}`
+
 function buildStorm(q: QualitySettings): EnvInstance {
   const group = new THREE.Group()
   const sky = skyDome(2); group.add(sky.mesh)
@@ -435,10 +451,22 @@ function buildStorm(q: QualitySettings): EnvInstance {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(0.5 + rng.next() * 0.8, 2 + rng.next() * 2.4, hh, 5), wMat)
     m.position.set(rng.sym(300), hh * 0.45, -70 - rng.next() * 170); m.rotation.set(rng.sym(0.22), rng.next() * 3, rng.sym(0.3)); group.add(m)
   }
+  const hazeMats: THREE.ShaderMaterial[] = []
+  const layers = q.tier === 'low' ? 1 : 3
+  for (let i = 0; i < layers; i++) {
+    const m = new THREE.ShaderMaterial({
+      uniforms: { uT: { value: 0 }, uFlash: { value: 0 }, uK: { value: [0.8, 0.65, 0.55][i]! }, uCol: { value: new THREE.Color(0.30, 0.24, 0.17) } },
+      vertexShader: 'varying vec2 vP; void main(){ vP = (modelMatrix*vec4(position,1.0)).xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+      fragmentShader: hazeFrag, transparent: true, depthWrite: false, fog: false,
+    })
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(900, 640), m); pl.rotation.x = -Math.PI / 2; pl.position.set(0, [3.2, 8.5, 16][i]!, 0); pl.renderOrder = 3 + i
+    hazeMats.push(m); group.add(pl)
+  }
   const inst: EnvInstance = {
     group, flash: 0,
     update(c) {
       sky.mat.uniforms.uTime!.value = c.time
+      for (const m of hazeMats) { m.uniforms.uT!.value = c.time; m.uniforms.uFlash!.value = inst.flash }
       // deterministic lightning: bolts at pseudo-random times, each with its own place in the cloud deck
       const slot = Math.floor(c.time / 2.6)
       const hs = Math.sin(slot * 91.7 + 3.1) * 43758.5453; const h = hs - Math.floor(hs)
@@ -464,6 +492,15 @@ function buildStorm(q: QualitySettings): EnvInstance {
         _va.set(R.range(-80, 70), R.range(0.3, 14), R.range(-32, 44)); _vb.copy(_va); _vb.x += R.range(4, 12)
         _vc.copy(_va); _vc.x += 26; _vd.copy(_vb); _vd.x += 26
         c.streaks.add({ a0: _va, b0: _vb, a1: _vc, b1: _vd, width: 0.05, life: 0.35, r: 0.9, g: 0.75, b: 0.5, alpha: 0.35, fadeEnds: true })
+      }
+      // wind-driven grit: long low streaks, all moving +x, more of them toward the field edges (none on low quality)
+      const ng = q.tier === 'low' ? 0 : Math.floor(c.dt * 220 * c.q.particleScale + R.next())
+      for (let i = 0; i < ng; i++) {
+        const edge = R.next() < 0.6
+        const z = edge ? (R.next() < 0.5 ? -1 : 1) * R.range(40, 90) : R.range(-40, 40)
+        _va.set(R.range(-110, 90), R.range(0.4, 7), z); _vb.copy(_va); _vb.x += R.range(6, 16)
+        _vc.copy(_va); _vc.x += 34; _vd.copy(_vb); _vd.x += 34
+        c.streaks.add({ a0: _va, b0: _vb, a1: _vc, b1: _vd, width: 0.16, life: 0.45, r: 1.0, g: 0.78, b: 0.5, alpha: edge ? 0.85 : 0.3, fadeEnds: true })
       }
       // rain: steep, slightly wind-slanted streaks across the whole field volume
       const nr = Math.floor(c.dt * 210 * c.q.particleScale + R.next())

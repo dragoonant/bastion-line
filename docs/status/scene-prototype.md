@@ -209,3 +209,6 @@ keeps the old box blocks (`?models=box` forces the blocks). Each side shows its 
 ### Overview framing (revised)
 The overview camera frames the lanes (about two thirds of the width) plus only the first 12 units of each Carrier (bow, catapult and launch sockets); the rest of a Carrier may crop at the screen edge. The Carriers keep their 1:1 size. Camera key points: `camera.ts` `keyPoints()`.
 The `storm` map is intentionally the dark-sand map: the cloud decks and lightning live in the sky dome and show in the `horizon` camera (`29-storm-lightning`); from the raised overview only the darker ground, pylons and blowing sand are in frame.
+
+### Storm haze (overview cue)
+`env.ts` `buildStorm`: three drifting ochre haze layers (y 3, 8.5, 16; one on low quality), thin over the lanes and heavy toward the field edges, lifted by lightning; plus wind-driven grit streaks, all moving +x, denser at the edges (none on low quality). Shots: `ov-*-storm.png` (3 matchups) and `storm-lane-view.png`. Storm with 20 units: about 59-61 fps, 4 ms frame cost on the RTX 5080 (ground map unchanged at 1.2 ms).
