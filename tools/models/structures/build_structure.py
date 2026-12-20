@@ -91,6 +91,52 @@ print(f'{uid}: {len(v)} vertices, {len(body.data.polygons)} triangles, x {v[:, 0
       f'y {v[:, 1].min():.1f}..{v[:, 1].max():.1f} z 0..{v[:, 2].max():.1f}', flush=True)
 
 
+# ---------------------------------------------------------------- borrowed parts
+# A turret may borrow geometry the generator left out: "copy": {"from": <turret index>, "shape": [shapes],
+# "yaw": degrees about the source turret's pivot, "shift": [x, y, z]} duplicates the source triangles whose
+# centre lies in the shapes (UVs kept, so it wears the same paint), turns them about the source pivot,
+# moves them pivot to pivot plus the shift, and gives them to this turret whatever its "take" says.
+def turret_pivot(t):
+    return t.get('pivot') or [t['take'][0]['c'][0], t['take'][0]['c'][1], t['take'][0]['z'][0]]
+
+
+if any('copy' in t for t in spec.get('turrets', [])):
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    force = bm.faces.layers.int.new('force')
+    for i, t in enumerate(spec['turrets']):
+        if 'copy' not in t:
+            continue
+        cp = t['copy']
+        p0, p1 = Vector(turret_pivot(spec['turrets'][cp['from']])), Vector(turret_pivot(t))
+        src = []
+        for f in bm.faces:
+            if f[force]:
+                continue
+            c = f.calc_center_median()
+            for sh in cp['shape']:
+                if 'c' in sh:
+                    z0, z1 = sh.get('z', (-1e9, 1e9))
+                    hit = (c.x - sh['c'][0]) ** 2 + (c.y - sh['c'][1]) ** 2 < sh['c'][2] ** 2 and z0 <= c.z <= z1
+                else:
+                    hit = all(sh['b'][0][a] <= c[a] <= sh['b'][1][a] for a in range(3))
+                if hit:
+                    src.append(f)
+                    break
+        dup = bmesh.ops.duplicate(bm, geom=src)['geom']
+        rot = Matrix.Rotation(math.radians(cp.get('yaw', 0)), 4, 'Z')
+        move = Matrix.Translation(p1 + Vector(cp.get('shift', (0, 0, 0)))) @ rot @ Matrix.Translation(-p0)
+        bmesh.ops.transform(bm, matrix=move, verts=[e for e in dup if isinstance(e, bmesh.types.BMVert)])
+        for e in dup:
+            if isinstance(e, bmesh.types.BMFace):
+                e[force] = i + 1
+        print(f'turret_{i}: borrowed {len(src)} triangles from turret_{cp["from"]}', flush=True)
+    bm.to_mesh(body.data)
+    bm.free()
+    v = verts()
+
+
 def render(path, loc, rot, ortho=None, res=(1600, 1000), lens=50):
     scene = bpy.context.scene
     scene.render.engine = 'BLENDER_WORKBENCH'
@@ -199,10 +245,14 @@ REMOVE, HULL = -2, -1
 label = np.full(nt, HULL)
 names = {}
 label[inside(spec.get('remove', []))] = REMOVE
+forced = np.zeros(nt, dtype=np.int32)
+if 'force' in me.attributes:
+    me.attributes['force'].data.foreach_get('value', forced)
 turrets = spec.get('turrets', [])
 for i, t in enumerate(turrets):
-    m = inside(t['take']) & (label == HULL)
+    m = inside(t['take']) & (label == HULL) & (forced == 0)
     label[m] = 100 + i
+    label[forced == i + 1] = 100 + i
     names[100 + i] = f'turret_{i}'
 if spec.get('gear'):
     label[inside(spec['gear']) & (label == HULL)] = 50

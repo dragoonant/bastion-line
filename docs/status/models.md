@@ -369,8 +369,12 @@ pointing at the field). Bastions carry `core` plus `emitter` (Concord) or `dome`
   (materials are double-sided). Fine for a scatter under smoke; not for a slow close-up.
 - Turret cuts follow triangle centres, so the cut ring under each turret is slightly ragged and the roof
   has a hole under each turret once the turret is removed (only visible in the collapse).
-- league-carrier `turret_1` was generated as a dome without a barrel. The concord-carrier side turrets are
-  twin-barrelled but carry one muzzle socket each (between the barrels).
+- league-carrier `turret_1` was generated as a flat cap without a barrel. Fixed in the table, not by hand:
+  its entry has `"copy": {"from": 0, "shape": [...], "yaw": 90}`, which duplicates turret_0's dome and barrel
+  (same UVs, so the same paint and damage), turns the copy to point at the bow and gives it to `turret_1`;
+  `muzzle_1` sits at the new barrel tip. Close view: `docs/status/models/league-carrier-turret1.png`.
+- The concord-carrier side turrets (0, 1, 4, 5) now carry two muzzle sockets each (`muzzle_i_0`, `muzzle_i_1`),
+  one per barrel; read the names from the manifest's `muzzles` list.
 - Small barrels are lumpy at this triangle budget (Dominion Carrier guns most of all).
 - The damaged map is procedural (about a third of the surface sooted, 24 to 70 impacts). Ember dots read
   as a regular speckle up close. It is heavier than the drawn `*-bastion-collapsed.png` guides, which

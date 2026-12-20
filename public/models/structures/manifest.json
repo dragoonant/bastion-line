@@ -375,13 +375,19 @@
       -3.3
      ],
      "muzzles": [
-      "muzzle_1"
+      "muzzle_1_0",
+      "muzzle_1_1"
      ],
      "muzzlePositions": [
       [
        11.7,
        20.52,
-       -3.3
+       -2.85
+      ],
+      [
+       11.7,
+       20.52,
+       -3.75
       ]
      ],
      "restYawDeg": 0.0,
@@ -397,13 +403,19 @@
       -10.0
      ],
      "muzzles": [
-      "muzzle_4"
+      "muzzle_4_0",
+      "muzzle_4_1"
      ],
      "muzzlePositions": [
       [
        -12.0,
        20.52,
-       -10.0
+       -9.55
+      ],
+      [
+       -12.0,
+       20.52,
+       -10.45
       ]
      ],
      "restYawDeg": 180.0,
@@ -419,13 +431,19 @@
       -3.3
      ],
      "muzzles": [
-      "muzzle_5"
+      "muzzle_5_0",
+      "muzzle_5_1"
      ],
      "muzzlePositions": [
       [
        -12.0,
        20.52,
-       -3.3
+       -2.85
+      ],
+      [
+       -12.0,
+       20.52,
+       -3.75
       ]
      ],
      "restYawDeg": 180.0,
@@ -497,13 +515,19 @@
       -10.0
      ],
      "muzzles": [
-      "muzzle_0"
+      "muzzle_0_0",
+      "muzzle_0_1"
      ],
      "muzzlePositions": [
       [
        11.7,
        20.52,
-       -10.0
+       -9.55
+      ],
+      [
+       11.7,
+       20.52,
+       -10.45
       ]
      ],
      "restYawDeg": 0.0,
@@ -607,7 +631,7 @@
    },
    "triangles": 34570,
    "notes": "Hovers on every map (no gear node): the display stand is removed and the hull floats 5 units up. Bow toward +Z, engines toward -Z, broadside to the field. catapult_* runs along the drawn flight deck (toward the bow); launch_*_0 / _1 cross the hull toward the field at z = -22 / +22 (the lane centres). gunport_* are fixed hull guns.",
-   "bytes": 2806952,
+   "bytes": 2807420,
    "damagedTextureBytes": 813967
   },
   "dominion-bastion": {
@@ -1499,14 +1523,14 @@
      ],
      "muzzlePositions": [
       [
-       13.9,
-       21.3,
-       -0.7
+       11.6,
+       20.8,
+       8.4
       ]
      ],
-     "restYawDeg": 0.0,
-     "restPitchDeg": 28.5,
-     "triangles": 124
+     "restYawDeg": -90.0,
+     "restPitchDeg": 4.7,
+     "triangles": 808
     },
     {
      "node": "turret_0",
@@ -1673,10 +1697,10 @@
     ]
    },
    "hullUnderside": 6.91,
-   "triangles": 40000,
-   "notes": "Bow toward +Z, engines toward -Z, broadside to the field. `gear` is the leg cradle: hide it on orbital maps and light thruster_*; the hull then floats 6.9 above the origin, so lower it if wanted. turret_1 was generated without a barrel (dome only). gunport_0 is the fixed hull cannon pointing at the bow.",
-   "bytes": 3188104,
-   "damagedTextureBytes": 863011
+   "triangles": 40684,
+   "notes": "Bow toward +Z, engines toward -Z, broadside to the field. `gear` is the leg cradle: hide it on orbital maps and light thruster_*; the hull then floats 6.9 above the origin, so lower it if wanted. turret_1 was generated without a barrel: it wears a copy of turret_0 (dome and barrel) over its own base, pointing at the bow at rest. gunport_0 is the fixed hull cannon pointing at the bow.",
+   "bytes": 3233252,
+   "damagedTextureBytes": 870397
   }
  }
 }

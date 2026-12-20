@@ -96,7 +96,12 @@
     "muzzles": [
      [
       11.7,
-      10.0,
+      9.55,
+      21.2
+     ],
+     [
+      11.7,
+      10.45,
       21.2
      ]
     ]
@@ -133,7 +138,12 @@
     "muzzles": [
      [
       11.7,
-      3.3,
+      2.8499999999999996,
+      21.2
+     ],
+     [
+      11.7,
+      3.75,
       21.2
      ]
     ]
@@ -254,7 +264,12 @@
     "muzzles": [
      [
       -12.0,
-      10.0,
+      9.55,
+      21.2
+     ],
+     [
+      -12.0,
+      10.45,
       21.2
      ]
     ]
@@ -291,7 +306,12 @@
     "muzzles": [
      [
       -12.0,
-      3.3,
+      2.8499999999999996,
+      21.2
+     ],
+     [
+      -12.0,
+      3.75,
       21.2
      ]
     ]
@@ -755,10 +775,51 @@
     ],
     "muzzles": [
      [
-      13.9,
-      0.7,
-      21.3
+      11.6,
+      -8.4,
+      20.8
      ]
+    ],
+    "copy": {
+     "from": 0,
+     "shape": [
+      {
+       "c": [
+        -7.2,
+        1.2,
+        3.3
+       ],
+       "z": [
+        20.05,
+        23.6
+       ]
+      },
+      {
+       "b": [
+        [
+         -17.5,
+         0.1,
+         19.9
+        ],
+        [
+         -9.5,
+         2.4,
+         22.0
+        ]
+       ]
+      }
+     ],
+     "yaw": 90,
+     "shift": [
+      0,
+      0,
+      0
+     ]
+    },
+    "pivot": [
+     11.6,
+     0.7,
+     20.05
     ]
    },
    {
@@ -877,7 +938,7 @@
     17.5
    ]
   },
-  "notes": "Bow toward +Z, engines toward -Z, broadside to the field. `gear` is the leg cradle: hide it on orbital maps and light thruster_*; the hull then floats 6.9 above the origin, so lower it if wanted. turret_1 was generated without a barrel (dome only). gunport_0 is the fixed hull cannon pointing at the bow."
+  "notes": "Bow toward +Z, engines toward -Z, broadside to the field. `gear` is the leg cradle: hide it on orbital maps and light thruster_*; the hull then floats 6.9 above the origin, so lower it if wanted. turret_1 was generated without a barrel: it wears a copy of turret_0 (dome and barrel) over its own base, pointing at the bow at rest. gunport_0 is the fixed hull cannon pointing at the bow."
  },
  "concord-bastion": {
   "kind": "bastion",
