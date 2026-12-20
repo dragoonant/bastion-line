@@ -15,7 +15,7 @@ import { sortieId } from '../sceneAdapter'
 import { UnitTags } from './UnitTags'
 import { runTagLayout } from './tagLayout'
 import { DragGhost, Hand } from './Hand'
-import { Coach, EndBanner, Feed, PauseMenu, StrikeGauge, SupplyGauge, Tactics, TimingRing, Toasts, TopBar } from './Hud'
+import { Coach, EndBanner, Feed, PauseMenu, StrikeGauge, SupplyGauge, Tactics, TimingRing, Toasts, TopBar, VIEWS } from './Hud'
 import { loadModels } from './models'
 import { useMatch } from './store'
 import { onlineDriver, useOnline } from '../online/store'
@@ -106,15 +106,86 @@ export function MatchScreen() {
     }
     return best
   }, [handle])
+  // ---- the field under the pointer: drag moves the camera, a tap tracks a unit, hold or right-click inspects one ----
+  // Mouse: left-drag pans, right- or middle-drag (or Shift+drag) turns, the wheel zooms. Touch: one finger pans, two pinch
+  // to zoom, twist to turn and move together to pan. Nothing here while a card or Tactic is being aimed (the field takes
+  // the pick), while a ring or cut-in has the screen, or once the match is over.
   const holdT = useRef(0)
+  const ptrs = useRef(new Map<number, { x: number; y: number; x0: number; y0: number; button: number; shift: boolean; t0: number }>())
+  const gesture = useRef<{ drag: boolean; dist: number; ang: number; mx: number; my: number } | null>(null)
+  const camLocked = (): boolean => { const m = useMatch.getState(); return !!m.aim || m.held || m.over || m.paused || m.anchors !== null }
+  const pair = () => {
+    const [a, b] = [...ptrs.current.values()]
+    return { dist: Math.hypot(b!.x - a!.x, b!.y - a!.y), ang: Math.atan2(b!.y - a!.y, b!.x - a!.x), mx: (a!.x + b!.x) / 2, my: (a!.y + b!.y) / 2 }
+  }
   const fieldDown = (e: React.PointerEvent) => {
+    window.clearTimeout(holdT.current)
+    if (camLocked() || useMatch.getState().targeting) return
+    if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 1 && e.button !== 2) return
+    if (e.button === 1) e.preventDefault() // no middle-click autoscroll
+    ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, button: e.button, shift: e.shiftKey, t0: performance.now() })
+    if (ptrs.current.size === 2) { gesture.current = { drag: true, ...pair() }; return }
+    gesture.current = { drag: false, dist: 0, ang: 0, mx: 0, my: 0 }
     if (e.button !== 0) return
     const x = e.clientX, y = e.clientY
-    window.clearTimeout(holdT.current)
-    holdT.current = window.setTimeout(() => { const u = unitAt(x, y); if (u) useInspect.getState().open({ kind: 'sortie', ...u }, { x, y }, false) }, 450)
+    holdT.current = window.setTimeout(() => { if (gesture.current?.drag) return; const u = unitAt(x, y); if (u) useInspect.getState().open({ kind: 'sortie', ...u }, { x, y }, false) }, 450)
   }
-  const fieldUp = () => { window.clearTimeout(holdT.current); const i = useInspect.getState(); if (i.target && !i.sticky) i.close() }
-  const fieldMenu = (e: React.MouseEvent) => { e.preventDefault(); const u = unitAt(e.clientX, e.clientY); if (u) useInspect.getState().open({ kind: 'sortie', ...u }, { x: e.clientX, y: e.clientY }, true) }
+  const fieldMove = (e: React.PointerEvent) => {
+    const p = ptrs.current.get(e.pointerId), g = gesture.current, rt = handle?.rt
+    if (!p || !g || !rt) return
+    const dx = e.clientX - p.x, dy = e.clientY - p.y
+    p.x = e.clientX; p.y = e.clientY
+    if (camLocked()) return
+    if (!g.drag) {
+      if (Math.hypot(p.x - p.x0, p.y - p.y0) < 7) return
+      g.drag = true
+      window.clearTimeout(holdT.current)
+      const i = useInspect.getState(); if (i.target && !i.sticky) i.close()
+      ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
+      return
+    }
+    if (ptrs.current.size >= 2) {
+      const n = pair()
+      if (n.dist > 1 && g.dist > 1) rt.cameraZoom(g.dist / n.dist)
+      let da = n.ang - g.ang; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI
+      rt.cameraRotate(-da / 0.0065, 0)
+      rt.cameraPan(n.mx - g.mx, n.my - g.my)
+      Object.assign(g, n)
+      return
+    }
+    if (p.button === 0 && !p.shift) rt.cameraPan(dx, dy)
+    else rt.cameraRotate(dx, dy)
+  }
+  const fieldUp = (e: React.PointerEvent) => {
+    window.clearTimeout(holdT.current)
+    const p = ptrs.current.get(e.pointerId), g = gesture.current
+    ptrs.current.delete(e.pointerId)
+    if (ptrs.current.size === 0) gesture.current = null
+    else if (ptrs.current.size === 1 && g) { const [q] = [...ptrs.current.values()]; q!.x0 = q!.x; q!.y0 = q!.y } // a lifted finger of a pinch does not tap
+    const i = useInspect.getState(); if (i.target && !i.sticky) i.close()
+    if (!p || !g || g.drag || camLocked()) return
+    if (p.button === 2) { const u = unitAt(e.clientX, e.clientY); if (u) useInspect.getState().open({ kind: 'sortie', ...u }, { x: e.clientX, y: e.clientY }, true); return }
+    if (p.button !== 0 || performance.now() - p.t0 > 450) return
+    const u = unitAt(e.clientX, e.clientY)
+    if (u) ctl()?.track(u.side, u.slot)
+  }
+  const fieldCancel = (e: React.PointerEvent) => { window.clearTimeout(holdT.current); ptrs.current.delete(e.pointerId); if (ptrs.current.size === 0) gesture.current = null }
+  // the context menu never shows over the field: a right-click inspects on release (above) unless it turned the camera
+  const fieldMenu = (e: React.MouseEvent) => e.preventDefault()
+  // the wheel zooms (a native listener: React's wheel handler cannot stop the page zooming on Ctrl+wheel)
+  useEffect(() => {
+    const host = hostRef.current
+    if (!host || !handle) return
+    const wheel = (e: WheelEvent) => {
+      if (e.target instanceof Element && e.target.closest('.hud > *, .veil, .clipboard, .insp-veil')) return
+      e.preventDefault()
+      if (camLocked()) return
+      const d = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1)
+      handle.rt.cameraZoom(Math.exp(Math.max(-240, Math.min(240, d)) * 0.0011))
+    }
+    host.addEventListener('wheel', wheel, { passive: false })
+    return () => host.removeEventListener('wheel', wheel)
+  }, [handle])
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -153,6 +224,26 @@ export function MatchScreen() {
         useMatch.setState({ cursor: { lane, x: Math.max(r.lo, Math.min(r.hi, x)), lat: 0, live: false } })
         return
       }
+      // the camera: arrows move it (when nothing is being aimed), [ ] turn it, - = zoom, V steps through the fixed views
+      const rt = c.handle?.rt
+      if (rt && !ui.anchors && !ui.aim) {
+        const step = e.shiftKey ? 140 : 60
+        if (e.key.startsWith('Arrow')) {
+          e.preventDefault()
+          if (e.key === 'ArrowLeft') rt.cameraPan(step, 0); else if (e.key === 'ArrowRight') rt.cameraPan(-step, 0)
+          else if (e.key === 'ArrowUp') rt.cameraPan(0, step); else rt.cameraPan(0, -step)
+          return
+        }
+        if (e.key === '[' || e.key === ']') { rt.cameraRotate(e.key === '[' ? -60 : 60, 0); return }
+        if (e.key === '-' || e.key === '_') { rt.cameraZoom(1.15); return }
+        if (e.key === '=' || e.key === '+') { rt.cameraZoom(1 / 1.15); return }
+        if (k === 'v') {
+          const i = VIEWS.findIndex((v) => v.preset === ui.cam.preset)
+          const n = VIEWS.length
+          c.camera(VIEWS[i < 0 ? 0 : (i + (e.shiftKey ? n - 1 : 1)) % n]!.preset)
+          return
+        }
+      }
       if (k === 's') { c.strikeKey(); return }
       if (k === 'a' && ui.selected !== null) { c.ability(ui.selected); return }
       if (k === 'r' && ui.selected !== null) { c.relocate(ui.selected); return }
@@ -168,7 +259,7 @@ export function MatchScreen() {
   if (!meta) return null
   return (
     <div className={'match' + (held ? ' held' : '') + (cut ? ' cut' : '') + (aim ? ' aiming' : '') + (settings.reducedMotion ? ' rm' : '') + (settings.colourSafe ? ' cs' : '')} data-testid="match" ref={hostRef}
-      onPointerDown={fieldDown} onPointerUp={fieldUp} onPointerMove={() => window.clearTimeout(holdT.current)} onContextMenu={fieldMenu}>
+      onPointerDown={fieldDown} onPointerUp={fieldUp} onPointerMove={fieldMove} onPointerCancel={fieldCancel} onContextMenu={fieldMenu}>
       {provider !== null && <Battlefield provider={provider} quality={settings.quality} env={meta.env} onReady={onReady} callbacks={sceneCallbacks} placement={placement} viewInsets={insets} hud={sceneHud} reducedMotion={settings.reducedMotion} />}
       {aim && !aim.result && <div className="presscatch" onPointerDown={(e) => { e.stopPropagation(); ctl()?.press() }} />}
       <InboundMarkers handle={handle} />

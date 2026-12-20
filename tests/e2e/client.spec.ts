@@ -91,3 +91,54 @@ test('deck builder: export code round-trips through import, and validation is li
   await page.getByTestId('slot-0').locator('.x').first().click()
   await expect(page.getByTestId('verdict')).toContainText('Rail 1 needs a Rig')
 })
+
+test('camera: fixed views, a free drag, the wheel, and a tapped unit tracked', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await toMatch(page, 'quality=low&coach=0&seed=7')
+  const cam = () => page.evaluate(() => (window as unknown as { __blc: { ui(): { cam: { preset: string; track: string | null } } } }).__blc.ui().cam)
+  // let both sides field a few units, then hold the clock so they stay put
+  await page.evaluate(() => { const b = (window as unknown as { __blc: Blc & { freeze(on: boolean): void } }).__blc; b.autopilot(true); b.advance(30); b.freeze(true) })
+
+  await expect(page.getByTestId('camera-bar')).toBeVisible()
+  await expect(page.getByTestId('cam-overview')).toHaveAttribute('aria-pressed', 'true')
+  for (const v of ['lane0', 'lane1', 'carrierA', 'carrierB', 'follow', 'overview']) {
+    await page.getByTestId(`cam-${v}`).click()
+    await expect.poll(cam).toEqual({ preset: v, track: null })
+  }
+  await page.keyboard.press('v')
+  await expect.poll(cam).toEqual({ preset: 'lane0', track: null })
+  await page.getByTestId('cam-overview').click()
+
+  // dragging the field hands the camera to the player
+  await page.mouse.move(640, 320); await page.mouse.down(); await page.mouse.move(720, 360, { steps: 6 }); await page.mouse.up()
+  await expect.poll(cam).toEqual({ preset: 'free', track: null })
+  await expect(page.getByTestId('cam-free')).toBeVisible()
+  await page.mouse.wheel(0, -400)
+  await page.getByTestId('cam-overview').click()
+  await expect.poll(cam).toEqual({ preset: 'overview', track: null })
+  await page.waitForTimeout(1500)
+
+  // a tap on a machine keeps the camera on it
+  const hit = await page.evaluate(() => {
+    const b = (window as unknown as { __blc: { state(): { sides: Record<'A' | 'B', { sorties: { status: string; transit: number; slot: number }[] }> }; ctl(): { handle: { projectEntity(id: string, part: string): { x: number; y: number; visible: boolean } | null } } } }).__blc
+    const s = b.state(), h = b.ctl().handle
+    for (const side of ['B', 'A'] as const) for (const u of s.sides[side].sorties) {
+      if (u.status !== 'field' || u.transit !== 0) continue
+      const p = h.projectEntity(`${side}-${u.slot}`, 'chest')
+      if (p && p.visible && p.x > 300 && p.x < 1000 && p.y > 150 && p.y < 440) return { x: p.x, y: p.y, id: `${side}-${u.slot}` }
+    }
+    return null
+  })
+  expect(hit).not.toBeNull()
+  await page.mouse.click(hit!.x, hit!.y)
+  await expect.poll(cam).toEqual({ preset: 'track', track: hit!.id })
+  await expect(page.getByTestId('cam-track')).toContainText('Tracking')
+  // turning keeps the track; letting go of it leaves a free camera where it is
+  await page.keyboard.press(']')
+  await expect.poll(cam).toEqual({ preset: 'track', track: hit!.id })
+  await page.getByTestId('cam-track').click()
+  await expect.poll(cam).toEqual({ preset: 'free', track: null })
+  expect(errors).toEqual([])
+})

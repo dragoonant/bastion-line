@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { query, tn } from '../../engine'
 import type { Side, State } from '../../engine'
+import type { CameraPreset } from '../../scene/types'
 import { Bolt, Clip, Drop, Pause, Shield } from '../components/Icons'
 import { bind, inspectHandlers } from '../components/Inspect'
 import { db } from '../data'
@@ -106,10 +107,42 @@ function TacticPlate({ s, slot }: { s: State; slot: 'main' | 'sub' }) {
     </button>
   )
 }
+/** The fixed camera shots, in the order the V key steps through them. */
+export const VIEWS: { preset: CameraPreset; label: string }[] = [
+  { preset: 'overview', label: 'Battle' },
+  { preset: 'lane0', label: 'Lane 1' },
+  { preset: 'lane1', label: 'Lane 2' },
+  { preset: 'carrierA', label: 'Carrier' },
+  { preset: 'carrierB', label: 'Enemy' },
+  { preset: 'follow', label: 'Action' },
+]
+
+/** View buttons: pick a fixed shot; the camera is otherwise the player's to drag, turn and zoom, or to keep on a tapped unit. */
+export function CameraBar() {
+  const cam = useMatch((m) => m.cam)
+  const s = useMatch((m) => m.state)
+  const tracked = (() => {
+    if (cam.preset !== 'track' || !cam.track || !s) return null
+    const [side, slot] = cam.track.split('-') as [Side, string]
+    const u = s.sides[side]?.sorties[Number(slot)]
+    return u ? { name: u.def.rigName, side } : null
+  })()
+  return (
+    <div className="cambar" data-testid="camera-bar">
+      <span className="cam-lbl">View{cam.preset === 'free' ? <b data-testid="cam-free"> · Free camera</b> : !tracked ? <i> · drag to move</i> : null}</span>
+      {VIEWS.map((v) => (
+        <button key={v.preset} className={'cam-btn' + (cam.preset === v.preset ? ' on' : '')} data-testid={`cam-${v.preset}`} aria-pressed={cam.preset === v.preset} onClick={() => ctl()?.camera(v.preset)}>{v.label}</button>
+      ))}
+      {tracked && <button className={`cam-btn cam-track t-${tracked.side}`} data-testid="cam-track" onClick={() => ctl()?.camera('free')}><span>Tracking {tracked.name}</span><b aria-hidden>✕</b></button>}
+    </div>
+  )
+}
+
 export function Tactics() {
   const s = useMatch((m) => m.state)
   if (!s) return null
-  return <div className="tacs"><TacticPlate s={s} slot="main" /><TacticPlate s={s} slot="sub" /></div>
+  // the view buttons ride in the same left column, under the two orders
+  return <div className="tacs"><TacticPlate s={s} slot="main" /><TacticPlate s={s} slot="sub" /><CameraBar /></div>
 }
 
 export function Feed() {
@@ -222,6 +255,9 @@ export function PauseMenu({ onSettings }: { onSettings: () => void }) {
           <span><kbd>S</kbd> Strike</span><span><kbd>A</kbd> ability, <kbd>R</kbd> relocate (selected card)</span>
           <span><kbd>Z</kbd> <kbd>X</kbd> main and sub Tactic</span><span><kbd>Esc</kbd> cancel or pause</span>
           <span>Right-click or hold: inspect a card or unit</span>
+          <span>Drag the field: move the camera</span><span>Right-drag or <kbd>[</kbd> <kbd>]</kbd>: turn it</span>
+          <span>Wheel, pinch or <kbd>-</kbd> <kbd>=</kbd>: zoom</span><span>Tap a unit: track it</span>
+          <span><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> move the camera (not aiming)</span><span><kbd>V</kbd> next fixed view</span>
         </div>
       </div>
     </div>

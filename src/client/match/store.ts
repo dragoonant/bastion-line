@@ -1,6 +1,7 @@
 // What the match HUD renders from. The controller writes here once per engine tick; React reads it.
 import { create } from 'zustand'
 import type { Lane, Side, State, Timing } from '../../engine'
+import type { CameraMode } from '../../scene/types'
 
 export interface FeedItem { id: number; text: string; side: Side | null; big: boolean }
 export type Targeting =
@@ -39,8 +40,10 @@ export interface MatchUi {
   ready: boolean
   coach: string | null
   flash: { id: number; text: string; tone: 'good' | 'bad' | 'warn' } | null
+  /** what the battlefield camera is doing (the scene reports it): drives the view buttons */
+  cam: CameraMode
 }
 export const initialUi = (): MatchUi => ({
-  state: null, feed: [], toast: null, targeting: null, cursor: { lane: 0, x: 30, lat: 0, live: false }, inbound: [], selected: null, aim: null, held: false, paused: false, over: false, opp: null, anchors: null, verdict: null, remote: false, ready: false, coach: null, flash: null,
+  state: null, feed: [], toast: null, targeting: null, cursor: { lane: 0, x: 30, lat: 0, live: false }, inbound: [], selected: null, aim: null, held: false, paused: false, over: false, opp: null, anchors: null, verdict: null, remote: false, ready: false, coach: null, flash: null, cam: { preset: 'overview', track: null },
 })
 export const useMatch = create<MatchUi>(() => initialUi())

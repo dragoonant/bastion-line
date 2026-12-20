@@ -203,7 +203,7 @@ function App() {
           {(['orbit', 'ground', 'storm', 'deep'] as Env[]).map((e) => <Btn key={e} on={env === e} label={e} onClick={() => chooseEnv(e)} />)}
         </div>
         <div className="grp">
-          {(['overview', 'lane0', 'lane1', 'follow', 'horizon'] as CameraPreset[]).map((c) => <Btn key={c} on={cam === c} label={c === 'overview' ? 'Overview' : c === 'follow' ? 'Follow' : c === 'horizon' ? 'Horizon' : `Lane ${Number(c.slice(4)) + 1}`} onClick={() => chooseCam(c)} />)}
+          {(['overview', 'lane0', 'lane1', 'carrierA', 'carrierB', 'follow', 'horizon'] as CameraPreset[]).map((c) => <Btn key={c} on={cam === c} label={c === 'overview' ? 'Overview' : c === 'follow' ? 'Follow' : c === 'horizon' ? 'Horizon' : c === 'carrierA' ? 'Carrier A' : c === 'carrierB' ? 'Carrier B' : `Lane ${Number(c.slice(4)) + 1}`} onClick={() => chooseCam(c)} />)}
         </div>
         <div className="grp">
           {(['high', 'medium', 'low'] as QualityTier[]).map((q) => <Btn key={q} on={quality === q} label={q} onClick={() => chooseQ(q)} />)}

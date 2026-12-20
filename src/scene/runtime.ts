@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { closeupSide } from './rigs/glbProvider'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import type { CameraPreset, Director, Env, QualityTier, SceneCallbacks, SceneEvent, SceneFrame, SceneSortie, Side, StrikeShape, PlacementSpec, ViewInsets, HudSwitches, CutAnchors, ScreenPoint, LanePoint } from './types'
+import type { CameraMode, CameraPreset, Director, Env, QualityTier, SceneCallbacks, SceneEvent, SceneFrame, SceneSortie, Side, StrikeShape, PlacementSpec, ViewInsets, HudSwitches, CutAnchors, ScreenPoint, LanePoint } from './types'
 import { QUALITY, type QualitySettings } from './quality'
 import { Fx } from './fx'
 import { UnitView } from './units'
@@ -12,7 +12,7 @@ import { Overlay, type CutLayout } from './overlay'
 import { composeSubject, composeTwo, DEFAULT_BOUNDS, type Bounds } from './cutcam'
 import { ChargeFx } from './charge'
 import { Post } from './post'
-import { CameraRig, keyExtent } from './camera'
+import { CameraRig, FREE, isPlayerCam, keyExtent } from './camera'
 import { GLOW_COLORS, proceduralProvider } from './rigs/createRigModel'
 import type { ModelProvider } from './rigs/modelProvider'
 import { steerLateral } from './lanes'
@@ -209,7 +209,45 @@ export class SceneRuntime implements Director {
   }
 
   // ---- public API -------------------------------------------------------------
-  setCamera(p: CameraPreset): void { this.rig.preset = p }
+  setCamera(p: CameraPreset): void {
+    if (p === 'track') return // trackUnit names the machine
+    if (p === 'free') this.rig.beginFree(); else this.rig.setPreset(p)
+    this.trackId = ''; this.trackLostT = -1
+    this.reportCamera()
+  }
+  /** what the camera is doing now */
+  cameraMode(): CameraMode { return { preset: this.rig.preset, track: this.rig.preset === 'track' ? this.trackId : null } }
+  private lastCamSig = ''
+  private reportCamera(): void {
+    const m = this.cameraMode(), sig = `${m.preset}|${m.track ?? ''}`
+    if (sig === this.lastCamSig) return
+    this.lastCamSig = sig; this.callbacks.onCamera?.(m)
+  }
+  private trackId = ''
+  private trackLostT = -1
+  /**
+   * Keep the camera on one machine as it moves: the player's orbit, centred on it and pulled in close. Turning and zooming
+   * keep the track; panning lets go of it. When the machine goes down the shot holds on the spot a moment, then turns free.
+   * Returns false (and changes nothing) when there is no such machine on the field.
+   */
+  trackUnit(id: string): boolean {
+    const u = this.units.get(id)
+    if (!u || u.deadT >= 0) return false
+    this.rig.beginFree()
+    if (this.rig.preset !== 'track') { this.rig.dist = Math.min(this.rig.dist, FREE.trackDist); this.rig.pitch = clamp(this.rig.pitch, 0.32, 0.95) }
+    this.rig.setPreset('track')
+    this.trackId = id; this.trackLostT = -1
+    this.reportCamera()
+    return true
+  }
+  /** player camera input, in CSS pixels: drag the field (pan), turn around the view's centre, zoom (f < 1 is closer) */
+  cameraPan(dx: number, dy: number): void {
+    this.rig.beginFree()
+    if (this.rig.preset === 'track') { this.rig.setPreset('free'); this.rig.snapEase(); this.trackId = '' }
+    this.rig.pan(dx, dy, this.lastSize.h || 1); this.reportCamera()
+  }
+  cameraRotate(dx: number, dy: number): void { this.rig.beginFree(); this.rig.rotate(dx, dy); this.reportCamera() }
+  cameraZoom(f: number): void { this.rig.beginFree(); this.rig.zoom(f); this.reportCamera() }
   private unitFocus = ''
   /** close-up camera on one machine (the 'unit' preset) */
   private unitFlip = 1
@@ -254,7 +292,10 @@ export class SceneRuntime implements Director {
     this.rig.cutW = 0
     this.callbacks.onSurge?.(false); this.callbacks.onCutIn?.(false)
     this.focus.set(0, 0, 0)
+    this.trackId = ''; this.trackLostT = -1
+    if (isPlayerCam(this.rig.preset)) this.rig.setPreset('overview')
     this.rig.desired(0, this.focus, this.laneFocus); this.rig.snap()
+    this.reportCamera()
   }
 
   /** Compile every shader program once (all environments visible, all pooled meshes included). */
@@ -1079,10 +1120,25 @@ export class SceneRuntime implements Director {
       this.cutKey.position.copy(this.camera.position).add(v3.set(0, 4, 0)); this.cutKey.intensity = 22
       this.cutRim.position.set(this.focus.x - this.rig.unitDir * 12, 12, this.focus.z - 12); this.cutRim.intensity = 26
     }
+    if (this.rig.preset === 'track') this.updateTrack(dt)
     this.rig.desired(this.timeAbs, this.focus, this.laneFocus); this.rig.step(dt); this.camDt = dt
     this.updateBeat(dt)
     this.placeCamera()
     this.updateOverlay(dt)
+  }
+
+  /** 'track': the orbit point rides on the machine; once it is down (or gone) the shot holds, then turns free */
+  private updateTrack(dt: number): void {
+    const u = this.units.get(this.trackId)
+    const up = !!u && u.deadT < 0 && !u.gone
+    if (up && u) {
+      this.rig.orbit.set(u.pos.x, Math.max(0, u.pos.y) + 4, u.pos.z)
+      this.trackLostT = -1
+      return
+    }
+    if (this.trackLostT < 0) this.trackLostT = 0
+    this.trackLostT += dt
+    if (this.trackLostT >= 1.6) { this.rig.setPreset('free'); this.rig.snapEase(); this.trackId = ''; this.trackLostT = -1; this.reportCamera() }
   }
 
   private placeCamera(): void {

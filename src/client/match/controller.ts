@@ -1,14 +1,14 @@
 // Runs one match: owns the sim loop timer, feeds the 3D scene, turns player input into engine commands
 // (every one checked by the engine first) and keeps the HUD store current. No rules maths here.
 import { ENGINE_VERSION, query, tn } from '../../engine'
-import type { Command, GameEvent, Lane, Setup, State, Timing } from '../../engine'
+import type { Command, GameEvent, Lane, Setup, Side, State, Timing } from '../../engine'
 import type { BattlefieldHandle } from '../../scene/Battlefield'
-import type { SceneEvent } from '../../scene/types'
+import type { CameraPreset, SceneEvent } from '../../scene/types'
 import { cue, duck, loop, music, say as sayLine } from '../audio'
 import { db } from '../data'
 import { inboundOf, launchBlock, launchCommand, launchRange } from '../launchApi'
 import type { MatchMeta, MatchSnapshot } from '../save'
-import { SceneAdapter } from '../sceneAdapter'
+import { SceneAdapter, sortieId } from '../sceneAdapter'
 import { newAudioMemo, soundsFor, type Sound } from './matchAudio'
 import { localDriver, resumeLocalDriver, type DriverEnd, type MatchDriver } from '../driver'
 import { debug, useApp } from '../store'
@@ -294,6 +294,14 @@ export class MatchController {
     return true
   }
   cancel(): void { useMatch.setState({ targeting: null }) }
+  /** a fixed camera shot, or 'free' to hand the current one to the player */
+  camera(p: CameraPreset): void { this.handle?.rt.setCamera(p) }
+  /** keep the camera on a fielded unit (either side); tapping one of your own also selects it, as its card does */
+  track(side: Side, slot: number): boolean {
+    const ok = this.handle?.rt.trackUnit(sortieId(side, slot)) ?? false
+    if (ok && side === 'A') useMatch.setState({ selected: slot })
+    return ok
+  }
   /** Number key or card click: arm a ready card for launch, or select a fielded unit. */
   arm(slot: number): void {
     const u = this.driver.state.sides.A.sorties[slot]

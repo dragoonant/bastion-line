@@ -15,7 +15,7 @@ Live site (GitHub Pages, every push to `main`): https://dragoonant.github.io/bas
 | Card set | 89 launch cards (50 Rigs, 39 Operators) plus 8 Tactics, three starters | `src/data/cards/`, `docs/cards.md` |
 | Art | 24 chassis concepts (2.8 head-heights, distinct liveries), 21 Operator portraits | `art/concepts/`, `public/art/`, `docs/figures.md` |
 | 3D | 24 rigged, animated chassis models; two wide lanes, Carriers, Bastions, four environments, staged Strike cut-in | `public/models/`, `src/scene/`, `docs/status/models.md` |
-| Client | title, starter pick, deck builder, ladder (12 rungs), match with drag-to-place launches, Strike and brace timing, rewards (card every match, winners pick 1 of 3), collection and workshop, save and continue | `docs/status/M2-client.md`, `docs/status/M3-client.md`, `docs/status/client/*.png` |
+| Client | title, starter pick, deck builder, ladder (12 rungs), match with drag-to-place launches, free match camera with tap-to-track and fixed View buttons (D27), Strike and brace timing, rewards (card every match, winners pick 1 of 3), collection and workshop, save and continue | `docs/status/M2-client.md`, `docs/status/M3-client.md`, `docs/status/client/*.png`, `tests/e2e/client.spec.ts` (camera) |
 | Online | authoritative match server: accounts and guests, casual, ranked, private rooms, AI fill, reconnect, rematch, server-side collection and rewards, replays | `server/`, `src/net/`, `docs/status/M4-server.md`, `docs/status/client/M4-online.md` |
 | Audio | placeholder pass from the local audio studio: 77 effects, 9 music tracks, 36 voice lines | `public/audio/`, `docs/status/audio.md` |
 

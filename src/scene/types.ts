@@ -135,6 +135,8 @@ export interface SceneCallbacks {
   onPlace?: (hit: PlacementHit) => void
   /** screen anchor of the ghost for a client-drawn readout: CSS pixels inside the scene host */
   onPlaceAnchor?: (a: { x: number; y: number; visible: boolean }) => void
+  /** the camera changed preset: a button, a drag that left a fixed shot, a tracked machine that went down */
+  onCamera?: (m: CameraMode) => void
 }
 
 /** Imperative director: events can also be pushed without React props. */
@@ -188,7 +190,15 @@ export interface HudSwitches {
 /** a screen point in CSS pixels inside the scene host */
 export interface ScreenPoint { x: number; y: number; visible: boolean }
 export interface LanePoint { lane: Lane; /** 0..1 from `side`'s Carrier line */ pos: number; /** -1..1 */ lat: number; /** the point is inside a lane's playable area */ inside: boolean }
-export type CameraPreset = 'overview' | 'lane0' | 'lane1' | 'follow' | 'horizon' | 'unit'
+/**
+ * Fixed shots: 'overview' (the whole battle), 'lane0' / 'lane1' (one lane, following its fighting), 'carrierA' (from behind
+ * side A's Carrier, down the field), 'carrierB' (side B's Carrier and Bastions), 'follow' (follows the fighting), 'horizon',
+ * 'unit' (a close-up that hides every other machine; demos and roster shots). Player-driven: 'free' (an orbit the player
+ * pans, turns and zooms) and 'track' (the same orbit, centred on one machine as it moves; see SceneRuntime.trackUnit).
+ */
+export type CameraPreset = 'overview' | 'lane0' | 'lane1' | 'follow' | 'horizon' | 'unit' | 'carrierA' | 'carrierB' | 'free' | 'track'
+/** what the camera is doing, reported through callbacks.onCamera whenever it changes */
+export interface CameraMode { preset: CameraPreset; /** the machine being tracked ('track' only) */ track: string | null }
 
 export interface CutRect { x: number; y: number; w: number; h: number }
 export interface CutAnchors {
