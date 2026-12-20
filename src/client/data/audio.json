@@ -1,0 +1,17 @@
+{
+  "_doc": "How the client turns engine events into sound (src/client/match/matchAudio.ts). 'weapon' picks the firing cue from the attack's weapon kind and the attacker's class ('*' = any class). 'status' maps an engine status name to its cue. 'strikeImpact' picks the impact size from the Strike's gauge cost (first entry whose maxCost is not exceeded). 'carrierAlarmPct' is the hull percentage at which the Carrier alarm and the hull-critical line sound, once per match. 'operatorVoices' are the Operators who have recorded lines: key is the voice name in public/audio/manifest.json (vo.<key>.launch|attack|skill), 'character' the Operator character id. 'officerGapTicks' is the shortest time between two repeats of the same routine launch-officer line.",
+  "weapon": {
+    "ranged": { "marksman": "weapon.howitzer", "raider": "weapon.autocannon", "brawler": "weapon.missile", "*": "weapon.beam" },
+    "melee": { "raider": "weapon.blade.swing", "brawler": "weapon.drill", "*": "weapon.blade.swing" },
+    "shield": { "*": "weapon.shield" }
+  },
+  "status": { "stun": "status.stun", "slowField": "status.slow", "mark": "status.mark", "stealth": "status.stealth", "taunt": "status.taunt", "structureShield": "barrier.up" },
+  "strikeImpact": [ { "maxCost": 2, "cue": "strike.impact.small" }, { "maxCost": 3, "cue": "strike.impact.medium" }, { "maxCost": 99, "cue": "strike.impact.large" } ],
+  "carrierAlarmPct": 30,
+  "officerGapTicks": 60,
+  "operatorVoices": [
+    { "key": "varen", "character": "ilya-varen" },
+    { "key": "brandt", "character": "odalys-brandt" },
+    { "key": "magpie", "character": "renko-tal" }
+  ]
+}

@@ -1,0 +1,11 @@
+import { createRequire } from 'node:module'
+const require = createRequire(import.meta.url)
+const { chromium } = require('playwright')
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] })
+const p = await b.newPage({ viewport: { width: 1600, height: 900 } })
+await p.goto('http://localhost:5297/battlefield.html?autoplay=0&quality=high&models=glb&match=league2')
+await p.waitForFunction(() => window.__blReady === true, null, { timeout: 240000 })
+await p.addStyleTag({ content: '.ui,.hud{display:none!important}' })
+await p.evaluate(() => { window.__bl.seek(0.05); window.__bl.setCamera('overview'); window.__bl.stepRender(3) })
+await p.screenshot({ path: 'docs/status/scene/11-carrier-faction-start.png' })
+await b.close()

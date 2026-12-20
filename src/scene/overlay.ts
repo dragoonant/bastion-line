@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 
 const CSS = `
+.bl-ov.cutting .bl-feed,.bl-ov.no-callouts .bl-feed,.bl-ov.no-end .bl-end,.bl-ov.no-rings .bl-ring,.bl-ov.no-rings .bl-hold,.bl-ov.no-gauges .bl-gauge,.bl-ov.no-surget .bl-surge-t{display:none!important}
 .bl-ov{position:absolute;inset:0;pointer-events:none;overflow:hidden;font-family:"Barlow Condensed","Arial Narrow",Impact,sans-serif;color:#e9e4d4}
 .bl-num{position:absolute;left:0;top:0;will-change:transform,opacity;font-weight:800;letter-spacing:.03em;text-shadow:0 2px 0 rgba(0,0,0,.65),0 0 8px rgba(0,0,0,.6);white-space:nowrap;display:none;font-variant-numeric:tabular-nums}
 .bl-num.dmg{font-size:22px;color:#fff3dc}
@@ -16,19 +17,42 @@ const CSS = `
 .bl-bar .gg{position:absolute;left:0;top:11px;height:2px;background:#f2b81c}
 .bl-bar .gg.full{box-shadow:0 0 8px #f2b81c;background:#fff2a0}
 .bl-feed{position:absolute;right:18px;top:78px;display:flex;flex-direction:column;align-items:flex-end;gap:5px}
-.bl-call{background:rgba(20,26,34,.82);border-right:4px solid #f2b81c;padding:3px 12px 3px 14px;font-size:20px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;clip-path:polygon(10px 0,100% 0,100% 100%,0 100%,0 10px);transition:opacity .4s,transform .3s}
+.bl-call{background:rgba(20,26,34,.82);border-right:4px solid #f2b81c;padding:4px 12px 3px 14px;font-family:"Saira Stencil One",Impact,"Arial Black",sans-serif;font-size:17px;font-weight:400;letter-spacing:.1em;text-transform:uppercase;clip-path:polygon(10px 0,100% 0,100% 100%,0 100%,0 10px);transition:opacity .4s,transform .3s}
 .bl-call.A{border-right-color:#41d6ff}.bl-call.B{border-right-color:#ff9a2a}.bl-call.warn{border-right-color:#e5483b;color:#ffd0c8}
 .bl-bars{position:absolute;left:0;right:0;background:#000}
+.bl-safe{position:absolute;overflow:hidden;pointer-events:none;--lx:50%}
 .bl-ci{position:absolute;inset:0;display:none}
-.bl-lines{position:absolute;inset:-20%;background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,255,255,0) 0deg,rgba(255,255,255,.55) .5deg,rgba(255,255,255,0) 1.2deg,rgba(255,255,255,0) 3.6deg);-webkit-mask-image:radial-gradient(circle at 50% 50%,transparent 24%,#000 62%);mask-image:radial-gradient(circle at 50% 50%,transparent 24%,#000 62%);mix-blend-mode:screen}
-.bl-name{position:absolute;left:6%;bottom:17%;font-family:"Saira Stencil One",Impact,"Arial Black",sans-serif;font-size:76px;line-height:.95;letter-spacing:.04em;text-transform:uppercase;color:#e9e4d4;text-shadow:0 4px 0 rgba(0,0,0,.6);-webkit-mask-image:linear-gradient(#000 0 41%,transparent 41% 45%,#000 45% 76%,transparent 76% 79%,#000 79%);mask-image:linear-gradient(#000 0 41%,transparent 41% 45%,#000 45% 76%,transparent 76% 79%,#000 79%)}
-.bl-sub{position:absolute;left:6.4%;bottom:12.5%;font-size:26px;font-weight:700;letter-spacing:.3em;color:#f2b81c;text-transform:uppercase;text-shadow:0 2px 0 #000}
-.bl-ring{position:absolute;left:50%;top:70%;width:230px;height:230px;margin:-115px 0 0 -115px}
-.bl-ring i{position:absolute;border-radius:50%;inset:0;border:5px solid rgba(233,228,212,.9);box-shadow:0 0 18px rgba(255,255,255,.35)}
-.bl-ring b{position:absolute;border-radius:50%;inset:48px;border:5px solid #f2b81c;box-shadow:0 0 14px #f2b81c,inset 0 0 14px rgba(242,184,28,.5)}
-.bl-ring u{position:absolute;inset:0;text-decoration:none;font-size:15px;font-weight:700;letter-spacing:.3em;text-align:center;line-height:230px;color:#e9e4d4;opacity:.8}
+.bl-lines{position:absolute;inset:-20%;background:repeating-conic-gradient(from 0deg at var(--lx) 50%,rgba(255,255,255,0) 0deg,rgba(255,255,255,.55) .5deg,rgba(255,255,255,0) 1.2deg,rgba(255,255,255,0) 3.6deg);-webkit-mask-image:radial-gradient(circle at var(--lx) 50%,transparent 24%,#000 62%);mask-image:radial-gradient(circle at var(--lx) 50%,transparent 24%,#000 62%);mix-blend-mode:screen}
+.bl-plate{position:absolute;will-change:transform,opacity}
+.bl-name{font-family:"Saira Stencil One",Impact,"Arial Black",sans-serif;font-size:var(--nf,58px);line-height:.95;letter-spacing:.04em;text-transform:uppercase;color:#e9e4d4;text-shadow:0 4px 0 rgba(0,0,0,.6);white-space:nowrap;-webkit-mask-image:linear-gradient(#000 0 41%,transparent 41% 45%,#000 45% 76%,transparent 76% 80%,#000 80%);mask-image:linear-gradient(#000 0 41%,transparent 41% 45%,#000 45% 76%,transparent 76% 80%,#000 80%)}
+.bl-sub{margin-top:6px;font-size:calc(var(--nf,58px)*.34);font-weight:700;letter-spacing:.3em;color:#f2b81c;text-transform:uppercase;text-shadow:0 2px 0 #000;white-space:nowrap}
+.bl-haz{margin-top:8px;height:10px;width:100%;background:repeating-linear-gradient(115deg,#f2b81c 0 12px,#1b1f24 12px 24px);clip-path:polygon(0 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+.bl-ring{position:absolute;width:var(--rs,130px);height:var(--rs,130px);margin:calc(var(--rs,130px)/-2) 0 0 calc(var(--rs,130px)/-2)}
+.bl-ring i{position:absolute;border-radius:50%;inset:0;border:4px solid rgba(233,228,212,.9);box-shadow:0 0 14px rgba(255,255,255,.3)}
+.bl-ring b{position:absolute;border-radius:50%;inset:27%;border:4px solid #f2b81c;box-shadow:0 0 12px #f2b81c,inset 0 0 12px rgba(242,184,28,.5)}
+.bl-ring.def b{border-color:#5fd8ff;box-shadow:0 0 12px #5fd8ff,inset 0 0 12px rgba(95,216,255,.5)}
+.bl-ring.def i{border-color:rgba(160,232,255,.9)}
+.bl-ring u{position:absolute;inset:0;text-decoration:none;font-family:"Saira Stencil One",Impact,sans-serif;font-size:calc(var(--rs,130px)*.11);letter-spacing:.2em;text-align:center;line-height:var(--rs,130px);color:#e9e4d4;opacity:.85}
+.bl-ring s{position:absolute;left:-30%;right:-30%;top:calc(100% + 6px);text-decoration:none;text-align:center;font-family:"Saira Stencil One",Impact,sans-serif;font-size:calc(var(--rs,130px)*.17);letter-spacing:.18em;text-shadow:0 3px 0 rgba(0,0,0,.7),0 0 16px currentColor}
+.bl-op{position:absolute;display:none;width:var(--ow,110px);will-change:transform,opacity}
+.bl-op .fr{position:relative;width:100%;aspect-ratio:3/4;background:linear-gradient(160deg,var(--oc,#41d6ff) -40%,#10151c 70%);border:2px solid var(--oc,#41d6ff);clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%);overflow:hidden}
+.bl-op .fr img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.bl-op .fr svg{position:absolute;left:10%;bottom:0;width:80%;opacity:.8}
+.bl-op .nm{margin-top:4px;background:rgba(20,26,34,.88);border-left:4px solid var(--oc,#41d6ff);padding:3px 8px;font-family:"Saira Stencil One",Impact,sans-serif;font-size:calc(var(--ow,110px)*.13);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bl-hold{position:absolute;left:0;right:0;top:calc(12% + 10px);text-align:center;font-family:"Saira Stencil One",Impact,sans-serif;font-size:16px;letter-spacing:.6em;color:#f2b81c;text-shadow:0 2px 0 #000;display:none}
+.bl-gauge{position:absolute;bottom:64px;display:none;flex-direction:column;gap:4px;font-family:"Saira Stencil One",Impact,sans-serif}
+.bl-gauge.A{left:22px}.bl-gauge.B{right:22px;align-items:flex-end}
+.bl-gauge .lab{font-size:13px;letter-spacing:.3em;color:#e9e4d4;text-shadow:0 2px 0 #000;display:flex;gap:10px;align-items:baseline}
+.bl-gauge .lab em{font-style:normal;font-size:11px;letter-spacing:.2em;color:#7d8794}
+.bl-gauge.ready .lab em{color:#ffe27a;text-shadow:0 0 10px rgba(255,200,60,.9)}
+.bl-gauge .cells{display:flex;gap:4px}
+.bl-gauge .cell{position:relative;width:32px;height:15px;background:#0b0e13;border:1px solid rgba(233,228,212,.5);box-sizing:border-box;overflow:hidden;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)}
+.bl-gauge.A .cell{border-bottom:2px solid #41d6ff}.bl-gauge.B .cell{border-bottom:2px solid #ff9a2a}
+.bl-gauge .cell i{position:absolute;left:0;top:0;bottom:0;width:0;background:#f2b81c}
+.bl-gauge.ready .cell i{background:#ffe27a;box-shadow:0 0 10px #ffd34a}
+.bl-gauge .cell.cost{outline:1px solid rgba(255,226,122,.0)}
 .bl-wipe{position:absolute;inset:-10%;display:none;background:repeating-linear-gradient(115deg,#f2b81c 0 38px,#1b1f24 38px 76px);transform-origin:50% 50%}
-.bl-badge{position:absolute;left:0;right:0;top:36%;text-align:center;font-family:"Saira Stencil One",Impact,sans-serif;font-size:58px;letter-spacing:.2em;text-shadow:0 4px 0 rgba(0,0,0,.7),0 0 26px currentColor;display:none}
+.bl-badge{position:absolute;text-align:left;font-family:"Saira Stencil One",Impact,sans-serif;font-size:58px;letter-spacing:.2em;text-shadow:0 4px 0 rgba(0,0,0,.7),0 0 26px currentColor;display:none}
 .bl-end{position:absolute;left:0;right:0;top:30%;text-align:center;font-family:"Saira Stencil One",Impact,sans-serif;font-size:84px;letter-spacing:.14em;color:#e9e4d4;text-shadow:0 4px 0 #000;display:none}
 .bl-surge{position:absolute;left:0;right:0;top:0;height:6px;display:none;background:repeating-linear-gradient(90deg,#e5483b 0 40px,#1b1f24 40px 80px)}
 .bl-pilot{position:absolute;bottom:15%;display:flex;align-items:stretch;gap:0;max-width:46%;opacity:0;will-change:transform,opacity;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))}
@@ -48,7 +72,7 @@ const CSS = `
 `
 
 export type NumKind = 'dmg' | 'crit' | 'heal' | 'block' | 'big'
-interface Num { el: HTMLDivElement; on: boolean; t: number; life: number; p: THREE.Vector3; vy: number; vx: number; kind: NumKind }
+interface Num { key: string; val: number; el: HTMLDivElement; on: boolean; t: number; life: number; p: THREE.Vector3; vy: number; vx: number; kind: NumKind; sc: number }
 interface BarEl { el: HTMLDivElement; hull: HTMLDivElement; sh: HTMLDivElement; gg: HTMLDivElement; tick: HTMLDivElement; used: boolean }
 interface Call { el: HTMLDivElement; t: number }
 interface PilotCard { el: HTMLDivElement; pf: HTMLDivElement; bar: HTMLElement; ln: HTMLDivElement; text: string; t: number; side: 'A' | 'B'; shown: number }
@@ -93,10 +117,28 @@ export interface CutinView {
   letterbox: number // 0..1
   lines: number // 0..1
   name: string; sub: string; nameK: number // 0..1 slide-in
-  ring: number // -1 hidden, else 0..1 progress of converging ring
+  ring: number // attacker ring: -1 hidden, else 0..1 progress of the converging ring
+  /** defender brace ring: -1 hidden, else 0..1 progress (frozen when locked) */
+  braceRing: number
+  braceResult: string; braceColor: string
+  hold: boolean
   wipe: number // -1 hidden, else 0..1
   badge: string; badgeColor: string; badgeK: number
   active: boolean
+  /** layout in fractions of the safe rectangle, from the runtime's cut staging */
+  lay: CutLayout
+  operator: string; portrait: string; opColor: string; opK: number // 0..1 slide-in
+}
+export interface CutLayout {
+  /** screen x of the machine in frame (0..1) and which edge the portrait panel hugs */
+  machineX: number
+  strike: { x: number; y: number }; brace: { x: number; y: number }
+  plate: { x: number; y: number }
+  /** the panel sits on the machine's outer edge */
+  panelSide: 'l' | 'r'
+  lineX: number
+  /** safe-rect height fraction taken by each letterbox bar at full */
+  bar: number
 }
 
 export class Overlay {
@@ -105,8 +147,12 @@ export class Overlay {
   private bars = new Map<string, BarEl>()
   private feed: HTMLDivElement
   private calls: Call[] = []
+  private safe: HTMLDivElement; private plate: HTMLDivElement; private op: HTMLDivElement; private opImg: HTMLImageElement; private opSil: SVGElement; private opName: HTMLElement; private haz: HTMLDivElement
+  private safeRect = { x: 0, y: 0, w: 1, h: 1 }
   private ci: HTMLDivElement; private barsTop: HTMLDivElement; private barsBot: HTMLDivElement; private lines: HTMLDivElement
   private name: HTMLDivElement; private sub: HTMLDivElement; private ring: HTMLDivElement; private ringOuter: HTMLElement; private wipe: HTMLDivElement; private badge: HTMLDivElement
+  private ringB: HTMLDivElement; private ringBOuter: HTMLElement; private ringBResult: HTMLElement; private holdEl: HTMLDivElement
+  private gauges: Record<'A' | 'B', { el: HTMLDivElement; fills: HTMLElement[]; em: HTMLElement; sig: string }>
   private endEl: HTMLDivElement; private surgeBar: HTMLDivElement; private surgeT: HTMLDivElement
   private w = 1; private h = 1
   private cards: PilotCard[] = []
@@ -117,31 +163,85 @@ export class Overlay {
     this.root = document.createElement('div'); this.root.className = 'bl-ov'; host.appendChild(this.root)
     for (let i = 0; i < 28; i++) {
       const el = document.createElement('div'); el.className = 'bl-num'; this.root.appendChild(el)
-      this.nums.push({ el, on: false, t: 0, life: 1, p: new THREE.Vector3(), vy: 3, vx: 0, kind: 'dmg' })
+      this.nums.push({ key: '', val: 0, el, on: false, t: 0, life: 1, p: new THREE.Vector3(), vy: 3, vx: 0, kind: 'dmg', sc: 1 })
     }
     this.feed = document.createElement('div'); this.feed.className = 'bl-feed'; this.root.appendChild(this.feed)
-    this.ci = document.createElement('div'); this.ci.className = 'bl-ci'; this.root.appendChild(this.ci)
+    this.safe = document.createElement('div'); this.safe.className = 'bl-safe'; this.safe.style.inset = '0'; this.root.appendChild(this.safe)
+    this.ci = document.createElement('div'); this.ci.className = 'bl-ci'; this.safe.appendChild(this.ci)
     this.lines = document.createElement('div'); this.lines.className = 'bl-lines'; this.ci.appendChild(this.lines)
-    this.barsTop = document.createElement('div'); this.barsTop.className = 'bl-bars'; this.barsTop.style.top = '0'; this.root.appendChild(this.barsTop)
-    this.barsBot = document.createElement('div'); this.barsBot.className = 'bl-bars'; this.barsBot.style.bottom = '0'; this.root.appendChild(this.barsBot)
-    this.name = document.createElement('div'); this.name.className = 'bl-name'; this.ci.appendChild(this.name)
-    this.sub = document.createElement('div'); this.sub.className = 'bl-sub'; this.ci.appendChild(this.sub)
-    this.ring = document.createElement('div'); this.ring.className = 'bl-ring'; this.ring.innerHTML = '<b></b><i></i><u>HOLD</u>'; this.ci.appendChild(this.ring)
+    this.barsTop = document.createElement('div'); this.barsTop.className = 'bl-bars'; this.barsTop.style.top = '0'; this.safe.appendChild(this.barsTop)
+    this.barsBot = document.createElement('div'); this.barsBot.className = 'bl-bars'; this.barsBot.style.bottom = '0'; this.safe.appendChild(this.barsBot)
+    this.plate = document.createElement('div'); this.plate.className = 'bl-plate'; this.ci.appendChild(this.plate)
+    this.name = document.createElement('div'); this.name.className = 'bl-name'; this.plate.appendChild(this.name)
+    this.sub = document.createElement('div'); this.sub.className = 'bl-sub'; this.plate.appendChild(this.sub)
+    this.haz = document.createElement('div'); this.haz.className = 'bl-haz'; this.plate.appendChild(this.haz)
+    this.op = document.createElement('div'); this.op.className = 'bl-op'
+    this.op.innerHTML = '<div class="fr"><svg viewBox="0 0 100 110"><path d="M50 8c-13 0-22 11-22 25 0 10 5 19 12 23-20 5-32 17-34 54h88c-2-37-14-49-34-54 7-4 12-13 12-23 0-14-9-25-22-25z" fill="#0b0e13"/></svg><img alt=""></div><div class="nm"></div>'
+    this.ci.appendChild(this.op)
+    this.opImg = this.op.querySelector('img') as HTMLImageElement; this.opSil = this.op.querySelector('svg') as SVGElement; this.opName = this.op.querySelector('.nm') as HTMLElement
+    this.ring = document.createElement('div'); this.ring.className = 'bl-ring atk'; this.ring.innerHTML = '<b></b><i></i><u>STRIKE</u><s></s>'; this.ci.appendChild(this.ring)
     this.ringOuter = this.ring.querySelector('i') as HTMLElement
+    this.ringB = document.createElement('div'); this.ringB.className = 'bl-ring def'; this.ringB.innerHTML = '<b></b><i></i><u>BRACE</u><s></s>'; this.ci.appendChild(this.ringB)
+    this.ringBOuter = this.ringB.querySelector('i') as HTMLElement; this.ringBResult = this.ringB.querySelector('s') as HTMLElement
+    this.holdEl = document.createElement('div'); this.holdEl.className = 'bl-hold'; this.holdEl.textContent = 'FIELD HELD'; this.ci.appendChild(this.holdEl)
+    const mkGauge = (side: 'A' | 'B') => {
+      const el = document.createElement('div'); el.className = `bl-gauge ${side}`
+      const lab = document.createElement('div'); lab.className = 'lab'; lab.innerHTML = `<span>STRIKE GAUGE</span><em></em>`
+      const cells = document.createElement('div'); cells.className = 'cells'
+      const fills: HTMLElement[] = []
+      for (let i = 0; i < 5; i++) { const c = document.createElement('div'); c.className = 'cell'; const f = document.createElement('i'); c.appendChild(f); cells.appendChild(c); fills.push(f) }
+      el.append(lab, cells); this.root.appendChild(el)
+      return { el, fills, em: lab.querySelector('em') as HTMLElement, sig: '' }
+    }
+    this.gauges = { A: mkGauge('A'), B: mkGauge('B') }
     this.badge = document.createElement('div'); this.badge.className = 'bl-badge'; this.ci.appendChild(this.badge)
-    this.wipe = document.createElement('div'); this.wipe.className = 'bl-wipe'; this.root.appendChild(this.wipe)
+    this.wipe = document.createElement('div'); this.wipe.className = 'bl-wipe'; this.safe.insertBefore(this.wipe, this.ci)
     this.surgeBar = document.createElement('div'); this.surgeBar.className = 'bl-surge'; this.root.appendChild(this.surgeBar)
     this.surgeT = document.createElement('div'); this.surgeT.className = 'bl-surge-t'; this.surgeT.textContent = 'SURGE'; this.root.appendChild(this.surgeT)
     this.endEl = document.createElement('div'); this.endEl.className = 'bl-end'; this.root.appendChild(this.endEl)
   }
 
-  resize(w: number, h: number): void { this.w = w; this.h = h }
+  resize(w: number, h: number): void { this.w = w; this.h = h; this.applySafe() }
+  private ins = { top: 0, right: 0, bottom: 0, left: 0 }
+  /** every cut-in element (bars, plate, rings, wipe, portrait) lives inside the window minus these pixel insets */
+  setInsets(i: { top: number; right: number; bottom: number; left: number }): void { this.ins = { ...i }; this.applySafe() }
+  private applySafe(): void {
+    const i = this.ins
+    this.safe.style.inset = `${i.top}px ${i.right}px ${i.bottom}px ${i.left}px`
+    this.safeRect = { x: i.left, y: i.top, w: Math.max(2, this.w - i.left - i.right), h: Math.max(2, this.h - i.top - i.bottom) }
+  }
+  /** the safe rectangle in CSS pixels of the scene host */
+  get safeBox(): { x: number; y: number; w: number; h: number } { return this.safeRect }
+  /** switch overlay parts on/off (undefined = on) */
+  setHud(s: { callouts?: boolean; endBanner?: boolean; strikeRings?: boolean; gauges?: boolean; surgeText?: boolean }): void {
+    const c = this.root.classList
+    c.toggle('no-callouts', s.callouts === false); c.toggle('no-end', s.endBanner === false); c.toggle('no-rings', s.strikeRings === false)
+    c.toggle('no-gauges', s.gauges === false); c.toggle('no-surget', s.surgeText === false)
+  }
 
-  number(p: THREE.Vector3, text: string, kind: NumKind): void {
+  /** damage numbers with the same `key` (the target) inside 0.4 s merge into one running total */
+  number(p: THREE.Vector3, text: string, kind: NumKind, scale = 1, key = ''): void {
+    const amt = parseInt(text, 10)
+    if (key && (kind === 'dmg' || kind === 'crit') && Number.isFinite(amt)) {
+      for (const o of this.nums) {
+        if (o.on && o.key === key && o.t < 0.4 && (o.kind === 'dmg' || o.kind === 'crit')) {
+          o.val += amt
+          if (kind === 'crit' && o.kind !== 'crit') { o.kind = 'crit'; o.sc = scale }
+          o.el.className = 'bl-num ' + o.kind; o.el.textContent = o.kind === 'crit' ? `${o.val}!` : String(o.val)
+          o.t = Math.min(o.t, 0.1); o.life = Math.max(o.life, o.kind === 'crit' ? 1.3 : 0.95); o.p.copy(p).y += 0
+          return
+        }
+      }
+    }
     let n = this.nums.find((x) => !x.on)
     if (!n) n = this.nums.reduce((a, b) => (a.t > b.t ? a : b))
-    n.on = true; n.t = 0; n.kind = kind; n.life = kind === 'big' ? 1.6 : kind === 'crit' ? 1.3 : 0.95
-    n.p.copy(p); n.p.x += (Math.random() - 0.5) * 1.6; n.vy = kind === 'big' ? 1.2 : 3.6; n.vx = (Math.random() - 0.5) * 1.5
+    n.on = true; n.t = 0; n.key = key; n.val = Number.isFinite(amt) ? amt : 0; n.kind = kind; n.sc = scale; n.life = kind === 'big' ? 1.6 : kind === 'crit' ? 1.3 : 0.95
+    n.p.copy(p)
+    // stagger: a number landing near a live one is pushed up and sideways so they never stack
+    let k = 0
+    for (const o of this.nums) if (o !== n && o.on && o.t < 0.8 && o.p.distanceTo(p) < 7) k++
+    n.p.y += k * 2.8 * scale; n.p.x += (k % 2 ? 1 : -1) * Math.min(6, 1.5 + k * 1.6) * scale * (k ? 1 : 0) + (Math.random() - 0.5) * 1.2
+    n.vy = kind === 'big' ? 1.2 : 3.6; n.vx = (k % 2 ? 1 : -1) * k * 0.4 + (Math.random() - 0.5) * 1.0
     n.el.className = 'bl-num ' + kind; n.el.textContent = text; n.el.style.display = 'block'
   }
 
@@ -164,7 +264,16 @@ export class Overlay {
     b.used = true
     _v.copy(top).project(camera)
     if (_v.z > 1 || !this.barsVisible) { b.el.style.display = 'none'; return }
-    const x = (_v.x * 0.5 + 0.5) * this.w, y = (-_v.y * 0.5 + 0.5) * this.h
+    const x = (_v.x * 0.5 + 0.5) * this.w
+    let y = (-_v.y * 0.5 + 0.5) * this.h
+    // bars within one bar's width of each other stack upward instead of overlapping
+    const bw = 54 * scale, bh = 15 * scale
+    for (let pass = 0; pass < 6; pass++) {
+      let hit = false
+      for (let i = 0; i < this.placed.length; i += 2) if (Math.abs(this.placed[i]! - x) < bw && Math.abs(this.placed[i + 1]! - y) < bh) { y = this.placed[i + 1]! - bh; hit = true }
+      if (!hit) break
+    }
+    this.placed.push(x, y)
     b.el.style.display = 'block'
     b.el.style.transform = `translate(${(x - 27 * scale).toFixed(1)}px,${y.toFixed(1)}px) scale(${scale.toFixed(2)})`
     b.hull.style.width = `${Math.max(0, Math.min(100, hull)).toFixed(0)}%`
@@ -172,7 +281,8 @@ export class Overlay {
     b.sh.style.width = `${Math.max(0, Math.min(100, shield)).toFixed(0)}%`; b.sh.style.display = shield > 0.5 ? 'block' : 'none'
     b.gg.style.width = `${Math.max(0, Math.min(100, gauge)).toFixed(0)}%`; b.gg.className = gauge >= 99.5 ? 'gg full' : 'gg'
   }
-  beginBars(): void { for (const b of this.bars.values()) b.used = false }
+  private placed: number[] = []
+  beginBars(): void { this.placed.length = 0; for (const b of this.bars.values()) b.used = false }
   endBars(): void { for (const [id, b] of this.bars) if (!b.used) { b.el.remove(); this.bars.delete(id) } }
 
   /** pop up the downed Operator's portrait with their retreat line; `color` is the faction glow, `portrait` an optional image URL */
@@ -201,23 +311,72 @@ export class Overlay {
     this.surgeBar.style.display = on ? 'block' : 'none'; this.surgeT.style.display = on ? 'block' : 'none'
     if (on) { const p = 0.55 + 0.45 * Math.sin(time * 7); this.surgeT.style.opacity = String(p); this.surgeBar.style.opacity = String(0.5 + 0.5 * p) }
   }
+  /** the shared Strike gauge readout (segments); hidden while a cut-in is up */
+  setGauges(g: Record<'A' | 'B', { segments: number; max: number; cost?: number }> | null, show: boolean): void {
+    for (const side of ['A', 'B'] as const) {
+      const r = this.gauges[side], v = g?.[side]
+      r.el.style.display = v && show ? 'flex' : 'none'
+      if (!v || !show) continue
+      const sig = `${v.segments.toFixed(2)}|${v.max}|${v.cost ?? 0}`
+      if (sig === r.sig) continue
+      r.sig = sig
+      const ready = v.cost !== undefined && v.segments >= v.cost
+      r.el.classList.toggle('ready', ready)
+      r.fills.forEach((f, i) => { const k = Math.max(0, Math.min(1, v.segments - i)); f.style.width = `${(k * 100).toFixed(0)}%`; f.parentElement!.style.display = i < v.max ? 'block' : 'none' })
+      r.em.textContent = `${Math.floor(v.segments)}/${v.max}` + (ready ? '  READY' : '')
+    }
+  }
   setEnd(text: string | null): void { this.endEl.style.display = text ? 'block' : 'none'; if (text) this.endEl.textContent = text }
 
   setCutin(c: CutinView): void {
+    const L = c.lay, sr = this.safeRect
     this.ci.style.display = c.active || c.letterbox > 0.001 ? 'block' : 'none'
-    const lb = c.letterbox * 12
+    this.root.classList.toggle('cutting', c.active)
+    const lb = c.letterbox * L.bar * 100
     this.barsTop.style.height = `${lb}%`; this.barsBot.style.height = `${lb}%`
+    this.safe.style.setProperty('--lx', `${(L.lineX * 100).toFixed(1)}%`)
     this.lines.style.opacity = String(c.lines); this.lines.style.transform = `rotate(${(c.lines * 180).toFixed(1)}deg) scale(${1 + c.lines * 0.2})`
+    const unit = sr.h
+    const rs = Math.max(96, Math.min(150, unit * 0.19))
+    this.ci.style.setProperty('--rs', `${rs.toFixed(0)}px`)
+    this.ci.style.setProperty('--nf', `${Math.max(34, Math.min(66, unit * 0.075)).toFixed(0)}px`)
+    this.ci.style.setProperty('--ow', `${Math.max(84, Math.min(130, unit * 0.15)).toFixed(0)}px`)
+    // name plate: in the clear third opposite the machine
     this.name.textContent = c.name; this.sub.textContent = c.sub
-    const nk = c.nameK
-    this.name.style.opacity = String(Math.min(1, nk * 3)); this.name.style.transform = `translateX(${((1 - nk) * -90).toFixed(0)}px) skewX(-8deg)`
-    this.sub.style.opacity = String(Math.min(1, nk * 2)); this.sub.style.transform = `translateX(${((1 - nk) * -60).toFixed(0)}px)`
+    const nk = c.nameK, toRight = L.plate.x > L.machineX ? 1 : -1
+    this.plate.style.left = `${(L.plate.x * 100).toFixed(1)}%`; this.plate.style.top = `${(L.plate.y * 100).toFixed(1)}%`
+    this.plate.style.opacity = String(Math.min(1, nk * 3)); this.plate.style.transform = `translateX(${(toRight * (1 - nk) * 90).toFixed(0)}px) skewX(-8deg)`
+    // operator panel on the machine's outer edge
+    const showOp = c.opK > 0.01
+    this.op.style.display = showOp ? 'block' : 'none'
+    if (showOp) {
+      this.op.style.setProperty('--oc', c.opColor)
+      this.op.style.left = L.panelSide === 'l' ? '2.2%' : 'auto'; this.op.style.right = L.panelSide === 'r' ? '2.2%' : 'auto'
+      this.op.style.bottom = `${(L.bar * 100 + 4).toFixed(1)}%`
+      const out = (L.panelSide === 'l' ? -1 : 1) * (1 - c.opK) * 160
+      this.op.style.transform = `translateX(${out.toFixed(0)}px) skewX(-4deg)`; this.op.style.opacity = String(Math.min(1, c.opK * 2))
+      if (c.portrait) { if (this.opImg.getAttribute('src') !== c.portrait) this.opImg.src = c.portrait; this.opImg.style.display = 'block'; this.opSil.style.display = 'none' }
+      else { this.opImg.style.display = 'none'; this.opSil.style.display = 'block' }
+      this.opName.textContent = c.operator
+      this.op.querySelector<HTMLElement>('.nm')!.style.display = c.operator ? 'block' : 'none'
+    }
+    this.ring.style.left = `${(L.strike.x * 100).toFixed(1)}%`; this.ring.style.top = `${(L.strike.y * 100).toFixed(1)}%`
+    this.ringB.style.left = `${(L.brace.x * 100).toFixed(1)}%`; this.ringB.style.top = `${(L.brace.y * 100).toFixed(1)}%`
     this.ring.style.display = c.ring >= 0 ? 'block' : 'none'
     if (c.ring >= 0) {
-      const s = 3.0 - 2.0 * c.ring
-      this.ringOuter.style.transform = `scale(${s.toFixed(3)})`
+      const sc = 2.0 - 1.0 * c.ring
+      this.ringOuter.style.transform = `scale(${sc.toFixed(3)})`
       this.ringOuter.style.borderColor = Math.abs(c.ring - 1) < 0.08 ? '#fff' : 'rgba(233,228,212,.9)'
     }
+    this.ringB.style.display = c.braceRing >= 0 ? 'block' : 'none'
+    if (c.braceRing >= 0) {
+      this.ringBOuter.style.transform = `scale(${(2.0 - 1.0 * c.braceRing).toFixed(3)})`
+      this.ringBResult.textContent = c.braceResult; this.ringBResult.style.color = c.braceColor
+      this.ringBOuter.style.borderColor = c.braceResult ? c.braceColor : 'rgba(160,232,255,.9)'
+    }
+    this.holdEl.style.display = c.hold ? 'block' : 'none'
+    if (c.hold) this.holdEl.style.opacity = String(0.55 + 0.45 * Math.sin(performance.now() / 160))
+    this.badge.style.left = `${(L.plate.x * 100).toFixed(1)}%`; this.badge.style.top = `${(L.plate.y * 100).toFixed(1)}%`
     this.badge.style.display = c.badgeK > 0 ? 'block' : 'none'; this.badge.textContent = c.badge; this.badge.style.color = c.badgeColor
     this.badge.style.opacity = String(Math.min(1, c.badgeK * 2)); this.badge.style.transform = `scale(${1 + (1 - Math.min(1, c.badgeK * 4)) * 0.6})`
     this.wipe.style.display = c.wipe >= 0 && c.wipe <= 1 ? 'block' : 'none'
@@ -235,7 +394,7 @@ export class Overlay {
       if (_v.z > 1) { n.el.style.display = 'none'; continue }
       n.el.style.display = 'block'
       const x = (_v.x * 0.5 + 0.5) * this.w, y = (-_v.y * 0.5 + 0.5) * this.h
-      const pop = 1 + 0.55 * Math.exp(-n.t * 14)
+      const pop = (1 + 0.55 * Math.exp(-n.t * 14)) * n.sc
       n.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%) scale(${pop.toFixed(2)})`
       n.el.style.opacity = String(k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3)
     }

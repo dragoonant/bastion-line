@@ -1,0 +1,432 @@
+{
+  "tags": {
+    "vane-flight": {
+      "name": "Vane Flight",
+      "kind": "banner",
+      "faction": "concord",
+      "threshold": 3,
+      "text": "Cards of this banner: speed one small tier up while 3 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "speed",
+          "tier": "small"
+        }
+      ]
+    },
+    "skerry-wing": {
+      "name": "Skerry Wing",
+      "kind": "banner",
+      "faction": "concord",
+      "threshold": 3,
+      "text": "Cards of this banner: ranged one small tier up while 3 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "ranged",
+          "tier": "small"
+        }
+      ]
+    },
+    "foundry-guard": {
+      "name": "Foundry Guard",
+      "kind": "banner",
+      "faction": "concord",
+      "threshold": 3,
+      "text": "Cards of this banner: hull one small tier up while 3 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "hp",
+          "tier": "small"
+        }
+      ]
+    },
+    "rail-gate": {
+      "name": "Rail Gate Crews",
+      "kind": "banner",
+      "faction": "concord",
+      "threshold": 2,
+      "text": "Cards of this banner: melee one small tier up while 2 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "melee",
+          "tier": "small"
+        }
+      ]
+    },
+    "tarn-garrison": {
+      "name": "Tarn Garrison",
+      "kind": "banner",
+      "faction": "dominion",
+      "threshold": 2,
+      "text": "Cards of this banner: hull one small tier up while 2 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "hp",
+          "tier": "small"
+        }
+      ]
+    },
+    "northern-guns": {
+      "name": "Northern Gun Line",
+      "kind": "banner",
+      "faction": "dominion",
+      "threshold": 3,
+      "text": "Cards of this banner: ranged one small tier up while 3 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "ranged",
+          "tier": "small"
+        }
+      ]
+    },
+    "quarry-corps": {
+      "name": "Quarry Corps",
+      "kind": "banner",
+      "faction": "dominion",
+      "threshold": 3,
+      "text": "Cards of this banner: melee one small tier up while 3 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "melee",
+          "tier": "small"
+        }
+      ]
+    },
+    "sapper-companies": {
+      "name": "Sapper Companies",
+      "kind": "banner",
+      "faction": "dominion",
+      "threshold": 2,
+      "text": "Cards of this banner: melee one small tier up while 2 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "melee",
+          "tier": "small"
+        }
+      ]
+    },
+    "deepcut-clan": {
+      "name": "Deepcut Clan",
+      "kind": "banner",
+      "faction": "league",
+      "threshold": 3,
+      "text": "Cards of this banner: melee one small tier up while 3 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "melee",
+          "tier": "small"
+        }
+      ]
+    },
+    "pack-company": {
+      "name": "Pack Company",
+      "kind": "banner",
+      "faction": "league",
+      "threshold": 3,
+      "text": "Cards of this banner: speed one small tier up while 3 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "speed",
+          "tier": "small"
+        }
+      ]
+    },
+    "scrap-guild": {
+      "name": "Scrap Guild",
+      "kind": "banner",
+      "faction": "league",
+      "threshold": 3,
+      "text": "Cards of this banner: hull one small tier up while 3 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "hp",
+          "tier": "small"
+        }
+      ]
+    },
+    "outer-lights": {
+      "name": "Outer Lights",
+      "kind": "banner",
+      "faction": "league",
+      "threshold": 3,
+      "text": "Cards of this banner: ranged one small tier up while 3 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "ranged",
+          "tier": "small"
+        }
+      ]
+    },
+    "prototype": {
+      "name": "Prototype",
+      "kind": "trait",
+      "threshold": 2,
+      "text": "Cards with this trait: Strike power one medium tier up while 2 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "strikePower",
+          "tier": "medium"
+        }
+      ]
+    },
+    "veterans": {
+      "name": "Old Hands",
+      "kind": "trait",
+      "threshold": 3,
+      "text": "Cards with this trait: hull one small tier up while 3 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "hp",
+          "tier": "small"
+        }
+      ]
+    },
+    "marksmen": {
+      "name": "Sharpshooters",
+      "kind": "trait",
+      "threshold": 3,
+      "text": "Cards with this trait: ranged one small tier up while 3 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "ranged",
+          "tier": "small"
+        }
+      ]
+    },
+    "heavy-frames": {
+      "name": "Heavy Frames",
+      "kind": "trait",
+      "threshold": 3,
+      "text": "Cards with this trait: hull one small tier up while 3 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "hp",
+          "tier": "small"
+        }
+      ]
+    },
+    "scouts": {
+      "name": "Scouts",
+      "kind": "trait",
+      "threshold": 3,
+      "text": "Cards with this trait: speed one small tier up while 3 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "speed",
+          "tier": "small"
+        }
+      ]
+    },
+    "salvagers": {
+      "name": "Salvagers",
+      "kind": "trait",
+      "threshold": 3,
+      "text": "Cards with this trait: melee one small tier up while 3 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "melee",
+          "tier": "small"
+        }
+      ]
+    },
+    "rivals-rail": {
+      "name": "Rail and Tunnel",
+      "kind": "trait",
+      "threshold": 2,
+      "text": "Cards with this trait: melee one medium tier up while 2 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "melee",
+          "tier": "medium"
+        }
+      ]
+    },
+    "rivals-foundry": {
+      "name": "Foundry Rivals",
+      "kind": "trait",
+      "threshold": 2,
+      "text": "Cards with this trait: ranged one medium tier up while 2 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "ranged",
+          "tier": "medium"
+        }
+      ]
+    },
+    "rivals-contract": {
+      "name": "Contract Rivals",
+      "kind": "trait",
+      "threshold": 2,
+      "text": "Cards with this trait: hull one medium tier up while 2 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "hp",
+          "tier": "medium"
+        }
+      ]
+    },
+    "skerry-trio": {
+      "name": "The Skerry Three",
+      "kind": "trait",
+      "faction": "concord",
+      "threshold": 3,
+      "text": "The named three: ranged one small tier up and speed one small tier up while 3 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "ranged",
+          "tier": "small"
+        },
+        {
+          "stat": "speed",
+          "tier": "small"
+        }
+      ]
+    },
+    "iron-trio": {
+      "name": "The Iron Three",
+      "kind": "trait",
+      "faction": "dominion",
+      "threshold": 3,
+      "text": "The named three: hull one small tier up and melee one small tier up while 3 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "hp",
+          "tier": "small"
+        },
+        {
+          "stat": "melee",
+          "tier": "small"
+        }
+      ]
+    },
+    "lantern-trio": {
+      "name": "The Lantern Three",
+      "kind": "trait",
+      "faction": "league",
+      "threshold": 3,
+      "text": "The named three: ranged one small tier up and Strike power one small tier up while 3 or more in the deck carry it.",
+      "effects": [
+        {
+          "stat": "ranged",
+          "tier": "small"
+        },
+        {
+          "stat": "strikePower",
+          "tier": "small"
+        }
+      ]
+    }
+  },
+  "counts": [
+    {
+      "id": "two-wardens",
+      "name": "Double Dome",
+      "text": "Two or more Wardens in the deck: Bastion guns one medium tier up.",
+      "when": {
+        "doctrine": "warden",
+        "min": 2
+      },
+      "apply": {
+        "to": "bastionGuns",
+        "tier": "medium"
+      }
+    },
+    {
+      "id": "three-breachers",
+      "name": "Salvage Crews",
+      "text": "Three or more Breachers in the deck: repair takes 5 s less.",
+      "when": {
+        "doctrine": "breacher",
+        "min": 3
+      },
+      "apply": {
+        "to": "repair",
+        "amount": 5
+      }
+    },
+    {
+      "id": "two-raiders",
+      "name": "Wolf Pack",
+      "text": "Two or more raiders in the deck: raiders get melee one small tier up.",
+      "when": {
+        "class": "raider",
+        "min": 2
+      },
+      "apply": {
+        "to": "sorties",
+        "filter": {
+          "class": "raider"
+        },
+        "stat": "melee",
+        "tier": "small"
+      }
+    },
+    {
+      "id": "three-hunters",
+      "name": "Hunter Net",
+      "text": "Three or more Hunters in the deck: Hunter Sorties get ranged one small tier up.",
+      "when": {
+        "doctrine": "hunter",
+        "min": 3
+      },
+      "apply": {
+        "to": "sorties",
+        "filter": {
+          "doctrine": "hunter"
+        },
+        "stat": "ranged",
+        "tier": "small"
+      }
+    },
+    {
+      "id": "two-marksmen",
+      "name": "Gun Line",
+      "text": "Two or more marksmen in the deck: marksmen get ranged one small tier up.",
+      "when": {
+        "class": "marksman",
+        "min": 2
+      },
+      "apply": {
+        "to": "sorties",
+        "filter": {
+          "class": "marksman"
+        },
+        "stat": "ranged",
+        "tier": "small"
+      }
+    },
+    {
+      "id": "two-brawlers",
+      "name": "Wall Frames",
+      "text": "Two or more brawlers in the deck: brawlers get hull one small tier up.",
+      "when": {
+        "class": "brawler",
+        "min": 2
+      },
+      "apply": {
+        "to": "sorties",
+        "filter": {
+          "class": "brawler"
+        },
+        "stat": "hp",
+        "tier": "small"
+      }
+    },
+    {
+      "id": "two-breachers",
+      "name": "Ram Crews",
+      "text": "Two or more Breachers in the deck: Breacher Sorties get melee one small tier up.",
+      "when": {
+        "doctrine": "breacher",
+        "min": 2
+      },
+      "apply": {
+        "to": "sorties",
+        "filter": {
+          "doctrine": "breacher"
+        },
+        "stat": "melee",
+        "tier": "small"
+      }
+    }
+  ]
+}

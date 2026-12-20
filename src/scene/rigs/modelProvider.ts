@@ -1,5 +1,6 @@
 import type * as THREE from 'three'
 import type { Faction, RigClass } from '../types'
+import type { SplitPart } from './splitPart'
 
 /** What the scene needs from a machine model, whether procedural or a GLB. */
 export interface RigModel {
@@ -14,6 +15,9 @@ export interface RigModel {
   head: THREE.Group
   /** optional leg groups (children of the model, origin at the foot) for death sequences */
   legs?: THREE.Group[]
+  /** GLBs: cut the part rooted at this bone (`head`, `upperarm_R`, `thigh_L`, `chest`, `root`...) off the skinned mesh as a
+   *  plain mesh under `root` and hide it on the model; null when the bone is absent or already cut */
+  split?(bone: string): SplitPart | null
   /** world-space anchors for exhaust particles */
   nozzles: THREE.Object3D[]
   /** 0..1 hit flash, 0..1 thrust (flame length) */
@@ -21,10 +25,25 @@ export interface RigModel {
   setThrust(v: number, time: number): void
   setGlow(v: number): void
   dispose(): void
+  /** animated models (GLB): advance the mixer */
+  update?(dt: number): void
+  /** locomotion: true while the machine is travelling (fly clip), false when holding (idle clip) */
+  /** length in seconds of a one-shot clip (the wind-up is scrubbed through part of it) */
+  clipDuration?(clip: 'shoot' | 'melee' | 'guard'): number
+  setLocomotion?(moving: boolean): void
+  /** one-shot clips that return to the base loop; 'destroyed' stays */
+  play?(clip: 'shoot' | 'melee' | 'hit' | 'jump' | 'guard' | 'destroyed'): void
 }
 
 export interface ModelProvider {
   /** true when this provider has a dedicated model for the chassis (else the fallback is used) */
   has(chassis: string): boolean
-  create(chassis: string, faction: Faction, cls: RigClass): RigModel
+  /** `seed` (the unit id) gives two units of one chassis a slightly different paint step */
+  /** load these chassis now (a deck's worth) and resolve when done; absent = the provider is eager */
+  ensure?(chassis: string[]): Promise<void>
+  /** a load for this chassis is in flight (the box stand-in is showing) */
+  isLoading?(chassis: string): boolean
+  /** called when a chassis finishes loading, so units wearing the stand-in can swap */
+  onLoaded?(cb: (chassis: string) => void): void
+  create(chassis: string, faction: Faction, cls: RigClass, seed?: string): RigModel
 }

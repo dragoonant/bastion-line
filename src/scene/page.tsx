@@ -1,11 +1,18 @@
 import { StrictMode, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '../styles/base.css'
+import './fonts/fonts.css'
 import { Battlefield, type BattlefieldHandle } from './Battlefield'
-import type { CameraPreset, Env, QualityTier } from './types'
-import { DEMO_DURATION, eventsBetween, frameAt, FRAME_DT } from './demo/script'
+import { attachCameraInput } from './camInput'
+import type { CameraPreset, Env, QualityTier, SceneCallbacks } from './types'
+import type { ModelProvider } from './rigs/modelProvider'
+import { structureAssets } from './rigs/structureProvider'
+import { DEMO_DURATION, demoPlan, eventsBetween, frameAt, FRAME_DT, match, matchChassis, matchFactions, MATCHES, setMatch, setSides, type Match } from './demo/script'
 
 const params = new URLSearchParams(location.search)
+const matchParam = params.get('match') as Match | null
+if (matchParam && MATCHES.includes(matchParam)) setMatch(matchParam)
+{ const sd = params.get('sides')?.split('-'); const F = ['concord', 'dominion', 'league']; if (sd && sd.length === 2 && sd.every((x) => F.includes(x))) setSides(sd[0] as 'concord', sd[1] as 'concord') }
 const autoplay = params.get('autoplay') !== '0'
 const perf = params.get('perf') === 'hud'
 
@@ -51,16 +58,36 @@ class Player {
   }
 }
 
+/** ?models=glb (default): use public/models/*.glb when the files load, else the box stand-ins; ?models=box forces stand-ins */
+let provider: ModelProvider | undefined
+async function loadProvider(): Promise<void> {
+  if (params.get('models') === 'box') { structureAssets.enabled = false; return }
+  // the six structures: preloaded for the match's factions before the scene shows; the box blocks stand in for any that fail
+  await structureAssets.ensure(matchFactions(match)).catch(() => undefined)
+  try {
+    const { createGlbProvider, loadManifest } = await import('./rigs/glbProvider')
+    const urls = await loadManifest()
+    if (!urls.kestrel) { const r = await fetch('/models/kestrel.glb', { method: 'HEAD' }); if (r.ok) urls.kestrel = '/models/kestrel.glb' }
+    if (Object.keys(urls).length) { provider = await createGlbProvider(urls, {}); await provider.ensure?.(matchChassis(match)) }
+  } catch { /* stand-ins */ }
+}
+
+const placeHits: unknown[] = []
+const pageCallbacks: SceneCallbacks = { onSurge: () => { /* music hook: the game wires its Surge track here */ }, onCutIn: () => { /* duck music */ }, onCutAnchors: (a) => { (window as unknown as { __cutAnchors?: unknown }).__cutAnchors = a }, onPlace: (x) => { placeHits.push(x) } }
+
 function App() {
   const hRef = useRef<BattlefieldHandle | null>(null)
   const pRef = useRef<Player | null>(null)
   const [quality, setQuality] = useState<QualityTier>((params.get('quality') as QualityTier) || 'high')
   const [env, setEnv] = useState<Env>((params.get('env') as Env) || 'orbit')
   const [cam, setCam] = useState<CameraPreset>((params.get('cam') as CameraPreset) || 'overview')
+  const [map, setMap] = useState(params.get('minimap') === '1')
+  const [viewSide, setViewSide] = useState<'A' | 'B'>(params.get('view') === 'b' ? 'B' : 'A')
   const [playing, setPlaying] = useState(autoplay)
   const [t, setT] = useState(0)
   const [hud, setHud] = useState('')
   const [ready, setReady] = useState(false)
+  const detachInput = useRef<(() => void) | null>(null)
 
   const onReady = useCallback((h: BattlefieldHandle) => {
     hRef.current = h
@@ -68,15 +95,26 @@ function App() {
     p.env = ((params.get('env') as Env) || 'orbit')
     h.rt.setEnv(p.env)
     h.rt.setCamera(((params.get('cam') as CameraPreset) || 'overview'))
+    detachInput.current?.(); detachInput.current = attachCameraInput(document.body, h.rt, { leftDrag: true, wasd: true, ignore: (t) => t instanceof Element && !!t.closest('.ui, [data-testid=minimap]') })
     p.restart()
     const start = Number(params.get('t') ?? 0)
     if (start > 0) p.seek(start)
     const w = window as unknown as { __bl: unknown }
     w.__bl = {
+      rt: h.rt,
       seek: (s: number) => { h.setPaused(true); p.playing = false; p.seek(s); setT(s); setPlaying(false) },
       renderNow: () => { h.rt.overlay.update(0, h.rt.camera); h.renderNow() },
       setEnv: (e: Env) => { p.env = e; h.rt.setEnv(e); setEnv(e) },
       setCamera: (c: CameraPreset) => { h.rt.setCamera(c); setCam(c) },
+      setViewSide: (v: 'A' | 'B') => { h.rt.setViewSide(v); setViewSide(v) },
+      setMinimap: (on: boolean) => { h.rt.setMinimap(on); setMap(on) },
+      zoomView: (z: number) => h.rt.setZoomView(z),
+      panView: (fx: number, z: number) => h.rt.panToField(fx, z),
+      resetView: () => h.rt.resetView(),
+      viewState: () => h.rt.viewState,
+      setPlacement: (z: import('./types').PlacementSpec | null) => h.rt.setPlacement(z, true),
+      placeAt: (lane: 0 | 1, pos: number, lat: number, phase: 'move' | 'release' = 'move') => { const r = h.rt.placeAt(lane, pos, lat, phase); h.rt.placementSnap(); return r },
+      focusUnit: (id: string, flip = 1, side?: number) => { h.rt.focusUnit(id, flip, side); setCam('unit') },
       setQuality: (q: QualityTier) => { h.rt.setQuality(q); setQuality(q) },
       /** CPU cost of the scene update and of a render call (software GL here, so the render figure is only a ratio) */
       bench: (n: number) => {
@@ -84,13 +122,54 @@ function App() {
         for (let i = 0; i < n; i++) { const a = performance.now(); p.tick(1 / 60); h.rt.update(1 / 60); const b = performance.now(); h.rt.render(); h.rt.post.composer.renderer.getContext().finish(); const c = performance.now(); u += b - a; r += c - b }
         return { updateMs: u / n, renderMs: r / n }
       },
+      measure: () => h.rt.measure(),
+      setInsets: (i: import('./types').ViewInsets | null) => h.rt.setViewInsets(i),
+      setHud: (s: import('./types').HudSwitches) => h.rt.setHud(s),
+      setReducedMotion: (on: boolean) => h.rt.setReducedMotion(on),
+      /** screen px of a lane point / a Sortie / a structure (client anchors) */
+      projectLane: (side: 'A' | 'B', lane: 0 | 1, pos: number, lat = 0, y = 0) => h.rt.projectLane(side, lane, pos, lat, y),
+      unprojectScreen: (side: 'A' | 'B', x: number, y: number) => h.rt.unprojectScreen(side, x, y),
+      projectEntity: (id: string, part?: 'top' | 'chest' | 'ground', offset?: { x?: number; y?: number; z?: number }) => h.rt.projectEntity(id, part, offset),
+      placementInfo: () => h.rt.placementInfo(),
+      demoPlan: () => demoPlan(),
+      /** a live attacker of this chassis and its nearest enemy (Strike cut-in checks) */
+      cutPair: (chassis: string) => { const us = [...h.rt.unitsDebug()]; const me = us.find((u) => u.chassis === chassis); if (!me) return null; let best: (typeof us)[number] | null = null; for (const o of us) if (o.side !== me.side && (!best || Math.abs(o.pos.x - me.pos.x) < Math.abs(best.pos.x - me.pos.x))) best = o; return best ? { src: me.id, tgt: best.id } : null },
+      /** step the runtime by hand (cut-in frames): n steps of dt seconds, then render */
+      stepRender: (n: number, dt = 1 / 30) => { for (let i = 0; i < n; i++) h.rt.update(dt); h.rt.render() },
+      anchors: () => (window as unknown as { __cutAnchors?: unknown }).__cutAnchors ?? null,
+      /** put any unit into a Strike hold now (roster close-ups) */
+      strikeNow: (id: string, target: string | null, secs = 1.2) => { const us = [...h.rt.unitsDebug()]; const me = us.find((u) => u.id === id); target = target ?? me?.targetId ?? us.find((u) => me && u.side !== me.side)?.id ?? id; h.rt.play([{ type: 'strikeStart', t: 0, source: id, target, name: 'Halo Lance', shape: 'single', hold: 2 }]); for (let t = 0; t < secs; t += 1 / 30) h.rt.update(1 / 30) },
+      /** ten machines spread along one lane, mixed sides, all fighting: a lateral slotting / bar stacking / facing check */
+      stress: (n = 10, laneIdx: 0 | 1 = 1) => {
+        const chassis = ['kestrel', 'mistral', 'gannet', 'rampart', 'barbican', 'flint', 'auger', 'jackal', 'gimlet', 'kestrel']
+        const cls = ['marksman', 'brawler', 'raider', 'brawler', 'marksman', 'marksman', 'brawler', 'raider', 'raider', 'marksman'] as const
+        const base = frameAt(26, p.env)
+        const ss: import('./types').SceneSortie[] = []
+        for (let i = 0; i < n; i++) {
+          const side = i % 2 === 0 ? 'A' : 'B'
+          ss.push({ id: `S${i}`, side, lane: laneIdx, x: 24 + (i * 52) / Math.max(1, n - 1) + (i % 2 ? 2 : -2), hullPct: 100 - i * 6, shieldPct: i % 3 === 0 ? 50 : 0, gaugePct: 20 + i * 5, class: cls[i % 10]!, doctrine: 'hunter', faction: side === 'A' ? 'concord' : 'dominion', chassis: chassis[i % 10]!, state: 'attacking', targetId: undefined })
+        }
+        for (const s of ss) { let best: typeof s | null = null; for (const o of ss) if (o.side !== s.side && (!best || Math.abs(o.x - s.x) < Math.abs(best.x - s.x))) best = o; s.targetId = best?.id }
+        h.rt.reset(); h.rt.pushFrame({ ...base, sorties: ss, deployables: [] })
+        for (let i = 0; i < 40; i++) { h.rt.pushFrame({ ...base, time: 26 + i * 0.1, sorties: ss, deployables: [] }); h.rt.update(0.1) }
+        // a fight passes behind: A units lose their target and the enemy sits behind them
+        return ss.map((s) => s.id)
+      },
+      /** flip the targets of every stress unit to the nearest enemy BEHIND it (facing reversal check) */
+      stressBehind: () => {
+        const base = frameAt(26, p.env)
+        const cur = [...h.rt.unitsDebug()]
+        const ss = cur.map((u) => ({ id: u.id, side: u.side, lane: u.lane, x: u.fieldX, hullPct: 100, shieldPct: 0, gaugePct: 30, class: u.cls, doctrine: 'hunter' as const, faction: u.faction, chassis: u.chassis, state: 'attacking' as const, targetId: undefined as string | undefined }))
+        for (const s of ss) { let best: typeof s | null = null; for (const o of ss) { const behind = s.side === 'A' ? o.x < s.x : o.x > s.x; if (o.side !== s.side && behind && (!best || Math.abs(o.x - s.x) < Math.abs(best.x - s.x))) best = o } s.targetId = best?.id }
+        for (let i = 0; i < 40; i++) { h.rt.pushFrame({ ...base, time: 30 + i * 0.1, sorties: ss, deployables: [] }); h.rt.update(0.1) }
+        return ss.map((s) => ({ id: s.id, target: s.targetId }))
+      },
+      drawStats: () => h.rt.drawStats(),
       info: () => ({ ...h.rt.info, ...h.frameMs() }),
       duration: DEMO_DURATION,
-      /** the scene runtime, for inspection while debugging */
-      get rt() { return h.rt },
       get t() { return p.t },
     }
-    h.rt.callbacks = { onSurge: () => { /* music hook: the game wires its Surge track here */ }, onCutIn: () => { /* duck music */ } }
+    ;(w as unknown as { __placeHits: unknown[] }).__placeHits = placeHits
     if (!autoplay) h.setPaused(true)
     setReady(true)
     ;(window as unknown as { __blReady: boolean }).__blReady = true
@@ -129,17 +208,21 @@ function App() {
 
   return (
     <>
-      <Battlefield quality={quality} driver={driver} onReady={onReady} />
+      <Battlefield minimap={map} viewSide={viewSide} callbacks={pageCallbacks} provider={provider} quality={quality} driver={driver} onReady={onReady} />
       <div className="ui top">
         <div className="grp">
           <Btn label={playing ? 'Pause' : 'Play'} onClick={toggle} />
           <Btn label="Restart" onClick={restart} />
         </div>
         <div className="grp">
-          {(['orbit', 'ground', 'storm'] as Env[]).map((e) => <Btn key={e} on={env === e} label={e} onClick={() => chooseEnv(e)} />)}
+          {(['orbit', 'ground', 'storm', 'deep'] as Env[]).map((e) => <Btn key={e} on={env === e} label={e} onClick={() => chooseEnv(e)} />)}
         </div>
         <div className="grp">
-          {(['overview', 'lane0', 'lane1', 'follow'] as CameraPreset[]).map((c) => <Btn key={c} on={cam === c} label={c === 'overview' ? 'Overview' : c === 'follow' ? 'Follow' : `Lane ${Number(c.slice(4)) + 1}`} onClick={() => chooseCam(c)} />)}
+          {(['commander', 'overview', 'lane0', 'lane1', 'follow', 'horizon'] as CameraPreset[]).map((c) => <Btn key={c} on={cam === c} label={c === 'commander' ? 'Commander' : c === 'overview' ? 'Overview' : c === 'follow' ? 'Follow' : c === 'horizon' ? 'Horizon' : `Lane ${Number(c.slice(4)) + 1}`} onClick={() => chooseCam(c)} />)}
+        </div>
+        <div className="grp">
+          <Btn label={map ? 'Map on' : 'Map off'} on={map} onClick={() => setMap(!map)} />
+          <Btn label={viewSide === 'A' ? 'View A' : 'View B'} onClick={() => setViewSide(viewSide === 'A' ? 'B' : 'A')} />
         </div>
         <div className="grp">
           {(['high', 'medium', 'low'] as QualityTier[]).map((q) => <Btn key={q} on={quality === q} label={q} onClick={() => chooseQ(q)} />)}
@@ -156,4 +239,4 @@ function App() {
   )
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
+void loadProvider().then(() => createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>))

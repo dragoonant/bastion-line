@@ -11,6 +11,19 @@ interface Ring { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; life: number; max:
 interface Scorch { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }
 interface Proj { on: boolean; p: THREE.Vector3; v: THREE.Vector3; t: number; dur: number; from: THREE.Vector3; to: THREE.Vector3; arc: number; col: THREE.Color; cb: (() => void) | null; smoke: boolean; trailT: number }
 interface Later { t: number; fn: () => void }
+interface Fan { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; life: number; max: number; radius: number }
+const FAN_ARC = 1.15
+const fanVert = `varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`
+const fanFrag = `uniform vec3 uColor; uniform float uA; uniform float uProg; varying vec2 vP;
+void main(){
+  float r = length(vP); float ang = abs(atan(vP.y, vP.x)) / ${(FAN_ARC / 2).toFixed(3)};
+  float side = 1.0 - smoothstep(0.55, 1.0, ang);
+  float body = smoothstep(0.0, 0.25, r) * pow(max(1.0 - r, 0.0), 0.6) * side;
+  float front = smoothstep(uProg - 0.14, uProg, r) * smoothstep(uProg + 0.03, uProg - 0.01, r) * side;
+  float rim = smoothstep(0.86, 1.0, ang) * (1.0 - r) * 0.7 * step(r, uProg);
+  float a = (body * 0.5 + front * 1.3 + rim) * uA * step(r, uProg + 0.03);
+  gl_FragColor = vec4(uColor * a, a);
+}`
 interface Drone { on: boolean; mesh: THREE.Mesh; owner: string; t: number; life: number; fire: number; ph: number; col: THREE.Color }
 interface Pulse { light: THREE.PointLight; t: number; max: number; i: number }
 
@@ -26,11 +39,13 @@ export class Fx {
   add: Billboards; smoke: Billboards; streaks: Streaks
   group = new THREE.Group()
   rings: Ring[] = []; scorches: Scorch[] = []; scorchHead = 0
-  projs: Proj[] = []; later: Later[] = []; drones: Drone[] = []; pulses: Pulse[] = []
+  projs: Proj[] = []; later: Later[] = []; drones: Drone[] = []; pulses: Pulse[] = []; fans: Fan[] = []
   /** camera shake amplitude, white flash, chroma kick (decay on their own) */
   shake = 0; flash = 0; chroma = 0
   hooks: FxHooks = { posOf: () => null, enemyNear: () => null }
   q: QualitySettings
+  /** undersea: thrusters shed bubbles instead of flame sparks */
+  deep = false
   private clock = 0
 
   constructor(q: QualitySettings) {
@@ -56,6 +71,12 @@ export class Fx {
       const mesh = new THREE.Mesh(scGeo, mat); mesh.visible = false; mesh.renderOrder = 2
       this.group.add(mesh); this.scorches.push({ mesh, mat })
     }
+    const fanGeo = new THREE.CircleGeometry(1, 28, -FAN_ARC / 2, FAN_ARC); fanGeo.rotateX(-Math.PI / 2)
+    for (let i = 0; i < 2; i++) {
+      const mat = new THREE.ShaderMaterial({ uniforms: { uColor: { value: new THREE.Color() }, uA: { value: 0 }, uProg: { value: 0 } }, vertexShader: fanVert, fragmentShader: fanFrag, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })
+      const mesh = new THREE.Mesh(fanGeo, mat); mesh.visible = false; mesh.frustumCulled = false; mesh.renderOrder = 17
+      this.group.add(mesh); this.fans.push({ mesh, mat, life: 0, max: 1, radius: 10 })
+    }
     for (let i = 0; i < 64; i++) this.projs.push({ on: false, p: new THREE.Vector3(), v: new THREE.Vector3(), t: 0, dur: 1, from: new THREE.Vector3(), to: new THREE.Vector3(), arc: 0, col: new THREE.Color(), cb: null, smoke: true, trailT: 0 })
     const droneGeo = new THREE.OctahedronGeometry(0.28, 0)
     for (let i = 0; i < 8; i++) {
@@ -77,6 +98,7 @@ export class Fx {
   reset(): void {
     this.add.clear(); this.smoke.clear(); this.streaks.clear()
     for (const r of this.rings) { r.life = 0; r.mesh.visible = false }
+    for (const f of this.fans) { f.life = 0; f.mesh.visible = false }
     for (const s of this.scorches) { s.mesh.visible = false; s.mat.opacity = 0 }
     for (const p of this.projs) p.on = false
     for (const d of this.drones) { d.on = false; d.mesh.visible = false }
@@ -97,7 +119,7 @@ export class Fx {
     }
   }
   glow(p: THREE.Vector3, size: number, r: number, g: number, b: number, life = 0.18, a = 1): void {
-    this.add.emit({ x: p.x, y: p.y, z: p.z, life, size0: size, size1: size * 0.4, r0: r, g0: g, b0: b, a0: a })
+    this.add.emit({ x: p.x, y: p.y, z: p.z, life: life * 0.8, size0: size * 0.7, size1: size * 0.3, r0: r, g0: g, b0: b, a0: a * 0.65 })
   }
   pulse(p: THREE.Vector3, color: number, intensity: number, life: number): void {
     let best = this.pulses[0]!
@@ -113,15 +135,36 @@ export class Fx {
     rg.mesh.position.set(p.x, rg.y0, p.z); rg.mesh.visible = true
   }
 
+  /** a ground sector sweeping out from p (cone attacks); yaw is the facing in world (rotation about Y) */
+  fan(p: THREE.Vector3, yaw: number, radius: number, color: number, life: number): void {
+    let f = this.fans[0]!
+    for (const x of this.fans) if (x.life <= 0) { f = x; break }
+    f.life = life; f.max = life; f.radius = radius
+    f.mat.uniforms.uColor!.value.setHex(color).multiplyScalar(1.5)
+    f.mesh.position.set(p.x, 0.16, p.z); f.mesh.rotation.y = yaw; f.mesh.scale.set(radius, 1, radius); f.mesh.visible = true
+  }
+  /** a shot turned aside: short streaks and sparks leaving the surface point along n */
+  ricochet(p: THREE.Vector3, nx: number, ny: number, nz: number, r: number, g: number, b: number): void {
+    for (let i = 0; i < 3; i++) {
+      _a.set(nx + R.sym(0.7), ny + R.range(0.1, 0.8), nz + R.sym(0.7)).normalize()
+      _b.copy(p); _c.copy(p).addScaledVector(_a, 3.2)
+      const a1 = _a.clone().multiplyScalar(11).add(p), b1 = _a.clone().multiplyScalar(14).add(p)
+      this.streaks.add({ a0: _b.clone(), b0: _c.clone(), a1, b1, width: 0.14, life: 0.24 + R.next() * 0.08, r: r * 1.6, g: g * 1.6, b: b * 1.6, fadeEnds: true })
+    }
+    this.sparks(p, 14, r, g, b, 10, 0.5, 0.18)
+    this.glow(p, 3.6, r * 1.3, g * 1.3, b * 1.3, 0.16, 0.9)
+  }
+
   scorch(p: THREE.Vector3, r: number): void {
     const s = this.scorches[this.scorchHead]!; this.scorchHead = (this.scorchHead + 1) % this.scorches.length
     s.mesh.position.set(p.x, 0.09, p.z); s.mesh.scale.setScalar(r); s.mesh.rotation.y = R.next() * 6; s.mat.opacity = 0.9; s.mesh.visible = true
   }
 
   beam(a: THREE.Vector3, b: THREE.Vector3, r: number, g: number, bl: number, width: number, life: number): void {
-    this.streaks.add({ a0: a, b0: b, width: width * 2.2, life, r: r * 0.4, g: g * 0.4, b: bl * 0.4, hold: 0.5, alpha: 0.7 })
-    this.streaks.add({ a0: a, b0: b, width, life, r: r * 1.5, g: g * 1.5, b: bl * 1.5, hold: 0.55, width1: width * 0.6 })
-    this.streaks.add({ a0: a, b0: b, width: width * 0.35, life: life * 0.9, r: 2, g: 2, b: 2, hold: 0.6 })
+    life *= 0.75; width *= 0.6
+    this.streaks.add({ a0: a, b0: b, width: width * 1.8, life, r: r * 0.35, g: g * 0.35, b: bl * 0.35, hold: 0.4, alpha: 0.45 })
+    this.streaks.add({ a0: a, b0: b, width, life, r: r * 1.3, g: g * 1.3, b: bl * 1.3, hold: 0.45, width1: width * 0.5 })
+    this.streaks.add({ a0: a, b0: b, width: width * 0.3, life: life * 0.85, r: 1.8, g: 1.8, b: 1.8, hold: 0.5 })
   }
   /** a bolt flying from a to b at speed; tail length len */
   tracer(a: THREE.Vector3, b: THREE.Vector3, r: number, g: number, bl: number, speed = 150, len = 3, width = 0.14): number {
@@ -230,6 +273,13 @@ export class Fx {
       const rad = lerp(r.r0, r.r1, e)
       r.mesh.scale.set(rad, 1, rad); r.mesh.position.y = lerp(r.y0, r.y1, k)
       r.mat.uniforms.uA!.value = r.a * (1 - k) * Math.min(1, k * 14)
+    }
+    for (const f of this.fans) {
+      if (f.life <= 0) continue
+      f.life -= dt
+      if (f.life <= 0) { f.mesh.visible = false; continue }
+      const k = 1 - f.life / f.max, e = 1 - Math.pow(1 - Math.min(1, k * 3.2), 2)
+      f.mat.uniforms.uProg!.value = e; f.mat.uniforms.uA!.value = (1 - k) * Math.min(1, k * 14)
     }
     // scorch slow fade
     for (const s of this.scorches) if (s.mesh.visible) { s.mat.opacity = Math.max(0, s.mat.opacity - dt * 0.012); if (s.mat.opacity <= 0.02) s.mesh.visible = false }

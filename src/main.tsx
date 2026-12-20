@@ -1,4 +1,6 @@
 import './styles/base.css'
+import './scene/fonts/fonts.css'
+import './styles/client.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'

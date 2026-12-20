@@ -5,12 +5,16 @@
  */
 export type Side = 'A' | 'B'
 export type Lane = 0 | 1
-export type Env = 'orbit' | 'ground' | 'storm'
+export type Env = 'orbit' | 'ground' | 'storm' | 'deep'
 export type RigClass = 'brawler' | 'marksman' | 'raider'
 export type Faction = 'concord' | 'dominion' | 'league'
 export type Doctrine = 'hunter' | 'breacher' | 'warden'
 export type SortieState = 'moving' | 'attacking' | 'stunned' | 'strikeWindup' | 'relocating'
-export type AbilityKind = 'beam' | 'blast' | 'buff' | 'heal' | 'shield' | 'dash' | 'stun' | 'drones'
+export type AbilityKind =
+  | 'beam' | 'blast' | 'buff' | 'heal' | 'shield' | 'dash' | 'stun' | 'drones'
+  /** depth pass (spec 11): every enemy in a line, a cone, forced locks, a mark, a flight to a point, a placed helper */
+  | 'pierce' | 'cone' | 'taunt' | 'mark' | 'leap' | 'deploy' | 'stealth'
+export type StrikeShape = 'single' | 'line' | 'areaTarget' | 'areaSelf' | 'cone'
 export type Timing = 'miss' | 'good' | 'perfect'
 export type BraceTiming = 'none' | Timing
 export type QualityTier = 'high' | 'medium' | 'low'
@@ -31,11 +35,29 @@ export interface SceneSortie {
   faction: Faction
   chassis: string
   state: SortieState
+  /** the Sortie's current lock (a Sortie id or a structure id) */
   targetId?: string
+  /** LOCK-8: untargetable and shimmering until it takes damage */
+  stealth?: boolean
+  /** LOCK-7: carries a mark reticle */
+  marked?: boolean
+  /** presentation-only sideways position, -1..1 across the lane (+1 = the +z rail); absent = the scene slots it itself */
+  lat?: number
   /** the Operator flying it, shown on the retreat card when it is downed */
   pilot?: string
   /** URL of the Operator portrait for the retreat card; a drawn stand-in is used when absent */
   portrait?: string
+}
+
+/** EFF-22: a lockable helper. Drones follow their owner, turrets stay put. */
+export interface SceneDeployable {
+  id: string
+  owner: string
+  side: Side
+  lane: Lane
+  x: number
+  kind: 'drone' | 'turret'
+  hullPct: number
 }
 
 export interface SceneStructure {
@@ -44,9 +66,20 @@ export interface SceneStructure {
   side: Side
   kind: 'bastion' | 'carrier'
   lane?: Lane
+  /** field x (0..100) along the lane; Bastions only. Absent = the default 17.5 (A) / 82.5 (B) */
+  x?: number
+  /** fire range in field units (the engine's fieldLayout range: Bastion 14, Carrier 18). Absent = the scene's art default (22 / 32) */
+  range?: number
   hullPct: number
   fallen: boolean
+  /** GUARD-1: a friendly Warden is at its post, so this structure takes a quarter damage */
+  guarded?: boolean
+  /** the Warden that provides the guard (draws the guard link) */
+  guardedBy?: string
 }
+
+/** Shared team Strike gauge in segments (depth pass STRIKE-1). */
+export interface SceneGauge { segments: number; max: number; cost?: number }
 
 export interface SceneFrame {
   /** seconds since match start */
@@ -55,20 +88,44 @@ export interface SceneFrame {
   sorties: SceneSortie[]
   structures: SceneStructure[]
   surge: boolean
+  /** each side's faction, known from the first frame so Carriers and Bastions start in faction colours (else learnt from the first Sortie) */
+  factions?: { A: Faction; B: Faction }
+  deployables?: SceneDeployable[]
+  /** one shared Strike gauge per side */
+  gauges?: Record<Side, SceneGauge>
 }
 
 interface Ev { t: number }
 export type SceneEvent =
-  | (Ev & { type: 'launch'; id: string; side: Side; lane: Lane })
+  | (Ev & {
+      type: 'launch'; id: string; side: Side; lane: Lane
+      /** placed launch: landing point along the lane, 0..1 from the owner's Carrier line (absent = the old catapult shot to the frame position) */
+      pos?: number
+      /** landing sideways position -1..1 */
+      lat?: number
+      /** flight time in seconds; > 0 draws a landing marker for both sides and flies the machine along the catapult arc */
+      eta?: number
+    })
   | (Ev & { type: 'hit'; source: string; target: string; amount: number; crit: boolean; weapon: 'melee' | 'ranged' })
-  | (Ev & { type: 'structureHit'; source: string; target: string; amount: number; crit?: boolean; weapon?: 'melee' | 'ranged' })
+  | (Ev & { type: 'structureHit'; source: string; target: string; amount: number; crit?: boolean; weapon?: 'melee' | 'ranged'; /** GUARD-1 reduced it: shown as a deflected shot */ deflected?: boolean })
   /** `by` is the last attacker (kill-cam angle), `style` forces a death sequence, `line` forces the pilot's retreat line */
   | (Ev & { type: 'downed'; id: string; by?: string; style?: DeathStyle; line?: string })
-  | (Ev & { type: 'ability'; source: string; name: string; kind: AbilityKind; point?: number })
+  | (Ev & {
+      type: 'ability'; source: string; name: string; kind: AbilityKind; point?: number
+      /** enemies (or allies) the effect touches: pierce/cone victims, taunted Sorties, the mark target */
+      targets?: string[]
+      /** leap landing: field x and lane */
+      to?: number; toLane?: Lane
+      /** taunt / mark / stealth duration in seconds (drawn while it lasts) */
+      seconds?: number
+      /** deploy: what appears (the deployable itself arrives in `frame.deployables`) */
+      deploy?: 'drone' | 'turret'
+    })
   | (Ev & { type: 'skill'; source: string; name: string })
   | (Ev & { type: 'tactic'; side: Side; name: string; lane?: Lane; point?: number })
-  | (Ev & { type: 'strikeStart'; source: string; target: string; name: string })
-  | (Ev & { type: 'strike'; source: string; target: string; timing: Timing; brace: BraceTiming; amount: number })
+  | (Ev & { type: 'strikeStart'; source: string; target: string; name: string; shape?: StrikeShape; targets?: string[]; /** the hold, seconds */ hold?: number; /** Operator shown on the portrait panel */ operator?: string; /** portrait image URL for the panel (absent: a faction-coloured silhouette) */ portrait?: string; /** which clip the wind-up uses; default: melee for brawlers and melee kits, else shoot */ kind?: 'melee' | 'ranged' })
+  | (Ev & { type: 'brace'; /** the defender (Sortie or structure id) */ target: string; timing: Timing })
+  | (Ev & { type: 'strike'; source: string; target: string; timing: Timing; brace: BraceTiming; amount: number; /** this hit downs the target: the impact gets a finishing beat */ kill?: boolean })
   | (Ev & { type: 'bastionFallen'; id: string })
   | (Ev & { type: 'carrierExposed'; id: string })
   | (Ev & { type: 'surge' })
@@ -79,6 +136,12 @@ export interface SceneCallbacks {
   onSurge?: (on: boolean) => void
   /** Audio hook for the cut-in, so the game can duck music. */
   onCutIn?: (on: boolean) => void
+  /** where the cut-in's elements are, in CSS pixels of the scene host, whenever they change (null when the cut-in ends); for clients that draw their own timing rings (`hud.strikeRings` off) */
+  onCutAnchors?: (a: CutAnchors | null) => void
+  /** placement pointer moves and release (see PlacementSpec) */
+  onPlace?: (hit: PlacementHit) => void
+  /** screen anchor of the ghost for a client-drawn readout: CSS pixels inside the scene host */
+  onPlaceAnchor?: (a: { x: number; y: number; visible: boolean }) => void
 }
 
 /** Imperative director: events can also be pushed without React props. */
@@ -88,4 +151,64 @@ export interface Director {
   reset(): void
 }
 
-export type CameraPreset = 'overview' | 'lane0' | 'lane1' | 'follow'
+/** Continuous card placement (replaces the launch-depth bands). All fields are additive and optional. */
+export interface PlacementSpec {
+  /** whose half the pointer places into (pos 0 is that side's Carrier line) */
+  side: Side
+  /** legal range per lane as pos 0..1 along the lane from the owner's Carrier line; outside is dimmed and clamped */
+  ranges: [{ min: number; max: number }, { min: number; max: number }]
+  /** the translucent preview machine */
+  ghost?: { chassis: string; faction: Faction; class: RigClass }
+  /** engagement-range ring around the ghost, in field units (100 = lane length) */
+  engageRadius?: number
+  /** the flight-time readout, drawn at the ghost (e.g. "Lands in 1.8 s"); omit to hide */
+  label?: string
+}
+/** reported through callbacks.onPlace on every pointer move and on release */
+export interface PlacementHit {
+  phase: 'move' | 'release'
+  lane: Lane
+  /** clamped to the lane's legal range, 0..1 from the owner's Carrier line */
+  pos: number
+  /** -1..1 across the lane (+1 = the +z rail, the one nearest the default camera) */
+  lat: number
+  /** the pointer itself was inside the legal area (false = the ghost was clamped) */
+  valid: boolean
+  /** unclamped position under the pointer */
+  rawPos: number
+}
+/** pixels of the window the field must stay out of (a HUD hand, a top bar...); the camera composes inside the rest */
+export interface ViewInsets { top: number; right: number; bottom: number; left: number }
+/** which of the scene's own DOM overlays are drawn (all true by default); turn off what the client's HUD draws itself */
+export interface HudSwitches {
+  /** the callout feed (RAIL 1 AWAY ...) */
+  callouts?: boolean
+  /** the end-of-match banner */
+  endBanner?: boolean
+  /** the Strike / brace timing rings and their verdict text */
+  strikeRings?: boolean
+  /** the Strike gauge readout */
+  gauges?: boolean
+  /** the SURGE text (the red stripe stays) */
+  surgeText?: boolean
+}
+/** a screen point in CSS pixels inside the scene host */
+export interface ScreenPoint { x: number; y: number; visible: boolean }
+export interface LanePoint { lane: Lane; /** 0..1 from `side`'s Carrier line */ pos: number; /** -1..1 */ lat: number; /** the point is inside a lane's playable area */ inside: boolean }
+export type CameraPreset = 'commander' | 'overview' | 'lane0' | 'lane1' | 'follow' | 'horizon' | 'unit'
+
+export interface CutRect { x: number; y: number; w: number; h: number }
+export interface CutAnchors {
+  /** 'attacker' wind-up close-up, 'defender' brace beat, 'impact' wide shot */
+  stage: 'attacker' | 'defender' | 'impact'
+  /** the cut-in's safe rectangle (the window minus `viewInsets`): every cut-in element stays inside it */
+  safe: CutRect
+  /** centre and radius of where the STRIKE and BRACE rings are (or would be) drawn: both in clear space, never on a machine */
+  strike: { x: number; y: number; r: number }
+  brace: { x: number; y: number; r: number }
+  plate: CutRect
+  /** the machine in frame (the area to keep clear) */
+  machine: CutRect
+  /** seconds of the hold left */
+  holdLeft: number
+}

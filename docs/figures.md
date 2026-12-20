@@ -28,5 +28,48 @@ Pipeline donor: `assembly-forge/docs/figures.md`, `tools/rig/rig_machine.py`, `r
 For model concepts also check the rig pose: daylight visible between each arm and the body, weapon not touching the leg, nothing crossing the torso.
 The owner approved `art/audition/A-2.8-heads.png` by eye, so a side-by-side with it is the standard. Measured on it and on the first passing concept: head unit including its crest 32-38% of total height, helmet alone at least 24%, hip to sole no more than about a third of total height. Gemini drifts to a taller body in single-machine images (first batch of nine, kept in `art/concepts/v1-tall/`); the fix that works is a correction request on the image ("the head unit is too small: make it twice as large so it is 35% of the total height, shorten the legs to one head long and the torso to three quarters of a head"). Also check shoulder-to-head width (1.6-2.0), count limbs and weapons against the chassis description, no text or emblems, full figure and base in frame, white background for model concepts. Judge the image, not the prompt. Check each batch against `docs/setting.md` section 5.
 
+## Faction design language: must stay original
+Each faction's head is a signature that keeps it clear of existing designs (`docs/setting.md` section 5). Check every new machine against its row.
+- **Concord (standard: kestrel, mistral, gannet):** white helmet with cobalt blocks, a narrow cyan visor slit and a swept sensor crest or blade fin. No V-shaped forehead crest with a chin guard.
+- **Dominion (standard: rampart, barbican, flint):** a blocky dark green helmet with bone-white edges and one amber lens set in a visor, plus a low crest block. No spiked shoulder.
+- **League (Vesper):** an angular, faceted wedge helmet with flat planes and hard edges, wider than it is tall, with a forward-swept brow. One wide horizontal magenta visor slit spanning the face, plus two small swept-back blade antennae on the sides of the helmet (they count toward head-unit height). NO rounded dome, NO round lens, NO single centre eye, NO centre fin or horn. Body: no ribbed hoses or exposed cables, no round spiked shoulders (shoulders are flat angular slabs), about 50% crimson, 40% gunmetal, 10% orange hazard markings, worn salvage feel through bolted plates and mismatched panels.
+
+## Liveries
+Each faction keeps its light colour and one trim colour on all three chassis; body colour differs per chassis.
+
+| Chassis | Faction | Livery (share of painted area) |
+|---|---|---|
+| kestrel | Concord | white 70%, cobalt blue 25%, gold 5% (standard livery) |
+| mistral | Concord | cobalt blue 65%, white 25% (chest centre, forearms, shins), gold 10% |
+| gannet | Concord | light warm grey 60%, deep teal 30% (shoulders, wing binders, shins), gold 10%; blades stay cyan |
+| rampart | Dominion | dark green 75%, bone 15%, brass 10% (standard livery) |
+| barbican | Dominion | bone / pale sand 65%, dark green 25% (shoulders, shins, howitzer mount), brass 10%; barrel dark steel |
+| flint | Dominion | olive brown (khaki drab) 65%, dark green 20% (helmet, shoulders), bone 5%, brass 10% |
+| auger | League | crimson 50%, gunmetal 40%, orange 10% (standard livery) |
+| jackal | League | charcoal gunmetal 65%, crimson 25% (helmet, chest centre, shoulder slabs), orange 10% |
+| gimlet | League | burnt orange 55%, gunmetal 35%, crimson 10% (helmet crown, knee plates); hazard stripes black on orange |
+| harrier | Concord | ink navy 55%, white vanes and chest 35%, gold 10% |
+| tern | Concord | pale ice-blue grey 60%, white 25%, cobalt bands 10%, gold 5% |
+| zephyr | Concord | warm ivory 50%, gold 30%, cobalt halo ring and bands 20% |
+| albatross | Concord | white upper body 50%, cobalt lower body and wings 40%, gold 10% |
+| kestrel-zero | Concord | unpainted primer grey-white 85%, one cobalt chest stripe 5%, gold 5%, bare steel 5% |
+| basalt | Dominion | slate stone-grey 65%, dark green 20%, bone 5%, brass 10% |
+| redoubt | Dominion | russet brown 55%, dark green 30% (hood, shield), brass 15% |
+| scarp | Dominion | charcoal-green 55%, bone diagonal stripes 30%, brass 15% |
+| granite | Dominion | warm rose-pink granite grey 60%, dark green 25% (fists, forearms), brass 15% |
+| tarn-wall | Dominion | dark green 50%, bone 25%, polished brass 25% |
+| mattock | League | rust crimson-brown 45%, gunmetal 35%, orange hazard 20% |
+| weasel | League | patchwork crimson 35%, gunmetal 35%, bare steel 20%, orange 10% |
+| cutworm | League | bright scarlet 60%, gunmetal 25%, orange rack bands 15% |
+| rivet | League | steel blue-grey 55%, crimson 30%, orange 15% |
+| deepbore | League | dark maroon 45%, gunmetal 35%, orange bands 20% |
+
+Lights stay: Concord cyan, Dominion amber, League magenta visor.
+
+## Operator portraits
+Six per image run (PLAN D13). Briefs: `art/operators/briefs.md`. Slicer: `tools/art/slice-operators.py` (finds the white gutters, crops a centred square, 512x512), manifest `public/art/operators/manifest.json`, contact sheet `tools/art/contact-operators.py`. Prompt form (a new chat, text only):
+> Create one wide image containing a 3 by 2 grid of six separate bust portraits of six different original adult characters, each a head-and-shoulders view in three-quarter angle with the eyes to camera or just off, each on a flat mid-grey background, with a thin pure white gutter between the panels and no borders, captions or text anywhere. Identical framing and lighting in every panel. Painted illustration look: clean shapes, defined light from the upper left, moderate detail, natural proportions, serious war-drama tone. No logos, no emblems, no text, no insignia. Panels in order, left to right, top row then bottom row. Panel 1: <age, build, skin, hair, expression, faction clothing and one signature item> ... Panel 6: ... Faction colours: <palette>.
+Follow-up sheets: "Create another wide image in exactly the same layout, framing, lighting, grey backgrounds, white gutters and painted look as the last one ...". Gate per sheet: six clean panels, no text, faces and hands sound, faction colours right, and no likeness to a real public figure (redo the panel with changed features if in doubt).
+
 ## Sources
 Owner, 2026-12-18; audition prompts in `tools/art/`; Mallet 42k `docs/FIGURE-STYLE.md` (house style this follows); KB rules 7, 13, 15, 23.

@@ -1,0 +1,1514 @@
+{
+ "version": 1,
+ "note": "Written by tools/audio/gen-audio.mjs from tools/audio/prompts.json. Not verified by ear until the owner listens on sounds.html.",
+ "preload": {
+  "title": [
+   "ui"
+  ],
+  "deck": [
+   "ui",
+   "meta"
+  ],
+  "match": [
+   "ui",
+   "match",
+   "officer",
+   "operator"
+  ],
+  "surge": [
+   "ui",
+   "match",
+   "officer",
+   "operator"
+  ],
+  "result": [
+   "ui",
+   "result",
+   "meta",
+   "officer"
+  ]
+ },
+ "states": {
+  "title": {
+   "loops": [
+    "title"
+   ]
+  },
+  "deck": {
+   "loops": [
+    "hangar"
+   ]
+  },
+  "match": {
+   "intro": "intro",
+   "enterCue": "match.start",
+   "loops": [
+    "battle_a",
+    "battle_b"
+   ]
+  },
+  "surge": {
+   "loops": [
+    "surge"
+   ],
+   "onBeat": true
+  },
+  "result": {
+   "loops": [
+    "reward"
+   ],
+   "stings": {
+    "match.win": "victory",
+    "match.loss": "defeat"
+   }
+  }
+ },
+ "music": {
+  "title": {
+   "file": "music/title.mp3",
+   "volume": 0.85,
+   "duration": 81.35,
+   "bpm": 96,
+   "key": "D minor",
+   "loopStart": 0.25,
+   "loopEnd": 81.098,
+   "beat": 0.63163,
+   "prompt": "cinematic orchestral rock anthem, solemn and heroic, slow building, noble french horn melody, marching snare drum cadence, clean electric guitar arpeggios, warm strings, deep bass, war drama, dawn before battle, instrumental"
+  },
+  "hangar": {
+   "file": "music/hangar.mp3",
+   "volume": 0.85,
+   "duration": 76.44,
+   "bpm": 88,
+   "key": "A minor",
+   "loopStart": 0.25,
+   "loopEnd": 76.186,
+   "beat": 0.678,
+   "prompt": "calm focused instrumental, low key orchestral rock, muted palm picked electric guitar pattern, soft sustained strings, light brushed snare rudiments, round bass, sparse and steady, planning in a hangar at night, no big climax, instrumental"
+  },
+  "intro": {
+   "file": "music/intro.mp3",
+   "volume": 0.85,
+   "duration": 7.05,
+   "bpm": 140,
+   "key": "D minor",
+   "sting": true,
+   "prompt": "short dramatic orchestral rock intro, snare drum roll crescendo building into one huge brass and distorted guitar power chord hit with crash cymbal, launch countdown, instrumental"
+  },
+  "battle_a": {
+   "file": "music/battle_a.mp3",
+   "volume": 0.85,
+   "duration": 82.79,
+   "bpm": 140,
+   "key": "D minor",
+   "loopStart": 0.25,
+   "loopEnd": 82.5357,
+   "beat": 0.42857,
+   "prompt": "driving orchestral rock battle music, fast galloping snare and tom percussion, palm muted distorted electric guitar riffs, staccato string ostinato, bold heroic brass melody, high energy, relentless steady groove with no breaks, war drama, instrumental"
+  },
+  "battle_b": {
+   "file": "music/battle_b.mp3",
+   "volume": 0.85,
+   "duration": 82.79,
+   "bpm": 140,
+   "key": "D minor",
+   "loopStart": 0.25,
+   "loopEnd": 82.5357,
+   "beat": 0.42857,
+   "prompt": "tense urgent orchestral rock battle music, syncopated pounding drums and military snare, chugging low electric guitar, tremolo strings, dark low brass swells, dogged and determined, steady driving groove with no breaks, war drama, instrumental"
+  },
+  "surge": {
+   "file": "music/surge.mp3",
+   "volume": 0.85,
+   "duration": 69.07,
+   "bpm": 140,
+   "key": "D minor",
+   "loopStart": 0.25,
+   "loopEnd": 68.8214,
+   "beat": 0.42857,
+   "prompt": "frantic climactic orchestral rock, final minute of battle, double time pounding drums, shredding lead electric guitar over heavy riffs, blaring brass stabs, racing strings, maximum intensity, relentless with no breaks, instrumental"
+  },
+  "victory": {
+   "file": "music/victory.mp3",
+   "volume": 0.85,
+   "duration": 24.11,
+   "bpm": 120,
+   "key": "D major",
+   "sting": true,
+   "prompt": "triumphant orchestral rock victory fanfare, soaring brass melody, proud snare drum, bright major key electric guitar chords, timpani, uplifting and earned, ends on a held final chord, instrumental"
+  },
+  "defeat": {
+   "file": "music/defeat.mp3",
+   "volume": 0.85,
+   "duration": 28,
+   "bpm": 66,
+   "key": "D minor",
+   "sting": true,
+   "prompt": "sombre slow orchestral lament after a lost battle, solo cello melody, distant muffled snare drum, sustained low strings, a single mournful electric guitar note fading, grave and dignified, instrumental"
+  },
+  "reward": {
+   "file": "music/reward.mp3",
+   "volume": 0.85,
+   "duration": 77.3,
+   "bpm": 100,
+   "key": "G major",
+   "loopStart": 0.25,
+   "loopEnd": 77.05,
+   "beat": 0.6,
+   "prompt": "warm hopeful mid tempo orchestral rock, after action calm, clean chiming electric guitars, gentle marching snare, soft strings and french horn, steady and reassuring, quiet pride, no big climax, instrumental"
+  }
+ },
+ "cues": {
+  "ui.click": {
+   "category": "ui",
+   "group": "ui",
+   "volume": 0.55,
+   "minGapMs": 40,
+   "files": [
+    "sfx/ui_click_1.mp3",
+    "sfx/ui_click_2.mp3",
+    "sfx/ui_click_3.mp3"
+   ],
+   "prompt": "one short crisp click of a heavy metal toggle switch on a steel control panel, close microphone, dry, single click"
+  },
+  "ui.hover": {
+   "category": "ui",
+   "group": "ui",
+   "volume": 0.3,
+   "minGapMs": 60,
+   "files": [
+    "sfx/ui_hover_1.mp3",
+    "sfx/ui_hover_2.mp3",
+    "sfx/ui_hover_3.mp3"
+   ],
+   "prompt": "one very soft quiet tick of a small plastic detent dial, subtle, close microphone, dry, single tick"
+  },
+  "ui.confirm": {
+   "category": "ui",
+   "group": "ui",
+   "volume": 0.65,
+   "minGapMs": 80,
+   "files": [
+    "sfx/ui_confirm_1.mp3",
+    "sfx/ui_confirm_2.mp3"
+   ],
+   "prompt": "firm rubber ink stamp thumped onto a paper clipboard followed by a short solid metal latch clack, close, dry"
+  },
+  "ui.back": {
+   "category": "ui",
+   "group": "ui",
+   "volume": 0.55,
+   "minGapMs": 80,
+   "files": [
+    "sfx/ui_back_1.mp3",
+    "sfx/ui_back_2.mp3"
+   ],
+   "prompt": "short low metal switch flicked off with a soft descending thunk, close microphone, dry"
+  },
+  "ui.arm": {
+   "category": "ui",
+   "group": "ui",
+   "volume": 0.6,
+   "minGapMs": 60,
+   "files": [
+    "sfx/ui_arm_1.mp3",
+    "sfx/ui_arm_2.mp3",
+    "sfx/ui_arm_3.mp3"
+   ],
+   "prompt": "a stiff laminated card pulled quickly out of a metal slot, short sliding scrape then a light click, close, dry"
+  },
+  "ui.drop": {
+   "category": "ui",
+   "group": "ui",
+   "volume": 0.65,
+   "minGapMs": 60,
+   "files": [
+    "sfx/ui_drop_1.mp3",
+    "sfx/ui_drop_2.mp3",
+    "sfx/ui_drop_3.mp3"
+   ],
+   "prompt": "a stiff card slapped down and locked into a metal rail, short slide and a solid magnetic clunk, close, dry"
+  },
+  "ui.deny": {
+   "category": "ui",
+   "group": "ui",
+   "volume": 0.5,
+   "minGapMs": 250,
+   "files": [
+    "sfx/ui_deny_1.mp3",
+    "sfx/ui_deny_2.mp3"
+   ],
+   "prompt": "short low dull double buzz of an old electric panel buzzer, two quick muted pulses, error tone, dry"
+  },
+  "ui.inspect": {
+   "category": "ui",
+   "group": "ui",
+   "volume": 0.45,
+   "minGapMs": 120,
+   "files": [
+    "sfx/ui_inspect_1.mp3",
+    "sfx/ui_inspect_2.mp3"
+   ],
+   "prompt": "one page of a paper clipboard flipped quickly, short crisp paper rustle, close microphone, dry"
+  },
+  "ui.save": {
+   "category": "ui",
+   "group": "meta",
+   "volume": 0.6,
+   "minGapMs": 300,
+   "files": [
+    "sfx/ui_save_1.mp3",
+    "sfx/ui_save_2.mp3"
+   ],
+   "prompt": "a heavy steel drawer pushed shut and a key lock turning with a ratchet click, short, close, dry"
+  },
+  "supply.tick": {
+   "category": "ui",
+   "group": "match",
+   "volume": 0.25,
+   "minGapMs": 400,
+   "files": [
+    "sfx/supply_tick_1.mp3",
+    "sfx/supply_tick_2.mp3",
+    "sfx/supply_tick_3.mp3"
+   ],
+   "prompt": "one small soft tick of a mechanical fuel gauge counter advancing one step, quiet relay tick, dry"
+  },
+  "supply.ready": {
+   "category": "ui",
+   "group": "match",
+   "volume": 0.45,
+   "minGapMs": 500,
+   "files": [
+    "sfx/supply_ready_1.mp3",
+    "sfx/supply_ready_2.mp3"
+   ],
+   "prompt": "a small bright two note rising chime from a brass ship bell struck lightly with a metal rod, short, clean"
+  },
+  "launch.own": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.8,
+   "minGapMs": 150,
+   "files": [
+    "sfx/launch_own_1.mp3",
+    "sfx/launch_own_2.mp3",
+    "sfx/launch_own_3.mp3"
+   ],
+   "prompt": "aircraft carrier steam catapult firing a heavy machine down the rail, sharp hydraulic slam, steam burst and fast metal shuttle roar, powerful, close"
+  },
+  "launch.enemy": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.5,
+   "minGapMs": 150,
+   "files": [
+    "sfx/launch_enemy_1.mp3",
+    "sfx/launch_enemy_2.mp3",
+    "sfx/launch_enemy_3.mp3"
+   ],
+   "prompt": "a distant steam catapult launch heard from far away across open air, muffled low thump and a faint rush of steam, far off"
+  },
+  "launch.whoosh": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.6,
+   "minGapMs": 200,
+   "files": [
+    "sfx/launch_whoosh_1.mp3",
+    "sfx/launch_whoosh_2.mp3",
+    "sfx/launch_whoosh_3.mp3"
+   ],
+   "prompt": "a large heavy object flying fast overhead with rocket thrusters, deep airy whoosh passing by from left to right, doppler"
+  },
+  "launch.land": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.8,
+   "minGapMs": 150,
+   "files": [
+    "sfx/launch_land_1.mp3",
+    "sfx/launch_land_2.mp3",
+    "sfx/launch_land_3.mp3"
+   ],
+   "prompt": "a twelve metre steel machine landing hard on a metal deck, single massive low thud with a short rattle of plates and a hiss of pistons"
+  },
+  "move.steps": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.4,
+   "minGapMs": 220,
+   "files": [
+    "sfx/move_steps_1.mp3",
+    "sfx/move_steps_2.mp3",
+    "sfx/move_steps_3.mp3",
+    "sfx/move_steps_4.mp3"
+   ],
+   "prompt": "one heavy footstep of a giant walking steel machine on concrete, deep thud with servo whine, single step"
+  },
+  "move.thruster": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.3,
+   "files": [
+    "sfx/move_thruster_1.mp3"
+   ],
+   "loop": {
+    "start": 0.25,
+    "end": 5.1028
+   },
+   "prompt": "steady continuous roar of a rocket thruster hovering, constant low rumble with a bright hiss of burning gas, no changes, sustained"
+  },
+  "weapon.beam": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.6,
+   "minGapMs": 90,
+   "files": [
+    "sfx/weapon_beam_1.mp3",
+    "sfx/weapon_beam_2.mp3",
+    "sfx/weapon_beam_3.mp3",
+    "sfx/weapon_beam_4.mp3"
+   ],
+   "prompt": "single shot of a high energy particle rifle, sharp crackling electric discharge with a fast descending sizzle, punchy, one shot"
+  },
+  "weapon.autocannon": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.6,
+   "minGapMs": 110,
+   "files": [
+    "sfx/weapon_autocannon_1.mp3",
+    "sfx/weapon_autocannon_2.mp3",
+    "sfx/weapon_autocannon_3.mp3",
+    "sfx/weapon_autocannon_4.mp3"
+   ],
+   "prompt": "short burst of four heavy autocannon rounds fired fast, deep pounding mechanical gunfire with shell casings, close, punchy"
+  },
+  "weapon.howitzer": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.75,
+   "minGapMs": 150,
+   "files": [
+    "sfx/weapon_howitzer_1.mp3",
+    "sfx/weapon_howitzer_2.mp3",
+    "sfx/weapon_howitzer_3.mp3"
+   ],
+   "prompt": "one huge artillery howitzer firing a single shell, enormous deep boom with a sharp crack and a pressure blast, outdoors"
+  },
+  "weapon.howitzer.impact": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.75,
+   "minGapMs": 150,
+   "files": [
+    "sfx/weapon_howitzer_impact_1.mp3",
+    "sfx/weapon_howitzer_impact_2.mp3",
+    "sfx/weapon_howitzer_impact_3.mp3"
+   ],
+   "prompt": "a heavy artillery shell exploding on the ground, big low explosion with flying dirt and debris falling, outdoors"
+  },
+  "weapon.missile": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.6,
+   "minGapMs": 200,
+   "files": [
+    "sfx/weapon_missile_1.mp3",
+    "sfx/weapon_missile_2.mp3",
+    "sfx/weapon_missile_3.mp3"
+   ],
+   "prompt": "salvo of six small rockets launching in quick succession from a rack, rapid hissing whooshes of rocket motors igniting one after another"
+  },
+  "weapon.blade.swing": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.55,
+   "minGapMs": 90,
+   "files": [
+    "sfx/weapon_blade_swing_1.mp3",
+    "sfx/weapon_blade_swing_2.mp3",
+    "sfx/weapon_blade_swing_3.mp3",
+    "sfx/weapon_blade_swing_4.mp3"
+   ],
+   "prompt": "a huge humming energy blade swung fast through the air, deep electric hum with a quick whoosh, single swing"
+  },
+  "weapon.blade.hit": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.65,
+   "minGapMs": 90,
+   "files": [
+    "sfx/weapon_blade_hit_1.mp3",
+    "sfx/weapon_blade_hit_2.mp3",
+    "sfx/weapon_blade_hit_3.mp3",
+    "sfx/weapon_blade_hit_4.mp3"
+   ],
+   "prompt": "a red hot blade cutting through thick steel armour plate, sharp searing slash with sparks and a metal crunch, single hit"
+  },
+  "weapon.drill": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.55,
+   "minGapMs": 250,
+   "files": [
+    "sfx/weapon_drill_1.mp3",
+    "sfx/weapon_drill_2.mp3",
+    "sfx/weapon_drill_3.mp3"
+   ],
+   "prompt": "a giant industrial rock drill grinding into steel armour, harsh screeching grind with sparks and a heavy motor, two seconds"
+  },
+  "weapon.lance": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.7,
+   "minGapMs": 120,
+   "files": [
+    "sfx/weapon_lance_1.mp3",
+    "sfx/weapon_lance_2.mp3",
+    "sfx/weapon_lance_3.mp3"
+   ],
+   "prompt": "a massive steel siege lance thrust forward by a hydraulic ram and punching through metal, sharp piston slam and a deep clang"
+  },
+  "weapon.shield": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.65,
+   "minGapMs": 110,
+   "files": [
+    "sfx/weapon_shield_1.mp3",
+    "sfx/weapon_shield_2.mp3",
+    "sfx/weapon_shield_3.mp3",
+    "sfx/weapon_shield_4.mp3"
+   ],
+   "prompt": "a heavy projectile slamming into a thick steel tower shield and stopping, deep dull metal clang with a short ring, single block"
+  },
+  "weapon.deflect": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.5,
+   "minGapMs": 110,
+   "files": [
+    "sfx/weapon_deflect_1.mp3",
+    "sfx/weapon_deflect_2.mp3",
+    "sfx/weapon_deflect_3.mp3",
+    "sfx/weapon_deflect_4.mp3"
+   ],
+   "prompt": "a bullet ricocheting off angled armour plate, sharp bright metallic ping with a short whining ricochet, single"
+  },
+  "hit.light": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.5,
+   "minGapMs": 90,
+   "maxVoices": 3,
+   "files": [
+    "sfx/hit_light_1.mp3",
+    "sfx/hit_light_2.mp3",
+    "sfx/hit_light_3.mp3",
+    "sfx/hit_light_4.mp3"
+   ],
+   "prompt": "a single round hitting thick armour plate, short hard metallic impact with a dull thud and small sparks, single hit"
+  },
+  "hit.crit": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.7,
+   "minGapMs": 120,
+   "maxVoices": 2,
+   "files": [
+    "sfx/hit_crit_1.mp3",
+    "sfx/hit_crit_2.mp3",
+    "sfx/hit_crit_3.mp3",
+    "sfx/hit_crit_4.mp3"
+   ],
+   "prompt": "a devastating hit punching through armour, loud sharp metal crack followed by a short explosion and tearing steel, single hit"
+  },
+  "hit.structure": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.6,
+   "minGapMs": 120,
+   "maxVoices": 2,
+   "files": [
+    "sfx/hit_structure_1.mp3",
+    "sfx/hit_structure_2.mp3",
+    "sfx/hit_structure_3.mp3",
+    "sfx/hit_structure_4.mp3"
+   ],
+   "prompt": "a shell hitting a thick concrete fortress wall, deep heavy thud with cracking concrete and falling rubble, single hit"
+  },
+  "hit.dodge": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.45,
+   "minGapMs": 120,
+   "files": [
+    "sfx/hit_dodge_1.mp3",
+    "sfx/hit_dodge_2.mp3",
+    "sfx/hit_dodge_3.mp3"
+   ],
+   "prompt": "a quick short burst of side thrusters and a fast air swish as a large machine jerks sideways, single quick dodge"
+  },
+  "hit.flinch": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.45,
+   "minGapMs": 150,
+   "files": [
+    "sfx/hit_flinch_1.mp3",
+    "sfx/hit_flinch_2.mp3",
+    "sfx/hit_flinch_3.mp3"
+   ],
+   "prompt": "a large machine staggering from a blow, short groan of stressed metal and a rattle of loose armour plates, single"
+  },
+  "status.stun": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.55,
+   "minGapMs": 200,
+   "files": [
+    "sfx/status_stun_1.mp3",
+    "sfx/status_stun_2.mp3"
+   ],
+   "prompt": "an electrical overload shorting out a machine, loud crackling sparks then a power-down whine dropping in pitch, short"
+  },
+  "status.slow": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.5,
+   "minGapMs": 200,
+   "files": [
+    "sfx/status_slow_1.mp3",
+    "sfx/status_slow_2.mp3"
+   ],
+   "prompt": "a heavy motor bogging down and straining, low pitch dropping groan of gears grinding slower, short"
+  },
+  "status.mark": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.45,
+   "minGapMs": 200,
+   "files": [
+    "sfx/status_mark_1.mp3",
+    "sfx/status_mark_2.mp3"
+   ],
+   "prompt": "a targeting computer locking on, two quick sharp electronic blips rising to one steady short tone, clean"
+  },
+  "status.stealth": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.45,
+   "minGapMs": 200,
+   "files": [
+    "sfx/status_stealth_1.mp3",
+    "sfx/status_stealth_2.mp3"
+   ],
+   "prompt": "a soft shimmering airy sweep fading away, like fine glass dust and a filtered breath of wind dissolving, subtle, short"
+  },
+  "status.taunt": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.6,
+   "minGapMs": 400,
+   "files": [
+    "sfx/status_taunt_1.mp3",
+    "sfx/status_taunt_2.mp3"
+   ],
+   "prompt": "one loud blast of a huge low ship horn, deep brassy air horn, single one second blast, outdoors"
+  },
+  "status.heal": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.5,
+   "minGapMs": 200,
+   "files": [
+    "sfx/status_heal_1.mp3",
+    "sfx/status_heal_2.mp3"
+   ],
+   "prompt": "a welding torch sparking briefly then a smooth rising hydraulic hum settling, field repair of a machine, short"
+  },
+  "barrier.up": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.5,
+   "minGapMs": 200,
+   "files": [
+    "sfx/barrier_up_1.mp3",
+    "sfx/barrier_up_2.mp3"
+   ],
+   "prompt": "an energy shield powering up, rising electric hum swelling quickly into a bright stable buzz, short"
+  },
+  "barrier.down": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.55,
+   "minGapMs": 200,
+   "files": [
+    "sfx/barrier_down_1.mp3",
+    "sfx/barrier_down_2.mp3"
+   ],
+   "prompt": "an energy shield collapsing, a bright electric buzz shattering with a crack and a quick falling fizzle, short"
+  },
+  "summon.deploy": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.5,
+   "minGapMs": 150,
+   "files": [
+    "sfx/summon_deploy_1.mp3",
+    "sfx/summon_deploy_2.mp3",
+    "sfx/summon_deploy_3.mp3"
+   ],
+   "prompt": "a small drone ejected from a launch tube, short pneumatic pop then tiny electric rotors spinning up fast, close"
+  },
+  "downed": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.8,
+   "minGapMs": 200,
+   "maxVoices": 2,
+   "files": [
+    "sfx/downed_1.mp3",
+    "sfx/downed_2.mp3",
+    "sfx/downed_3.mp3"
+   ],
+   "prompt": "a giant steel machine destroyed, a big explosion followed by groaning metal collapsing and heavy wreckage crashing to the ground"
+  },
+  "repair.done": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.5,
+   "minGapMs": 300,
+   "files": [
+    "sfx/repair_done_1.mp3",
+    "sfx/repair_done_2.mp3"
+   ],
+   "prompt": "a pneumatic impact wrench burst then a heavy steel clamp locking shut with a solid clank, repair bay, short"
+  },
+  "ability": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.6,
+   "minGapMs": 150,
+   "files": [
+    "sfx/ability_1.mp3",
+    "sfx/ability_2.mp3",
+    "sfx/ability_3.mp3"
+   ],
+   "prompt": "a machine reactor surging to full power, fast rising turbine whine ending in a sharp energetic burst, short"
+  },
+  "tactic": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.6,
+   "minGapMs": 200,
+   "files": [
+    "sfx/tactic_1.mp3",
+    "sfx/tactic_2.mp3"
+   ],
+   "prompt": "a heavy mechanical teleprinter stamping an order then a sharp steel lever thrown with a loud clack, command post, short"
+  },
+  "bastion.hit": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.65,
+   "minGapMs": 150,
+   "maxVoices": 2,
+   "files": [
+    "sfx/bastion_hit_1.mp3",
+    "sfx/bastion_hit_2.mp3",
+    "sfx/bastion_hit_3.mp3"
+   ],
+   "prompt": "a fortified bunker struck by a heavy weapon, deep booming impact on reinforced concrete and steel, a shudder and dust falling, single"
+  },
+  "bastion.fallen": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.9,
+   "minGapMs": 500,
+   "files": [
+    "sfx/bastion_fallen_1.mp3",
+    "sfx/bastion_fallen_2.mp3"
+   ],
+   "also": [
+    "vo.officer.bastion_down"
+   ],
+   "prompt": "a huge concrete and steel fortress collapsing, a long rumbling avalanche of rubble, breaking girders and a final heavy crash"
+  },
+  "carrier.hit": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.7,
+   "minGapMs": 200,
+   "maxVoices": 2,
+   "files": [
+    "sfx/carrier_hit_1.mp3",
+    "sfx/carrier_hit_2.mp3",
+    "sfx/carrier_hit_3.mp3"
+   ],
+   "prompt": "a large warship hull struck by an explosion, deep resonant boom ringing through a giant steel hull with a metallic groan"
+  },
+  "carrier.alarm": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.6,
+   "minGapMs": 2000,
+   "files": [
+    "sfx/carrier_alarm_1.mp3",
+    "sfx/carrier_alarm_2.mp3"
+   ],
+   "prompt": "a warship general alarm klaxon, three harsh loud electric horn blasts in a steady rhythm, inside a steel ship"
+  },
+  "carrier.exposed": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.8,
+   "minGapMs": 1000,
+   "files": [
+    "sfx/carrier_exposed_1.mp3",
+    "sfx/carrier_exposed_2.mp3"
+   ],
+   "also": [
+    "vo.officer.carrier_exposed"
+   ],
+   "prompt": "enormous steel blast doors grinding open with a heavy slam, then a low warning horn sounding once, warship hangar"
+  },
+  "carrier.destroyed": {
+   "category": "sfx",
+   "group": "result",
+   "volume": 1,
+   "minGapMs": 3000,
+   "files": [
+    "sfx/carrier_destroyed_1.mp3",
+    "sfx/carrier_destroyed_2.mp3"
+   ],
+   "prompt": "a giant warship breaking apart, a chain of huge deep explosions, tearing steel hull, long rolling thunder and a final massive blast"
+  },
+  "strike.segment": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.5,
+   "minGapMs": 150,
+   "files": [
+    "sfx/strike_segment_1.mp3",
+    "sfx/strike_segment_2.mp3",
+    "sfx/strike_segment_3.mp3"
+   ],
+   "prompt": "a heavy electrical capacitor charging one step, short rising electric zap that locks in with a solid metal clunk"
+  },
+  "strike.windup": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.8,
+   "minGapMs": 500,
+   "files": [
+    "sfx/strike_windup_1.mp3",
+    "sfx/strike_windup_2.mp3"
+   ],
+   "prompt": "time slowing to a stop, a deep reverse swell rushing inward and cutting off into a low sub bass drone, dramatic, dark"
+  },
+  "strike.perfect": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.75,
+   "minGapMs": 200,
+   "files": [
+    "sfx/strike_perfect_1.mp3",
+    "sfx/strike_perfect_2.mp3"
+   ],
+   "prompt": "a bright sharp resonant steel anvil strike with a clean ringing shimmer, precise and powerful, single hit"
+  },
+  "strike.good": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.65,
+   "minGapMs": 200,
+   "files": [
+    "sfx/strike_good_1.mp3",
+    "sfx/strike_good_2.mp3"
+   ],
+   "prompt": "a solid steel hammer strike on an anvil, firm mid pitched clang with a short ring, single hit"
+  },
+  "strike.miss": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.55,
+   "minGapMs": 200,
+   "files": [
+    "sfx/strike_miss_1.mp3",
+    "sfx/strike_miss_2.mp3"
+   ],
+   "prompt": "a dull glancing clank of metal slipping off metal followed by a short falling electric fizzle, weak, disappointing"
+  },
+  "brace.prompt": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.6,
+   "minGapMs": 400,
+   "files": [
+    "sfx/brace_prompt_1.mp3",
+    "sfx/brace_prompt_2.mp3"
+   ],
+   "prompt": "an urgent incoming warning, two fast sharp rising electronic alarm chirps, tense, short"
+  },
+  "brace.perfect": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.75,
+   "minGapMs": 200,
+   "files": [
+    "sfx/brace_perfect_1.mp3",
+    "sfx/brace_perfect_2.mp3"
+   ],
+   "prompt": "massive armour plates slamming shut and locking perfectly, deep tight steel clamp boom with a bright short ring"
+  },
+  "brace.good": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.65,
+   "minGapMs": 200,
+   "files": [
+    "sfx/brace_good_1.mp3",
+    "sfx/brace_good_2.mp3"
+   ],
+   "prompt": "heavy armour plates closing and locking, solid steel thunk with a short rattle"
+  },
+  "brace.miss": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.55,
+   "minGapMs": 200,
+   "files": [
+    "sfx/brace_miss_1.mp3",
+    "sfx/brace_miss_2.mp3"
+   ],
+   "prompt": "armour plates failing to close in time, a late loose metal rattle and a pressure hiss leaking out, weak"
+  },
+  "strike.impact.small": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.8,
+   "minGapMs": 300,
+   "files": [
+    "sfx/strike_impact_small_1.mp3",
+    "sfx/strike_impact_small_2.mp3"
+   ],
+   "prompt": "a powerful single cannon strike landing, punchy explosion with a sharp crack and a short rumble"
+  },
+  "strike.impact.medium": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.9,
+   "minGapMs": 300,
+   "files": [
+    "sfx/strike_impact_medium_1.mp3",
+    "sfx/strike_impact_medium_2.mp3"
+   ],
+   "prompt": "a very large explosion from a heavy weapon strike, deep booming blast with a shockwave and debris raining down"
+  },
+  "strike.impact.large": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 1,
+   "minGapMs": 300,
+   "files": [
+    "sfx/strike_impact_large_1.mp3",
+    "sfx/strike_impact_large_2.mp3"
+   ],
+   "prompt": "a colossal devastating explosion, earth shaking sub bass detonation, enormous shockwave, long rolling thunderous tail"
+  },
+  "surge": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.8,
+   "minGapMs": 2000,
+   "files": [
+    "sfx/surge_1.mp3",
+    "sfx/surge_2.mp3"
+   ],
+   "also": [
+    "vo.officer.surge"
+   ],
+   "prompt": "a giant power plant surging to overload, a huge rising turbine roar climaxing in a deep boom and a wave of energy, dramatic"
+  },
+  "match.start": {
+   "category": "sfx",
+   "group": "match",
+   "volume": 0.7,
+   "minGapMs": 2000,
+   "files": [
+    "sfx/match_start_1.mp3",
+    "sfx/match_start_2.mp3"
+   ],
+   "also": [
+    "vo.officer.match_start"
+   ],
+   "prompt": "a flight deck launch signal, one long loud steam whistle blast followed by a heavy steel blast deflector slamming upright"
+  },
+  "match.win": {
+   "category": "sfx",
+   "group": "result",
+   "volume": 0.7,
+   "minGapMs": 3000,
+   "files": [
+    "sfx/match_win_1.mp3",
+    "sfx/match_win_2.mp3"
+   ],
+   "also": [
+    "vo.officer.victory"
+   ],
+   "prompt": "a heavy steel blast deflector lowering and locking with one solid boom, then a long calm release of steam, the battle is over"
+  },
+  "match.loss": {
+   "category": "sfx",
+   "group": "result",
+   "volume": 0.7,
+   "minGapMs": 3000,
+   "files": [
+    "sfx/match_loss_1.mp3",
+    "sfx/match_loss_2.mp3"
+   ],
+   "also": [
+    "vo.officer.defeat"
+   ],
+   "prompt": "the power failing on a large ship, a deep electrical hum winding down and falling to silence, ending in one heavy dull metal thud"
+  },
+  "match.draw": {
+   "category": "sfx",
+   "group": "result",
+   "volume": 0.65,
+   "minGapMs": 3000,
+   "files": [
+    "sfx/match_draw_1.mp3",
+    "sfx/match_draw_2.mp3"
+   ],
+   "also": [
+    "vo.officer.draw"
+   ],
+   "prompt": "one flat blast of a ship horn cut short, then a heavy steel latch closing, neutral, short"
+  },
+  "reward.line": {
+   "category": "sfx",
+   "group": "meta",
+   "volume": 0.55,
+   "minGapMs": 300,
+   "files": [
+    "sfx/reward_line_1.mp3",
+    "sfx/reward_line_2.mp3"
+   ],
+   "prompt": "an ammunition lift arriving, short electric hoist hum stopping with a plain painted steel plate clanking into place"
+  },
+  "reward.veteran": {
+   "category": "sfx",
+   "group": "meta",
+   "volume": 0.6,
+   "minGapMs": 300,
+   "files": [
+    "sfx/reward_veteran_1.mp3",
+    "sfx/reward_veteran_2.mp3"
+   ],
+   "prompt": "an ammunition lift arriving, a brushed steel plate ringing cleanly as it locks into place with a firm clank"
+  },
+  "reward.elite": {
+   "category": "sfx",
+   "group": "meta",
+   "volume": 0.65,
+   "minGapMs": 300,
+   "files": [
+    "sfx/reward_elite_1.mp3",
+    "sfx/reward_elite_2.mp3"
+   ],
+   "prompt": "a brass plate struck and ringing with a warm bright tone and a short shimmer, a solid latch locking, impressive"
+  },
+  "reward.ace": {
+   "category": "sfx",
+   "group": "meta",
+   "volume": 0.7,
+   "minGapMs": 300,
+   "files": [
+    "sfx/reward_ace_1.mp3",
+    "sfx/reward_ace_2.mp3"
+   ],
+   "prompt": "a large bronze bell struck once with a rich warm tone, a rising shimmer of fine metal chimes, grand reveal"
+  },
+  "reward.legend": {
+   "category": "sfx",
+   "group": "meta",
+   "volume": 0.8,
+   "minGapMs": 300,
+   "files": [
+    "sfx/reward_legend_1.mp3",
+    "sfx/reward_legend_2.mp3"
+   ],
+   "prompt": "a huge deep gong strike blooming into a bright golden shimmer of chimes and a swelling brass chord, awe, epic reveal"
+  },
+  "progress.levelup": {
+   "category": "sfx",
+   "group": "meta",
+   "volume": 0.7,
+   "minGapMs": 500,
+   "files": [
+    "sfx/progress_levelup_1.mp3",
+    "sfx/progress_levelup_2.mp3"
+   ],
+   "prompt": "a short proud snare drum roll ending on a bright brass stab and a cymbal, military promotion fanfare, two seconds"
+  },
+  "progress.parts": {
+   "category": "sfx",
+   "group": "meta",
+   "volume": 0.5,
+   "minGapMs": 120,
+   "files": [
+    "sfx/progress_parts_1.mp3",
+    "sfx/progress_parts_2.mp3",
+    "sfx/progress_parts_3.mp3"
+   ],
+   "prompt": "a handful of small steel bolts and machine parts poured into a metal tray, short bright clatter"
+  },
+  "progress.craft": {
+   "category": "sfx",
+   "group": "meta",
+   "volume": 0.65,
+   "minGapMs": 300,
+   "files": [
+    "sfx/progress_craft_1.mp3",
+    "sfx/progress_craft_2.mp3"
+   ],
+   "prompt": "a factory press stamping a metal plate, heavy hydraulic press slam, a hiss of steam and a finished part ringing"
+  },
+  "vo.officer.match_start": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_match_start.mp3"
+   ],
+   "voice": "officer",
+   "text": "All rails, stand by. Launch when ready, Commander.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.rail_away": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_rail_away.mp3"
+   ],
+   "voice": "officer",
+   "text": "Rail away.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.contact": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_contact.mp3"
+   ],
+   "voice": "officer",
+   "text": "Contact. Enemy Rig on the line.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.inbound_lane1": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_inbound_lane1.mp3"
+   ],
+   "voice": "officer",
+   "text": "Inbound, lane one.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.inbound_lane2": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_inbound_lane2.mp3"
+   ],
+   "voice": "officer",
+   "text": "Inbound, lane two.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.bastion_down": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_bastion_down.mp3"
+   ],
+   "voice": "officer",
+   "text": "Bastion down.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.bastion1_breached": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_bastion1_breached.mp3"
+   ],
+   "voice": "officer",
+   "text": "Bastion one breached.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.bastion2_breached": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_bastion2_breached.mp3"
+   ],
+   "voice": "officer",
+   "text": "Bastion two breached.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.enemy_bastion_breached": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_enemy_bastion_breached.mp3"
+   ],
+   "voice": "officer",
+   "text": "Enemy Bastion breached. The lane is open.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.carrier_exposed": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_carrier_exposed.mp3"
+   ],
+   "voice": "officer",
+   "text": "Carrier exposed.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.enemy_carrier_exposed": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_enemy_carrier_exposed.mp3"
+   ],
+   "voice": "officer",
+   "text": "Enemy Carrier exposed. Press the attack.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.own_carrier_exposed": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_own_carrier_exposed.mp3"
+   ],
+   "voice": "officer",
+   "text": "Our Carrier is exposed. All Sorties, hold the line.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.carrier_hit": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_carrier_hit.mp3"
+   ],
+   "voice": "officer",
+   "text": "Carrier taking fire.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.hull_critical": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_hull_critical.mp3"
+   ],
+   "voice": "officer",
+   "text": "Hull critical. Damage control to all decks.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.surge": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_surge.mp3"
+   ],
+   "voice": "officer",
+   "text": "Surge. All rails hot.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.strike_ready": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_strike_ready.mp3"
+   ],
+   "voice": "officer",
+   "text": "Strike ready.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.strike_away": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_strike_away.mp3"
+   ],
+   "voice": "officer",
+   "text": "Strike away.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.brace": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_brace.mp3"
+   ],
+   "voice": "officer",
+   "text": "Brace, brace, brace.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.sortie_down": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_sortie_down.mp3"
+   ],
+   "voice": "officer",
+   "text": "Sortie down. Repair crew moving.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.splash": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_splash.mp3"
+   ],
+   "voice": "officer",
+   "text": "Splash one.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.sortie_ready": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_sortie_ready.mp3"
+   ],
+   "voice": "officer",
+   "text": "Sortie ready on the rail.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.supply_low": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_supply_low.mp3"
+   ],
+   "voice": "officer",
+   "text": "Supply is low.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.tactic_away": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_tactic_away.mp3"
+   ],
+   "voice": "officer",
+   "text": "Tactic away.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.one_minute": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_one_minute.mp3"
+   ],
+   "voice": "officer",
+   "text": "One minute on the clock.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.victory": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_victory.mp3"
+   ],
+   "voice": "officer",
+   "text": "Enemy Carrier is down. The line holds, Commander.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.defeat": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_defeat.mp3"
+   ],
+   "voice": "officer",
+   "text": "Carrier lost. All hands, abandon ship.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.officer.draw": {
+   "category": "voice",
+   "group": "officer",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/officer_draw.mp3"
+   ],
+   "voice": "officer",
+   "text": "Time. Both lines hold.",
+   "prompt": "A calm, composed woman in her late thirties with a low-medium pitch. Clear, unhurried and precise, a professional flight deck launch controller speaking over a ship intercom. Neutral English accent, steady and reassuring, never shouting."
+  },
+  "vo.varen.launch": {
+   "category": "voice",
+   "group": "operator",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/varen_launch.mp3"
+   ],
+   "voice": "varen",
+   "text": "Kestrel Zero, on the rail. Launching.",
+   "prompt": "A young man in his mid twenties with a light tenor voice. Focused, earnest and a little breathless, a test pilot speaking over a cockpit radio. Neutral English accent."
+  },
+  "vo.varen.attack": {
+   "category": "voice",
+   "group": "operator",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/varen_attack.mp3"
+   ],
+   "voice": "varen",
+   "text": "Target locked. Taking the shot.",
+   "prompt": "A young man in his mid twenties with a light tenor voice. Focused, earnest and a little breathless, a test pilot speaking over a cockpit radio. Neutral English accent."
+  },
+  "vo.varen.skill": {
+   "category": "voice",
+   "group": "operator",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/varen_skill.mp3"
+   ],
+   "voice": "varen",
+   "text": "She was built to fly. Watch this.",
+   "prompt": "A young man in his mid twenties with a light tenor voice. Focused, earnest and a little breathless, a test pilot speaking over a cockpit radio. Neutral English accent."
+  },
+  "vo.brandt.launch": {
+   "category": "voice",
+   "group": "operator",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/brandt_launch.mp3"
+   ],
+   "voice": "brandt",
+   "text": "Brandt, taking the field. Hold your ground.",
+   "prompt": "A stern woman in her fifties with a low, slightly gravelly alto voice. Slow, commanding and clipped, a veteran colonel giving orders over a radio. Faint Central European accent."
+  },
+  "vo.brandt.attack": {
+   "category": "voice",
+   "group": "operator",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/brandt_attack.mp3"
+   ],
+   "voice": "brandt",
+   "text": "Let them come. Then break them.",
+   "prompt": "A stern woman in her fifties with a low, slightly gravelly alto voice. Slow, commanding and clipped, a veteran colonel giving orders over a radio. Faint Central European accent."
+  },
+  "vo.brandt.skill": {
+   "category": "voice",
+   "group": "operator",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/brandt_skill.mp3"
+   ],
+   "voice": "brandt",
+   "text": "Tarn Deep did not fall. Neither will this line.",
+   "prompt": "A stern woman in her fifties with a low, slightly gravelly alto voice. Slow, commanding and clipped, a veteran colonel giving orders over a radio. Faint Central European accent."
+  },
+  "vo.magpie.launch": {
+   "category": "voice",
+   "group": "operator",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/magpie_launch.mp3"
+   ],
+   "voice": "magpie",
+   "text": "Magpie on the rail. Meter is running.",
+   "prompt": "A wry woman in her thirties with a husky mid-range voice. Quick, dry and amused, a privateer pilot speaking casually over a radio. Relaxed clipped speech."
+  },
+  "vo.magpie.attack": {
+   "category": "voice",
+   "group": "operator",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/magpie_attack.mp3"
+   ],
+   "voice": "magpie",
+   "text": "Charge is set. Mind your ears.",
+   "prompt": "A wry woman in her thirties with a husky mid-range voice. Quick, dry and amused, a privateer pilot speaking casually over a radio. Relaxed clipped speech."
+  },
+  "vo.magpie.skill": {
+   "category": "voice",
+   "group": "operator",
+   "volume": 1,
+   "minGapMs": 1500,
+   "files": [
+    "voice/magpie_skill.mp3"
+   ],
+   "voice": "magpie",
+   "text": "Pay is the same either way. Break it open.",
+   "prompt": "A wry woman in her thirties with a husky mid-range voice. Quick, dry and amused, a privateer pilot speaking casually over a radio. Relaxed clipped speech."
+  }
+ }
+}

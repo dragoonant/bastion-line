@@ -16,16 +16,18 @@
     "ranged",
     "speed",
     "aptitude",
-    "ability",
-    "strike"
+    "weapons",
+    "strike",
+    "links"
   ],
   "properties": {
     "id": {
       "type": "string",
-      "pattern": "^R\\d+-\\d{3}$|^[A-Z]+\\d+$"
+      "pattern": "^R1-\\d{3}$"
     },
     "set": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 1
     },
     "name": {
       "type": "string",
@@ -33,7 +35,7 @@
     },
     "chassis": {
       "type": "string",
-      "minLength": 1
+      "pattern": "^[a-z0-9-]+$"
     },
     "faction": {
       "enum": [
@@ -64,33 +66,34 @@
       "maximum": 5
     },
     "hp": {
-      "type": "integer",
+      "type": "number",
       "minimum": 500,
-      "maximum": 2200
+      "maximum": 2600
     },
     "melee": {
-      "type": "integer",
+      "type": "number",
       "minimum": 20,
-      "maximum": 140
+      "maximum": 200
     },
     "ranged": {
-      "type": "integer",
+      "type": "number",
       "minimum": 20,
-      "maximum": 140
+      "maximum": 200
     },
     "speed": {
-      "type": "integer",
+      "type": "number",
       "minimum": 30,
-      "maximum": 110
+      "maximum": 120
     },
     "aptitude": {
       "type": "object",
+      "additionalProperties": false,
       "required": [
         "orbit",
         "ground",
-        "storm"
+        "storm",
+        "deep"
       ],
-      "additionalProperties": false,
       "properties": {
         "orbit": {
           "enum": [
@@ -115,47 +118,84 @@
             "A",
             "S"
           ]
+        },
+        "deep": {
+          "enum": [
+            "C",
+            "B",
+            "A",
+            "S"
+          ]
+        }
+      }
+    },
+    "weapons": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "main"
+      ],
+      "properties": {
+        "main": {
+          "$ref": "#/$defs/weapon"
+        },
+        "sub": {
+          "$ref": "#/$defs/weapon"
         }
       }
     },
     "ability": {
       "type": "object",
+      "additionalProperties": false,
       "required": [
         "name",
         "text",
+        "mode",
+        "targeting",
         "cost",
         "cooldown",
-        "target",
         "effects"
       ],
-      "additionalProperties": false,
       "properties": {
         "name": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "text": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
+        },
+        "mode": {
+          "enum": [
+            "manual",
+            "onLaunch"
+          ]
+        },
+        "targeting": {
+          "enum": [
+            "lock",
+            "point",
+            "anywhere",
+            "self"
+          ]
         },
         "cost": {
           "type": "integer",
-          "minimum": 1,
-          "maximum": 4
+          "minimum": 0,
+          "maximum": 6
         },
         "cooldown": {
           "type": "number",
-          "minimum": 8,
-          "maximum": 25
+          "minimum": 0,
+          "maximum": 60
         },
-        "target": {
-          "enum": [
-            "self",
-            "lane",
-            "point"
-          ]
+        "range": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
         },
         "effects": {
           "type": "array",
-          "minItems": 1,
           "items": {
             "$ref": "#/$defs/effect"
           }
@@ -164,19 +204,53 @@
     },
     "strike": {
       "type": "object",
+      "additionalProperties": false,
       "required": [
         "name",
-        "power",
-        "effects"
+        "cost",
+        "shape",
+        "power"
       ],
-      "additionalProperties": false,
       "properties": {
         "name": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cost": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 5
+        },
+        "shape": {
+          "enum": [
+            "single",
+            "line",
+            "areaTarget",
+            "areaSelf",
+            "cone"
+          ]
         },
         "power": {
           "type": "number",
-          "exclusiveMinimum": 0
+          "minimum": 1,
+          "maximum": 8000
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60
+        },
+        "signatureName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cutIn": {
+          "type": "string",
+          "minLength": 1
         },
         "effects": {
           "type": "array",
@@ -186,81 +260,46 @@
         }
       }
     },
-    "link": {
-      "type": "object",
-      "required": [
-        "name",
-        "when",
-        "stats"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "name": {
-          "type": "string",
-          "minLength": 1
-        },
-        "when": {
-          "type": "object",
-          "minProperties": 1,
-          "maxProperties": 1,
-          "additionalProperties": false,
-          "properties": {
-            "factionCount": {
-              "type": "object",
-              "required": [
-                "faction",
-                "min"
-              ],
-              "additionalProperties": false,
-              "properties": {
-                "faction": {
-                  "enum": [
-                    "concord",
-                    "dominion",
-                    "league"
-                  ]
-                },
-                "min": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 5
-                }
-              }
-            },
-            "partner": {
-              "type": "string"
-            },
-            "sameSortie": {
-              "type": "string"
-            }
-          }
-        },
-        "stats": {
-          "type": "object",
-          "minProperties": 1,
-          "additionalProperties": false,
-          "properties": {
-            "hp": {
-              "type": "number"
-            },
-            "melee": {
-              "type": "number"
-            },
-            "ranged": {
-              "type": "number"
-            },
-            "speed": {
-              "type": "number"
-            }
-          }
-        }
+    "links": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+$"
       }
+    },
+    "signature": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
     },
     "flavor": {
       "type": "string"
     }
   },
   "$defs": {
+    "weapon": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "range"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "melee",
+            "ranged",
+            "shield"
+          ]
+        },
+        "range": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        }
+      }
+    },
     "effect": {
       "type": "object",
       "required": [
@@ -272,13 +311,44 @@
           "enum": [
             "damage",
             "heal",
-            "shield",
             "buff",
             "stun",
             "supply",
-            "gauge",
             "push",
-            "repairTime"
+            "repairTime",
+            "strikeHit",
+            "blast",
+            "cone",
+            "line",
+            "shell",
+            "barrage",
+            "leap",
+            "taunt",
+            "mark",
+            "stealth",
+            "duel",
+            "summon",
+            "weaponBreak",
+            "strip",
+            "cleanse",
+            "undying",
+            "berserk",
+            "barrier",
+            "slowField",
+            "poise",
+            "ram",
+            "revenge",
+            "repairExtend",
+            "modeSwap",
+            "salvo",
+            "escalate",
+            "strikeGauge",
+            "discount",
+            "structureShield",
+            "abilityBoost",
+            "transform",
+            "aptitudePower",
+            "killGrowth"
           ]
         },
         "area": {
@@ -302,7 +372,8 @@
         },
         "radius": {
           "type": "number",
-          "exclusiveMinimum": 0
+          "minimum": 0,
+          "maximum": 100
         },
         "amount": {
           "type": "number",
@@ -310,7 +381,8 @@
         },
         "seconds": {
           "type": "number",
-          "exclusiveMinimum": 0
+          "minimum": 0,
+          "maximum": 120
         },
         "stat": {
           "enum": [
@@ -318,86 +390,107 @@
             "ranged",
             "speed",
             "damageTaken",
-            "interval"
+            "rate",
+            "strikePower",
+            "structureDamage"
           ]
+        },
+        "tier": {
+          "enum": [
+            "small",
+            "medium",
+            "large"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "boon",
+            "hex",
+            "fixed"
+          ]
+        },
+        "down": {
+          "type": "boolean"
         },
         "mult": {
           "type": "number",
-          "exclusiveMinimum": 0
+          "minimum": 0,
+          "maximum": 20
         },
         "distance": {
           "type": "number",
-          "exclusiveMinimum": 0
-        }
-      }
-    },
-    "link": {
-      "type": "object",
-      "required": [
-        "name",
-        "when",
-        "stats"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "name": {
-          "type": "string",
-          "minLength": 1
+          "minimum": 0,
+          "maximum": 100
         },
-        "when": {
-          "type": "object",
-          "minProperties": 1,
-          "maxProperties": 1,
-          "additionalProperties": false,
-          "properties": {
-            "factionCount": {
-              "type": "object",
-              "required": [
-                "faction",
-                "min"
-              ],
-              "additionalProperties": false,
-              "properties": {
-                "faction": {
-                  "enum": [
-                    "concord",
-                    "dominion",
-                    "league"
-                  ]
-                },
-                "min": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 5
-                }
-              }
-            },
-            "partner": {
-              "type": "string"
-            },
-            "sameSortie": {
-              "type": "string"
+        "length": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "delay": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "stun": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "unit": {
+          "enum": [
+            "drone",
+            "turret"
+          ]
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "hull": {
+          "type": "number",
+          "minimum": 1
+        },
+        "attack": {
+          "type": "number",
+          "minimum": 0
+        },
+        "range": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "weapon": {
+          "$ref": "#/$defs/weapon"
+        },
+        "levels": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/effect"
             }
           }
         },
-        "stats": {
-          "type": "object",
-          "minProperties": 1,
-          "additionalProperties": false,
-          "properties": {
-            "hp": {
-              "type": "number"
-            },
-            "melee": {
-              "type": "number"
-            },
-            "ranged": {
-              "type": "number"
-            },
-            "speed": {
-              "type": "number"
-            }
-          }
+        "what": {
+          "enum": [
+            "ability",
+            "launch"
+          ]
+        },
+        "uses": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "alwaysCrit": {
+          "type": "boolean"
+        },
+        "onlyIfHexed": {
+          "type": "boolean"
         }
       }
     }
