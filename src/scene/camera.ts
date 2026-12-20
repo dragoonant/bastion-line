@@ -155,6 +155,11 @@ export class CameraRig {
   private def: Pose = { dist: 70, pitch: 32, fov: 58, x: 28 }
   private whole: Pose = { dist: 300, pitch: FIT_PITCH, fov: CMD_FOV, x: 50 }
   private cmdFov = 58
+  /** follow mode: the view centres on one machine and tracks it; `saved` is the player's own view to return to */
+  private fol = { on: false, k: 0, saved: null as { x: number; z: number; zoom: number; moved: boolean } | null }
+  /** called when the follow ends by itself (the player panned or zoomed) */
+  onFollowEnd: (() => void) | null = null
+  get following(): boolean { return this.fol.on }
   /** the closest zoom stops here; the farthest a little beyond the default fit */
   private get zmin(): number { return ZMIN }
   private fitZoom(): number { return ZFIT }
@@ -174,22 +179,43 @@ export class CameraRig {
   get zoom(): number { return this.cmdGoal.zoom }
   setView(side: Side): void { if (this.cmd.side !== side) { this.cmd.side = side; this.resetView(true) } }
   resetView(snap = false): void {
+    this.fol.on = false; this.fol.saved = null; if (snap) this.fol.k = 0
     const fz = this.fitZoom(); this.userMoved = false
     this.cmdGoal.x = this.def.x; this.cmdGoal.z = 0; this.cmdGoal.zoom = fz
     if (snap) { this.cmd.x = this.def.x; this.cmd.z = 0; this.cmd.zoom = fz; this.first = true }
   }
-  zoomBy(f: number): void { this.userMoved = true; this.cmdGoal.zoom = clamp(this.cmdGoal.zoom * f, this.zmin, 1); this.clampView() }
-  setZoom(z: number): void { this.userMoved = true; this.cmdGoal.zoom = clamp(z, this.zmin, 1); this.clampView() }
+  /** start following (or keep following another machine): the player's current view is remembered once */
+  beginFollow(): void {
+    if (!this.fol.saved) this.fol.saved = { x: this.cmdGoal.x, z: this.cmdGoal.z, zoom: this.cmdGoal.zoom, moved: this.userMoved }
+    this.fol.on = true; this.userMoved = true
+  }
+  /** the followed machine's place (world x/z); the view centre eases to it */
+  followWorld(wxp: number, wzp: number): void {
+    if (!this.fol.on) return
+    const f = wxp / WORLD_PER_UNIT + 50
+    this.cmdGoal.x = this.cmd.side === 'A' ? f : 100 - f; this.cmdGoal.z = wzp
+  }
+  /** leave follow mode: `restore` returns to exactly the view the player had; otherwise the view stays where it is now */
+  endFollow(restore: boolean): void {
+    if (!this.fol.on) return
+    const sv = this.fol.saved
+    this.fol.on = false; this.fol.saved = null
+    if (restore && sv) { this.cmdGoal.x = sv.x; this.cmdGoal.z = sv.z; this.cmdGoal.zoom = sv.zoom; this.userMoved = sv.moved }
+    else { this.cmdGoal.zoom = sv ? sv.zoom : this.cmdGoal.zoom; this.clampView() }
+  }
+  private dropFollow(): void { if (this.fol.on) { this.endFollow(false); this.onFollowEnd?.() } }
+  zoomBy(f: number): void { this.dropFollow(); this.userMoved = true; this.cmdGoal.zoom = clamp(this.cmdGoal.zoom * f, this.zmin, 1); this.clampView() }
+  setZoom(z: number): void { this.dropFollow(); this.userMoved = true; this.cmdGoal.zoom = clamp(z, this.zmin, 1); this.clampView() }
   /** move the view centre: dx across the field (screen right), dy up the field (screen up), in world units */
   panWorld(dRight: number, dForward: number): void {
-    this.userMoved = true
+    this.dropFollow(); this.userMoved = true
     const d = this.cmd.side === 'A' ? 1 : -1
     this.cmdGoal.x += dForward / WORLD_PER_UNIT
     this.cmdGoal.z += dRight * d
     this.clampView()
   }
   /** jump the view centre to a field x / world z */
-  panTo(fieldX: number, z: number): void { this.userMoved = true; this.cmdGoal.x = this.cmd.side === 'A' ? fieldX : 100 - fieldX; this.cmdGoal.z = z; this.clampView() }
+  panTo(fieldX: number, z: number): void { this.dropFollow(); this.userMoved = true; this.cmdGoal.x = this.cmd.side === 'A' ? fieldX : 100 - fieldX; this.cmdGoal.z = z; this.clampView() }
   private clampView(): void {
     const g = this.cmdGoal, zk = clamp((g.zoom - ZFIT) / (1 - ZFIT), 0, 1), fx = this.pose(Math.min(g.zoom, ZFIT)).x
     g.x = clamp(g.x, lerp(fx - 8, 4, zk), lerp(fx + 8, 96, zk))
@@ -202,14 +228,24 @@ export class CameraRig {
   private commander(pos: THREE.Vector3, target: THREE.Vector3): void {
     const c = this.cmd, g = this.cmdGoal
     // eased view state: pan and zoom glide, the camera itself follows without extra lag
-    const k = 1 - Math.exp(-14 * this.lastDt)
+    const fk = this.fol.on || this.fol.k > 0.02
+    const k = this.still ? 1 : 1 - Math.exp(-(fk ? 9 : 14) * this.lastDt)
     c.x += (g.x - c.x) * k; c.z += (g.z - c.z) * k; c.zoom += (g.zoom - c.zoom) * k
+    this.fol.k = this.still ? (this.fol.on ? 1 : 0) : this.fol.k + ((this.fol.on ? 1 : 0) - this.fol.k) * (1 - Math.exp(-5 * this.lastDt))
+    if (!this.fol.on && this.fol.k < 0.001) this.fol.k = 0
     const d = c.side === 'A' ? 1 : -1
-    const ps = this.pose(c.zoom); this.cmdFov = ps.fov
+    const ps = this.pose(c.zoom)
+    if (this.fol.k > 0) {
+      // the machine is the subject: close in at the angled pitch until it fills about a third of the field area's height
+      const fk = smooth(this.fol.k), a = this.def, fp = { dist: 7.3 / (0.16 * 2 * Math.tan((a.fov * Math.PI) / 360)), pitch: a.pitch, fov: a.fov }
+      ps.dist = Math.exp(lerp(Math.log(ps.dist), Math.log(fp.dist), fk)); ps.pitch = lerp(ps.pitch, fp.pitch, fk); ps.fov = lerp(ps.fov, fp.fov, fk)
+    }
+    this.cmdFov = ps.fov
     const pitch = (ps.pitch * Math.PI) / 180, dist = ps.dist
     const fx = wx(d > 0 ? c.x : 100 - c.x)
-    target.set(fx, 0, c.z)
-    pos.set(fx - d * Math.cos(pitch) * dist, Math.sin(pitch) * dist, c.z)
+    const ty = 3.5 * smooth(this.fol.k)
+    target.set(fx, ty, c.z)
+    pos.set(fx - d * Math.cos(pitch) * dist, ty + Math.sin(pitch) * dist, c.z)
   }
   private lastDt = 0.016
   setAspect(a: number): void {

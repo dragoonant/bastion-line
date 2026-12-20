@@ -1,0 +1,63 @@
+// Camera follow: tapping a deployed card centres the view on that machine; the next tap elsewhere only returns the view.
+import { expect, test, type Page } from '@playwright/test'
+
+type W = { __blc: { advance(s: number): number; autopilot(on: boolean): void; ui(): { following: number | null; state: { sides: { A: { sorties: { status: string }[] } } } }; ctl(): { handle: { rt: { viewState: { x: number; z: number; zoom: number }; following: string | null; rig: { fol: unknown } } } } } }
+
+async function toMatch(page: Page, query: string) {
+  await page.goto('/?' + query)
+  await page.getByTestId('name-input').fill('Tester'); await page.getByTestId('name-ok').click()
+  await page.getByTestId('new-game').click()
+  await page.getByTestId('starter-concord').click(); await page.getByTestId('starter-confirm').click()
+  await page.getByTestId('mode-skirmish').click(); await page.getByTestId('level-easy').click()
+  await expect(page.getByTestId('launch-match')).toBeEnabled({ timeout: 60_000 })
+  await page.getByTestId('launch-match').click()
+  await expect(page.getByTestId('hand')).toBeVisible({ timeout: 90_000 })
+  await expect(page.getByTestId('match-loading')).toHaveCount(0, { timeout: 90_000 })
+}
+const ui = (page: Page) => page.evaluate(() => { const u = (window as unknown as W).__blc.ui(); return { following: u.following, status: u.state.sides.A.sorties.map((s) => s.status) } })
+const view = (page: Page) => page.evaluate(() => { const v = (window as unknown as W).__blc.ctl().handle.rt.viewState; return { x: v.x, z: v.z, zoom: v.zoom } })
+
+for (const mode of ['mouse', 'touch'] as const) {
+  test(`follow: tap a deployed card, tap away returns the same view (${mode}), nothing is launched`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, hasTouch: mode === 'touch' })
+    const page = await ctx.newPage()
+    await toMatch(page, 'quality=low&coach=0&seed=7' + (mode === 'touch' ? '&view=a' : ''))
+    await page.evaluate(() => { const b = (window as unknown as W).__blc; b.autopilot(true); b.advance(30); b.autopilot(false) })
+    const st = await ui(page)
+    const fielded = st.status.map((s, i) => (s === 'field' ? i : -1)).filter((i) => i >= 0)
+    expect(fielded.length).toBeGreaterThan(1)
+    const [a, b] = fielded as [number, number]
+    const tap = (loc: ReturnType<Page['locator']>) => (mode === 'touch' ? loc.tap() : loc.click())
+    const before = await view(page)
+
+    await tap(page.getByTestId(`hand-${a}`))
+    await expect.poll(async () => (await ui(page)).following).toBe(a)
+    await expect(page.getByTestId(`hand-${a}`)).toHaveAttribute('data-following', '1')
+    await expect(page.getByTestId('follow-bar')).toBeVisible()
+    await page.waitForTimeout(1500)
+    expect(await page.evaluate(() => (window as unknown as W).__blc.ctl().handle.rt.following)).toBe(`A-${a}`)
+    // another deployed card switches the target
+    await tap(page.getByTestId(`hand-${b}`))
+    await expect.poll(async () => (await ui(page)).following).toBe(b)
+    const launchedBefore = (await ui(page)).status.filter((s) => s === 'ready').length
+    // a tap on the field only returns the view
+    const field = { x: 640, y: 300 }
+    if (mode === 'touch') await page.touchscreen.tap(field.x, field.y); else await page.mouse.click(field.x, field.y)
+    await expect.poll(async () => (await ui(page)).following).toBe(null)
+    await page.waitForTimeout(2500)
+    const after = await view(page)
+    expect(Math.abs(after.x - before.x)).toBeLessThan(0.5); expect(Math.abs(after.z - before.z)).toBeLessThan(0.5); expect(Math.abs(after.zoom - before.zoom)).toBeLessThan(0.01)
+    expect((await ui(page)).status.filter((s) => s === 'ready').length).toBe(launchedBefore)
+
+    // the same card again returns; Esc returns
+    await tap(page.getByTestId(`hand-${a}`)); await expect.poll(async () => (await ui(page)).following).toBe(a)
+    await tap(page.getByTestId(`hand-${a}`)); await expect.poll(async () => (await ui(page)).following).toBe(null)
+    await tap(page.getByTestId(`hand-${a}`)); await expect.poll(async () => (await ui(page)).following).toBe(a)
+    await page.keyboard.press('Escape'); await expect.poll(async () => (await ui(page)).following).toBe(null)
+    // zooming while following ends it without snapping back
+    await tap(page.getByTestId(`hand-${a}`)); await expect.poll(async () => (await ui(page)).following).toBe(a)
+    await page.mouse.move(640, 300); await page.mouse.wheel(0, -200)
+    await expect.poll(async () => (await ui(page)).following).toBe(null)
+    await ctx.close()
+  })
+}

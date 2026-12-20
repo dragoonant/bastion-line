@@ -22,6 +22,15 @@ import { useMatch } from './store'
 import { onlineDriver, useOnline } from '../online/store'
 import { NetBanners } from './NetBanners'
 
+/** the strip that says the camera follows a machine (and how to leave) */
+function FollowBar() {
+  const slot = useMatch((m) => m.following)
+  const s = useMatch((m) => m.state)
+  if (slot === null || !s) return null
+  const u = s.sides.A.sorties[slot]
+  return <div className="followbar" data-testid="follow-bar"><b>Following</b><span>{u?.def.rigName}</span><small>tap anywhere to return</small></div>
+}
+
 export function MatchScreen() {
   const meta = useApp((a) => a.meta)
   const matchKey = useApp((a) => a.matchKey)
@@ -59,6 +68,33 @@ export function MatchScreen() {
       arrows: () => { const ui = useMatch.getState(); return !ui.targeting && !ui.aim },
     })
   }, [handle])
+  // Camera follow: the first tap outside the followed card only returns the view. A touch waits for its release so a pinch or pan
+  // (which ends follow by itself, keeping the new view) is not mistaken for a tap; the click that follows the tap is swallowed.
+  useEffect(() => {
+    const host = hostRef.current
+    if (!host) return
+    let pend: { id: number; x: number; y: number } | null = null
+    let swallow = 0
+    const outside = (t: EventTarget | null) => !(t instanceof Element && t.closest('.hc, [data-testid=minimap], .presscatch, .veil, .loadveil, .followbar'))
+    const down = (e: PointerEvent) => {
+      const c = ctl()
+      if (!c || useMatch.getState().following === null || e.button !== 0 || !outside(e.target) || !(e.target instanceof Node && host.contains(e.target))) return
+      if (useMatch.getState().aim) return
+      if (pend) { pend = null; return } // a second finger: a pinch, not a tap
+      pend = { id: e.pointerId, x: e.clientX, y: e.clientY }
+    }
+    const up = (e: PointerEvent) => {
+      if (!pend || pend.id !== e.pointerId) return
+      const p = pend; pend = null
+      if (useMatch.getState().following === null) return
+      if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) return
+      ctl()?.unfollow(true)
+      swallow = performance.now() + 500
+    }
+    const click = (e: MouseEvent) => { if (performance.now() < swallow) { swallow = 0; e.stopPropagation(); e.preventDefault() } }
+    window.addEventListener('pointerdown', down, true); window.addEventListener('pointerup', up, true); window.addEventListener('click', click, true)
+    return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('pointerup', up, true); window.removeEventListener('click', click, true) }
+  }, [])
   const onReady = useCallback((h: BattlefieldHandle) => setHandle(h), [])
   // The HUD's real insets: the scene composes the field inside the window minus the top bar and the card rails.
   const [insets, setInsets] = useState({ top: 0, right: 0, bottom: 0, left: 0 })
@@ -137,6 +173,7 @@ export function MatchScreen() {
       const k = e.key.toLowerCase()
       if (e.key === 'Escape') {
         if (showSettings) { setShowSettings(false); return }
+        if (ui.following !== null) { c.unfollow(true); return }
         if (ui.aim?.kind === 'strike' && !ui.aim.result) c.cancelAim()
         else if (ui.targeting) c.cancel()
         else if (ui.selected !== null) useMatch.setState({ selected: null })
@@ -198,6 +235,7 @@ export function MatchScreen() {
           <StrikeGauge />
         </div>
       </div>
+      <FollowBar />
       <TimingRing />
       <DragGhost />
       <EndBanner />

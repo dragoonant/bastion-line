@@ -21,6 +21,7 @@ function HandCard({ s, slot, onDrop }: { s: State; slot: number; onDrop: (slot: 
   const hz = tn(s, 'tick.hz')
   const targeting = useMatch((m) => m.targeting)
   const selected = useMatch((m) => m.selected === slot)
+  const following = useMatch((m) => m.following === slot)
   const armed = targeting?.kind === 'launch' && targeting.slot === slot
   const rig = db.rigs[u.def.rigId]
   const press = useRef({ x: 0, y: 0, id: -1, moved: false, touch: false })
@@ -57,15 +58,15 @@ function HandCard({ s, slot, onDrop }: { s: State; slot: number; onDrop: (slot: 
     press.current.id = -1
     if (p.moved) { useDrag.setState({ drag: null }); onDrop(slot, e.clientX, e.clientY, p.touch); return }
     if (insp.consumed()) return
-    c?.arm(slot)
+    if (st.status === 'field') c?.follow(slot); else c?.arm(slot)
   }
   const cancel = (e: React.PointerEvent) => { insp.onPointerCancel(); if (press.current.id === e.pointerId) { press.current.id = -1; useDrag.setState({ drag: null }) } }
   const stop = (e: React.PointerEvent) => e.stopPropagation()
 
   return (
     <div
-      className={`hc s-${st.status}${armed ? ' armed' : ''}${selected ? ' selected' : ''}${cant ? ' cant' : ''} f-${rig?.faction ?? 'none'} r-${rig?.rarity ?? 'line'}`}
-      data-slot={slot} data-status={st.status} data-testid={`hand-${slot}`}
+      className={`hc s-${st.status}${armed ? ' armed' : ''}${selected ? ' selected' : ''}${following ? ' following' : ''}${cant ? ' cant' : ''} f-${rig?.faction ?? 'none'} r-${rig?.rarity ?? 'line'}`}
+      data-slot={slot} data-status={st.status} data-following={following ? '1' : '0'} data-testid={`hand-${slot}`}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onContextMenu={insp.onContextMenu}
     >
       <span className="hc-key">{slot + 1}</span>
@@ -107,7 +108,7 @@ function HandCard({ s, slot, onDrop }: { s: State; slot: number; onDrop: (slot: 
       )}
       {st.status === 'repair' && <div className="hc-repair"><Wrench size={26} /><b>{Math.ceil(st.repairTicks / hz)}</b><span>Repairing</span></div>}
       {st.status === 'ready' && cant === 'not enough supply' && <div className="hc-need">Need {st.cost} Supply</div>}
-      {st.status === 'field' && <div className="hc-tag">Lane {st.lane + 1}{st.stunned ? ' · stunned' : ''}</div>}
+      {st.status === 'field' && <div className="hc-tag">{following ? 'Following · ' : ''}Lane {st.lane + 1}{st.stunned ? ' · stunned' : ''}</div>}
       {st.signature && <span className="hc-sig">Signature</span>}
     </div>
   )

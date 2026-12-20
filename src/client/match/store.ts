@@ -24,6 +24,8 @@ export interface MatchUi {
   cursor: Cursor
   inbound: InboundMark[]
   selected: number | null
+  /** camera follow: the slot of the machine the view tracks (null = the player's own view) */
+  following: number | null
   aim: Aim | null
   held: boolean
   paused: boolean
@@ -41,6 +43,6 @@ export interface MatchUi {
   flash: { id: number; text: string; tone: 'good' | 'bad' | 'warn' } | null
 }
 export const initialUi = (): MatchUi => ({
-  state: null, feed: [], toast: null, targeting: null, cursor: { lane: 0, x: 30, lat: 0, live: false }, inbound: [], selected: null, aim: null, held: false, paused: false, over: false, opp: null, anchors: null, verdict: null, remote: false, ready: false, coach: null, flash: null,
+  state: null, feed: [], toast: null, targeting: null, cursor: { lane: 0, x: 30, lat: 0, live: false }, inbound: [], selected: null, following: null, aim: null, held: false, paused: false, over: false, opp: null, anchors: null, verdict: null, remote: false, ready: false, coach: null, flash: null,
 })
 export const useMatch = create<MatchUi>(() => initialUi())
