@@ -27,7 +27,8 @@ const keyOf = (f: Faction, k: 'bastion' | 'carrier') => `${f}-${k}`
 class StructureAssets {
   /** ?models=box switches the structure models off */
   enabled = true
-  base = '/models/structures/'
+  /** under the site's base path, so the files load on GitHub Pages (served from /bastion-line/) as well as locally */
+  base = `${import.meta.env.BASE_URL}models/structures/`
   private manifest: Promise<Record<string, StructureEntry> | null> | null = null
   private loaded = new Map<string, StructureAsset>()
   private pending = new Map<string, Promise<void>>()

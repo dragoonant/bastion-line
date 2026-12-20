@@ -3,7 +3,7 @@
 import { query, tn } from '../engine'
 import { operatorArt } from './art'
 import type { CardDb, Effect, GameEvent, Side, Sortie, State, TargetRef } from '../engine'
-import type { AbilityKind, SceneDeployable, SceneEvent, SceneFrame, SceneSortie, SceneStructure, SortieState, Timing } from '../scene/types'
+import type { AbilityKind, Faction, SceneDeployable, SceneEvent, SceneFrame, SceneSortie, SceneStructure, SortieState, Timing } from '../scene/types'
 
 export const sortieId = (side: Side, slot: number): string => `${side}-${slot}`
 export const summonId = (side: Side, id: number): string => `${side}-summon-${id}`
@@ -88,7 +88,22 @@ export function toFrame(db: CardDb, s: State): SceneFrame {
     if (g[side].carrier) { c.guarded = true; const w = warden(null); if (w) c.guardedBy = w }
     structures.push(c)
   }
-  return { time: s.tick / tn(s, 'tick.hz'), env: s.env, sorties, structures, surge: s.surge, deployables }
+  return { time: s.tick / tn(s, 'tick.hz'), env: s.env, sorties, structures, surge: s.surge, deployables, factions: { A: deckFaction(db, s, 'A'), B: deckFaction(db, s, 'B') } }
+}
+
+/** The faction whose Carrier and Bastions a side fields: the most common faction among its deck's Rigs (ties go to the first slot's). */
+export function deckFaction(db: CardDb, s: State, side: 'A' | 'B'): Faction {
+  const count = new Map<Faction, number>()
+  let first: Faction | null = null
+  for (const u of s.sides[side].sorties) {
+    const f = db.rigs[u.def.rigId]?.faction
+    if (!f) continue
+    if (!first) first = f
+    count.set(f, (count.get(f) ?? 0) + 1)
+  }
+  let best: Faction = first ?? (side === 'A' ? 'concord' : 'dominion')
+  for (const [f, n] of count) if (n > (count.get(best) ?? 0)) best = f
+  return best
 }
 
 const KIND: Partial<Record<Effect['type'], AbilityKind>> = {
