@@ -71,7 +71,8 @@ export function fitOverview(aspect: number): Framing {
 }
 
 /** Smoothed camera presets. Cut-in cameras are layered on top by the runtime via `cut`. */
-const CMD_FOV = 40, CMD_DIST = 122, FIT_PITCH = 66
+const CMD_FOV = 40, FIT_PITCH = 66, ZMIN = 0.3, ZFIT = 0.6
+const smooth = (t: number): number => t * t * (3 - 2 * t)
 
 /** the default commander framing: the smallest distance at which both Bastion pairs and the bow of the enemy Carrier sit inside the frame (own-side coordinates, side A) */
 function commanderFit(aspect: number): { dist: number; x: number } {
@@ -98,6 +99,38 @@ function commanderFit(aspect: number): { dist: number; x: number } {
   }
   return best
 }
+/** the default commander pose: a low, angled camera behind the player's Carrier, own half large, enemy end receding but framed */
+interface Pose { dist: number; pitch: number; fov: number; x: number }
+const angledCache = new Map<number, Pose>()
+function angledFit(aspect: number): Pose {
+  const key = Math.round(aspect * 40)
+  const hit = angledCache.get(key); if (hit) return hit
+  const far: THREE.Vector3[] = [], near: THREE.Vector3[] = []
+  const box = (cx: number, cz: number, hx: number, hz: number, h: number) => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [0, h]) far.push(new THREE.Vector3(cx + sx * hx, y, cz + sz * hz)) }
+  const half = LANE_Z + LANE_W / 2
+  for (const bx of [100 - BASTION_X]) for (const z of [-LANE_Z, LANE_Z]) box(wx(bx), z, 5.8 * BASTION_K, 5.8 * BASTION_K, 11.5 * BASTION_K)
+  for (const z of [-LANE_Z, LANE_Z]) box(wx(BASTION_X), z, 5.8 * BASTION_K, 5.8 * BASTION_K, 11.5 * BASTION_K)
+  box(wx(100) + 3 * CARRIER_K, 0, 3 * CARRIER_K, half - 8, 10 * CARRIER_K) // the enemy Carrier's bow and catapults
+  for (const z of [-half, half]) near.push(new THREE.Vector3(wx(12), 0, z)) // the near lane corners above the hand
+  const cam = new THREE.PerspectiveCamera(50, aspect, 1, 6000), v = new THREE.Vector3()
+  let best: Pose | null = null, bestScore = -1e9
+  for (const fov of [40, 46, 52, 58, 64]) for (let pd = 28; pd <= 46; pd += 3) for (const h of [20, 26, 32, 40, 50, 64, 80, 100, 125, 150]) for (let cx = -200; cx <= -70; cx += 6) {
+    const p = (pd * Math.PI) / 180, tx = cx + h / Math.tan(p)
+    cam.fov = fov; cam.position.set(cx, h, 0); cam.lookAt(tx, 0, 0); cam.updateMatrixWorld(); cam.updateProjectionMatrix()
+    let ny = 0, nx = 0, ok = true
+    for (const q of far) { v.copy(q).project(cam); if (v.z > 1) { ok = false; break }; ny = Math.max(ny, Math.abs(v.y)); nx = Math.max(nx, Math.abs(v.x)) }
+    if (!ok || ny > 0.8 || nx > 0.96) continue
+    let cnx = 0, cny = 1
+    for (const q of near) { v.copy(q).project(cam); if (v.z > 1) { ok = false; break }; cnx = Math.max(cnx, Math.abs(v.x)); cny = Math.min(cny, v.y) }
+    if (!ok || cnx > 0.9 || cny < -0.97) continue
+    // wide lanes at the near line, a modest lens, a lower pitch, a camera close to the player's end
+    const score = Math.min(cnx, 0.86) * 10 - fov * 0.03 - (pd - 28) * 0.02 - ny * 0.5
+    if (score > bestScore) { bestScore = score; best = { dist: h / Math.sin(p), pitch: pd, fov, x: (tx / WORLD_PER_UNIT) + 50 } }
+  }
+  const r = best ?? { dist: 70, pitch: 32, fov: 58, x: 28 }
+  angledCache.set(key, r)
+  return r
+}
 export class CameraRig {
   preset: CameraPreset = 'overview'
   readonly pos = new THREE.Vector3(-58, 38, 74)
@@ -119,18 +152,31 @@ export class CameraRig {
   readonly cmd = { side: 'A' as Side, x: 32, z: 0, zoom: 1 } // x = distance from the player's own Carrier line in field units
   private cmdGoal = { x: 32, z: 0, zoom: 1 }
   private userMoved = false
-  private cmdFit = { dist: 300, x: 50 }
+  private def: Pose = { dist: 70, pitch: 32, fov: 58, x: 28 }
+  private whole: Pose = { dist: 300, pitch: FIT_PITCH, fov: CMD_FOV, x: 50 }
+  private cmdFov = 58
   /** the closest zoom stops here; the farthest a little beyond the default fit */
-  private get zmin(): number { return Math.min(0.4, this.fitZoom() * 0.62) }
-  private fitZoom(): number { return this.baseDist() / this.cmdFit.dist }
-  constructor() { this.cmdFit = commanderFit(this.aspect); this.resetView(true) }
+  private get zmin(): number { return ZMIN }
+  private fitZoom(): number { return ZFIT }
+  private refit(): void { const w = commanderFit(this.aspect); this.whole = { dist: w.dist, pitch: FIT_PITCH, fov: CMD_FOV, x: w.x }; this.def = angledFit(this.aspect) }
+  /** the camera pose at a zoom: the angled default at ZFIT, the whole-field overview at ZMIN, a closer and lower view at 1 */
+  private pose(zoom: number): Pose {
+    const a = this.def
+    if (zoom <= ZFIT) {
+      const u = smooth(clamp((ZFIT - zoom) / (ZFIT - ZMIN), 0, 1)), w = this.whole
+      return { dist: Math.exp(lerp(Math.log(a.dist), Math.log(w.dist), u)), pitch: lerp(a.pitch, w.pitch, u), fov: lerp(a.fov, w.fov, u), x: lerp(a.x, w.x, u) }
+    }
+    const u = smooth(clamp((zoom - ZFIT) / (1 - ZFIT), 0, 1))
+    return { dist: a.dist * lerp(1, 0.42, u), pitch: lerp(a.pitch, Math.max(20, a.pitch - 9), u), fov: a.fov, x: a.x }
+  }
+  constructor() { this.refit(); this.resetView(true) }
   /** goal zoom/pan (the camera eases to them); the clamps keep the field in view */
   get zoom(): number { return this.cmdGoal.zoom }
   setView(side: Side): void { if (this.cmd.side !== side) { this.cmd.side = side; this.resetView(true) } }
   resetView(snap = false): void {
     const fz = this.fitZoom(); this.userMoved = false
-    this.cmdGoal.x = this.cmdFit.x; this.cmdGoal.z = 0; this.cmdGoal.zoom = fz
-    if (snap) { this.cmd.x = this.cmdFit.x; this.cmd.z = 0; this.cmd.zoom = fz; this.first = true }
+    this.cmdGoal.x = this.def.x; this.cmdGoal.z = 0; this.cmdGoal.zoom = fz
+    if (snap) { this.cmd.x = this.def.x; this.cmd.z = 0; this.cmd.zoom = fz; this.first = true }
   }
   zoomBy(f: number): void { this.userMoved = true; this.cmdGoal.zoom = clamp(this.cmdGoal.zoom * f, this.zmin, 1); this.clampView() }
   setZoom(z: number): void { this.userMoved = true; this.cmdGoal.zoom = clamp(z, this.zmin, 1); this.clampView() }
@@ -145,27 +191,22 @@ export class CameraRig {
   /** jump the view centre to a field x / world z */
   panTo(fieldX: number, z: number): void { this.userMoved = true; this.cmdGoal.x = this.cmd.side === 'A' ? fieldX : 100 - fieldX; this.cmdGoal.z = z; this.clampView() }
   private clampView(): void {
-    const g = this.cmdGoal, zk = clamp((g.zoom - this.fitZoom()) / (1 - this.fitZoom()), 0, 1), fx = this.cmdFit.x
+    const g = this.cmdGoal, zk = clamp((g.zoom - ZFIT) / (1 - ZFIT), 0, 1), fx = this.pose(Math.min(g.zoom, ZFIT)).x
     g.x = clamp(g.x, lerp(fx - 8, 4, zk), lerp(fx + 8, 96, zk))
     const zr = lerp(0, LANE_Z + LANE_W / 2 - 18, Math.sqrt(zk)); g.z = clamp(g.z, -zr, zr)
   }
   /** world distance from the camera to the view centre at the current zoom */
   viewDist(zoom = this.cmd.zoom): number {
-    // the lanes fill about three quarters of the width at full zoom; a wide-and-short field area (the HUD eats the height) keeps a minimum reach
-    return this.baseDist() / zoom
-  }
-  private baseDist(): number {
-    return Math.max(CMD_DIST, (2 * (LANE_Z + LANE_W / 2) * 1.2) / (2 * Math.tan((CMD_FOV * Math.PI) / 360) * this.aspect))
+    return this.pose(zoom).dist
   }
   private commander(pos: THREE.Vector3, target: THREE.Vector3): void {
     const c = this.cmd, g = this.cmdGoal
     // eased view state: pan and zoom glide, the camera itself follows without extra lag
     const k = 1 - Math.exp(-14 * this.lastDt)
     c.x += (g.x - c.x) * k; c.z += (g.z - c.z) * k; c.zoom += (g.zoom - c.zoom) * k
-    const d = c.side === 'A' ? 1 : -1, fz = this.fitZoom()
-    // the pitch follows the zoom: steeper when pulled back past the default fit, lower when pushed in
-    const deg = c.zoom >= fz ? lerp(FIT_PITCH, 44, clamp((c.zoom - fz) / (1 - fz), 0, 1)) : lerp(FIT_PITCH, 74, clamp((fz - c.zoom) / Math.max(0.01, fz - this.zmin), 0, 1))
-    const pitch = (deg * Math.PI) / 180, dist = this.viewDist(c.zoom)
+    const d = c.side === 'A' ? 1 : -1
+    const ps = this.pose(c.zoom); this.cmdFov = ps.fov
+    const pitch = (ps.pitch * Math.PI) / 180, dist = ps.dist
     const fx = wx(d > 0 ? c.x : 100 - c.x)
     target.set(fx, 0, c.z)
     pos.set(fx - d * Math.cos(pitch) * dist, Math.sin(pitch) * dist, c.z)
@@ -174,7 +215,7 @@ export class CameraRig {
   setAspect(a: number): void {
     if (Math.abs(a - this.aspect) < 1e-3) return
     this.aspect = a; this.fit = fitOverview(a); this.first = true
-    this.cmdFit = commanderFit(a); if (!this.userMoved) this.resetView(true)
+    this.refit(); if (!this.userMoved) this.resetView(true)
   }
   get overviewFit(): Framing { return this.fit }
 
@@ -186,7 +227,7 @@ export class CameraRig {
         this.dp.set(f.pos.x + dr(2.2, 0.071), f.pos.y + dr(1.0, 0.093), f.pos.z + dr(1.6, 0.052))
         this.dt.set(f.target.x + dr(1.4, 0.05), f.target.y, f.target.z + dr(0.6, 0.043)); this.dfov = f.fov; break
       }
-      case 'commander': { this.commander(this.dp, this.dt); this.dfov = CMD_FOV; break }
+      case 'commander': { this.commander(this.dp, this.dt); this.dfov = this.cmdFov; break }
       case 'lane0': case 'lane1': {
         const f = laneFocus[this.preset === 'lane0' ? 0 : 1]
         this.dp.set(f.x - 66 + dr(5, 0.11), 82 + dr(1.6, 0.13), f.z + 120); this.dt.set(f.x + 6, 3, f.z + 3); this.dfov = 40; break

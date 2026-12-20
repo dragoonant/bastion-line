@@ -18,7 +18,7 @@ import { GLOW_COLORS, proceduralProvider } from './rigs/createRigModel'
 import type { ModelProvider } from './rigs/modelProvider'
 import { steerLateral } from './lanes'
 import { LAT_REACH, LandingMarkers, PlacementTool, posToX } from './placement'
-import { LANE_Z } from './util'
+import { LANE_Z, FIELD_LEN } from './util'
 import { WORLD_PER_UNIT, laneToWorld, worldToLane, BASTION_SCALE, clamp, damp, dirOf, laneZ, lerp, R, smooth, UNIT_SCALE, US, wx } from './util'
 
 const ENV_NAMES: Env[] = ['orbit', 'ground', 'storm', 'deep']
@@ -1115,7 +1115,10 @@ export class SceneRuntime implements Director {
     const fog = this.scene.fog as THREE.FogExp2
     // fog was tuned for a camera about 130 units from what it looks at: thin it as the view pulls back
     const vd = this.rig.pos.distanceTo(this.rig.target)
-    this.fogK = clamp(130 / Math.max(1, vd), 0.12, 1)
+    if (this.rig.preset === 'commander') { // the far end of the field must stay clear: scale by the distance to the enemy end, not to the view centre
+      const fx = this.rig.cmd.side === 'A' ? FIELD_LEN / 2 : -FIELD_LEN / 2, p = this.rig.pos
+      this.fogK = clamp(150 / Math.max(1, Math.hypot(p.x - fx, p.y, p.z)), 0.12, 1)
+    } else this.fogK = clamp(130 / Math.max(1, vd), 0.12, 1)
     fog.density = L.fogDensity * this.fogK * (1 - this.dimK * 0.3)
     if (this.surgeLight > 0.01) fog.color.setRGB(((L.fogColor >> 16) & 255) / 255 + 0.06 * surgeP * this.surgeLight, ((L.fogColor >> 8) & 255) / 255, (L.fogColor & 255) / 255)
     else fog.color.setHex(L.fogColor)
