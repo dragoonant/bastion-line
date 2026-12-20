@@ -38,7 +38,7 @@ const t0 = Date.now()
 const made = await j(`${BASE}/api/jobs`, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ mode: 'image', name: id, image: fs.readFileSync(src).toString('base64'), params }),
+  body: JSON.stringify({ mode: 'image', name: path.basename(id), image: fs.readFileSync(src).toString('base64'), params }),
 })
 const jobId = made.id ?? made.job?.id
 console.log(`job ${jobId} params ${JSON.stringify(params)}`)

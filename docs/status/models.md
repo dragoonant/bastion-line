@@ -307,3 +307,74 @@ All nine of the first set (D21) are done. For a new chassis: steps 3 to 8 are `b
 `bash tools/rig/look.sh <id> 0` (then write the entry: copy the nearest existing one, set `arm_gap` first), and
 `bash tools/rig/bake.sh <id>`. Give every chassis a `muzzle` socket even without a gun, and say in `notes` what
 `shoot` and `melee` are. Expect about 4 minutes of GPU and 5 minutes of joint work.
+
+## Structures: three Bastions and three Carriers (2026-12-19)
+
+Six static, textured structure models built from the approved concepts in `art/concepts/structures/`
+through the same local studio as the chassis. Nothing is wired into the scene: the scene reads
+`public/models/structures/manifest.json`. Contact sheet: `docs/status/models/structures-turnaround.png`
+(per row: four turnaround views with socket dots, red = muzzles, green = other sockets; then the
+half-health texture; then the collapse set pulled apart).
+
+| id | GLB | damaged map | triangles | size x / height / z | chunks | turrets | hideable gear |
+|---|---|---|---|---|---|---|---|
+| concord-bastion | 1.82 MB | 0.33 MB | 24000 | 14.6 / 7.8 / 16.0 | 8 | 4 twin | none |
+| dominion-bastion | 1.80 MB | 0.30 MB | 24000 | 16.0 / 8.7 / 14.6 | 8 | 4 single + howitzer | none |
+| league-bastion | 1.82 MB | 0.29 MB | 24000 | 16.0 / 9.1 / 13.3 | 8 | cannon + rocket pod | none |
+| concord-carrier | 2.81 MB | 0.81 MB | 34570 | 33.0 / 36.0 / 81.0 | 6 | 6 | none (hovers, stand removed) |
+| dominion-carrier | 3.30 MB | 0.98 MB | 40000 | 43.2 / 26.0 / 56.0 | 6 | 4 | `gear` = four track units |
+| league-carrier | 3.19 MB | 0.86 MB | 40000 | 33.0 / 34.9 / 74.4 | 6 | 3 | `gear` = leg cradle |
+
+Sizes were set against the procedural structures in `src/scene/structures.ts` and `src/scene/util.ts`:
+Bastion footprint 16 units (the old octagon at `BASTION_SCALE`), Carrier at most 83 across the two lanes
+and 33 deep (`CARRIER_HALF_X` x 2). The Dominion Carrier is drawn nearly square, so it is 56 across and
+43 deep: place it by its `bounds` with the front edge on the field line.
+
+### Steps
+
+1. Start the studio as in the chassis section (commit charge and ports 7860 / 7890 checked first; pid kept).
+2. Generate, one job at a time (about 3 min each: cutout 15 s, shape 115 s, paint 55 s):
+   `node tools/models/gen-model.mjs structures/<id> --no-cut-base --faces 40000 --tex 2048` for Carriers,
+   `--faces 24000 --tex 1024` for Bastions. Output: `art/models/raw/structures/<id>/textured.glb`.
+   `--no-cut-base` matters: the base cutter would slice the tracks, the cradle and the bunker plinth.
+3. Inspect and measure: `bash tools/models/structures/look.sh <id>` writes top / front / side views with a
+   1-unit grid in the build frame (+X toward the field, +Y lateral, +Z up; glTF out is x, z, -y) and four
+   perspective views; `python tools/models/structures/crop.py <id> <top|front|side> h0 v0 h1 v1 [scale]`
+   enlarges a region. Shapes already in the table are drawn over the views, so re-run to check them.
+4. Fill the entry in `tools/models/structures/structures.json`: `yaw` (front toward +X), `length`,
+   `max_depth`, `remove` (Concord display stand), `gear` (+ `gear_what`), `lift`, `turrets`
+   (`take` cylinders `{"c":[x,y,r],"z":[z0,z1]}` or boxes `{"b":[lo,hi]}`, `pivot`, `muzzles`, `role`),
+   `sockets`, `pieces`, `piece_weights`, `damage`.
+5. Build and render a check image: `bash tools/models/structures/build.sh <id>` (Blender module from the
+   `%USERPROFILE%` studio environment). `build_structure.py` labels triangles by centre, splits the hull
+   into chunks by k-means with a jagged wobble, separates turrets and gear, sets origins, adds socket
+   empties, colour-matches the painted map to the concept (gain 1.2 to 1.45; the paint stage comes out
+   dark), writes the damaged map on the same UVs (soot with streaks, cracks, holes with glowing rims,
+   placed at random surface impacts in 3D), exports, packs with `tools/rig/pack_glb.py` and writes the
+   manifest entry. About 60 s per Carrier, 30 s per Bastion.
+6. Contact sheet of everything: `<python> tools/models/structures/sheet.py`.
+
+### Node layout (same in every file)
+
+`<id>` root, `hull` (empty) with `piece_0..n` meshes, `turret_i` meshes with `muzzle_i` / `muzzle_i_k`
+empties as children, `gear` mesh where present, and socket empties on the root. Carriers carry `bridge`,
+`nozzle_k` (main engines), `thruster_k` (underside), `catapult_start` / `catapult_end` (along the drawn
+deck stripe) and `launch_start_0|1` / `launch_end_0|1` (across the hull at the lane centres z = -22 / +22,
+pointing at the field). Bastions carry `core` plus `emitter` (Concord) or `dome` (Dominion).
+
+### Defects and limits (seen on the contact sheet)
+
+- No holes, torn faces or melted areas were found on any of the six; none was regenerated.
+- The meshes are single shells: collapse chunks are open at the break and show their inside faces
+  (materials are double-sided). Fine for a scatter under smoke; not for a slow close-up.
+- Turret cuts follow triangle centres, so the cut ring under each turret is slightly ragged and the roof
+  has a hole under each turret once the turret is removed (only visible in the collapse).
+- league-carrier `turret_1` was generated as a dome without a barrel. The concord-carrier side turrets are
+  twin-barrelled but carry one muzzle socket each (between the barrels).
+- Small barrels are lumpy at this triangle budget (Dominion Carrier guns most of all).
+- The damaged map is procedural (about a third of the surface sooted, 24 to 70 impacts). Ember dots read
+  as a regular speckle up close. It is heavier than the drawn `*-bastion-collapsed.png` guides, which
+  were used as a look reference only, not as geometry.
+- The Concord Carrier floats 5 units up with its stand deleted; on the League Carrier with `gear` hidden
+  the hull bottom is 6.9 above the origin (`hullUnderside`).
+- Dominion Carrier does not span both lanes (56 of 83 units); see the size note above.

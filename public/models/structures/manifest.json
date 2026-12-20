@@ -1,0 +1,1682 @@
+{
+ "about": "Bastion and Carrier models. Units are scene (world) units, +X toward the field, +Y up, origin at the centre of the footprint on the ground: place at scale 1 (turn side B by 180 degrees about Y). `hull` holds the hull as `piece_*` chunks: leave them in place for the intact model and scatter them (and the turrets) for the collapse; `centre` is each chunk's own origin. Turrets are separate meshes with their origin on the base ring: yaw them about +Y relative to `restYawDeg`. `gear` (tracks, leg cradle) is one node: hide it on orbital maps and light the `thruster_*` sockets; `hullUnderside` is the hull's lowest point without it. At about half health swap the material map for `damagedTexture` (same UVs, sRGB, flipY false like any glTF texture). All positions are in the model's own frame as [x, y, z].",
+ "structures": {
+  "concord-bastion": {
+   "file": "concord-bastion.glb",
+   "damagedTexture": "concord-bastion-damaged.jpg",
+   "kind": "bastion",
+   "faction": "concord",
+   "forward": "+X",
+   "up": "+Y",
+   "origin": "centre of the footprint, on the ground",
+   "pieces": [
+    {
+     "node": "piece_0",
+     "centre": [
+      3.57,
+      3.51,
+      -4.68
+     ],
+     "size": [
+      7.42,
+      7.03,
+      6.64
+     ],
+     "triangles": 2333
+    },
+    {
+     "node": "piece_1",
+     "centre": [
+      -1.94,
+      3.55,
+      -4.47
+     ],
+     "size": [
+      7.79,
+      7.08,
+      7.07
+     ],
+     "triangles": 3385
+    },
+    {
+     "node": "piece_2",
+     "centre": [
+      -3.98,
+      3.24,
+      -3.06
+     ],
+     "size": [
+      6.6,
+      6.47,
+      8.08
+     ],
+     "triangles": 2037
+    },
+    {
+     "node": "piece_3",
+     "centre": [
+      3.3,
+      3.24,
+      -1.59
+     ],
+     "size": [
+      7.97,
+      6.45,
+      8.33
+     ],
+     "triangles": 2030
+    },
+    {
+     "node": "piece_4",
+     "centre": [
+      -0.48,
+      3.67,
+      1.63
+     ],
+     "size": [
+      9.17,
+      6.86,
+      8.53
+     ],
+     "triangles": 1859
+    },
+    {
+     "node": "piece_5",
+     "centre": [
+      -4.48,
+      3.24,
+      3.01
+     ],
+     "size": [
+      5.6,
+      6.46,
+      8.19
+     ],
+     "triangles": 2052
+    },
+    {
+     "node": "piece_6",
+     "centre": [
+      3.95,
+      3.28,
+      3.91
+     ],
+     "size": [
+      6.67,
+      6.56,
+      7.74
+     ],
+     "triangles": 2346
+    },
+    {
+     "node": "piece_7",
+     "centre": [
+      -1.11,
+      3.43,
+      4.57
+     ],
+     "size": [
+      7.89,
+      6.85,
+      6.86
+     ],
+     "triangles": 3655
+    }
+   ],
+   "turrets": [
+    {
+     "node": "turret_1",
+     "role": "gun",
+     "pivot": [
+      3.0,
+      6.42,
+      2.85
+     ],
+     "muzzles": [
+      "muzzle_1_0",
+      "muzzle_1_1"
+     ],
+     "muzzlePositions": [
+      [
+       5.3,
+       7.4,
+       4.7
+      ],
+      [
+       4.8,
+       7.4,
+       5.2
+      ]
+     ],
+     "restYawDeg": -45.7,
+     "restPitchDeg": 18.5,
+     "triangles": 1053
+    },
+    {
+     "node": "turret_3",
+     "role": "gun",
+     "pivot": [
+      -3.0,
+      6.42,
+      2.85
+     ],
+     "muzzles": [
+      "muzzle_3_0",
+      "muzzle_3_1"
+     ],
+     "muzzlePositions": [
+      [
+       -5.3,
+       7.4,
+       4.7
+      ],
+      [
+       -4.8,
+       7.4,
+       5.2
+      ]
+     ],
+     "restYawDeg": -134.3,
+     "restPitchDeg": 18.5,
+     "triangles": 1115
+    },
+    {
+     "node": "turret_2",
+     "role": "gun",
+     "pivot": [
+      -3.0,
+      6.42,
+      -2.85
+     ],
+     "muzzles": [
+      "muzzle_2_0",
+      "muzzle_2_1"
+     ],
+     "muzzlePositions": [
+      [
+       -5.3,
+       7.4,
+       -4.7
+      ],
+      [
+       -4.8,
+       7.4,
+       -5.2
+      ]
+     ],
+     "restYawDeg": 134.3,
+     "restPitchDeg": 18.5,
+     "triangles": 1042
+    },
+    {
+     "node": "turret_0",
+     "role": "gun",
+     "pivot": [
+      3.0,
+      6.42,
+      -2.85
+     ],
+     "muzzles": [
+      "muzzle_0_0",
+      "muzzle_0_1"
+     ],
+     "muzzlePositions": [
+      [
+       5.3,
+       7.4,
+       -4.7
+      ],
+      [
+       4.8,
+       7.4,
+       -5.2
+      ]
+     ],
+     "restYawDeg": 45.7,
+     "restPitchDeg": 18.5,
+     "triangles": 1093
+    }
+   ],
+   "sockets": {
+    "emitter": [
+     0.0,
+     6.9,
+     0.0
+    ],
+    "core": [
+     0.0,
+     3.5,
+     0.0
+    ]
+   },
+   "size": {
+    "x": 14.57,
+    "y": 7.79,
+    "z": 16.0
+   },
+   "bounds": {
+    "min": [
+     -7.28,
+     0.0,
+     -8.0
+    ],
+    "max": [
+     7.28,
+     7.79,
+     8.0
+    ]
+   },
+   "triangles": 24000,
+   "notes": "Square bunker, four twin turrets on the roof corners around the central emitter (socket `emitter`). Symmetric front to back, so the same file serves both sides. turret_0 and turret_1 are the field-side pair.",
+   "bytes": 1822476,
+   "damagedTextureBytes": 325088
+  },
+  "concord-carrier": {
+   "file": "concord-carrier.glb",
+   "damagedTexture": "concord-carrier-damaged.jpg",
+   "kind": "carrier",
+   "faction": "concord",
+   "forward": "+X",
+   "up": "+Y",
+   "origin": "centre of the footprint, on the ground",
+   "pieces": [
+    {
+     "node": "piece_0",
+     "centre": [
+      -0.02,
+      17.03,
+      -34.21
+     ],
+     "size": [
+      32.89,
+      18.71,
+      12.59
+     ],
+     "triangles": 6440
+    },
+    {
+     "node": "piece_1",
+     "centre": [
+      0.0,
+      14.83,
+      -22.68
+     ],
+     "size": [
+      33.0,
+      18.49,
+      16.14
+     ],
+     "triangles": 7120
+    },
+    {
+     "node": "piece_2",
+     "centre": [
+      -0.02,
+      21.06,
+      -9.89
+     ],
+     "size": [
+      24.98,
+      29.85,
+      16.37
+     ],
+     "triangles": 6882
+    },
+    {
+     "node": "piece_3",
+     "centre": [
+      -0.02,
+      14.73,
+      3.03
+     ],
+     "size": [
+      25.0,
+      17.01,
+      17.12
+     ],
+     "triangles": 5245
+    },
+    {
+     "node": "piece_4",
+     "centre": [
+      0.01,
+      12.15,
+      16.83
+     ],
+     "size": [
+      25.95,
+      14.29,
+      18.37
+     ],
+     "triangles": 4182
+    },
+    {
+     "node": "piece_5",
+     "centre": [
+      -0.06,
+      12.73,
+      31.43
+     ],
+     "size": [
+      11.57,
+      12.9,
+      18.16
+     ],
+     "triangles": 1955
+    }
+   ],
+   "turrets": [
+    {
+     "node": "turret_1",
+     "role": "gun",
+     "pivot": [
+      7.0,
+      19.32,
+      -3.3
+     ],
+     "muzzles": [
+      "muzzle_1"
+     ],
+     "muzzlePositions": [
+      [
+       11.7,
+       20.52,
+       -3.3
+      ]
+     ],
+     "restYawDeg": 0.0,
+     "restPitchDeg": 14.3,
+     "triangles": 342
+    },
+    {
+     "node": "turret_4",
+     "role": "gun",
+     "pivot": [
+      -7.3,
+      19.32,
+      -10.0
+     ],
+     "muzzles": [
+      "muzzle_4"
+     ],
+     "muzzlePositions": [
+      [
+       -12.0,
+       20.52,
+       -10.0
+      ]
+     ],
+     "restYawDeg": 180.0,
+     "restPitchDeg": 14.3,
+     "triangles": 336
+    },
+    {
+     "node": "turret_5",
+     "role": "gun",
+     "pivot": [
+      -7.3,
+      19.32,
+      -3.3
+     ],
+     "muzzles": [
+      "muzzle_5"
+     ],
+     "muzzlePositions": [
+      [
+       -12.0,
+       20.52,
+       -3.3
+      ]
+     ],
+     "restYawDeg": 180.0,
+     "restPitchDeg": 14.3,
+     "triangles": 348
+    },
+    {
+     "node": "turret_3",
+     "role": "gun",
+     "pivot": [
+      0.0,
+      21.42,
+      -18.2
+     ],
+     "muzzles": [
+      "muzzle_3_0",
+      "muzzle_3_1"
+     ],
+     "muzzlePositions": [
+      [
+       -1.15,
+       22.42,
+       -25.4
+      ],
+      [
+       1.2,
+       22.42,
+       -25.4
+      ]
+     ],
+     "restYawDeg": 89.8,
+     "restPitchDeg": 7.9,
+     "triangles": 897
+    },
+    {
+     "node": "turret_2",
+     "role": "gun",
+     "pivot": [
+      0.0,
+      21.32,
+      -1.1
+     ],
+     "muzzles": [
+      "muzzle_2_0",
+      "muzzle_2_1"
+     ],
+     "muzzlePositions": [
+      [
+       -0.75,
+       22.12,
+       5.0
+      ],
+      [
+       0.75,
+       22.12,
+       5.0
+      ]
+     ],
+     "restYawDeg": -90.0,
+     "restPitchDeg": 7.5,
+     "triangles": 490
+    },
+    {
+     "node": "turret_0",
+     "role": "gun",
+     "pivot": [
+      7.0,
+      19.32,
+      -10.0
+     ],
+     "muzzles": [
+      "muzzle_0"
+     ],
+     "muzzlePositions": [
+      [
+       11.7,
+       20.52,
+       -10.0
+      ]
+     ],
+     "restYawDeg": 0.0,
+     "restPitchDeg": 14.3,
+     "triangles": 333
+    }
+   ],
+   "sockets": {
+    "bridge": [
+     0.0,
+     26.32,
+     -9.5
+    ],
+    "nozzle_0": [
+     -5.0,
+     15.32,
+     -40.7
+    ],
+    "nozzle_1": [
+     5.0,
+     15.32,
+     -40.7
+    ],
+    "thruster_0": [
+     6.5,
+     5.92,
+     12.5
+    ],
+    "thruster_1": [
+     -6.5,
+     5.92,
+     12.5
+    ],
+    "thruster_2": [
+     6.5,
+     5.72,
+     -24.5
+    ],
+    "thruster_3": [
+     -6.5,
+     5.72,
+     -24.5
+    ],
+    "catapult_start": [
+     0.0,
+     19.12,
+     6.0
+    ],
+    "catapult_end": [
+     0.0,
+     19.12,
+     39.5
+    ],
+    "launch_start_0": [
+     -8.0,
+     21.32,
+     -22.0
+    ],
+    "launch_end_0": [
+     10.0,
+     21.32,
+     -22.0
+    ],
+    "launch_start_1": [
+     -4.0,
+     19.52,
+     22.0
+    ],
+    "launch_end_1": [
+     6.0,
+     19.52,
+     22.0
+    ],
+    "gunport_0": [
+     10.9,
+     14.62,
+     8.6
+    ],
+    "gunport_1": [
+     -11.3,
+     14.62,
+     8.7
+    ]
+   },
+   "size": {
+    "x": 33.0,
+    "y": 35.99,
+    "z": 81.02
+   },
+   "bounds": {
+    "min": [
+     -16.5,
+     5.0,
+     -40.51
+    ],
+    "max": [
+     16.5,
+     35.99,
+     40.51
+    ]
+   },
+   "triangles": 34570,
+   "notes": "Hovers on every map (no gear node): the display stand is removed and the hull floats 5 units up. Bow toward +Z, engines toward -Z, broadside to the field. catapult_* runs along the drawn flight deck (toward the bow); launch_*_0 / _1 cross the hull toward the field at z = -22 / +22 (the lane centres). gunport_* are fixed hull guns.",
+   "bytes": 2806952,
+   "damagedTextureBytes": 813967
+  },
+  "dominion-bastion": {
+   "file": "dominion-bastion.glb",
+   "damagedTexture": "dominion-bastion-damaged.jpg",
+   "kind": "bastion",
+   "faction": "dominion",
+   "forward": "+X",
+   "up": "+Y",
+   "origin": "centre of the footprint, on the ground",
+   "pieces": [
+    {
+     "node": "piece_0",
+     "centre": [
+      4.74,
+      3.3,
+      0.24
+     ],
+     "size": [
+      6.53,
+      6.59,
+      7.46
+     ],
+     "triangles": 3242
+    },
+    {
+     "node": "piece_1",
+     "centre": [
+      3.06,
+      3.65,
+      -3.97
+     ],
+     "size": [
+      8.21,
+      7.28,
+      6.66
+     ],
+     "triangles": 2581
+    },
+    {
+     "node": "piece_2",
+     "centre": [
+      2.91,
+      3.65,
+      4.53
+     ],
+     "size": [
+      8.51,
+      7.29,
+      5.54
+     ],
+     "triangles": 2192
+    },
+    {
+     "node": "piece_3",
+     "centre": [
+      0.05,
+      3.47,
+      2.63
+     ],
+     "size": [
+      7.89,
+      6.47,
+      6.87
+     ],
+     "triangles": 2052
+    },
+    {
+     "node": "piece_4",
+     "centre": [
+      -0.23,
+      3.47,
+      -2.59
+     ],
+     "size": [
+      8.18,
+      6.48,
+      7.31
+     ],
+     "triangles": 2167
+    },
+    {
+     "node": "piece_5",
+     "centre": [
+      -2.96,
+      3.65,
+      -4.49
+     ],
+     "size": [
+      8.37,
+      7.29,
+      5.62
+     ],
+     "triangles": 2174
+    },
+    {
+     "node": "piece_6",
+     "centre": [
+      -3.0,
+      3.65,
+      4.01
+     ],
+     "size": [
+      8.3,
+      7.28,
+      6.57
+     ],
+     "triangles": 2591
+    },
+    {
+     "node": "piece_7",
+     "centre": [
+      -4.25,
+      3.26,
+      -0.27
+     ],
+     "size": [
+      7.5,
+      6.52,
+      6.96
+     ],
+     "triangles": 3399
+    }
+   ],
+   "turrets": [
+    {
+     "node": "turret_1",
+     "role": "gun",
+     "pivot": [
+      2.7,
+      6.5,
+      -3.0
+     ],
+     "muzzles": [
+      "muzzle_1"
+     ],
+     "muzzlePositions": [
+      [
+       4.65,
+       7.15,
+       -4.95
+      ]
+     ],
+     "restYawDeg": 45.0,
+     "restPitchDeg": 13.3,
+     "triangles": 607
+    },
+    {
+     "node": "turret_4",
+     "role": "gun",
+     "pivot": [
+      -2.7,
+      6.5,
+      -3.0
+     ],
+     "muzzles": [
+      "muzzle_4"
+     ],
+     "muzzlePositions": [
+      [
+       -4.65,
+       7.15,
+       -4.95
+      ]
+     ],
+     "restYawDeg": 135.0,
+     "restPitchDeg": 13.3,
+     "triangles": 613
+    },
+    {
+     "node": "turret_2",
+     "role": "howitzer",
+     "pivot": [
+      3.3,
+      6.55,
+      0.0
+     ],
+     "muzzles": [
+      "muzzle_2"
+     ],
+     "muzzlePositions": [
+      [
+       5.75,
+       8.45,
+       0.0
+      ]
+     ],
+     "restYawDeg": 0.0,
+     "restPitchDeg": 37.8,
+     "triangles": 1097
+    },
+    {
+     "node": "turret_0",
+     "role": "gun",
+     "pivot": [
+      2.7,
+      6.5,
+      3.0
+     ],
+     "muzzles": [
+      "muzzle_0"
+     ],
+     "muzzlePositions": [
+      [
+       4.65,
+       7.15,
+       4.95
+      ]
+     ],
+     "restYawDeg": -45.0,
+     "restPitchDeg": 13.3,
+     "triangles": 672
+    },
+    {
+     "node": "turret_3",
+     "role": "gun",
+     "pivot": [
+      -2.7,
+      6.5,
+      3.0
+     ],
+     "muzzles": [
+      "muzzle_3"
+     ],
+     "muzzlePositions": [
+      [
+       -4.65,
+       7.15,
+       4.95
+      ]
+     ],
+     "restYawDeg": -135.0,
+     "restPitchDeg": 13.3,
+     "triangles": 613
+    }
+   ],
+   "sockets": {
+    "core": [
+     0.0,
+     3.5,
+     0.0
+    ],
+    "dome": [
+     -0.2,
+     6.9,
+     0.0
+    ]
+   },
+   "size": {
+    "x": 16.0,
+    "y": 8.71,
+    "z": 14.6
+   },
+   "bounds": {
+    "min": [
+     -8.0,
+     0.0,
+     -7.3
+    ],
+    "max": [
+     8.0,
+     8.71,
+     7.3
+    ]
+   },
+   "triangles": 24000,
+   "notes": "Square bunker turned so the roof howitzer (turret_2, barrel raised about 25 degrees) points at the field. Four single-barrel dome turrets on the roof corners; turret_0 and turret_1 are the field-side pair. Mirror it by a half turn for the other side.",
+   "bytes": 1798776,
+   "damagedTextureBytes": 298241
+  },
+  "dominion-carrier": {
+   "file": "dominion-carrier.glb",
+   "damagedTexture": "dominion-carrier-damaged.jpg",
+   "kind": "carrier",
+   "faction": "dominion",
+   "forward": "+X",
+   "up": "+Y",
+   "origin": "centre of the footprint, on the ground",
+   "pieces": [
+    {
+     "node": "piece_0",
+     "centre": [
+      -0.19,
+      14.36,
+      -20.19
+     ],
+     "size": [
+      32.93,
+      23.25,
+      15.62
+     ],
+     "triangles": 8507
+    },
+    {
+     "node": "piece_1",
+     "centre": [
+      0.08,
+      13.32,
+      -8.74
+     ],
+     "size": [
+      41.59,
+      21.14,
+      20.09
+     ],
+     "triangles": 6005
+    },
+    {
+     "node": "piece_2",
+     "centre": [
+      -7.01,
+      11.41,
+      4.37
+     ],
+     "size": [
+      22.65,
+      17.38,
+      19.53
+     ],
+     "triangles": 1855
+    },
+    {
+     "node": "piece_3",
+     "centre": [
+      8.18,
+      11.46,
+      7.14
+     ],
+     "size": [
+      20.15,
+      17.42,
+      21.56
+     ],
+     "triangles": 2256
+    },
+    {
+     "node": "piece_4",
+     "centre": [
+      -4.64,
+      11.23,
+      17.18
+     ],
+     "size": [
+      26.1,
+      17.15,
+      16.35
+     ],
+     "triangles": 1657
+    },
+    {
+     "node": "piece_5",
+     "centre": [
+      0.59,
+      10.42,
+      21.48
+     ],
+     "size": [
+      20.82,
+      15.57,
+      13.03
+     ],
+     "triangles": 2959
+    }
+   ],
+   "turrets": [
+    {
+     "node": "turret_1",
+     "role": "gun",
+     "pivot": [
+      13.7,
+      18.15,
+      -12.0
+     ],
+     "muzzles": [
+      "muzzle_1_0",
+      "muzzle_1_1"
+     ],
+     "muzzlePositions": [
+      [
+       21.5,
+       19.1,
+       -13.1
+      ],
+      [
+       21.5,
+       19.1,
+       -11.6
+      ]
+     ],
+     "restYawDeg": 2.6,
+     "restPitchDeg": 6.9,
+     "triangles": 672
+    },
+    {
+     "node": "turret_3",
+     "role": "gun",
+     "pivot": [
+      -13.8,
+      18.15,
+      -12.0
+     ],
+     "muzzles": [
+      "muzzle_3_0",
+      "muzzle_3_1"
+     ],
+     "muzzlePositions": [
+      [
+       -21.6,
+       19.1,
+       -13.1
+      ],
+      [
+       -21.6,
+       19.1,
+       -11.6
+      ]
+     ],
+     "restYawDeg": 177.4,
+     "restPitchDeg": 6.9,
+     "triangles": 694
+    },
+    {
+     "node": "turret_2",
+     "role": "gun",
+     "pivot": [
+      -12.4,
+      18.15,
+      8.4
+     ],
+     "muzzles": [
+      "muzzle_2"
+     ],
+     "muzzlePositions": [
+      [
+       -18.1,
+       19.4,
+       12.3
+      ]
+     ],
+     "restYawDeg": -145.6,
+     "restPitchDeg": 10.3,
+     "triangles": 558
+    },
+    {
+     "node": "turret_0",
+     "role": "gun",
+     "pivot": [
+      12.5,
+      18.15,
+      8.4
+     ],
+     "muzzles": [
+      "muzzle_0"
+     ],
+     "muzzlePositions": [
+      [
+       18.2,
+       19.4,
+       12.3
+      ]
+     ],
+     "restYawDeg": -34.4,
+     "restPitchDeg": 10.3,
+     "triangles": 573
+    }
+   ],
+   "sockets": {
+    "bridge": [
+     -5.6,
+     22.4,
+     -7.2
+    ],
+    "bridge_1": [
+     5.6,
+     22.4,
+     -7.2
+    ],
+    "aa_0": [
+     -5.5,
+     23.0,
+     -25.3
+    ],
+    "aa_1": [
+     5.6,
+     23.0,
+     -25.3
+    ],
+    "nozzle_0": [
+     -13.5,
+     14.5,
+     -28.1
+    ],
+    "nozzle_1": [
+     13.5,
+     14.5,
+     -28.1
+    ],
+    "thruster_0": [
+     7.0,
+     5.0,
+     15.0
+    ],
+    "thruster_1": [
+     -7.0,
+     5.0,
+     15.0
+    ],
+    "thruster_2": [
+     7.0,
+     5.0,
+     -14.0
+    ],
+    "thruster_3": [
+     -7.0,
+     5.0,
+     -14.0
+    ],
+    "catapult_start": [
+     0.0,
+     17.9,
+     -4.0
+    ],
+    "catapult_end": [
+     0.0,
+     17.9,
+     27.5
+    ],
+    "launch_start_0": [
+     -8.0,
+     24.5,
+     -22.0
+    ],
+    "launch_end_0": [
+     12.0,
+     24.5,
+     -22.0
+    ],
+    "launch_start_1": [
+     -8.0,
+     18.3,
+     22.0
+    ],
+    "launch_end_1": [
+     9.0,
+     18.3,
+     22.0
+    ]
+   },
+   "gear": {
+    "node": "gear",
+    "what": "four track units",
+    "centre": [
+     0.01,
+     5.69,
+     -1.36
+    ],
+    "size": [
+     35.99,
+     11.38,
+     50.99
+    ],
+    "triangles": 14264
+   },
+   "size": {
+    "x": 43.18,
+    "y": 25.98,
+    "z": 56.0
+   },
+   "bounds": {
+    "min": [
+     -21.59,
+     0.0,
+     -28.0
+    ],
+    "max": [
+     21.59,
+     25.98,
+     28.0
+    ]
+   },
+   "hullUnderside": 2.64,
+   "triangles": 40000,
+   "notes": "Tracked land carrier, broadside to the field: prow and deck ramp toward +Z, engine stacks toward -Z. `gear` is the four track units: hide it on orbital maps and light thruster_*. Sized 56 across the lanes (it does not reach the lane rails like the old block hull) and 43 deep: place it by its bounds, front edge on the field line. catapult_* runs along the drawn deck stripe; launch_*_0 / _1 cross the hull toward the field at z = -22 / +22. aa_* are fixed twin guns pointing up.",
+   "bytes": 3299312,
+   "damagedTextureBytes": 979893
+  },
+  "league-bastion": {
+   "file": "league-bastion.glb",
+   "damagedTexture": "league-bastion-damaged.jpg",
+   "kind": "bastion",
+   "faction": "league",
+   "forward": "+X",
+   "up": "+Y",
+   "origin": "centre of the footprint, on the ground",
+   "pieces": [
+    {
+     "node": "piece_0",
+     "centre": [
+      3.05,
+      3.08,
+      -2.91
+     ],
+     "size": [
+      5.65,
+      6.16,
+      7.5
+     ],
+     "triangles": 2245
+    },
+    {
+     "node": "piece_1",
+     "centre": [
+      2.92,
+      3.47,
+      3.02
+     ],
+     "size": [
+      5.92,
+      6.93,
+      7.29
+     ],
+     "triangles": 2740
+    },
+    {
+     "node": "piece_2",
+     "centre": [
+      1.25,
+      2.82,
+      -3.28
+     ],
+     "size": [
+      6.89,
+      5.63,
+      6.78
+     ],
+     "triangles": 2026
+    },
+    {
+     "node": "piece_3",
+     "centre": [
+      -0.46,
+      3.04,
+      3.19
+     ],
+     "size": [
+      6.9,
+      6.08,
+      6.96
+     ],
+     "triangles": 2658
+    },
+    {
+     "node": "piece_4",
+     "centre": [
+      -2.23,
+      3.66,
+      -0.9
+     ],
+     "size": [
+      7.97,
+      7.31,
+      7.19
+     ],
+     "triangles": 1697
+    },
+    {
+     "node": "piece_5",
+     "centre": [
+      -3.88,
+      2.83,
+      -3.69
+     ],
+     "size": [
+      6.98,
+      5.66,
+      5.96
+     ],
+     "triangles": 1786
+    },
+    {
+     "node": "piece_6",
+     "centre": [
+      -5.01,
+      2.81,
+      3.19
+     ],
+     "size": [
+      5.98,
+      5.62,
+      6.96
+     ],
+     "triangles": 2603
+    },
+    {
+     "node": "piece_7",
+     "centre": [
+      -5.47,
+      2.81,
+      -2.15
+     ],
+     "size": [
+      5.06,
+      5.62,
+      8.77
+     ],
+     "triangles": 1994
+    }
+   ],
+   "turrets": [
+    {
+     "node": "turret_1",
+     "role": "rockets",
+     "pivot": [
+      -3.0,
+      5.95,
+      -2.9
+     ],
+     "muzzles": [
+      "muzzle_1"
+     ],
+     "muzzlePositions": [
+      [
+       -1.25,
+       7.7,
+       -2.9
+      ]
+     ],
+     "restYawDeg": 0.0,
+     "restPitchDeg": 45.0,
+     "triangles": 1897
+    },
+    {
+     "node": "turret_0",
+     "role": "cannon",
+     "pivot": [
+      0.5,
+      6.0,
+      1.0
+     ],
+     "muzzles": [
+      "muzzle_0"
+     ],
+     "muzzlePositions": [
+      [
+       8.0,
+       8.0,
+       0.95
+      ]
+     ],
+     "restYawDeg": 0.4,
+     "restPitchDeg": 14.9,
+     "triangles": 4354
+    }
+   ],
+   "sockets": {
+    "core": [
+     0.0,
+     3.2,
+     0.0
+    ]
+   },
+   "size": {
+    "x": 16.0,
+    "y": 9.05,
+    "z": 13.34
+   },
+   "bounds": {
+    "min": [
+     -8.0,
+     0.0,
+     -6.67
+    ],
+    "max": [
+     8.0,
+     9.05,
+     6.67
+    ]
+   },
+   "triangles": 24000,
+   "notes": "Square bunker turned so the long roof cannon (turret_0) points at the field; the cannon overhangs the footprint by about 1.5. turret_1 is the rocket pod behind it. Mirror it by a half turn for the other side.",
+   "bytes": 1815296,
+   "damagedTextureBytes": 294118
+  },
+  "league-carrier": {
+   "file": "league-carrier.glb",
+   "damagedTexture": "league-carrier-damaged.jpg",
+   "kind": "carrier",
+   "faction": "league",
+   "forward": "+X",
+   "up": "+Y",
+   "origin": "centre of the footprint, on the ground",
+   "pieces": [
+    {
+     "node": "piece_0",
+     "centre": [
+      5.01,
+      15.41,
+      -31.56
+     ],
+     "size": [
+      22.67,
+      15.51,
+      11.23
+     ],
+     "triangles": 5967
+    },
+    {
+     "node": "piece_1",
+     "centre": [
+      3.9,
+      18.27,
+      -22.14
+     ],
+     "size": [
+      25.2,
+      22.15,
+      15.05
+     ],
+     "triangles": 4188
+    },
+    {
+     "node": "piece_2",
+     "centre": [
+      2.34,
+      21.24,
+      -11.44
+     ],
+     "size": [
+      26.76,
+      27.35,
+      15.65
+     ],
+     "triangles": 6837
+    },
+    {
+     "node": "piece_3",
+     "centre": [
+      -0.82,
+      15.43,
+      0.63
+     ],
+     "size": [
+      31.03,
+      16.05,
+      17.08
+     ],
+     "triangles": 4614
+    },
+    {
+     "node": "piece_4",
+     "centre": [
+      3.05,
+      13.96,
+      13.96
+     ],
+     "size": [
+      20.37,
+      13.28,
+      16.85
+     ],
+     "triangles": 2862
+    },
+    {
+     "node": "piece_5",
+     "centre": [
+      1.1,
+      13.83,
+      27.88
+     ],
+     "size": [
+      14.8,
+      13.82,
+      18.58
+     ],
+     "triangles": 3943
+    }
+   ],
+   "turrets": [
+    {
+     "node": "turret_1",
+     "role": "gun",
+     "pivot": [
+      11.6,
+      20.05,
+      -0.7
+     ],
+     "muzzles": [
+      "muzzle_1"
+     ],
+     "muzzlePositions": [
+      [
+       13.9,
+       21.3,
+       -0.7
+      ]
+     ],
+     "restYawDeg": 0.0,
+     "restPitchDeg": 28.5,
+     "triangles": 124
+    },
+    {
+     "node": "turret_0",
+     "role": "gun",
+     "pivot": [
+      -7.2,
+      20.05,
+      -1.2
+     ],
+     "muzzles": [
+      "muzzle_0"
+     ],
+     "muzzlePositions": [
+      [
+       -16.3,
+       20.8,
+       -1.2
+      ]
+     ],
+     "restYawDeg": 180.0,
+     "restPitchDeg": 4.7,
+     "triangles": 684
+    },
+    {
+     "node": "turret_2",
+     "role": "gun",
+     "pivot": [
+      -0.5,
+      29.75,
+      -11.0
+     ],
+     "muzzles": [
+      "muzzle_2"
+     ],
+     "muzzlePositions": [
+      [
+       -3.9,
+       30.9,
+       -11.2
+      ]
+     ],
+     "restYawDeg": 176.6,
+     "restPitchDeg": 18.7,
+     "triangles": 243
+    }
+   ],
+   "sockets": {
+    "bridge": [
+     0.0,
+     27.5,
+     -9.5
+    ],
+    "nozzle_0": [
+     -3.0,
+     16.5,
+     -37.3
+    ],
+    "nozzle_1": [
+     4.0,
+     16.5,
+     -37.3
+    ],
+    "nozzle_2": [
+     11.5,
+     17.0,
+     -37.3
+    ],
+    "thruster_0": [
+     5.0,
+     7.6,
+     20.0
+    ],
+    "thruster_1": [
+     -5.0,
+     7.6,
+     20.0
+    ],
+    "thruster_2": [
+     5.0,
+     7.7,
+     -6.0
+    ],
+    "thruster_3": [
+     -5.0,
+     7.7,
+     -6.0
+    ],
+    "thruster_4": [
+     5.0,
+     8.2,
+     -29.0
+    ],
+    "thruster_5": [
+     -5.0,
+     8.2,
+     -29.0
+    ],
+    "catapult_start": [
+     1.0,
+     20.4,
+     0.0
+    ],
+    "catapult_end": [
+     1.0,
+     20.4,
+     36.5
+    ],
+    "launch_start_0": [
+     -6.0,
+     23.3,
+     -22.0
+    ],
+    "launch_end_0": [
+     10.0,
+     23.3,
+     -22.0
+    ],
+    "launch_start_1": [
+     -5.0,
+     20.5,
+     22.0
+    ],
+    "launch_end_1": [
+     6.0,
+     20.5,
+     22.0
+    ],
+    "gunport_0": [
+     11.3,
+     17.5,
+     16.2
+    ]
+   },
+   "gear": {
+    "node": "gear",
+    "what": "leg cradle",
+    "centre": [
+     0.9,
+     3.99,
+     -6.46
+    ],
+    "size": [
+     24.51,
+     7.98,
+     37.36
+    ],
+    "triangles": 10538
+   },
+   "size": {
+    "x": 33.0,
+    "y": 34.92,
+    "z": 74.35
+   },
+   "bounds": {
+    "min": [
+     -16.5,
+     0.0,
+     -37.18
+    ],
+    "max": [
+     16.5,
+     34.92,
+     37.18
+    ]
+   },
+   "hullUnderside": 6.91,
+   "triangles": 40000,
+   "notes": "Bow toward +Z, engines toward -Z, broadside to the field. `gear` is the leg cradle: hide it on orbital maps and light thruster_*; the hull then floats 6.9 above the origin, so lower it if wanted. turret_1 was generated without a barrel (dome only). gunport_0 is the fixed hull cannon pointing at the bow.",
+   "bytes": 3188104,
+   "damagedTextureBytes": 863011
+  }
+ }
+}
