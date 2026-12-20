@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import type { RigModel, ModelProvider } from './rigs/modelProvider'
 import { GLOW_COLORS } from './rigs/createRigModel'
 import type { Fx } from './fx'
-import type { SceneSortie, Side, Lane, SortieState, RigClass, Faction } from './types'
+import { DeathSeq } from './deaths'
+import type { SceneSortie, Side, Lane, SortieState, RigClass, Faction, DeathStyle } from './types'
 import { canvasTex, clamp, damp, dirOf, easeOut, hashStr, laneZ, R, UNIT_SCALE, wx } from './util'
 
 const shieldVert = `varying vec3 vN; varying vec3 vL; varying vec3 vWP; void main(){ vL = normalize(position); vN = normalize(normalMatrix*normal); vec4 w = modelMatrix*vec4(position,1.0); vWP = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`
@@ -37,7 +38,7 @@ export class UnitView {
   readonly chassis: string
   lane: Lane
   readonly root = new THREE.Group()
-  private lean = new THREE.Group()
+  readonly lean = new THREE.Group()
   readonly model: RigModel
   readonly pos = new THREE.Vector3()
   readonly prev = new THREE.Vector3()
@@ -50,13 +51,17 @@ export class UnitView {
   targetId: string | undefined
   flashV = 0; recoil = 0; lunge = 0; raise = 0
   launchT = -1; launchFrom = 0
-  deadT = -1; deadSpin = new THREE.Vector3(); deadVel = new THREE.Vector3()
+  deadT = -1
+  death: DeathSeq | null = null
+  /** pilot shown on the retreat card when this machine goes down */
+  pilot: string | undefined
+  portrait: string | undefined
   gone = false
   stunT = 0
   private phase: number
   private time = 0
-  private shield: THREE.Mesh; private shieldMat: THREE.ShaderMaterial; private rip: THREE.Vector4[] = []; private ripI = 0
-  private blob: THREE.Mesh
+  readonly shield: THREE.Mesh; private shieldMat: THREE.ShaderMaterial; private rip: THREE.Vector4[] = []; private ripI = 0
+  readonly blob: THREE.Mesh
   private trailT = 0
   private strafeAmp: number
   private shieldBlend = 0
@@ -66,7 +71,7 @@ export class UnitView {
   private prevState: SortieState = 'moving'
 
   constructor(s: SceneSortie, provider: ModelProvider) {
-    this.id = s.id; this.side = s.side; this.cls = s.class; this.faction = s.faction; this.chassis = s.chassis; this.lane = s.lane
+    this.id = s.id; this.pilot = s.pilot; this.portrait = s.portrait; this.side = s.side; this.cls = s.class; this.faction = s.faction; this.chassis = s.chassis; this.lane = s.lane
     this.model = provider.create(s.chassis, s.faction, s.class)
     this.phase = (hashStr(s.id) % 628) / 100
     this.strafeAmp = this.cls === 'brawler' ? 0 : this.cls === 'marksman' ? 1.4 : 2.0
@@ -90,7 +95,7 @@ export class UnitView {
   }
 
   attach(parent: THREE.Object3D): void { parent.add(this.root); parent.add(this.blob) }
-  detach(): void { this.root.removeFromParent(); this.blob.removeFromParent() }
+  detach(): void { this.death?.debris.clear(); this.root.removeFromParent(); this.blob.removeFromParent() }
 
   glowColor(): number { return GLOW_COLORS[this.faction] }
   get chest(): THREE.Vector3 { return _chest.set(this.pos.x, this.pos.y + 2.8, this.pos.z) }
@@ -114,12 +119,11 @@ export class UnitView {
     fx.glow(this.pos, 6, 0.6, 1.0, 1.6, 0.25)
   }
 
-  die(fx: Fx): void {
+  die(fx: Fx, style: DeathStyle = 'spiral'): void {
     if (this.deadT >= 0) return
     this.deadT = 0
-    this.deadVel.set(dirOf(this.side) * R.range(2, 6), R.range(5, 9), R.sym(4))
-    this.deadSpin.set(R.sym(5), R.sym(3), R.sym(6))
-    fx.explosion(this.chest, 1.0); fx.chroma = Math.max(fx.chroma, 0.4)
+    this.launchT = -1
+    this.death = new DeathSeq(this, style, fx)
   }
 
   shieldRipple(from: THREE.Vector3): void {
@@ -136,6 +140,8 @@ export class UnitView {
 
   /** frame-driven values (already interpolated) */
   applyFrame(s: SceneSortie, x: number): void {
+    if (s.pilot) this.pilot = s.pilot
+    if (s.portrait) this.portrait = s.portrait
     this.fieldX = x; this.hullPct = s.hullPct; this.shieldPct = s.shieldPct; this.gaugePct = s.gaugePct
     this.prevState = this.state; this.state = s.state; this.targetId = s.targetId; this.doctrine = s.doctrine; this.lane = s.lane
   }
@@ -143,23 +149,11 @@ export class UnitView {
   update(dt: number, time: number, fx: Fx, targetPos: THREE.Vector3 | null, camera: THREE.Camera): void {
     this.time = time
     const dir = dirOf(this.side)
-    // dying: tumble out
-    if (this.deadT >= 0) {
+    // dying: the death sequence owns the machine until it is gone
+    if (this.deadT >= 0 && this.death) {
       this.deadT += dt
-      this.deadVel.y -= 16 * dt
-      this.pos.addScaledVector(this.deadVel, dt)
-      this.deadVel.x *= 0.99
-      this.root.rotation.x += this.deadSpin.x * dt; this.root.rotation.y += this.deadSpin.y * dt; this.root.rotation.z += this.deadSpin.z * dt
-      this.root.position.copy(this.pos)
-      this.trailT += dt
-      if (this.trailT > 0.03) { this.trailT = 0; fx.smokeTrail(this.chest, 1.5, 1.6, 0.08); fx.fireTrail(this.chest, 1.1) }
-      if (this.pos.y <= 0.8 && !this.gone) {
-        this.pos.y = 0.8; this.gone = true
-        fx.explosion(this.pos, 2.0); fx.debrisSpray(this.pos, 22, 1.0); fx.scorch(this.pos, 3.2)
-        this.root.visible = false; this.blob.visible = false; this.shield.visible = false
-        fx.shake = Math.max(fx.shake, 0.35)
-      }
-      if (this.deadT > 2.5) this.gone = true
+      this.death.update(dt, time, fx)
+      if (this.death.done) this.gone = true
       return
     }
     // launch from catapult

@@ -5,7 +5,7 @@ import type { AbilityKind, Env, Faction, Lane, RigClass, SceneEvent, SceneFrame,
  * Everything the scene can show is exercised here: launches from both carriers into both lanes,
  * all three classes, crits, one ability of each kind, a shield, a stun, a heal, a Warden holding at
  * a Bastion, a Bastion falling, the Carrier exposed, Surge, two Strikes (one perfect, one braced),
- * downed units and a destroyed Carrier.
+ * downed units (each death sequence, kill-cam and retreat card) and a destroyed Carrier.
  */
 export const DEMO_DURATION = 92
 export const FRAME_DT = 0.1
@@ -14,6 +14,7 @@ type KF = [number, number][]
 interface Actor {
   id: string; side: Side; lane: Lane; cls: RigClass; faction: Faction; chassis: string; doctrine: Doctrine
   launch: number; down?: number; hp: number
+  pilot?: string
   path: KF
   gauge?: KF; shield?: KF
   states?: [number, number, SortieState][]
@@ -27,16 +28,16 @@ const B = (o: Partial<Actor> & Pick<Actor, 'id' | 'cls' | 'lane' | 'chassis' | '
   ({ side: 'B', faction: 'dominion', doctrine: 'hunter', ...o })
 
 const ACTORS: Actor[] = [
-  A({ id: 'A-kestrel', cls: 'marksman', lane: 1, chassis: 'kestrel', launch: 2, hp: 2200, path: [[2, 6], [8, 38], [90, 38]], gauge: [[2, 0], [33, 100], [33.05, 0], [90, 70]], shield: [[0, 0]] }),
-  A({ id: 'A-mistral', cls: 'brawler', lane: 0, chassis: 'mistral', launch: 3, hp: 3600, path: [[3, 6], [9, 50], [20.5, 50], [24, 66], [31, 66], [32.5, 73], [47, 73], [49, 96], [90, 96]], gauge: [[3, 0], [60, 60], [90, 60]] }),
-  A({ id: 'A-swift', cls: 'raider', lane: 1, chassis: 'swift', launch: 9, down: 68, hp: 1800, path: [[9, 6], [15, 50], [24, 50], [25, 62], [90, 62]], states: [[19, 22, 'moving']] }),
-  A({ id: 'A-aegis', cls: 'brawler', lane: 1, chassis: 'aegis', launch: 36, hp: 3000, path: [[36, 6], [47, 66], [90, 66]], doctrine: 'hunter' }),
-  B({ id: 'B-basalt', cls: 'brawler', lane: 0, chassis: 'basalt', launch: 3.5, down: 20.2, hp: 2600, path: [[3.5, 94], [9, 52], [21, 52]] }),
-  B({ id: 'B-rampart', cls: 'marksman', lane: 1, chassis: 'rampart', launch: 4, down: 34.6, hp: 2000, path: [[4, 94], [9, 58], [40, 58]], shield: [[0, 0], [12, 0], [12.4, 70], [20, 20], [22, 0]] }),
-  B({ id: 'B-jackal', cls: 'raider', lane: 1, chassis: 'jackal', launch: 8, hp: 2100, faction: 'league', path: [[8, 94], [15, 68], [90, 68]], states: [[19, 22, 'stunned'], [60, 61.5, 'strikeWindup']], gauge: [[8, 0], [60, 100], [60.05, 0], [90, 40]] }),
-  B({ id: 'B-auger', cls: 'marksman', lane: 0, chassis: 'auger', launch: 12, down: 30.6, hp: 1700, faction: 'league', path: [[12, 94], [17, 68], [40, 68]] }),
-  B({ id: 'B-bulwark', cls: 'brawler', lane: 1, chassis: 'bulwark', launch: 6, hp: 3200, doctrine: 'warden', path: [[6, 94], [9, 73], [90, 73]] }),
-  B({ id: 'B-magpie', cls: 'brawler', lane: 0, chassis: 'magpie', launch: 36, down: 76, hp: 1900, faction: 'league', path: [[36, 94], [41, 60], [47, 30], [50, 24], [90, 24]] }),
+  A({ id: 'A-kestrel', pilot: 'Ilya Varen', cls: 'marksman', lane: 1, chassis: 'kestrel', launch: 2, hp: 2200, path: [[2, 6], [8, 38], [90, 38]], gauge: [[2, 0], [33, 100], [33.05, 0], [90, 70]], shield: [[0, 0]] }),
+  A({ id: 'A-mistral', pilot: 'Maren Solvik', cls: 'brawler', lane: 0, chassis: 'mistral', launch: 3, hp: 3600, path: [[3, 6], [9, 50], [22.5, 50], [26, 66], [31, 66], [32.5, 73], [47, 73], [49, 96], [90, 96]], gauge: [[3, 0], [60, 60], [90, 60]] }),
+  A({ id: 'A-swift', pilot: 'Thora Ekdal', cls: 'raider', lane: 1, chassis: 'swift', launch: 9, down: 68, hp: 1800, path: [[9, 6], [15, 50], [24, 50], [25, 62], [90, 62]], states: [[19, 22, 'moving']] }),
+  A({ id: 'A-aegis', pilot: 'Livia Corvane', cls: 'brawler', lane: 1, chassis: 'aegis', launch: 36, hp: 3000, path: [[36, 6], [47, 66], [90, 66]], doctrine: 'hunter' }),
+  B({ id: 'B-basalt', pilot: 'Bohdan Krall', cls: 'brawler', lane: 0, chassis: 'basalt', launch: 3.5, down: 20.2, hp: 2600, path: [[3.5, 94], [9, 52], [21, 52]] }),
+  B({ id: 'B-rampart', pilot: 'Wenzel Hroch', cls: 'marksman', lane: 1, chassis: 'rampart', launch: 4, down: 34.6, hp: 2000, path: [[4, 94], [9, 58], [40, 58]], shield: [[0, 0], [12, 0], [12.4, 70], [20, 20], [22, 0]] }),
+  B({ id: 'B-jackal', pilot: "'Cinder' Vey Marrick", cls: 'raider', lane: 1, chassis: 'jackal', launch: 8, hp: 2100, faction: 'league', path: [[8, 94], [15, 68], [90, 68]], states: [[19, 22, 'stunned'], [60, 61.5, 'strikeWindup']], gauge: [[8, 0], [60, 100], [60.05, 0], [90, 40]] }),
+  B({ id: 'B-auger', pilot: "'Sprat' Joss Harrow", cls: 'marksman', lane: 0, chassis: 'auger', launch: 12, down: 30.6, hp: 1700, faction: 'league', path: [[12, 94], [17, 68], [40, 68]] }),
+  B({ id: 'B-bulwark', pilot: 'Odalys Brandt', cls: 'brawler', lane: 1, chassis: 'bulwark', launch: 6, hp: 3200, doctrine: 'warden', path: [[6, 94], [9, 73], [90, 73]] }),
+  B({ id: 'B-magpie', pilot: "'Magpie' Renko Tal", cls: 'brawler', lane: 0, chassis: 'magpie', launch: 36, down: 76, hp: 1900, faction: 'league', path: [[36, 94], [41, 60], [47, 30], [50, 24], [90, 24]] }),
 ]
 
 const DUELS: Duel[] = [
@@ -123,17 +124,18 @@ function buildEvents(): SceneEvent[] {
     { type: 'skill', t: 20.5, source: 'A-mistral', name: 'Kill Rush' },
     { type: 'skill', t: 47.5, source: 'A-aegis', name: 'Hold the Line' },
     { type: 'tactic', t: 30, side: 'A', name: 'Orbital Sweep', lane: 0, point: 68 },
-    { type: 'downed', t: 20.2, id: 'B-basalt' },
-    { type: 'downed', t: 30.6, id: 'B-auger' },
+    // each scripted kill shows one death sequence; the last is left to the scene's own pick
+    { type: 'downed', t: 20.2, id: 'B-basalt', style: 'dismember', line: 'Dammit... retreating!' },
+    { type: 'downed', t: 30.6, id: 'B-auger', style: 'slam' },
     { type: 'strikeStart', t: 33, source: 'A-kestrel', target: 'B-rampart', name: 'Halo Lance' },
     { type: 'strike', t: 34.5, source: 'A-kestrel', target: 'B-rampart', timing: 'perfect', brace: 'none', amount: 640 },
-    { type: 'downed', t: 34.6, id: 'B-rampart' },
+    { type: 'downed', t: 34.6, id: 'B-rampart', style: 'breach', line: 'Gotta reload... just you wait.' },
     { type: 'bastionFallen', t: 47, id: 'B-bastion-0' },
     { type: 'carrierExposed', t: 47.6, id: 'B-carrier' },
     { type: 'surge', t: 52 },
     { type: 'strikeStart', t: 60, source: 'B-jackal', target: 'A-swift', name: 'Razor Cascade' },
     { type: 'strike', t: 61.5, source: 'B-jackal', target: 'A-swift', timing: 'good', brace: 'perfect', amount: 190 },
-    { type: 'downed', t: 68, id: 'A-swift' },
+    { type: 'downed', t: 68, id: 'A-swift', style: 'spiral' },
     { type: 'downed', t: 76, id: 'B-magpie' },
     { type: 'end', t: 84.4, winner: 'A' },
   )
@@ -175,7 +177,7 @@ export function frameAt(t: number, env: Env = 'orbit'): SceneFrame {
       id: a.id, side: a.side, lane: a.lane, x, hullPct: Math.min(100, hullPct),
       shieldPct: a.shield ? lerpKF(a.shield, t) : 0,
       gaugePct: a.gauge ? lerpKF(a.gauge, t) : Math.min(60, 2.5 * (t - a.launch)),
-      class: a.cls, doctrine: a.doctrine, faction: a.faction, chassis: a.chassis, state, targetId: target,
+      class: a.cls, doctrine: a.doctrine, faction: a.faction, chassis: a.chassis, state, targetId: target, pilot: a.pilot,
     })
   }
   const structures: SceneStructure[] = []

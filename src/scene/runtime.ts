@@ -1,9 +1,11 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import type { AbilityKind, CameraPreset, Director, Env, QualityTier, SceneCallbacks, SceneEvent, SceneFrame, SceneSortie } from './types'
+import type { AbilityKind, CameraPreset, DeathStyle, Director, Env, QualityTier, SceneCallbacks, SceneEvent, SceneFrame, SceneSortie } from './types'
 import { QUALITY, type QualitySettings } from './quality'
 import { Fx } from './fx'
 import { UnitView } from './units'
+import { DEATH_STYLES } from './deaths'
+import { retreatLine } from './lines'
 import { StructureView } from './structures'
 import { buildEnv, LOOKS, type EnvInstance } from './env'
 import { Overlay } from './overlay'
@@ -21,6 +23,19 @@ type CutPhase = 'none' | 'windup' | 'impact' | 'recover'
 interface Cut { phase: CutPhase; t: number; src: string; tgt: string; name: string; badge: string; badgeColor: string; amount: number; w: number }
 const SURGE_RED = new THREE.Color(0xff3a2a)
 const NO_CUT = (): Cut => ({ phase: 'none', t: 0, src: '', tgt: '', name: '', badge: '', badgeColor: '#fff', amount: 0, w: 0 })
+
+/** Kill-cam framings: over the killer's shoulder, close in front of the victim, low side view, slow orbit. */
+type KillAngle = 'shooter' | 'front' | 'low' | 'orbit'
+interface KillCam { t: number; id: string; by: string; angle: KillAngle; side: number; climaxAt: number; hold: number; pull: number; snapped: boolean; dir: THREE.Vector3; dist: number; melee: boolean }
+const KILL_ANGLES: Record<DeathStyle, KillAngle[]> = {
+  spiral: ['shooter', 'orbit', 'low'],
+  breach: ['front', 'orbit', 'shooter'],
+  dismember: ['front', 'shooter', 'low'],
+  slam: ['low', 'shooter', 'front'],
+}
+/** kill-cam slow motion: real seconds held at KILL_SLOW before easing back over KILL_EASE */
+const KILL_SLOW = 0.3, KILL_EASE = 0.9, KILL_CAP = 5
+const hex = (n: number): string => '#' + n.toString(16).padStart(6, '0')
 
 export class SceneRuntime implements Director {
   readonly scene = new THREE.Scene()
@@ -68,6 +83,12 @@ export class SceneRuntime implements Director {
   private lastSize = { w: 0, h: 0, dpr: 1 }
   private timeAbs = 0
   private factionSet = new Set<string>()
+  private lastHitBy = new Map<string, string>()
+  private lastDeath: DeathStyle | null = null
+  private kill: KillCam | null = null; private lastAngle: KillAngle | null = null
+  private killW = 0; private killPos = new THREE.Vector3(); private killTarget = new THREE.Vector3(); private killFov = 40
+  private killFocus = new THREE.Vector3(); private killFrom = new THREE.Vector3()
+  private freezeT = 0; private killSlow = 0
   private focusTmp = new THREE.Vector3(); private lf0 = new THREE.Vector3(); private lf1 = new THREE.Vector3()
 
   constructor(private renderer: THREE.WebGLRenderer, host: HTMLElement, tier: QualityTier = 'high', provider: ModelProvider = proceduralProvider) {
@@ -128,6 +149,7 @@ export class SceneRuntime implements Director {
     this.fx.reset(); this.overlay.reset()
     this.fPrev = null; this.fCur = null; this.alpha = 1; this.time = 0; this.timeAbs = 0
     this.cut = NO_CUT(); this.beat = null; this.beatW = 0
+    this.lastHitBy.clear(); this.lastDeath = null; this.kill = null; this.lastAngle = null; this.killW = 0; this.freezeT = 0; this.killSlow = 0
     this.surge = false; this.slowT = 0; this.worldScale = 1; this.dimK = 0; this.endShown = false; this.endT = -1; this.surgeLight = 0
     this.rig.cutW = 0
     this.callbacks.onSurge?.(false); this.callbacks.onCutIn?.(false)
@@ -242,7 +264,15 @@ export class SceneRuntime implements Director {
       }
       case 'hit': this.doHit(e.source, e.target, e.amount, e.crit, e.weapon); break
       case 'structureHit': this.doStructureHit(e.source, e.target, e.amount, !!e.crit, e.weapon ?? 'ranged'); break
-      case 'downed': { const u = this.units.get(e.id); if (u) { u.die(fx); this.overlay.callout(`${u.side === 'A' ? 'Blue' : 'Red'} sortie down`, u.side) } break }
+      case 'downed': {
+        const u = this.units.get(e.id); if (!u || u.deadT >= 0) break
+        const style = e.style ?? this.pickDeath(u)
+        u.die(fx, style); this.lastDeath = style
+        this.overlay.callout(`${u.side === 'A' ? 'Blue' : 'Red'} sortie down`, u.side)
+        this.startKillCam(u, style, e.by ?? this.lastHitBy.get(u.id))
+        this.overlay.pilotCard(u.side, u.pilot ?? `${u.chassis} pilot`, e.line ?? retreatLine(u.faction, R.next()), hex(u.glowColor()), u.portrait)
+        break
+      }
       case 'ability': this.doAbility(e.source, e.name, e.kind, e.point); break
       case 'skill': {
         const u = this.units.get(e.source); if (!u) break
@@ -306,6 +336,7 @@ export class SceneRuntime implements Director {
     const fx = this.fx
     const su = this.units.get(srcId), tu = this.units.get(tgtId)
     if (!tu) return
+    this.lastHitBy.set(tgtId, srcId)
     const tp = tu.chest.clone()
     const sp = su ? su.chest.clone() : tp.clone().add(new THREE.Vector3(-dirOf(tu.side) * 14, 0, 0))
     su?.kickAttack(weapon)
@@ -468,6 +499,81 @@ export class SceneRuntime implements Director {
     fx.glow(a.chest, 6, c.r, c.g, c.b, 0.4, 0.6)
   }
 
+  // ---- kill-cam ---------------------------------------------------------------------
+  /** a different death each time; flying raiders favour the spiral, heavy brawlers the slam */
+  private pickDeath(u: UnitView): DeathStyle {
+    const opts = DEATH_STYLES.filter((s) => s !== this.lastDeath)
+    const w = opts.map((s) => (s === 'spiral' && u.cls === 'raider' ? 2 : s === 'slam' && u.cls === 'brawler' ? 1.6 : 1))
+    let r = R.next() * w.reduce((a, b) => a + b, 0)
+    for (let i = 0; i < opts.length; i++) { r -= w[i]!; if (r <= 0) return opts[i]! }
+    return opts[opts.length - 1]!
+  }
+  /** where the killer is: a live machine's chest or a structure's gun */
+  private shooterPoint(id: string, out: THREE.Vector3): THREE.Vector3 | null {
+    const u = this.units.get(id)
+    if (u) return u.deadT < 0 ? out.copy(u.chest) : null
+    return this.structPos(id, out)
+  }
+  private startKillCam(u: UnitView, style: DeathStyle, by: string | undefined): void {
+    if (this.endT >= 0 || this.beat?.kind === 'carrier') return
+    this.killSlow = Math.max(this.killSlow, 1.3 + KILL_EASE)
+    if (this.kill && this.kill.t < 1.5) return // one camera at a time; a kill right after keeps the current shot
+    const hasShooter = !!by && !!this.shooterPoint(by, this.killFrom)
+    let opts = KILL_ANGLES[style].filter((a) => a !== 'shooter' || hasShooter)
+    if (opts.length > 1) opts = opts.filter((a) => a !== this.lastAngle)
+    const angle = opts[Math.floor(R.next() * opts.length)]!
+    this.lastAngle = angle
+    // line of fire, fixed for the shot: killer to victim, or the victim's facing when they are locked in melee
+    const dir = new THREE.Vector3().copy(u.chest).sub(this.killFrom).setY(0)
+    const dist = dir.length()
+    if (!hasShooter || dist < 4) dir.set(-Math.cos(u.heading), 0, Math.sin(u.heading)); else dir.divideScalar(dist)
+    this.kill = { t: 0, id: u.id, by: by ?? '', angle, side: R.next() < 0.5 ? -1 : 1, climaxAt: -1, hold: style === 'breach' ? 1.2 : 0.9, pull: 0, snapped: false, dir, dist: Math.max(4, dist), melee: hasShooter && dist < 7 }
+  }
+  private updateKill(dt: number): void {
+    const k = this.kill
+    if (!k) { this.killW = Math.max(0, this.killW - dt * 2.2); return }
+    k.t += dt
+    const u = this.units.get(k.id), seq = u?.death
+    if (seq) seq.focus(this.killFocus)
+    if (seq && seq.climaxT >= 0 && k.climaxAt < 0) k.climaxAt = k.t
+    if (k.t >= (k.climaxAt >= 0 ? Math.min(KILL_CAP, k.climaxAt + k.hold) : KILL_CAP) || this.endT >= 0) { this.kill = null; return }
+    this.killW = Math.min(1, this.killW + dt * 3)
+    const F = this.killFocus, fwd = seq ? seq.fwd : v1.set(1, 0, 0)
+    const lat = v2.set(-fwd.z, 0, fwd.x).multiplyScalar(k.side)
+    k.pull = damp(k.pull, seq?.hidden ? 1 : 0, 2.5, dt)
+    const far = 1 + 0.8 * k.pull // the camera backs off to take in the blast once the machine goes up
+    const p = v3, tg = v4
+    let fov = 40
+    if (k.angle === 'shooter') {
+      if (k.by) this.shooterPoint(k.by, this.killFrom) // keeps the last known point if the killer is gone
+      const d = k.dir, dist = k.dist
+      // behind and above the killer's shoulder; further back at melee range so the killer is a silhouette, not a wall
+      const back = (dist < 12 ? 8 : 6) * far
+      p.copy(this.killFrom).addScaledVector(d, -back).addScaledVector(lat, 4.8); p.y = this.killFrom.y + 3.2 + 2 * k.pull
+      tg.copy(F)
+      fov = clamp((2 * Math.atan(9 / dist) * 180) / Math.PI, 22, 42) * (1 - 0.08 * Math.min(1, k.t / 2)) + 10 * k.pull
+    } else if (k.angle === 'front') {
+      // off the line of fire, and far round to the side when the killer is locked in melee in front of it
+      const fo = k.melee ? 3 : 7.5, lo = k.melee ? 7.5 : 5.5, hi = k.melee ? 3.5 : -0.4
+      p.copy(F).addScaledVector(fwd, (fo - 0.2 * fo * Math.min(1, k.t / 2.5)) * far).addScaledVector(lat, lo * far); p.y = Math.max(1.4, F.y + hi) + 3 * k.pull
+      tg.copy(F); fov = 40 + 6 * k.pull
+    } else if (k.angle === 'low') {
+      p.copy(F).addScaledVector(lat, 12 * far).addScaledVector(fwd, -1.5 + 0.8 * k.t); p.y = 1.0 + 2 * k.pull
+      tg.copy(F); tg.y += 0.8; fov = 38 + 6 * k.pull
+    } else {
+      const a0 = Math.atan2(fwd.z, fwd.x) + k.side * 0.8, a = a0 + k.side * 0.35 * k.t
+      p.set(F.x + Math.cos(a) * 14 * far, F.y + 6 * far, F.z + Math.sin(a) * 14 * far)
+      tg.copy(F); fov = 42
+    }
+    p.y = Math.max(0.8, p.y)
+    if (!k.snapped) { k.snapped = true; this.killPos.copy(p); this.killTarget.copy(tg); this.killFov = fov }
+    else {
+      this.killPos.x = damp(this.killPos.x, p.x, 5, dt); this.killPos.y = damp(this.killPos.y, p.y, 5, dt); this.killPos.z = damp(this.killPos.z, p.z, 5, dt)
+      this.killTarget.x = damp(this.killTarget.x, tg.x, 8, dt); this.killTarget.y = damp(this.killTarget.y, tg.y, 8, dt); this.killTarget.z = damp(this.killTarget.z, tg.z, 8, dt)
+      this.killFov = damp(this.killFov, fov, 5, dt)
+    }
+  }
+
   // ---- strike cut-in -------------------------------------------------------------
   private startStrike(src: string, tgt: string, name: string): void {
     if (this.cut.phase !== 'none') this.endCut(true)
@@ -485,6 +591,7 @@ export class SceneRuntime implements Director {
   private doStrike(srcId: string, tgtId: string, timing: 'miss' | 'good' | 'perfect', brace: 'none' | 'miss' | 'good' | 'perfect', amount: number): void {
     const fx = this.fx
     const su = this.units.get(srcId); const tu = this.units.get(tgtId)
+    if (tu) this.lastHitBy.set(tgtId, srcId)
     const target = (this.targetPoint(tgtId, new THREE.Vector3()) ?? new THREE.Vector3(0, 3, 0)).clone()
     if (this.cut.phase !== 'windup') { this.cut = { ...NO_CUT(), phase: 'windup', t: 0.3, src: srcId, tgt: tgtId }; this.callbacks.onCutIn?.(true) }
     this.cut.phase = 'impact'; this.cut.t = 0; this.cut.amount = amount; this.cut.src = srcId; this.cut.tgt = tgtId
@@ -579,6 +686,9 @@ export class SceneRuntime implements Director {
     this.vanished.clear()
     this.updateCut(dt)
     let ws = this.worldScale
+    // kill slow motion (held, then eased back) and the brief hit-stop on the big blows
+    if (this.killSlow > 0) { this.killSlow -= dt; ws = Math.min(ws, this.killSlow > KILL_EASE ? KILL_SLOW : lerp(1, KILL_SLOW, this.killSlow / KILL_EASE)) }
+    if (this.freezeT > 0) { this.freezeT -= dt; ws = Math.min(ws, 0.03) }
     if (this.slowT > 0) { this.slowT -= dt; ws = Math.min(ws, this.slowT > 0.8 ? 0.35 : 0.35 + 0.65 * (1 - this.slowT / 0.8)) }
     const fdt = dt * ws
     this.time += fdt
@@ -598,6 +708,11 @@ export class SceneRuntime implements Director {
     for (const [id, u] of this.units) {
       const tpos = u.targetId ? this.targetPoint(u.targetId, v3) : null
       u.update(fdt, this.time, this.fx, tpos, this.camera)
+      const cue = u.death?.cue
+      if (cue) {
+        if (cue.freeze > 0) { this.freezeT = Math.max(this.freezeT, cue.freeze); cue.freeze = 0 }
+        if (cue.big) { cue.big = false; if (this.kill?.id === id) this.killSlow = Math.max(this.killSlow, 0.35 + KILL_EASE) }
+      }
       if (u.gone && u.deadT >= 0) { u.detach(); u.dispose(); this.units.delete(id); continue }
       if (u.deadT >= 0) continue
       const w = u.state === 'attacking' || u.state === 'strikeWindup' ? 3 : 1
@@ -630,6 +745,7 @@ export class SceneRuntime implements Director {
     else fog.color.setHex(L.fogColor)
     this.rig.desired(this.timeAbs, this.focus, this.laneFocus); this.rig.step(dt)
     this.updateBeat(dt)
+    this.updateKill(dt)
     this.placeCamera()
     this.updateOverlay(dt)
   }
@@ -644,17 +760,20 @@ export class SceneRuntime implements Director {
       const bw = this.beatW * this.beatW * (3 - 2 * this.beatW)
       v1.lerp(this.beatPos, bw); v2.lerp(this.beatTarget, bw); fov = lerp(fov, this.beatFov, bw)
     }
+    const kw = smooth(this.killW)
+    if (kw > 0.001) { v1.lerp(this.killPos, kw); v2.lerp(this.killTarget, kw); fov = lerp(fov, this.killFov, kw) }
     const sh = this.fx.shake * this.fx.shake
     if (sh > 0.001) { v1.x += R.sym(1) * sh * 1.1; v1.y += R.sym(1) * sh * 0.9; v1.z += R.sym(1) * sh * 1.1; v2.x += R.sym(1) * sh * 0.6; v2.y += R.sym(1) * sh * 0.6 }
     this.camera.position.copy(v1); this.camera.lookAt(v2)
     if (e > 0.001) this.camera.rotateZ(Math.sin(this.timeAbs * 0.9) * 0.015 * e)
+    if (kw > 0.001) this.camera.rotateZ((this.kill?.side ?? 1) * 0.06 * kw) // a slight dutch angle on the kill
     if (Math.abs(this.camera.fov - fov) > 1e-3) { this.camera.fov = fov; this.camera.updateProjectionMatrix() }
   }
 
   private updateOverlay(dt: number): void {
     const ov = this.overlay
     const c = this.cut
-    ov.barsVisible = c.phase === 'none' && this.rig.cutW < 0.02
+    ov.barsVisible = c.phase === 'none' && this.rig.cutW < 0.02 && this.killW < 0.02
     ov.beginBars()
     if (ov.barsVisible) {
       for (const u of this.units.values()) {
@@ -673,7 +792,7 @@ export class SceneRuntime implements Director {
     const wt = c.phase === 'windup' ? c.t : 9
     ov.setCutin({
       active: c.phase !== 'none',
-      letterbox: smooth(this.rig.cutW),
+      letterbox: Math.max(smooth(this.rig.cutW), 0.7 * smooth(this.killW)),
       lines: c.phase === 'windup' ? smooth((wt - 0.15) / 0.4) * (0.5 + 0.25 * Math.sin(this.timeAbs * 40)) : c.phase === 'impact' ? 0.9 * (1 - smooth(c.t / 0.9)) : 0,
       name: c.name, sub: this.cutSub,
       nameK: c.phase === 'windup' ? smooth((wt - 0.1) / 0.3) : c.phase === 'impact' ? 1 : c.phase === 'recover' ? 1 - smooth(c.t / 0.3) : 0,

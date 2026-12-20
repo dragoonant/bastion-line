@@ -14,6 +14,8 @@ export type AbilityKind = 'beam' | 'blast' | 'buff' | 'heal' | 'shield' | 'dash'
 export type Timing = 'miss' | 'good' | 'perfect'
 export type BraceTiming = 'none' | Timing
 export type QualityTier = 'high' | 'medium' | 'low'
+/** How a downed machine dies on screen (see src/scene/deaths.ts). */
+export type DeathStyle = 'spiral' | 'breach' | 'dismember' | 'slam'
 
 export interface SceneSortie {
   id: string
@@ -30,6 +32,10 @@ export interface SceneSortie {
   chassis: string
   state: SortieState
   targetId?: string
+  /** the Operator flying it, shown on the retreat card when it is downed */
+  pilot?: string
+  /** URL of the Operator portrait for the retreat card; a drawn stand-in is used when absent */
+  portrait?: string
 }
 
 export interface SceneStructure {
@@ -56,7 +62,8 @@ export type SceneEvent =
   | (Ev & { type: 'launch'; id: string; side: Side; lane: Lane })
   | (Ev & { type: 'hit'; source: string; target: string; amount: number; crit: boolean; weapon: 'melee' | 'ranged' })
   | (Ev & { type: 'structureHit'; source: string; target: string; amount: number; crit?: boolean; weapon?: 'melee' | 'ranged' })
-  | (Ev & { type: 'downed'; id: string })
+  /** `by` is the last attacker (kill-cam angle), `style` forces a death sequence, `line` forces the pilot's retreat line */
+  | (Ev & { type: 'downed'; id: string; by?: string; style?: DeathStyle; line?: string })
   | (Ev & { type: 'ability'; source: string; name: string; kind: AbilityKind; point?: number })
   | (Ev & { type: 'skill'; source: string; name: string })
   | (Ev & { type: 'tactic'; side: Side; name: string; lane?: Lane; point?: number })

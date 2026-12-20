@@ -12,6 +12,8 @@ export interface RigModel {
   armR: THREE.Group
   armL: THREE.Group
   head: THREE.Group
+  /** optional leg groups (children of the model, origin at the foot) for death sequences */
+  legs?: THREE.Group[]
   /** world-space anchors for exhaust particles */
   nozzles: THREE.Object3D[]
   /** 0..1 hit flash, 0..1 thrust (flame length) */

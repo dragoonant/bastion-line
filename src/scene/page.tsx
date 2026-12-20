@@ -86,6 +86,8 @@ function App() {
       },
       info: () => ({ ...h.rt.info, ...h.frameMs() }),
       duration: DEMO_DURATION,
+      /** the scene runtime, for inspection while debugging */
+      get rt() { return h.rt },
       get t() { return p.t },
     }
     h.rt.callbacks = { onSurge: () => { /* music hook: the game wires its Surge track here */ }, onCutIn: () => { /* duck music */ } }

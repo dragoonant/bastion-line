@@ -31,6 +31,19 @@ const CSS = `
 .bl-badge{position:absolute;left:0;right:0;top:36%;text-align:center;font-family:"Saira Stencil One",Impact,sans-serif;font-size:58px;letter-spacing:.2em;text-shadow:0 4px 0 rgba(0,0,0,.7),0 0 26px currentColor;display:none}
 .bl-end{position:absolute;left:0;right:0;top:30%;text-align:center;font-family:"Saira Stencil One",Impact,sans-serif;font-size:84px;letter-spacing:.14em;color:#e9e4d4;text-shadow:0 4px 0 #000;display:none}
 .bl-surge{position:absolute;left:0;right:0;top:0;height:6px;display:none;background:repeating-linear-gradient(90deg,#e5483b 0 40px,#1b1f24 40px 80px)}
+.bl-pilot{position:absolute;bottom:15%;display:flex;align-items:stretch;gap:0;max-width:46%;opacity:0;will-change:transform,opacity;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))}
+.bl-pilot.A{left:3%;flex-direction:row}.bl-pilot.B{right:3%;flex-direction:row-reverse}
+.bl-pilot .pf{position:relative;width:112px;height:112px;flex:none;background:#0b0e13;border:2px solid var(--pc);box-shadow:0 0 16px var(--pcg),inset 0 0 18px rgba(0,0,0,.8);overflow:hidden;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+.bl-pilot .pf canvas,.bl-pilot .pf img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.bl-pilot .pf::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 2px,transparent 2px 4px);mix-blend-mode:multiply}
+.bl-pilot .pf i{position:absolute;left:0;right:0;height:14%;background:rgba(255,255,255,.18);mix-blend-mode:screen}
+.bl-pilot .tx{display:flex;flex-direction:column;justify-content:center;padding:8px 18px;min-width:250px;background:linear-gradient(90deg,rgba(14,18,24,.92),rgba(14,18,24,.78));border-top:2px solid var(--pc);border-bottom:2px solid rgba(233,228,212,.18)}
+.bl-pilot.A .tx{clip-path:polygon(0 0,100% 0,calc(100% - 18px) 100%,0 100%)}
+.bl-pilot.B .tx{clip-path:polygon(0 0,100% 0,100% 100%,18px 100%);text-align:right}
+.bl-pilot .nm{font-size:15px;font-weight:700;letter-spacing:.32em;text-transform:uppercase;color:var(--pc)}
+.bl-pilot .st{font-size:12px;font-weight:700;letter-spacing:.3em;color:#e5483b;text-transform:uppercase;margin-top:1px}
+.bl-pilot .ln{font-size:27px;font-weight:700;line-height:1.08;margin-top:5px;color:#f4efe0;text-shadow:0 2px 0 rgba(0,0,0,.7)}
+.bl-pilot .ln b{opacity:0}
 .bl-surge-t{position:absolute;left:50%;top:14px;transform:translateX(-50%);font-size:22px;font-weight:800;letter-spacing:.5em;color:#ff6a5a;text-shadow:0 0 12px rgba(255,60,40,.7);display:none}
 `
 
@@ -38,6 +51,41 @@ export type NumKind = 'dmg' | 'crit' | 'heal' | 'block' | 'big'
 interface Num { el: HTMLDivElement; on: boolean; t: number; life: number; p: THREE.Vector3; vy: number; vx: number; kind: NumKind }
 interface BarEl { el: HTMLDivElement; hull: HTMLDivElement; sh: HTMLDivElement; gg: HTMLDivElement; tick: HTMLDivElement; used: boolean }
 interface Call { el: HTMLDivElement; t: number }
+interface PilotCard { el: HTMLDivElement; pf: HTMLDivElement; bar: HTMLElement; ln: HTMLDivElement; text: string; t: number; side: 'A' | 'B'; shown: number }
+const CARD_LIFE = 3.4
+
+/** Drawn stand-in portrait until Operator art exists: helmeted bust, faction colours, cracked visor. */
+const portraitCache = new Map<string, HTMLCanvasElement>()
+function placeholderPortrait(seed: string, color: string): HTMLCanvasElement {
+  const key = seed + color
+  const hit = portraitCache.get(key); if (hit) return hit
+  let h = 2166136261; for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619) }
+  const rnd = () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 4294967296 }
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128
+  const g = c.getContext('2d')!
+  const bg = g.createLinearGradient(0, 0, 0, 128); bg.addColorStop(0, '#1b222c'); bg.addColorStop(1, '#07090c'); g.fillStyle = bg; g.fillRect(0, 0, 128, 128)
+  g.globalAlpha = 0.25; g.fillStyle = color; g.fillRect(0, 70, 128, 58); g.globalAlpha = 1
+  // shoulders and collar
+  g.fillStyle = '#2b3440'; g.beginPath(); g.moveTo(10, 128); g.lineTo(22, 96); g.lineTo(106, 96); g.lineTo(118, 128); g.fill()
+  g.fillStyle = color; g.globalAlpha = 0.85; g.fillRect(30, 98, 68, 5); g.globalAlpha = 1
+  // helmet shell
+  const hx = 64 + (rnd() - 0.5) * 6, hw = 30 + rnd() * 5
+  g.fillStyle = '#c9cdd2'; g.beginPath(); g.ellipse(hx, 60, hw, 38, 0, 0, Math.PI * 2); g.fill()
+  g.fillStyle = '#8d949c'; g.beginPath(); g.ellipse(hx + 6, 64, hw - 6, 32, 0, 0, Math.PI * 2); g.fill()
+  // visor band
+  g.fillStyle = '#0a0d11'; g.beginPath(); g.moveTo(hx - hw + 4, 54); g.lineTo(hx + hw - 2, 50); g.lineTo(hx + hw - 6, 72); g.lineTo(hx - hw + 8, 74); g.closePath(); g.fill()
+  const vg = g.createLinearGradient(0, 50, 0, 74); vg.addColorStop(0, color); vg.addColorStop(1, 'rgba(0,0,0,0)')
+  g.globalAlpha = 0.8; g.fillStyle = vg; g.fill(); g.globalAlpha = 1
+  // crest stripe
+  g.fillStyle = color; g.fillRect(hx - 3, 22, 6, 26)
+  // crack across the visor
+  g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.5; g.beginPath()
+  let x = hx - hw + 10, y = 58 + rnd() * 8; g.moveTo(x, y)
+  for (let i = 0; i < 5; i++) { x += 8 + rnd() * 6; y += (rnd() - 0.5) * 9; g.lineTo(x, y) }
+  g.stroke()
+  portraitCache.set(key, c)
+  return c
+}
 
 const _v = new THREE.Vector3()
 
@@ -61,6 +109,7 @@ export class Overlay {
   private name: HTMLDivElement; private sub: HTMLDivElement; private ring: HTMLDivElement; private ringOuter: HTMLElement; private wipe: HTMLDivElement; private badge: HTMLDivElement
   private endEl: HTMLDivElement; private surgeBar: HTMLDivElement; private surgeT: HTMLDivElement
   private w = 1; private h = 1
+  private cards: PilotCard[] = []
   barsVisible = true
 
   constructor(host: HTMLElement) {
@@ -126,6 +175,28 @@ export class Overlay {
   beginBars(): void { for (const b of this.bars.values()) b.used = false }
   endBars(): void { for (const [id, b] of this.bars) if (!b.used) { b.el.remove(); this.bars.delete(id) } }
 
+  /** pop up the downed Operator's portrait with their retreat line; `color` is the faction glow, `portrait` an optional image URL */
+  pilotCard(side: 'A' | 'B', name: string, line: string, color: string, portrait?: string): void {
+    for (const c of this.cards) if (c.side === side) c.t = Math.max(c.t, CARD_LIFE - 0.25)
+    const el = document.createElement('div'); el.className = `bl-pilot ${side}`
+    el.style.setProperty('--pc', color); el.style.setProperty('--pcg', color + '66')
+    const pf = document.createElement('div'); pf.className = 'pf'
+    if (portrait) { const img = document.createElement('img'); img.src = portrait; img.alt = ''; pf.appendChild(img) }
+    else {
+      const src = placeholderPortrait(name, color)
+      const cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height
+      cv.getContext('2d')!.drawImage(src, 0, 0); pf.appendChild(cv)
+    }
+    const bar = document.createElement('i'); pf.appendChild(bar)
+    const tx = document.createElement('div'); tx.className = 'tx'
+    const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = name
+    const st = document.createElement('div'); st.className = 'st'; st.textContent = 'Signal lost · retreating'
+    const ln = document.createElement('div'); ln.className = 'ln'
+    tx.append(nm, st, ln); el.append(pf, tx)
+    this.root.appendChild(el)
+    this.cards.push({ el, pf, bar, ln, text: `"${line}"`, t: 0, side, shown: -1 })
+  }
+
   setSurge(on: boolean, time: number): void {
     this.surgeBar.style.display = on ? 'block' : 'none'; this.surgeT.style.display = on ? 'block' : 'none'
     if (on) { const p = 0.55 + 0.45 * Math.sin(time * 7); this.surgeT.style.opacity = String(p); this.surgeBar.style.opacity = String(0.5 + 0.5 * p) }
@@ -168,6 +239,22 @@ export class Overlay {
       n.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%) scale(${pop.toFixed(2)})`
       n.el.style.opacity = String(k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3)
     }
+    for (let i = this.cards.length - 1; i >= 0; i--) {
+      const c = this.cards[i]!; c.t += dt
+      if (c.t >= CARD_LIFE) { c.el.remove(); this.cards.splice(i, 1); continue }
+      const inK = Math.min(1, c.t / 0.22), outK = Math.max(0, (c.t - (CARD_LIFE - 0.3)) / 0.3)
+      const sx = (c.side === 'A' ? -1 : 1) * ((1 - inK) * (1 - inK) * 140 + outK * 90)
+      c.el.style.opacity = String(Math.min(inK * 1.5, 1 - outK))
+      c.el.style.transform = `translateX(${sx.toFixed(1)}px) skewX(${(c.side === 'A' ? -1 : 1) * (1 - inK) * 14}deg)`
+      // the feed breaks up: a rolling bar and jitter on the portrait
+      c.bar.style.top = `${((c.t * 140) % 130) - 15}%`
+      const jit = Math.random() < 0.12 ? (Math.random() - 0.5) * 8 : 0
+      c.pf.style.transform = `translateX(${jit.toFixed(1)}px)`
+      c.pf.style.filter = Math.random() < 0.08 ? 'brightness(1.8) contrast(1.4)' : ''
+      // typed on, one character at a time
+      const n = Math.min(c.text.length, Math.floor(Math.max(0, c.t - 0.18) * 42))
+      if (n !== c.shown) { c.shown = n; c.ln.textContent = c.text.slice(0, n); const rest = document.createElement('b'); rest.textContent = c.text.slice(n); c.ln.appendChild(rest) }
+    }
     for (let i = this.calls.length - 1; i >= 0; i--) {
       const c = this.calls[i]!; c.t += dt
       if (c.t > 3.2) c.el.style.opacity = '0'
@@ -179,6 +266,7 @@ export class Overlay {
     for (const n of this.nums) { n.on = false; n.el.style.display = 'none' }
     for (const c of this.calls) c.el.remove(); this.calls.length = 0
     for (const b of this.bars.values()) b.el.remove(); this.bars.clear()
+    for (const c of this.cards) c.el.remove(); this.cards.length = 0
     this.setEnd(null)
   }
   dispose(): void { this.root.remove() }
