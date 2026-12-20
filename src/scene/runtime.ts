@@ -79,6 +79,7 @@ export class SceneRuntime implements Director {
   private insetK = 0
   reducedMotion = false
   private camDt = 0.016
+  private fogK = 1
   /** compose the field inside the window minus these pixel insets (see ViewInsets) */
   setViewInsets(i: ViewInsets | null): void {
     this.insets = i ? { ...i } : { top: 0, right: 0, bottom: 0, left: 0 }
@@ -1087,7 +1088,7 @@ export class SceneRuntime implements Director {
     const aim = (s: StructureView, range: number) => this.aimFor(s, range)
     for (const s of this.structs.values()) s.update(fdt, this.time, this.fx, aim)
     const env = this.envs[this.envName]
-    env.update({ time: this.time, dt: fdt, billboards: this.fx.add, smoke: this.fx.smoke, streaks: this.fx.streaks, q: this.q, camera: this.camera })
+    env.update({ time: this.time, dt: fdt, billboards: this.fx.add, smoke: this.fx.smoke, streaks: this.fx.streaks, q: this.q, camera: this.camera, fogK: this.fogK })
     this.fx.update(fdt)
     if (this.placement.active) {
       const rl: { x: number; z: number; r: number; side: Side }[] = []
@@ -1112,7 +1113,10 @@ export class SceneRuntime implements Director {
     this.scene.environmentIntensity = (L.envI + fl * 0.6) * dim
     this.cutKey.intensity = 28 * this.dimK; this.cutRim.intensity = 42 * this.dimK
     const fog = this.scene.fog as THREE.FogExp2
-    fog.density = L.fogDensity * (1 - this.dimK * 0.3)
+    // fog was tuned for a camera about 130 units from what it looks at: thin it as the view pulls back
+    const vd = this.rig.pos.distanceTo(this.rig.target)
+    this.fogK = clamp(130 / Math.max(1, vd), 0.12, 1)
+    fog.density = L.fogDensity * this.fogK * (1 - this.dimK * 0.3)
     if (this.surgeLight > 0.01) fog.color.setRGB(((L.fogColor >> 16) & 255) / 255 + 0.06 * surgeP * this.surgeLight, ((L.fogColor >> 8) & 255) / 255, (L.fogColor & 255) / 255)
     else fog.color.setHex(L.fogColor)
     if (this.rig.preset === 'unit') {

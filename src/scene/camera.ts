@@ -71,7 +71,33 @@ export function fitOverview(aspect: number): Framing {
 }
 
 /** Smoothed camera presets. Cut-in cameras are layered on top by the runtime via `cut`. */
-const CMD_FOV = 40, CMD_DIST = 122, CMD_X0 = 32, ZOOM_MIN = 0.4
+const CMD_FOV = 40, CMD_DIST = 122, FIT_PITCH = 66
+
+/** the default commander framing: the smallest distance at which both Bastion pairs and the bow of the enemy Carrier sit inside the frame (own-side coordinates, side A) */
+function commanderFit(aspect: number): { dist: number; x: number } {
+  const cam = new THREE.PerspectiveCamera(CMD_FOV, aspect, 1, 6000)
+  const pts: THREE.Vector3[] = []
+  const box = (cx: number, cz: number, hx: number, hz: number, h: number) => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [0, h]) pts.push(new THREE.Vector3(cx + sx * hx, y, cz + sz * hz)) }
+  const half = LANE_Z + LANE_W / 2
+  for (const bx of [BASTION_X, 100 - BASTION_X]) for (const z of [-LANE_Z, LANE_Z]) box(wx(bx), z, 5.8 * BASTION_K, 5.8 * BASTION_K, 11.5 * BASTION_K)
+  box(wx(100) + 3 * CARRIER_K, 0, 3 * CARRIER_K, half - 8, 10 * CARRIER_K) // the enemy Carrier's bow and catapults
+  for (const z of [-half, half]) pts.push(new THREE.Vector3(wx(BASTION_X - 8), 0, z)) // the near lane corners above the hand
+  const pitch = (FIT_PITCH * Math.PI) / 180, v = new THREE.Vector3()
+  let best = { dist: 400, x: 50 }
+  for (let dist = 700; dist > 60; dist *= 0.985) {
+    let ok = false, bx = 50
+    for (let xt = 30; xt <= 72; xt += 1.5) {
+      const fx = wx(xt)
+      cam.position.set(fx - Math.cos(pitch) * dist, Math.sin(pitch) * dist, 0); cam.lookAt(fx, 0, 0); cam.updateMatrixWorld(); cam.updateProjectionMatrix()
+      let ny = 0, nx = 0
+      for (const p of pts) { v.copy(p).project(cam); ny = Math.max(ny, Math.abs(v.y)); nx = Math.max(nx, Math.abs(v.x)) }
+      if (ny <= 0.93 && nx <= 0.96) { ok = true; bx = xt; break }
+    }
+    if (!ok) break
+    best = { dist, x: bx }
+  }
+  return best
+}
 export class CameraRig {
   preset: CameraPreset = 'overview'
   readonly pos = new THREE.Vector3(-58, 38, 74)
@@ -90,44 +116,56 @@ export class CameraRig {
   /** reduced motion: no automatic drift */
   still = false
   /** commander view: the player's Carrier at the bottom of the screen, looking up the field (mirrored for side B). x is the field x under the screen centre, z the world z */
-  readonly cmd = { side: 'A' as Side, x: CMD_X0, z: 0, zoom: 1 } // x = distance from the player's own Carrier line in field units
-  private cmdGoal = { x: CMD_X0, z: 0, zoom: 1 }
+  readonly cmd = { side: 'A' as Side, x: 32, z: 0, zoom: 1 } // x = distance from the player's own Carrier line in field units
+  private cmdGoal = { x: 32, z: 0, zoom: 1 }
+  private userMoved = false
+  private cmdFit = { dist: 300, x: 50 }
+  /** the closest zoom stops here; the farthest a little beyond the default fit */
+  private get zmin(): number { return Math.min(0.4, this.fitZoom() * 0.62) }
+  private fitZoom(): number { return this.baseDist() / this.cmdFit.dist }
+  constructor() { this.cmdFit = commanderFit(this.aspect); this.resetView(true) }
   /** goal zoom/pan (the camera eases to them); the clamps keep the field in view */
   get zoom(): number { return this.cmdGoal.zoom }
   setView(side: Side): void { if (this.cmd.side !== side) { this.cmd.side = side; this.resetView(true) } }
   resetView(snap = false): void {
-    this.cmdGoal.x = CMD_X0; this.cmdGoal.z = 0; this.cmdGoal.zoom = 1
-    if (snap) { this.cmd.x = CMD_X0; this.cmd.z = 0; this.cmd.zoom = 1; this.first = true }
+    const fz = this.fitZoom(); this.userMoved = false
+    this.cmdGoal.x = this.cmdFit.x; this.cmdGoal.z = 0; this.cmdGoal.zoom = fz
+    if (snap) { this.cmd.x = this.cmdFit.x; this.cmd.z = 0; this.cmd.zoom = fz; this.first = true }
   }
-  zoomBy(f: number): void { this.cmdGoal.zoom = clamp(this.cmdGoal.zoom * f, ZOOM_MIN, 1); this.clampView() }
-  setZoom(z: number): void { this.cmdGoal.zoom = clamp(z, ZOOM_MIN, 1); this.clampView() }
+  zoomBy(f: number): void { this.userMoved = true; this.cmdGoal.zoom = clamp(this.cmdGoal.zoom * f, this.zmin, 1); this.clampView() }
+  setZoom(z: number): void { this.userMoved = true; this.cmdGoal.zoom = clamp(z, this.zmin, 1); this.clampView() }
   /** move the view centre: dx across the field (screen right), dy up the field (screen up), in world units */
   panWorld(dRight: number, dForward: number): void {
+    this.userMoved = true
     const d = this.cmd.side === 'A' ? 1 : -1
     this.cmdGoal.x += dForward / WORLD_PER_UNIT
     this.cmdGoal.z += dRight * d
     this.clampView()
   }
   /** jump the view centre to a field x / world z */
-  panTo(fieldX: number, z: number): void { this.cmdGoal.x = this.cmd.side === 'A' ? fieldX : 100 - fieldX; this.cmdGoal.z = z; this.clampView() }
+  panTo(fieldX: number, z: number): void { this.userMoved = true; this.cmdGoal.x = this.cmd.side === 'A' ? fieldX : 100 - fieldX; this.cmdGoal.z = z; this.clampView() }
   private clampView(): void {
-    const g = this.cmdGoal, zk = (g.zoom - ZOOM_MIN) / (1 - ZOOM_MIN)
-    g.x = clamp(g.x, lerp(46, 4, zk), lerp(54, 96, zk))
+    const g = this.cmdGoal, zk = clamp((g.zoom - this.fitZoom()) / (1 - this.fitZoom()), 0, 1), fx = this.cmdFit.x
+    g.x = clamp(g.x, lerp(fx - 8, 4, zk), lerp(fx + 8, 96, zk))
     const zr = lerp(0, LANE_Z + LANE_W / 2 - 18, Math.sqrt(zk)); g.z = clamp(g.z, -zr, zr)
   }
   /** world distance from the camera to the view centre at the current zoom */
   viewDist(zoom = this.cmd.zoom): number {
     // the lanes fill about three quarters of the width at full zoom; a wide-and-short field area (the HUD eats the height) keeps a minimum reach
-    const base = Math.max(CMD_DIST, (2 * (LANE_Z + LANE_W / 2) * 1.2) / (2 * Math.tan((CMD_FOV * Math.PI) / 360) * this.aspect))
-    return base / zoom
+    return this.baseDist() / zoom
+  }
+  private baseDist(): number {
+    return Math.max(CMD_DIST, (2 * (LANE_Z + LANE_W / 2) * 1.2) / (2 * Math.tan((CMD_FOV * Math.PI) / 360) * this.aspect))
   }
   private commander(pos: THREE.Vector3, target: THREE.Vector3): void {
     const c = this.cmd, g = this.cmdGoal
     // eased view state: pan and zoom glide, the camera itself follows without extra lag
     const k = 1 - Math.exp(-14 * this.lastDt)
     c.x += (g.x - c.x) * k; c.z += (g.z - c.z) * k; c.zoom += (g.zoom - c.zoom) * k
-    const d = c.side === 'A' ? 1 : -1, zk = (c.zoom - ZOOM_MIN) / (1 - ZOOM_MIN)
-    const pitch = (lerp(62, 46, zk) * Math.PI) / 180, dist = this.viewDist(c.zoom)
+    const d = c.side === 'A' ? 1 : -1, fz = this.fitZoom()
+    // the pitch follows the zoom: steeper when pulled back past the default fit, lower when pushed in
+    const deg = c.zoom >= fz ? lerp(FIT_PITCH, 44, clamp((c.zoom - fz) / (1 - fz), 0, 1)) : lerp(FIT_PITCH, 74, clamp((fz - c.zoom) / Math.max(0.01, fz - this.zmin), 0, 1))
+    const pitch = (deg * Math.PI) / 180, dist = this.viewDist(c.zoom)
     const fx = wx(d > 0 ? c.x : 100 - c.x)
     target.set(fx, 0, c.z)
     pos.set(fx - d * Math.cos(pitch) * dist, Math.sin(pitch) * dist, c.z)
@@ -136,6 +174,7 @@ export class CameraRig {
   setAspect(a: number): void {
     if (Math.abs(a - this.aspect) < 1e-3) return
     this.aspect = a; this.fit = fitOverview(a); this.first = true
+    this.cmdFit = commanderFit(a); if (!this.userMoved) this.resetView(true)
   }
   get overviewFit(): Framing { return this.fit }
 

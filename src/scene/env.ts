@@ -21,7 +21,7 @@ export const LOOKS: Record<Env, EnvLook> = {
   storm: { hemiSky: 0x8a98b0, hemiGround: 0x3a2c20, hemiI: 0.55, keyColor: 0xffe2b0, keyI: 1.5, keyPos: [-40, 50, 50], rimColor: 0x9ab6ff, rimI: 1.1, rimPos: [50, 30, -60], fogColor: 0x54402c, fogDensity: 0.0052, exposure: 0.9, bloomThreshold: 2.0, bloomStrength: 0.4, envI: 0.3 },
 }
 
-export interface EnvCtx { time: number; dt: number; billboards: Billboards; smoke: Billboards; streaks: Streaks; q: QualitySettings; camera: THREE.Camera }
+export interface EnvCtx { time: number; dt: number; billboards: Billboards; smoke: Billboards; streaks: Streaks; q: QualitySettings; camera: THREE.Camera; /** 0..1: fog and haze thin out as the camera pulls back, so a far view reads as clearly as a near one */ fogK?: number }
 export interface EnvInstance {
   group: THREE.Group
   update(c: EnvCtx): void
@@ -466,7 +466,8 @@ function buildStorm(q: QualitySettings): EnvInstance {
     group, flash: 0,
     update(c) {
       sky.mat.uniforms.uTime!.value = c.time
-      for (const m of hazeMats) { m.uniforms.uT!.value = c.time; m.uniforms.uFlash!.value = inst.flash }
+      const hk = Math.min(1, (c.fogK ?? 1) * 1.5)
+      hazeMats.forEach((m, i) => { m.uniforms.uT!.value = c.time; m.uniforms.uFlash!.value = inst.flash; m.uniforms.uK!.value = [0.8, 0.65, 0.55][i]! * hk })
       // deterministic lightning: bolts at pseudo-random times, each with its own place in the cloud deck
       const slot = Math.floor(c.time / 2.6)
       const hs = Math.sin(slot * 91.7 + 3.1) * 43758.5453; const h = hs - Math.floor(hs)
