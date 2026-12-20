@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { tn } from '../../engine'
 import type { Lane } from '../../engine'
 import { Battlefield, type BattlefieldHandle } from '../../scene/Battlefield'
+import { attachCameraInput } from '../../scene/camInput'
 import type { ModelProvider } from '../../scene/rigs/modelProvider'
 import { useInspect } from '../components/Inspect'
 import { SettingsPanel } from '../screens/Settings'
@@ -28,6 +29,8 @@ export function MatchScreen() {
   const [provider, setProvider] = useState<ModelProvider | undefined | null>(null)
   const [handle, setHandle] = useState<BattlefieldHandle | null>(null)
   const [showSettings, setShowSettings] = useState(false)
+  // `?view=b` looks from side B's Carrier (a mirror-view check; the engine's own side stays A)
+  const viewSide = useMemo(() => (new URLSearchParams(location.search).get('view') === 'b' ? 'B' : 'A') as 'A' | 'B', [])
   const hostRef = useRef<HTMLDivElement>(null)
   const ready = useMatch((m) => m.ready)
   const held = useMatch((m) => m.held)
@@ -47,6 +50,15 @@ export function MatchScreen() {
     return () => c.dispose()
   }, [meta, matchKey])
   useEffect(() => { const c = ctl(); if (c && handle && c.handle !== handle) c.attach(handle) }, [handle, meta, matchKey])
+  // the player's camera: wheel / pinch zoom, right-drag / two-finger / arrow-key pan, C to reset; the HUD never pans
+  useEffect(() => {
+    const host = hostRef.current
+    if (!host || !handle) return
+    return attachCameraInput(host, handle.rt, {
+      ignore: (t) => t instanceof Element && !!t.closest('.hud, .veil, .loadveil, .presscatch, [data-testid=minimap]'),
+      arrows: () => { const ui = useMatch.getState(); return !ui.targeting && !ui.aim },
+    })
+  }, [handle])
   const onReady = useCallback((h: BattlefieldHandle) => setHandle(h), [])
   // The HUD's real insets: the scene composes the field inside the window minus the top bar and the card rails.
   const [insets, setInsets] = useState({ top: 0, right: 0, bottom: 0, left: 0 })
@@ -56,7 +68,7 @@ export function MatchScreen() {
     let raf = 0
     const measure = () => {
       const h = host.getBoundingClientRect()
-      const top = host.querySelector('.topbar')?.getBoundingClientRect()
+      const top = host.querySelector('.top')?.getBoundingClientRect()
       const rails = host.querySelector('.deckrow')?.getBoundingClientRect()
       const next = { top: top ? Math.round(top.bottom - h.top) : 0, right: 0, bottom: rails ? Math.round(h.bottom - rails.top) : 0, left: 0 }
       setInsets((cur) => (cur.top === next.top && cur.bottom === next.bottom ? cur : next))
@@ -65,7 +77,7 @@ export function MatchScreen() {
     later()
     const ro = new ResizeObserver(later)
     ro.observe(host)
-    for (const el of host.querySelectorAll('.topbar, .deckrow')) ro.observe(el)
+    for (const el of host.querySelectorAll('.top, .deckrow')) ro.observe(el)
     window.addEventListener('resize', later)
     return () => { ro.disconnect(); cancelAnimationFrame(raf); window.removeEventListener('resize', later) }
   }, [ready])
@@ -169,7 +181,7 @@ export function MatchScreen() {
   return (
     <div className={'match' + (held ? ' held' : '') + (cut ? ' cut' : '') + (aim ? ' aiming' : '') + (settings.reducedMotion ? ' rm' : '') + (settings.colourSafe ? ' cs' : '')} data-testid="match" ref={hostRef}
       onPointerDown={fieldDown} onPointerUp={fieldUp} onPointerMove={() => window.clearTimeout(holdT.current)} onContextMenu={fieldMenu}>
-      {provider !== null && <Battlefield provider={provider} quality={settings.quality} env={meta.env} onReady={onReady} callbacks={sceneCallbacks} placement={placement} viewInsets={insets} hud={sceneHud} reducedMotion={settings.reducedMotion} />}
+      {provider !== null && <Battlefield camera="commander" viewSide={viewSide} minimap provider={provider} quality={settings.quality} env={meta.env} onReady={onReady} callbacks={sceneCallbacks} placement={placement} viewInsets={insets} hud={sceneHud} reducedMotion={settings.reducedMotion} />}
       {aim && !aim.result && <div className="presscatch" onPointerDown={(e) => { e.stopPropagation(); ctl()?.press() }} />}
       <InboundMarkers handle={handle} />
       <UnitTags handle={handle} />

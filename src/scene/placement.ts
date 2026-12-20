@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Lane, PlacementHit, PlacementSpec, SceneCallbacks, Side } from './types'
-import { LAT_REACH, dirOf, FIELD_LEN, LANE_W, laneZ, posToX, wx, WORLD_PER_UNIT, xToPos } from './util'
+import { US, LAT_REACH, dirOf, FIELD_LEN, LANE_W, laneZ, posToX, wx, WORLD_PER_UNIT, xToPos } from './util'
 import { UnitView } from './units'
 import { LANE_HALF } from './lanes'
 import { GLOW_COLORS } from './rigs/createRigModel'
@@ -9,7 +9,7 @@ import type { ModelProvider } from './rigs/modelProvider'
 /** pointer lateral reach: lat +-1 maps to +-LAT_REACH world units from the lane centre */
 export { LAT_REACH }
 const SIDE_COL: Record<Side, number> = { A: 0x35e0ff, B: 0xffb030 }
-const LAUNCH_Y = 5.8 * 3.3
+const LAUNCH_Y = 7.5 * US
 const HOVER = 1.3 * 3.3
 
 export { posToX, xToPos }
@@ -76,7 +76,7 @@ export class LandingMarkers {
     m.on = true; m.t = 0; m.eta = Math.max(0.2, eta)
     const z = laneZ(lane) + lat
     m.mesh.position.set(wx(x), 0.2, z); m.col.position.set(wx(x), 0.2, z)
-    m.mesh.scale.set(22, 1, 22)
+    m.mesh.scale.set(17, 1, 17)
     const c = new THREE.Color(SIDE_COL[side]); m.mat.uniforms.uColor!.value.copy(c)
     ;(m.col.material as THREE.MeshBasicMaterial).color.copy(c)
     m.mesh.visible = true; m.col.visible = true
@@ -87,7 +87,7 @@ export class LandingMarkers {
       m.t += dt
       const k = Math.min(1, m.t / m.eta), late = Math.max(0, (m.t - m.eta) / 0.35)
       m.mat.uniforms.uFill!.value = k; m.mat.uniforms.uT!.value = m.t; m.mat.uniforms.uFade!.value = 1 - late
-      m.mesh.scale.setScalar(22 * (1 + late * 0.5))
+      m.mesh.scale.setScalar(17 * (1 + late * 0.5))
       ;(m.col.material as THREE.MeshBasicMaterial).opacity = (0.05 + 0.22 * k) * (1 - late)
       if (late >= 1) { m.on = false; m.mesh.visible = false; m.col.visible = false }
     }
@@ -155,7 +155,7 @@ export class PlacementTool {
         s.mat.uniforms.uColor!.value.copy(col)
       }
       ;(this.ring.material as THREE.MeshBasicMaterial).color.copy(col); (this.ringFill.material as THREE.MeshBasicMaterial).color.copy(col); (this.dashes.material as THREE.MeshBasicMaterial).color.copy(col)
-      const r = spec.engageRadius ?? 0
+      const r = (spec.engageRadius ?? 0) * WORLD_PER_UNIT
       this.ring.scale.set(Math.max(0.01, r), 1, Math.max(0.01, r)); this.ringFill.scale.copy(this.ring.scale)
       this.ring.visible = this.ringFill.visible = r > 0
       this.ensureGhost(spec)
@@ -244,11 +244,11 @@ export class PlacementTool {
     }
     const pulse = 1 + 0.025 * Math.sin(this.t * 4)
     this.ring.position.set(wx(x), 0.22, z); this.ringFill.position.copy(this.ring.position)
-    const r = spec.engageRadius ?? 0
+    const r = (spec.engageRadius ?? 0) * WORLD_PER_UNIT
     this.ring.scale.set(Math.max(0.01, r) * pulse, 1, Math.max(0.01, r) * pulse); this.ringFill.scale.copy(this.ring.scale)
     // catapult arc from the Carrier deck to the ghost
     const front = spec.side === 'A' ? wx(0) : wx(100)
-    _from.set(front - dir * 11.5, LAUNCH_Y, laneZ(this.cur.lane)); _to.set(wx(x), HOVER, z)
+    _from.set(front - dir * 16, LAUNCH_Y, laneZ(this.cur.lane)); _to.set(wx(x), HOVER, z)
     const N = this.dashes.count
     for (let i = 0; i < N; i++) {
       const kk = ((i / N) + this.t * 0.35) % 1
@@ -258,7 +258,7 @@ export class PlacementTool {
     }
     this.dashes.instanceMatrix.needsUpdate = true
     // readout anchor above the ghost
-    _v.set(wx(x), 17, z).project(this.getCamera())
+    _v.set(wx(x), 15, z).project(this.getCamera())
     const rect = this.canvas.getBoundingClientRect()
     const px = (_v.x * 0.5 + 0.5) * rect.width, py = (-_v.y * 0.5 + 0.5) * rect.height
     const vis = _v.z < 1

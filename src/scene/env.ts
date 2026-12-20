@@ -118,7 +118,7 @@ function skyDome(mode: number): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } 
 }
 
 /** Painted launch-deck lane fields, drawn once per environment. 19.7 px per world unit both ways. */
-const LT_W = 2048, LT_LEN = FIELD_LEN + 4, LT_H = Math.round(LT_W * LANE_W / LT_LEN)
+const LT_W = 4096, LT_LEN = FIELD_LEN + 4, LT_H = Math.round(LT_W * LANE_W / LT_LEN)
 function laneTexture(env: Env, lane: 0 | 1): THREE.CanvasTexture {
   const W = LT_W, H = LT_H, ppu = W / LT_LEN
   return canvasTex(W, H, (g) => {
@@ -145,8 +145,8 @@ function laneTexture(env: Env, lane: 0 | 1): THREE.CanvasTexture {
       for (let i = -H; i < w + H; i += 52) { g.beginPath(); g.moveTo(cx - w / 2 + i, H - pad); g.lineTo(cx - w / 2 + i + 60, pad); g.stroke() }
       g.restore()
     }
-    chev(X(wx(6) - 5.5), 12 * ppu); chev(X(-wx(6) + 5.5), 12 * ppu)
-    for (const bx of [BASTION_X, 100 - BASTION_X]) chev(X(wx(bx) + (bx < 50 ? 12 : -12)), 5 * ppu, 90)
+    chev(X(wx(0) + 8), 16 * ppu); chev(X(wx(100) - 8), 16 * ppu)
+    for (const bx of [BASTION_X, 100 - BASTION_X]) chev(X(wx(bx) + (bx < 50 ? 19 : -19)), 8 * ppu, 130)
     // centre-line dashes along the lane axis
     g.fillStyle = '#f2b81c'; g.globalAlpha = alpha * 0.55
     for (let x = 60; x < W; x += 140) g.fillRect(x, H / 2 - 4, 56, 8)
@@ -343,7 +343,7 @@ function buildOrbit(q: QualitySettings): EnvInstance {
   const dd: { p: THREE.Vector3; s: number; r: THREE.Vector3; v: THREE.Vector3 }[] = []
   for (let i = 0; i < debrisN; i++) {
     const near = i % 3 === 0
-    dd.push({ p: new THREE.Vector3(R.sym(150), near ? R.range(-14, -4) : R.range(-30, 55), near ? R.sym(60) : (R.next() < 0.7 ? -R.range(50, 140) : R.range(48, 90))), s: R.range(0.25, near ? 0.8 : 2.0), r: new THREE.Vector3(R.next(), R.next(), R.next()), v: new THREE.Vector3(R.sym(0.5), R.sym(0.1), R.sym(0.3)) })
+    dd.push({ p: new THREE.Vector3(R.sym(250), near ? R.range(-22, -6) : R.range(-45, 80), near ? R.sym(100) : (R.next() < 0.7 ? -R.range(80, 210) : R.range(80, 135))), s: R.range(0.4, near ? 1.3 : 3.2), r: new THREE.Vector3(R.next(), R.next(), R.next()), v: new THREE.Vector3(R.sym(0.5), R.sym(0.1), R.sym(0.3)) })
   }
   debris.frustumCulled = false; group.add(debris)
   const inst: EnvInstance = {
@@ -352,7 +352,7 @@ function buildOrbit(q: QualitySettings): EnvInstance {
       sky.mat.uniforms.uTime!.value = c.time; planetMat.uniforms.uTime!.value = c.time
       for (let i = 0; i < dd.length; i++) {
         const d = dd[i]!
-        dummy.position.set(((d.p.x + d.v.x * c.time + 200) % 400) - 200, d.p.y + Math.sin(c.time * 0.3 + i) * 0.6, d.p.z + d.v.z * c.time)
+        dummy.position.set(((d.p.x + d.v.x * c.time + 350) % 700) - 350, d.p.y + Math.sin(c.time * 0.3 + i) * 0.6, d.p.z + d.v.z * c.time)
         dummy.rotation.set(d.r.x * c.time * 0.3, d.r.y * c.time * 0.25, d.r.z * c.time * 0.2); dummy.scale.setScalar(d.s); dummy.updateMatrix(); debris.setMatrixAt(i, dummy.matrix)
       }
       debris.instanceMatrix.needsUpdate = true
@@ -390,7 +390,7 @@ function buildGround(q: QualitySettings): EnvInstance {
   const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), rockMat, nR)
   for (let i = 0; i < nR; i++) {
     const side = rng.next() < 0.6 ? -1 : 1
-    dummy.position.set(rng.sym(130), 0, side * (47 + rng.next() * 70)); const s = 0.8 + rng.next() * 4
+    dummy.position.set(rng.sym(220), 0, side * (78 + rng.next() * 110)); const s = 1.3 + rng.next() * 6.4
     dummy.scale.set(s * 1.5, s, s * 1.2); dummy.rotation.set(0, rng.next() * 6, 0); dummy.updateMatrix(); rocks.setMatrixAt(i, dummy.matrix)
   }
   group.add(rocks)
@@ -400,7 +400,7 @@ function buildGround(q: QualitySettings): EnvInstance {
       sky.mat.uniforms.uTime!.value = c.time
       // slow warm dust drifting across the field
       const n = Math.floor(c.dt * 18 * c.q.particleScale + R.next())
-      for (let i = 0; i < n; i++) c.smoke.emit({ x: R.range(-75, 75), y: R.range(0.3, 6), z: R.range(-26, 26), vx: R.range(1, 2.5), vy: R.range(0, 0.25), vz: R.sym(0.3), life: R.range(4, 7), size0: 3, size1: 9, r0: 0.55, g0: 0.4, b0: 0.34, a0: 0.12, spin: R.sym(0.2) })
+      for (let i = 0; i < n; i++) c.smoke.emit({ x: R.range(-125, 125), y: R.range(0.3, 10), z: R.range(-44, 44), vx: R.range(1.6, 4), vy: R.range(0, 0.25), vz: R.sym(0.3), life: R.range(4, 7), size0: 5, size1: 15, r0: 0.55, g0: 0.4, b0: 0.34, a0: 0.12, spin: R.sym(0.2) })
     },
   }
   return inst
@@ -414,11 +414,11 @@ float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix
 void main(){
   vec2 w = vP - vec2(uT*7.0, uT*1.2);
   float n = vn(w*0.022)*0.55 + vn(w*0.06+7.0)*0.3 + vn(w*0.15+3.0)*0.15;
-  float ex = smoothstep(58.0, 110.0, abs(vP.x)), ez = smoothstep(36.0, 70.0, abs(vP.y));
+  float ex = smoothstep(95.0, 180.0, abs(vP.x)), ez = smoothstep(54.0, 105.0, abs(vP.y));
   float edge = max(ex, ez);
   float wgt = 0.06 + 0.94*edge;
   float a = smoothstep(0.25, 0.8, n) * wgt * uK * (1.0 - 0.5*uFlash);
-  float lim = 1.0 - smoothstep(190.0, 330.0, length(vP*vec2(0.75,1.0)));
+  float lim = 1.0 - smoothstep(300.0, 520.0, length(vP*vec2(0.75,1.0)));
   gl_FragColor = vec4(uCol*(1.0+uFlash*1.6), a*lim);
 }`
 
@@ -429,8 +429,8 @@ function buildStorm(q: QualitySettings): EnvInstance {
   const p = geo.getAttribute('position')
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i)
-    const play = 1 - Math.min(1, Math.max(0, (Math.abs(z) - 44) / 24)) // 1 inside the lanes
-    const dune = Math.sin(x * 0.021 + z * 0.012) * 3.6 + Math.sin(x * 0.053 - z * 0.037) * 1.5 + Math.sin(z * 0.045) * 2.2 + Math.max(0, Math.abs(z) - 40) * 0.02
+    const play = 1 - Math.min(1, Math.max(0, (Math.abs(z) - 66) / 36)) // 1 inside the lanes
+    const dune = Math.sin(x * 0.021 + z * 0.012) * 3.6 + Math.sin(x * 0.053 - z * 0.037) * 1.5 + Math.sin(z * 0.045) * 2.2 + Math.max(0, Math.abs(z) - 62) * 0.02
     p.setY(i, dune * (1 - play) - 0.02 * play + (Math.sin(x * 0.4 + z * 0.1) * 0.05) * play)
   }
   geo.computeVertexNormals()
@@ -447,9 +447,9 @@ function buildStorm(q: QualitySettings): EnvInstance {
   const wMat = new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: 1, flatShading: true })
   const rng = new Rng(77)
   for (let i = 0; i < 14; i++) {
-    const hh = 14 + rng.next() * 34
+    const hh = 22 + rng.next() * 54
     const m = new THREE.Mesh(new THREE.CylinderGeometry(0.5 + rng.next() * 0.8, 2 + rng.next() * 2.4, hh, 5), wMat)
-    m.position.set(rng.sym(300), hh * 0.45, -70 - rng.next() * 170); m.rotation.set(rng.sym(0.22), rng.next() * 3, rng.sym(0.3)); group.add(m)
+    m.position.set(rng.sym(480), hh * 0.45, -110 - rng.next() * 260); m.rotation.set(rng.sym(0.22), rng.next() * 3, rng.sym(0.3)); group.add(m)
   }
   const hazeMats: THREE.ShaderMaterial[] = []
   const layers = q.tier === 'low' ? 1 : 3
@@ -484,28 +484,28 @@ function buildStorm(q: QualitySettings): EnvInstance {
       // blown sand: fast low streaks and puffs
       const n = Math.floor(c.dt * 60 * c.q.particleScale + R.next())
       for (let i = 0; i < n; i++) {
-        const x = R.range(-80, 70), z = R.range(-30, 40), y = R.range(0.3, 9)
-        c.smoke.emit({ x, y, z, vx: R.range(22, 36), vy: R.sym(0.4), vz: R.range(-2, 5), life: R.range(1.4, 2.4), size0: 3, size1: 11, r0: 0.5, g0: 0.38, b0: 0.24, a0: 0.16, spin: R.sym(0.3) })
+        const x = R.range(-135, 120), z = R.range(-50, 66), y = R.range(0.3, 14)
+        c.smoke.emit({ x, y, z, vx: R.range(22, 36), vy: R.sym(0.4), vz: R.range(-2, 5), life: R.range(1.4, 2.4), size0: 5, size1: 18, r0: 0.5, g0: 0.38, b0: 0.24, a0: 0.16, spin: R.sym(0.3) })
       }
       const ns = Math.floor(c.dt * 35 * c.q.particleScale + R.next())
       for (let i = 0; i < ns; i++) {
-        _va.set(R.range(-80, 70), R.range(0.3, 14), R.range(-32, 44)); _vb.copy(_va); _vb.x += R.range(4, 12)
-        _vc.copy(_va); _vc.x += 26; _vd.copy(_vb); _vd.x += 26
+        _va.set(R.range(-135, 120), R.range(0.3, 22), R.range(-52, 72)); _vb.copy(_va); _vb.x += R.range(6, 18)
+        _vc.copy(_va); _vc.x += 40; _vd.copy(_vb); _vd.x += 40
         c.streaks.add({ a0: _va, b0: _vb, a1: _vc, b1: _vd, width: 0.05, life: 0.35, r: 0.9, g: 0.75, b: 0.5, alpha: 0.35, fadeEnds: true })
       }
       // wind-driven grit: long low streaks, all moving +x, more of them toward the field edges (none on low quality)
       const ng = q.tier === 'low' ? 0 : Math.floor(c.dt * 220 * c.q.particleScale + R.next())
       for (let i = 0; i < ng; i++) {
         const edge = R.next() < 0.6
-        const z = edge ? (R.next() < 0.5 ? -1 : 1) * R.range(40, 90) : R.range(-40, 40)
-        _va.set(R.range(-110, 90), R.range(0.4, 7), z); _vb.copy(_va); _vb.x += R.range(6, 16)
-        _vc.copy(_va); _vc.x += 34; _vd.copy(_vb); _vd.x += 34
+        const z = edge ? (R.next() < 0.5 ? -1 : 1) * R.range(62, 135) : R.range(-62, 62)
+        _va.set(R.range(-185, 150), R.range(0.4, 11), z); _vb.copy(_va); _vb.x += R.range(10, 26)
+        _vc.copy(_va); _vc.x += 52; _vd.copy(_vb); _vd.x += 52
         c.streaks.add({ a0: _va, b0: _vb, a1: _vc, b1: _vd, width: 0.16, life: 0.45, r: 1.0, g: 0.78, b: 0.5, alpha: edge ? 0.85 : 0.3, fadeEnds: true })
       }
       // rain: steep, slightly wind-slanted streaks across the whole field volume
       const nr = Math.floor(c.dt * 210 * c.q.particleScale + R.next())
       for (let i = 0; i < nr; i++) {
-        _va.set(R.range(-110, 100), R.range(30, 70), R.range(-60, 85)); _vb.set(_va.x + 1.1, _va.y - 7, _va.z)
+        _va.set(R.range(-185, 165), R.range(30, 80), R.range(-90, 125)); _vb.set(_va.x + 1.1, _va.y - 7, _va.z)
         _vc.set(_va.x + 7, _va.y - 36, _va.z); _vd.set(_vb.x + 7, _vb.y - 36, _vb.z)
         c.streaks.add({ a0: _va, b0: _vb, a1: _vc, b1: _vd, width: 0.1, life: 0.55 + R.next() * 0.2, r: 0.55, g: 0.65, b: 0.85, alpha: 0.22 + f * 0.5, fadeEnds: true })
       }
@@ -566,26 +566,26 @@ function buildDeep(q: QualitySettings): EnvInstance {
     vertexShader: `varying vec2 vP; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vP = w.xz; gl_Position = projectionMatrix*viewMatrix*w; }`,
     fragmentShader: causticFrag,
   })
-  const caustics = new THREE.Mesh(new THREE.PlaneGeometry(260, 150).rotateX(-Math.PI / 2), cm); caustics.position.y = 0.045; caustics.renderOrder = 0; group.add(caustics)
+  const caustics = new THREE.Mesh(new THREE.PlaneGeometry(420, 230).rotateX(-Math.PI / 2), cm); caustics.position.y = 0.045; caustics.renderOrder = 0; group.add(caustics)
   // slow shafts of surface light
   const shafts: THREE.ShaderMaterial[] = []
   const nSh = Math.round(9 * Math.max(0.4, q.envDetail))
   for (let i = 0; i < nSh; i++) {
     const m = new THREE.ShaderMaterial({ uniforms: { uA: { value: 0.3 }, uTime: { value: 0 } }, vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`, fragmentShader: shaftFrag, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(10 + rng.next() * 16, 170), m)
-    mesh.position.set(-120 + (i / Math.max(1, nSh - 1)) * 240 + rng.sym(10), 65, -22 - rng.next() * 85); mesh.rotation.set(0, rng.sym(0.7), 0.26 + rng.sym(0.06)); mesh.renderOrder = -3
+    mesh.position.set(-200 + (i / Math.max(1, nSh - 1)) * 400 + rng.sym(14), 65, -34 - rng.next() * 130); mesh.rotation.set(0, rng.sym(0.7), 0.26 + rng.sym(0.06)); mesh.renderOrder = -3
     group.add(mesh); shafts.push(m)
   }
   // pipelines on pylons crossing the seabed behind the field
   const steel = new THREE.MeshStandardMaterial({ color: 0x28444a, roughness: 0.7, metalness: 0.7, flatShading: true, envMapIntensity: 0.6 })
   const seam = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 1.0, 0.85).multiplyScalar(1.6), fog: true })
-  for (const [z, r, y] of [[-64, 2.6, 6.5], [-100, 4.2, 9.5]] as const) {
-    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 360, 12), steel); pipe.rotation.z = Math.PI / 2; pipe.position.set(0, y, z); group.add(pipe)
-    const nS = 13
+  for (const [z, r, y] of [[-100, 3.6, 8.5], [-155, 5.6, 12]] as const) {
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 620, 12), steel); pipe.rotation.z = Math.PI / 2; pipe.position.set(0, y, z); group.add(pipe)
+    const nS = 14
     const bands = new THREE.InstancedMesh(new THREE.CylinderGeometry(r * 1.06, r * 1.06, 0.5, 12), seam, nS)
     const legs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), steel, nS)
     for (let i = 0; i < nS; i++) {
-      const x = -150 + i * 25
+      const x = -260 + i * 40
       dummy.position.set(x, y, z); dummy.rotation.set(0, 0, Math.PI / 2); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); bands.setMatrixAt(i, dummy.matrix)
       dummy.position.set(x + 8, y / 2 - 0.5, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(r * 1.1, y, r * 2.2); dummy.updateMatrix(); legs.setMatrixAt(i, dummy.matrix)
     }
@@ -597,7 +597,7 @@ function buildDeep(q: QualitySettings): EnvInstance {
   const segGeo = new THREE.CylinderGeometry(0.28, 0.5, 1, 5, 1).translate(0, 0.5, 0)
   const segs = [0, 1, 2].map(() => { const m = new THREE.InstancedMesh(segGeo, kelpMat, nK); m.frustumCulled = false; group.add(m); return m })
   const kelp = Array.from({ length: nK }, (_, i) => ({
-    x: rng.sym(150), z: i % 4 === 0 ? 50 + rng.next() * 60 : -(50 + rng.next() * 90), h: 9 + rng.next() * 26, ph: rng.next() * 6.28, sp: 0.5 + rng.next() * 0.5, w: 0.7 + rng.next() * 1.0,
+    x: rng.sym(250), z: i % 4 === 0 ? 78 + rng.next() * 90 : -(78 + rng.next() * 140), h: 14 + rng.next() * 40, ph: rng.next() * 6.28, sp: 0.5 + rng.next() * 0.5, w: 0.7 + rng.next() * 1.0,
   }))
   const inst: EnvInstance = {
     group, flash: 0,
@@ -618,9 +618,9 @@ function buildDeep(q: QualitySettings): EnvInstance {
       for (const m of segs) m.instanceMatrix.needsUpdate = true
       // marine snow drifting slowly, and the odd bubble climbing from the seabed
       const ns = Math.floor(c.dt * 55 * c.q.particleScale + R.next())
-      for (let i = 0; i < ns; i++) c.billboards.emit({ x: R.range(-100, 95), y: R.range(0.5, 38), z: R.range(-45, 80), vx: R.range(0.15, 0.55), vy: R.range(-0.15, 0.3), vz: R.sym(0.15), life: R.range(6, 10), size0: R.range(0.1, 0.22), r0: 0.7, g0: 1.0, b0: 0.95, a0: 0.38 })
+      for (let i = 0; i < ns; i++) c.billboards.emit({ x: R.range(-170, 160), y: R.range(0.5, 56), z: R.range(-70, 125), vx: R.range(0.2, 0.7), vy: R.range(-0.15, 0.3), vz: R.sym(0.15), life: R.range(6, 10), size0: R.range(0.1, 0.22), r0: 0.7, g0: 1.0, b0: 0.95, a0: 0.38 })
       const nb = Math.floor(c.dt * 5 * c.q.particleScale + R.next())
-      for (let i = 0; i < nb; i++) c.billboards.emit({ x: R.range(-90, 90), y: 0.3, z: R.range(-50, 60), vx: R.sym(0.2), vy: R.range(2.5, 4.5), vz: R.sym(0.2), life: R.range(5, 8), size0: R.range(0.25, 0.5), r0: 0.6, g0: 1.0, b0: 0.95, a0: 0.3 })
+      for (let i = 0; i < nb; i++) c.billboards.emit({ x: R.range(-150, 150), y: 0.3, z: R.range(-80, 95), vx: R.sym(0.2), vy: R.range(2.5, 4.5), vz: R.sym(0.2), life: R.range(5, 8), size0: R.range(0.25, 0.5), r0: 0.6, g0: 1.0, b0: 0.95, a0: 0.3 })
     },
   }
   // far silhouettes

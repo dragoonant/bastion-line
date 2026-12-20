@@ -3,7 +3,7 @@ import type { RigModel, ModelProvider } from './rigs/modelProvider'
 import { GLOW_COLORS } from './rigs/createRigModel'
 import type { Fx } from './fx'
 import type { SceneSortie, Side, Lane, SortieState, RigClass, Faction } from './types'
-import { canvasTex, clamp, damp, dirOf, easeOut, hashStr, laneZ, lerp, R, UNIT_SCALE, US, wx } from './util'
+import { LAT_REACH, canvasTex, clamp, damp, dirOf, easeOut, hashStr, laneZ, lerp, R, UNIT_SCALE, US, wx } from './util'
 
 export const shieldVert = `varying vec3 vN; varying vec3 vL; varying vec3 vWP; void main(){ vL = normalize(position); vN = normalize(normalMatrix*normal); vec4 w = modelMatrix*vec4(position,1.0); vWP = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`
 export const shieldFrag = `uniform vec3 uColor; uniform float uA; uniform vec4 uRip[4]; uniform float uT; varying vec3 vN; varying vec3 vL; varying vec3 vWP;
@@ -106,7 +106,7 @@ export class UnitView {
     this.model = provider.create(s.chassis, s.faction, s.class, s.id)
     this.placeholder = !provider.has(s.chassis)
     this.phase = (hashStr(s.id) % 628) / 100
-    this.strafeAmp = this.cls === 'brawler' ? 1.6 : this.cls === 'marksman' ? 3.2 : 3.6
+    this.strafeAmp = this.cls === 'brawler' ? 2.4 : this.cls === 'marksman' ? 4.8 : 5.4
     this.model.root.scale.setScalar(UNIT_SCALE)
     this.lean.add(this.model.root)
     this.root.add(this.lean)
@@ -199,7 +199,7 @@ export class UnitView {
     // appears on the carrier deck, thrown out along the rail
     this.launchT = 0
     const front = this.side === 'A' ? wx(0) : wx(100)
-    if (lp) { this.launchFrom = lp.start.x; this.launchY = lp.start.y + 2.4 } else { this.launchFrom = front - dirOf(this.side) * 11.5; this.launchY = LAUNCH_Y }
+    if (lp) { this.launchFrom = lp.start.x; this.launchY = lp.start.y + 2.4 } else { this.launchFrom = front - dirOf(this.side) * 16; this.launchY = LAUNCH_Y }
     this.pos.x = this.launchFrom; this.pos.y = this.launchY
     this.root.position.copy(this.pos); this.root.visible = true
     const a = this.pos.clone(); const b = a.clone(); b.x += dirOf(this.side) * 18; a.y += 2.2; b.y += 2.2
@@ -219,7 +219,7 @@ export class UnitView {
     this.flightT = 0; this.flightEta = Math.max(0.3, eta); this.recoverT = -1
     this.flightFrom.set(this.launchFrom, this.launchY, laneZ(this.lane))
     this.flightTo.set(wx(toX), HOVER, laneZ(this.lane) + toLat)
-    this.lat = toLat; this.latTarget = toLat; this.latHint = toLat / 14.5
+    this.lat = toLat; this.latTarget = toLat; this.latHint = toLat / LAT_REACH
     this.pos.copy(this.flightFrom); this.root.position.copy(this.pos)
   }
   /** shared arc shape (also drawn by the placement tool) */
@@ -470,5 +470,5 @@ export class UnitView {
 const _bb = new THREE.Box3()
 const smoothS = (t: number) => t * t * (3 - 2 * t)
 const _cat = new THREE.Vector3()
-const HOVER = 1.3 * US, LAUNCH_Y = 5.8 * US
+const HOVER = 1.3 * US, LAUNCH_Y = 7.5 * US
 const _chest = new THREE.Vector3(), _top = new THREE.Vector3(), _np = new THREE.Vector3(), _v = new THREE.Vector3()

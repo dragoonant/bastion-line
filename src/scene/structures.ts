@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { Faction, Lane, Side } from './types'
 import { PALETTES } from './rigs/createRigModel'
 import type { Fx } from './fx'
-import { WORLD_PER_UNIT, BASTION_SCALE, bastionX, CARRIER_HALF_X, CARRIER_XS, CARRIER_YS, CARRIER_ZS, LANE_W, LANE_Z, clamp, damp, laneZ, mergeStaticChildren, R, wx } from './util'
+import { WORLD_PER_UNIT, BASTION_SCALE, BASTION_K, CARRIER_K, bastionX, CARRIER_HALF_X, CARRIER_XS, CARRIER_YS, CARRIER_ZS, LANE_W, LANE_Z, clamp, damp, laneZ, mergeStaticChildren, R, wx } from './util'
 import { shieldFrag, shieldVert } from './units'
 import { StructureModel } from './structureModel'
 import { structureAssets, type StructureAsset } from './rigs/structureProvider'
@@ -90,7 +90,7 @@ export class StructureView {
     this.dir = side === 'A' ? 1 : -1
     this.group.add(this.body); this.body.add(this.blocks)
     if (kind === 'bastion') { this.pos.set(wx(bastionX(side)), 0, laneZ(lane ?? 0)); this.radius = 5 * BASTION_SCALE; this.buildBastion(); this.group.scale.setScalar(BASTION_SCALE); this.buildDome() }
-    else { this.pos.set(wx(side === 'A' ? 0 : 100) + (side === 'A' ? -CARRIER_HALF_X : CARRIER_HALF_X), 0, 0); this.radius = 22; this.buildCarrier() }
+    else { this.pos.set(wx(side === 'A' ? 0 : 100) + (side === 'A' ? -CARRIER_HALF_X : CARRIER_HALF_X), 0, 0); this.radius = 22 * CARRIER_K; this.buildCarrier() }
     // draw-call budget: fold the static parts of each hull group into one mesh per material
     // hull lamps burn out with damage: bucket them by their burn-out threshold, one mesh per bucket
     if (this.lamps.length) {
@@ -112,7 +112,7 @@ export class StructureView {
     else for (const s of this.sections) mergeStaticChildren(s.g, keep)
     this.group.position.copy(this.pos)
     this.body.rotation.y = side === 'A' ? 0 : Math.PI
-    this.top.copy(this.pos); this.top.y = kind === 'bastion' ? 11 * BASTION_SCALE : 12
+    this.top.copy(this.pos); this.top.y = kind === 'bastion' ? 11 * BASTION_SCALE : 12 * CARRIER_K
     this.applyPalette(side === 'A' ? 'concord' : 'dominion')
     structureAssets.onLoaded(() => this.wantModel())
   }
@@ -176,23 +176,23 @@ export class StructureView {
   }
   private attachModel(a: StructureAsset): void {
     if (this.mdl) { this.mdl.dispose(); this.mdl = null }
-    const m = new StructureModel(a, this.kind === 'bastion' ? BASTION_SCALE : 1, PALETTES[a.entry.faction].glow)
+    const m = new StructureModel(a, this.kind === 'bastion' ? BASTION_SCALE : 1, PALETTES[a.entry.faction].glow, this.kind === 'bastion' ? BASTION_K : CARRIER_K)
     this.mdl = m; this.body.add(m.root); this.blocks.visible = false
     m.setOrbital(this.orbital)
-    const maxX = a.entry.bounds.max[0]!
+    const maxX = a.entry.bounds.max[0]! * (this.kind === 'carrier' ? CARRIER_K : 1)
     if (this.kind === 'carrier') {
       // placed by its bounds: the front edge sits on the field line, whatever the depth of the hull
       this.pos.x = wx(this.side === 'A' ? 0 : 100) - this.dir * maxX; this.group.position.x = this.pos.x; this.top.x = this.pos.x
-      this.top.y = a.entry.bounds.max[1]! * 0.85
+      this.top.y = a.entry.bounds.max[1]! * 0.85 * CARRIER_K
       if (this.barrier) this.barrier.position.x = maxX + 0.8
-    } else this.top.y = a.entry.bounds.max[1]! * BASTION_SCALE + 2
+    } else this.top.y = a.entry.bounds.max[1]! * BASTION_K + 2
     this.group.updateMatrixWorld(true)
     if (this.destroyT >= 0 || this.collapseT >= 0) this.mdl.scatter(0, 0, 0)
   }
   /** orbital maps hide the gear and light the thrusters; ground maps show the gear */
   setOrbital(on: boolean): void { this.orbital = on; this.mdl?.setOrbital(on) }
   /** half-extent of the hull along x from the structure origin to its front edge */
-  get frontX(): number { return this.mdl ? this.mdl.asset.entry.bounds.max[0]! : this.kind === 'carrier' ? CARRIER_HALF_X : 5 }
+  get frontX(): number { return this.mdl ? this.mdl.asset.entry.bounds.max[0]! * (this.kind === 'carrier' ? CARRIER_K : 1) : this.kind === 'carrier' ? CARRIER_HALF_X : 5 }
   /** catapult of a Carrier lane in world space (false while the stand-in is shown) */
   launchPoints(lane: number, start: THREE.Vector3, end: THREE.Vector3): boolean {
     const m = this.mdl
@@ -409,11 +409,11 @@ export class StructureView {
     } else if (!this.towerBlown) { // stage 2: the shell bursts, turrets and chunks fly
       this.towerBlown = true; this.body.position.set(0, 0, 0)
       this.mp(0, 0.5, 0, _p)
-      fx.explosion(_p, 3.2); fx.ring(_q.set(this.pos.x, 0.2, this.pos.z), 0xffc070, 2, 34, 0.9, 0.2); fx.debrisSpray(_p, 46, 1.7)
+      fx.explosion(_p, 4.6); fx.ring(_q.set(this.pos.x, 0.2, this.pos.z), 0xffc070, 3, 50, 0.9, 0.2); fx.debrisSpray(_p, 46, 1.7)
       fx.flash = Math.max(fx.flash, 0.25); fx.chroma = 1; fx.shake = 1.2
       m.scatter(8, 9, 3.4)
       for (let i = 0; i < 5; i++) { this.mp(R.sym(0.7), 0.3 + R.next() * 0.6, R.sym(0.7), _p); const pp = _p.clone(); fx.after(0.1 + i * 0.12, () => fx.explosion(pp, 1.2 + R.next() * 0.8)) }
-      fx.scorch(this.pos, 9)
+      fx.scorch(this.pos, 13)
     } else {
       m.stepChunks(dt, t, fx, this.landFx, 9)
       m.burnHoles(dt, fx)
@@ -433,11 +433,11 @@ export class StructureView {
     if (t >= 2.4 && !this.towerBlown) {
       this.towerBlown = true; this.body.position.set(0, 0, 0)
       this.mp(0, 0.5, 0, _p)
-      fx.explosion(_p, 7.5); fx.ring(this.mp(0, 0, 0, _q).setY(0.2), 0xffd090, 4, 90, 1.5, 1, 0.2); fx.ring(_q.setY(1), 0xff8040, 2, 60, 1.1, 0.8, 1)
+      fx.explosion(_p, 10.5); fx.ring(this.mp(0, 0, 0, _q).setY(0.2), 0xffd090, 6, 130, 1.5, 1, 0.2); fx.ring(_q.setY(1), 0xff8040, 3, 87, 1.1, 0.8, 1)
       fx.debrisSpray(_p, 120, 3.2); fx.pulse(_p, 0xffb070, 150, 0.9)
       fx.flash = Math.max(fx.flash, 0.4); fx.chroma = 1; fx.shake = 2.4
       m.scatter(14, 6, 1.4)
-      fx.scorch(_q.set(this.pos.x, 0, 0), 20)
+      fx.scorch(_q.set(this.pos.x, 0, 0), 29)
     }
     if (this.towerBlown) { m.stepChunks(dt, t, fx, this.landFx, 11, !this.orbital); m.burnHoles(dt, fx) }
   }
@@ -490,7 +490,7 @@ export class StructureView {
     }
     // turrets: aim and fire at the nearest enemy sortie
     const alive = !this.fallen && this.destroyT < 0 && this.collapseT < 0
-    const range = this.fieldRange !== undefined ? this.fieldRange * WORLD_PER_UNIT : this.kind === 'bastion' ? 27 : 38
+    const range = this.fieldRange !== undefined ? this.fieldRange * WORLD_PER_UNIT : (this.kind === 'bastion' ? 22 : 32) * WORLD_PER_UNIT
     this.fireT -= dt
     const target = alive ? aim(this, range) : null
     if (this.mdl) this.mdl.aim(target, this.body.rotation.y, dt, alive)
@@ -534,11 +534,11 @@ export class StructureView {
       } else if (!this.towerBlown) { // stage 2: turrets eject and a main blast
         this.towerBlown = true
         _p.set(this.pos.x, 7, this.pos.z)
-        fx.explosion(_p, 3.0); fx.ring(_p.set(this.pos.x, 0.2, this.pos.z), 0xffc070, 2, 30, 0.9, 0.2); fx.debrisSpray(_p.setY(7), 40, 1.6)
+        fx.explosion(_p, 4.3); fx.ring(_p.set(this.pos.x, 0.2, this.pos.z), 0xffc070, 3, 45, 0.9, 0.2); fx.debrisSpray(_p.setY(7), 40, 1.6)
         fx.flash = Math.max(fx.flash, 0.25); fx.chroma = 1; fx.shake = 1.2
         this.turretBase.visible = false
         for (let i = 0; i < 5; i++) { _p.set(this.pos.x + R.sym(2.5), 6 + R.next() * 4, this.pos.z + R.sym(2.5)); const pp = _p.clone(); fx.after(0.1 + i * 0.12, () => fx.explosion(pp, 1.2 + R.next() * 0.8)) }
-        fx.scorch(this.pos, 8)
+        fx.scorch(this.pos, 12)
       } else if (t < 3.2) { // stage 3: sink and tilt
         const k = clamp((t - 0.9) / 2.0, 0, 1)
         this.tower.scale.y = 1 - 0.82 * k * k
@@ -565,11 +565,11 @@ export class StructureView {
       if (t >= 2.4 && !this.towerBlown) {
         this.towerBlown = true
         this.worldPoint(0, 6, 0, _p)
-        fx.explosion(_p, 7.5); fx.ring(this.worldPoint(0, 0.2, 0, _q), 0xffd090, 4, 90, 1.5, 1, 0.2); fx.ring(this.worldPoint(0, 1, 0, _q), 0xff8040, 2, 60, 1.1, 0.8, 1)
+        fx.explosion(_p, 10.5); fx.ring(this.worldPoint(0, 0.2, 0, _q), 0xffd090, 6, 130, 1.5, 1, 0.2); fx.ring(this.worldPoint(0, 1, 0, _q), 0xff8040, 3, 87, 1.1, 0.8, 1)
         fx.debrisSpray(_p, 120, 3.2); fx.pulse(_p, 0xffb070, 150, 0.9)
         fx.flash = Math.max(fx.flash, 0.4); fx.chroma = 1; fx.shake = 2.4
         this.sections.forEach((s, i) => { s.v.set((i - 1) * 4 * this.dir + R.sym(1), 5 + R.next() * 5, (R.next() - 0.5) * 12); s.w.set(R.sym(0.7), R.sym(0.4), R.sym(0.9)) })
-        fx.scorch(_q.set(this.pos.x, 0, 0), 20)
+        fx.scorch(_q.set(this.pos.x, 0, 0), 29)
       }
       if (this.towerBlown) {
         const tt = t - 2.4

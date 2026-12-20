@@ -13,6 +13,7 @@ import { composeSubject, composeTwo, DEFAULT_BOUNDS, type Bounds } from './cutca
 import { ChargeFx } from './charge'
 import { Post } from './post'
 import { CameraRig, keyExtent } from './camera'
+import { Minimap, type MapEntity } from './minimap'
 import { GLOW_COLORS, proceduralProvider } from './rigs/createRigModel'
 import type { ModelProvider } from './rigs/modelProvider'
 import { steerLateral } from './lanes'
@@ -50,6 +51,7 @@ export class SceneRuntime implements Director {
   readonly camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.5, 3000)
   readonly fx: Fx
   readonly overlay: Overlay
+  readonly mini: Minimap
   private charge = new ChargeFx()
   readonly rig = new CameraRig()
   post: Post
@@ -80,7 +82,7 @@ export class SceneRuntime implements Director {
   /** compose the field inside the window minus these pixel insets (see ViewInsets) */
   setViewInsets(i: ViewInsets | null): void {
     this.insets = i ? { ...i } : { top: 0, right: 0, bottom: 0, left: 0 }
-    this.overlay.setInsets(this.insets)
+    this.overlay.setInsets(this.insets); this.mini.setTop(this.insets.top)
     const { w, h } = this.lastSize
     if (w > 0) this.rig.setAspect(this.insetAspect(w, h))
   }
@@ -89,7 +91,41 @@ export class SceneRuntime implements Director {
     return Math.max(2, w - i.left - i.right) / Math.max(2, h - i.top - i.bottom)
   }
   setHud(s: HudSwitches): void { this.overlay.setHud(s) }
-  setReducedMotion(on: boolean): void { this.reducedMotion = on }
+  setReducedMotion(on: boolean): void { this.reducedMotion = on; this.rig.still = on }
+  // ---- commander view (the player's own camera: zoom, pan, reset; the staged cut-ins layer on top and hand back) ----
+  /** which side's Carrier the commander camera stands behind (the view is mirrored for side B) */
+  setViewSide(side: Side): void { this.rig.setView(side) }
+  zoomView(factor: number): void { this.rig.zoomBy(factor) }
+  setZoomView(z: number): void { this.rig.setZoom(z) }
+  resetView(): void { this.rig.resetView() }
+  /** drag the ground by screen pixels (what you grab follows the pointer) */
+  panPixels(dx: number, dy: number): void {
+    const { h } = this.lastSize; if (!h) return
+    const rg = this.rig, dist = rg.viewDist(rg.cmd.zoom), wpp = (2 * dist * Math.tan((this.camera.fov * Math.PI) / 360)) / h
+    const pitch = Math.asin(clamp(this.camera.position.y / Math.max(1, this.camera.position.distanceTo(rg.target)), 0.2, 1))
+    rg.panWorld(-dx * wpp, (dy * wpp) / Math.sin(pitch))
+  }
+  /** pan by a fraction of the screen height per second */
+  panKeys(right: number, up: number, dt: number): void {
+    const rg = this.rig, dist = rg.viewDist(rg.cmd.zoom), span = 2 * dist * Math.tan((rg.fov * Math.PI) / 360) * 0.9 * dt
+    rg.panWorld(right * span, up * span / Math.sin((45 * Math.PI) / 180))
+  }
+  screenSize(): { w: number; h: number } { return this.lastSize }
+  /** every machine and structure as a point on the deck, for the minimap */
+  mapEntities(out: MapEntity[]): void {
+    for (const u of this.units.values()) if (u.root.visible !== false && u.deadT < 0) out.push({ kind: 'unit', side: u.side, x: u.pos.x, z: u.pos.z, hullPct: u.hullPct, fallen: false })
+    for (const s of this.structs.values()) out.push({ kind: s.kind, side: s.side, x: s.pos.x, z: s.pos.z, hullPct: s.hullPct, fallen: s.fallen })
+  }
+  setMinimap(on: boolean): void { this.mini.setVisible(on) }
+  panToField(fieldX: number, z: number): void { this.rig.panTo(fieldX, z) }
+  get viewState(): { side: Side; x: number; z: number; zoom: number } { const c = this.rig.cmd; return { side: c.side, x: c.x, z: c.z, zoom: this.rig.zoom } }
+  /** world point under a screen pixel on the deck (null when the ray misses) */
+  groundAt(px: number, py: number, out: THREE.Vector3): THREE.Vector3 | null {
+    const { w, h } = this.lastSize; if (!w) return null
+    this.camera.updateMatrixWorld()
+    _ray.setFromCamera(_ndc.set((px / w) * 2 - 1, -(py / h) * 2 + 1), this.camera)
+    return _ray.ray.intersectPlane(_plane, out)
+  }
   // ---- projection helpers (screen = CSS px inside the host element) ----
   private toScreen(v: THREE.Vector3): ScreenPoint {
     this.camera.updateMatrixWorld(); const p = _pj.copy(v).project(this.camera)
@@ -173,6 +209,7 @@ export class SceneRuntime implements Director {
       enemyNear: (id) => this.enemyNearOf(id),
     }
     this.overlay = new Overlay(host)
+    this.mini = new Minimap(host, this)
     this.scene.add(this.charge.group)
     // the light rig is fixed so every scene shares one program set
     this.scene.add(this.hemi, this.key, this.rim, this.cutKey, this.cutRim, this.key.target, this.rim.target)
@@ -340,7 +377,7 @@ export class SceneRuntime implements Director {
     this.beatW = this.cut.phase === 'none' ? ramp : 0
     // slow orbit around the point, always from the field side so the action is in front
     const ang = (k - 0.5) * (b.kind === 'carrier' ? 0.7 : 0.5)
-    const r = b.kind === 'carrier' ? 100 : 62, h = b.kind === 'carrier' ? 46 : 28
+    const r = b.kind === 'carrier' ? 150 : 86, h = b.kind === 'carrier' ? 64 : 38
     // Bastions are filmed from the field side (the Carrier models behind them are tall and deep); the Carrier from beyond its flank
     const base = (b.dir > 0) === (b.kind === 'carrier') ? Math.PI : 0
     const a = base + ang + (b.kind === 'carrier' ? 0.75 * b.dir * -1 : 0.55 * b.dir * -1)
@@ -1089,6 +1126,7 @@ export class SceneRuntime implements Director {
     this.updateBeat(dt)
     this.placeCamera()
     this.updateOverlay(dt)
+    this.mini.update()
   }
 
   private placeCamera(): void {
@@ -1125,6 +1163,7 @@ export class SceneRuntime implements Director {
   private updateOverlay(dt: number): void {
     const ov = this.overlay
     const c = this.cut
+    this.mini.setHidden(!(c.phase === 'none' && this.rig.cutW < 0.02 && this.beatW < 0.02))
     ov.barsVisible = c.phase === 'none' && this.rig.cutW < 0.02
     ov.beginBars()
     if (ov.barsVisible) {
@@ -1235,7 +1274,7 @@ export class SceneRuntime implements Director {
   }
 
   dispose(): void {
-    this.overlay.dispose(); this.post.dispose()
+    this.overlay.dispose(); this.mini.dispose(); this.post.dispose()
     for (const u of this.units.values()) u.dispose()
     disposeTree(this.scene)
   }

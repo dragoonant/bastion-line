@@ -1,4 +1,4 @@
-import { LANE_W } from './util'
+import { LANE_W, LAT_REACH } from './util'
 import type { UnitView } from './units'
 import type { StructureView } from './structures'
 
@@ -11,9 +11,9 @@ import type { StructureView } from './structures'
  * `steerLateral` turns that into a target offset per unit, then runs a separation pass so no two machines overlap.
  */
 export const LANE_HALF = LANE_W / 2
-const EDGE = LANE_HALF - 5.5 // keep machines clear of the lane rails
-const MIN_SEP = 8.6
-const BASTION_CLEAR = 9
+const EDGE = LAT_REACH // keep machines clear of the lane rails
+const MIN_SEP = 8.4
+const BASTION_CLEAR = 15 // a Bastion is about 15 across: machines pass beside it
 
 /** 0, +1, -1, +2, -2 ... */
 export const slotIndex = (slot: number): number => Math.ceil(slot / 2) * (slot % 2 === 1 ? 1 : -1)
@@ -29,9 +29,9 @@ export function restLat(u: UnitView): number {
   if (u.latHint !== undefined) return clampLat(u.latHint * EDGE)
   const k = slotIndex(u.slot)
   switch (roleOf(u)) {
-    case 'front': return clampLat(k * 8.5)
-    case 'fan': return clampLat(k * 12 + (k === 0 ? 7 : 0))
-    case 'flank': return clampLat((k >= 0 ? 1 : -1) * 12 + k * 2)
+    case 'front': return clampLat(k * 12)
+    case 'fan': return clampLat(k * 17 + (k === 0 ? 10 : 0))
+    case 'flank': return clampLat((k >= 0 ? 1 : -1) * 18 + k * 3)
   }
 }
 const clampLat = (v: number): number => Math.max(-EDGE, Math.min(EDGE, v))
@@ -45,10 +45,10 @@ export function steerLateral(units: UnitView[], enemyOf: (u: UnitView) => UnitVi
       if (u.meleeKit || u.cls === 'brawler') {
         // close in around the target's flank: wide when far, tight when adjacent
         const side = u.slot % 2 === 0 ? 1 : -1
-        t = en.latTarget + side * Math.min(11, 4.5 + dx * 0.25)
+        t = en.latTarget + side * Math.min(15, 5 + dx * 0.22)
       } else if (u.cls === 'raider') {
         const side = u.slot % 2 === 0 ? -1 : 1
-        t = en.latTarget + side * Math.min(12, 6 + dx * 0.2)
+        t = en.latTarget + side * Math.min(17, 8 + dx * 0.2)
       } else {
         // marksmen keep their fan but lean a little toward the target so shots cross the field diagonally
         t = t * 0.75 + en.latTarget * 0.25

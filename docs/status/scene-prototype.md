@@ -212,3 +212,33 @@ The `storm` map is intentionally the dark-sand map: the cloud decks and lightnin
 
 ### Storm haze (overview cue)
 `env.ts` `buildStorm`: three drifting ochre haze layers (y 3, 8.5, 16; one on low quality), thin over the lanes and heavy toward the field edges, lifted by lightning; plus wind-driven grit streaks, all moving +x, denser at the edges (none on low quality). Shots: `ov-*-storm.png` (3 matchups) and `storm-lane-view.png`. Storm with 20 units: about 59-61 fps, 4 ms frame cost on the RTX 5080 (ground map unchanged at 1.2 ms).
+
+## Field scale and the commander camera (visual only; no rules or tuning changed)
+
+The field is drawn about 1.7x longer and 1.5x wider, with the machines 0.8x as large, so a lane now reads about 27 machine heights long. Engine units, ranges, speeds and `tuning.json` are untouched.
+
+| constant (`src/scene/util.ts`) | before | now |
+|---|---|---|
+| `WORLD_PER_UNIT` | 1.2 | 2.0 (field 200 world units long) |
+| `LANE_W` / `DIVIDER_W` | 40 / 4 | 60 / 6 |
+| `UNIT_SCALE` (`US`) | 3.3 | 2.6 |
+| `LAT_REACH` (lateral reach across a lane, lat = +-1) | lane half - 5.5 | 0.8 x lane half (24) |
+| `BASTION_SCALE` (stand-in), `BASTION_K` (GLB world scale) | 1.3 / 1.0 | 1.7 / 1.5 |
+| `CARRIER_XS/YS/ZS` (stand-in), `CARRIER_K` (GLB world scale) | 1.45/1.45/2.45 / 1.0 | 2.03/2.03/3.43 / 1.45 |
+| `BASTION_X` (fallback only) | 17.5 | 22 (the rules' `field.bastionX`; the frame's `SceneStructure.x` wins) |
+
+- Props that were tied to the old size grew with it: lane texture (4096 px wide), env debris, rocks, skyline, storm haze and grit, deep-sea kelp, pipelines, planet-side debris; placement ring (the engine's engage radius is now multiplied by `WORLD_PER_UNIT`, which it was not before), landing marker, launch catapult start and height; structure destruction rings, scorch and explosions; beat cameras for Bastion and Carrier beats; lateral slotting in `lanes.ts` (machines spread across the 60-wide lane: front 12, fan 17-27, flank 18, Bastion clearance 15).
+- The structure GLBs are enlarged through `StructureModel`'s new `wk` (world units per model unit) argument; Carriers are still placed by their bounds with the front edge on the field line.
+
+### Commander view (`CameraPreset 'commander'`, the game's default)
+- Stands behind the player's own Carrier looking up the field, player at the bottom of the screen. `viewSide: 'A' | 'B'` (Battlefield prop, `rt.setViewSide`) mirrors it for side B (the client takes `?view=b` for a mirror check; the engine's own side stays A).
+- Zoom 0.4-1.0x (mouse wheel, pinch, `+` / `-`), pan (right or middle button drag, two-finger drag, arrow keys when not aiming; WASD on the demo page, where those letters are free), `C` or `Home` resets. Everything is clamped to the field; zoom out raises the pitch so the whole lane stays on screen.
+- Input lives in `src/scene/camInput.ts` (`attachCameraInput(el, rt, opts)`): clicks on the HUD, the minimap, veils and the Strike press-catcher never pan; a drag that moved swallows the context menu that follows it, so a right-drag never cancels a placement.
+- Staged cut-ins, slow-motion beats and the end sequence layer on top as before and hand back to the player's view. Reduced motion (`setReducedMotion`) removes all automatic camera drift.
+- The viewport insets are now measured from the real `.top` bar (the selector used to be `.topbar`, which matched nothing, so the field was composed under the whole top bar).
+- Minimap (`src/scene/minimap.ts`, `Battlefield minimap` prop, `rt.setMinimap`): both lanes, the structures, one dot per machine by side, the camera's view on the deck as a gold quadrilateral; the player's side is always at the left; click or drag to move the view; fades out during cut-ins.
+- Client mapping: placement, landing markers, unit tags, inbound markers and hit-testing all go through `projectLane` / `unprojectScreen` / `projectEntity`, so they follow zoom, pan and mirror unchanged; `FieldOverlay` refreshes its zone polygons every 40 ms while aiming; the callout feed moved down to make room for the minimap.
+- The demo page has a Commander button, a Map toggle and a View A/B toggle; `?cam=commander&minimap=1&view=b`.
+
+### Screenshots (`docs/status/scene/field-scale/`)
+Real client (`node tools/scene/client-shots.mjs --url http://localhost:5298`): `client-{orbit,ground,storm}-{default,zoomed-out,zoomed-in}.png` and `client-orbit-sideB-mirror.png`. Demo page (`node tools/scene/cmd-shots.mjs --url http://localhost:5298/battlefield.html`): `cmd-*.png`.

@@ -4,9 +4,11 @@ const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
 const i = process.argv.indexOf('--url')
 const url = i >= 0 ? process.argv[i + 1] : 'http://localhost:5297/battlefield.html'
+const qi = process.argv.indexOf('--q')
+const extra = qi >= 0 ? '&' + process.argv[qi + 1] : ''
 const b = await chromium.launch({ headless: true, args: ['--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=d3d11'] })
 const p = await b.newPage({ viewport: { width: 1600, height: 900 } })
-await p.goto(`${url}?autoplay=0&quality=high&models=glb&match=dominion2`)
+await p.goto(`${url}?autoplay=0&quality=high&models=glb&match=dominion2${extra}`)
 await p.waitForFunction(() => window.__blReady === true, null, { timeout: 120000 })
 console.log('renderer', await p.evaluate(() => { const c = document.createElement('canvas').getContext('webgl2'); return c.getParameter(c.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL) }))
 for (const n of [0, 10, 20]) {

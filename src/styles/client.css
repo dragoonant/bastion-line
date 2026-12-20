@@ -308,7 +308,7 @@ textarea { width: 100%; resize: none; font: 600 15px/1.3 Consolas, monospace; wo
 .tac.used { opacity: .5; box-shadow: inset 5px 0 0 var(--haze); } .tac.used b { text-decoration: line-through; }
 .tac.armed { background: var(--signal); }
 .tac.empty { background: rgba(28,36,48,.7); color: var(--haze); box-shadow: none; }
-.feed { position: absolute; right: 10px; top: 128px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; pointer-events: none !important; max-width: 30vw; }
+.feed { position: absolute; right: 10px; top: 236px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; pointer-events: none !important; max-width: 30vw; }
 .call { font: 400 15px var(--display); letter-spacing: .1em; text-transform: uppercase; background: rgba(20,26,34,.82); padding: 3px 10px; box-shadow: inset -4px 0 0 var(--haze); animation: slidein .2s ease-out; text-align: right; }
 .call.c-A { box-shadow: inset -4px 0 0 var(--mine); } .call.c-B { box-shadow: inset -4px 0 0 var(--theirs); } .call.big { font-size: 18px; color: var(--signal); }
 @keyframes slidein { from { transform: translateX(30px); opacity: 0; } }

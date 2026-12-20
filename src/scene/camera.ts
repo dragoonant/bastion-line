@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import type { CameraPreset } from './types'
-import { BASTION_SCALE, BASTION_X, damp, LANE_W, LANE_Z, wx } from './util'
+import type { CameraPreset, Side } from './types'
+import { WORLD_PER_UNIT, BASTION_K, BASTION_X, CARRIER_K, clamp, damp, LANE_W, LANE_Z, lerp, wx } from './util'
 
 /** The points the default camera must keep on screen: both Carriers, all four Bastions and both launch rails. */
 function keyPoints(): THREE.Vector3[] {
@@ -10,10 +10,11 @@ function keyPoints(): THREE.Vector3[] {
   }
   const half = LANE_Z + LANE_W / 2
   // frame the lanes; the Carriers (up to 43 deep, 36 high) may crop at the screen edge: only their bows (the first 12 units past the field line, catapults and launch sockets) must stay in view
-  box(wx(0) - 6, 0, 6, half - 6, 18) // Carrier A bow
-  box(wx(100) + 6, 0, 6, half - 6, 18) // Carrier B bow
-  for (const bx of [BASTION_X, 100 - BASTION_X]) for (const z of [-LANE_Z, LANE_Z]) box(wx(bx), z, 5.8 * BASTION_SCALE, 5.8 * BASTION_SCALE, 11.5 * BASTION_SCALE) // four Bastions
-  for (const x of [0, 100]) for (const z of [-LANE_Z, LANE_Z]) pts.push(new THREE.Vector3(wx(x), 9, z)) // machines at the rail heads
+  const bow = 6 * CARRIER_K, bh = 18 * CARRIER_K
+  box(wx(0) - bow, 0, bow, half - 6, bh) // Carrier A bow
+  box(wx(100) + bow, 0, bow, half - 6, bh) // Carrier B bow
+  for (const bx of [BASTION_X, 100 - BASTION_X]) for (const z of [-LANE_Z, LANE_Z]) box(wx(bx), z, 5.8 * BASTION_K, 5.8 * BASTION_K, 11.5 * BASTION_K) // four Bastions
+  for (const x of [0, 100]) for (const z of [-LANE_Z, LANE_Z]) pts.push(new THREE.Vector3(wx(x), 7, z)) // machines at the rail heads
   return pts
 }
 const KEY = keyPoints()
@@ -70,6 +71,7 @@ export function fitOverview(aspect: number): Framing {
 }
 
 /** Smoothed camera presets. Cut-in cameras are layered on top by the runtime via `cut`. */
+const CMD_FOV = 40, CMD_DIST = 122, CMD_X0 = 32, ZOOM_MIN = 0.4
 export class CameraRig {
   preset: CameraPreset = 'overview'
   readonly pos = new THREE.Vector3(-58, 38, 74)
@@ -85,6 +87,52 @@ export class CameraRig {
   private fit: Framing = fitOverview(16 / 9)
   private aspect = 16 / 9
 
+  /** reduced motion: no automatic drift */
+  still = false
+  /** commander view: the player's Carrier at the bottom of the screen, looking up the field (mirrored for side B). x is the field x under the screen centre, z the world z */
+  readonly cmd = { side: 'A' as Side, x: CMD_X0, z: 0, zoom: 1 } // x = distance from the player's own Carrier line in field units
+  private cmdGoal = { x: CMD_X0, z: 0, zoom: 1 }
+  /** goal zoom/pan (the camera eases to them); the clamps keep the field in view */
+  get zoom(): number { return this.cmdGoal.zoom }
+  setView(side: Side): void { if (this.cmd.side !== side) { this.cmd.side = side; this.resetView(true) } }
+  resetView(snap = false): void {
+    this.cmdGoal.x = CMD_X0; this.cmdGoal.z = 0; this.cmdGoal.zoom = 1
+    if (snap) { this.cmd.x = CMD_X0; this.cmd.z = 0; this.cmd.zoom = 1; this.first = true }
+  }
+  zoomBy(f: number): void { this.cmdGoal.zoom = clamp(this.cmdGoal.zoom * f, ZOOM_MIN, 1); this.clampView() }
+  setZoom(z: number): void { this.cmdGoal.zoom = clamp(z, ZOOM_MIN, 1); this.clampView() }
+  /** move the view centre: dx across the field (screen right), dy up the field (screen up), in world units */
+  panWorld(dRight: number, dForward: number): void {
+    const d = this.cmd.side === 'A' ? 1 : -1
+    this.cmdGoal.x += dForward / WORLD_PER_UNIT
+    this.cmdGoal.z += dRight * d
+    this.clampView()
+  }
+  /** jump the view centre to a field x / world z */
+  panTo(fieldX: number, z: number): void { this.cmdGoal.x = this.cmd.side === 'A' ? fieldX : 100 - fieldX; this.cmdGoal.z = z; this.clampView() }
+  private clampView(): void {
+    const g = this.cmdGoal, zk = (g.zoom - ZOOM_MIN) / (1 - ZOOM_MIN)
+    g.x = clamp(g.x, lerp(46, 4, zk), lerp(54, 96, zk))
+    const zr = lerp(0, LANE_Z + LANE_W / 2 - 18, Math.sqrt(zk)); g.z = clamp(g.z, -zr, zr)
+  }
+  /** world distance from the camera to the view centre at the current zoom */
+  viewDist(zoom = this.cmd.zoom): number {
+    // the lanes fill about three quarters of the width at full zoom; a wide-and-short field area (the HUD eats the height) keeps a minimum reach
+    const base = Math.max(CMD_DIST, (2 * (LANE_Z + LANE_W / 2) * 1.2) / (2 * Math.tan((CMD_FOV * Math.PI) / 360) * this.aspect))
+    return base / zoom
+  }
+  private commander(pos: THREE.Vector3, target: THREE.Vector3): void {
+    const c = this.cmd, g = this.cmdGoal
+    // eased view state: pan and zoom glide, the camera itself follows without extra lag
+    const k = 1 - Math.exp(-14 * this.lastDt)
+    c.x += (g.x - c.x) * k; c.z += (g.z - c.z) * k; c.zoom += (g.zoom - c.zoom) * k
+    const d = c.side === 'A' ? 1 : -1, zk = (c.zoom - ZOOM_MIN) / (1 - ZOOM_MIN)
+    const pitch = (lerp(62, 46, zk) * Math.PI) / 180, dist = this.viewDist(c.zoom)
+    const fx = wx(d > 0 ? c.x : 100 - c.x)
+    target.set(fx, 0, c.z)
+    pos.set(fx - d * Math.cos(pitch) * dist, Math.sin(pitch) * dist, c.z)
+  }
+  private lastDt = 0.016
   setAspect(a: number): void {
     if (Math.abs(a - this.aspect) < 1e-3) return
     this.aspect = a; this.fit = fitOverview(a); this.first = true
@@ -92,28 +140,30 @@ export class CameraRig {
   get overviewFit(): Framing { return this.fit }
 
   desired(time: number, focus: THREE.Vector3, laneFocus: [THREE.Vector3, THREE.Vector3]): void {
-    const dr = (a: number, s: number) => Math.sin(time * s) * a
+    const dr = (a: number, s: number) => (this.still ? 0 : Math.sin(time * s) * a)
     switch (this.preset) {
       case 'overview': {
         const f = this.fit
         this.dp.set(f.pos.x + dr(2.2, 0.071), f.pos.y + dr(1.0, 0.093), f.pos.z + dr(1.6, 0.052))
         this.dt.set(f.target.x + dr(1.4, 0.05), f.target.y, f.target.z + dr(0.6, 0.043)); this.dfov = f.fov; break
       }
+      case 'commander': { this.commander(this.dp, this.dt); this.dfov = CMD_FOV; break }
       case 'lane0': case 'lane1': {
         const f = laneFocus[this.preset === 'lane0' ? 0 : 1]
-        this.dp.set(f.x - 40 + dr(3, 0.11), 50 + dr(1, 0.13), f.z + 74); this.dt.set(f.x + 4, 2, f.z + 2); this.dfov = 40; break
+        this.dp.set(f.x - 66 + dr(5, 0.11), 82 + dr(1.6, 0.13), f.z + 120); this.dt.set(f.x + 6, 3, f.z + 3); this.dfov = 40; break
       }
       case 'horizon': // low and wide, looking across the field at the sky: the showcase for the environments
-        this.dp.set(-62 + dr(3, 0.07), 12 + dr(0.8, 0.09), 72 + dr(2, 0.05)); this.dt.set(18 + dr(2, 0.04), 26, -80); this.dfov = 54; break
+        this.dp.set(-105 + dr(5, 0.07), 20 + dr(1.3, 0.09), 120 + dr(3, 0.05)); this.dt.set(30 + dr(3, 0.04), 44, -130); this.dfov = 54; break
       case 'unit':
-        this.dp.set(focus.x + this.unitDir * 20 + dr(1.2, 0.2), 19 + dr(0.5, 0.17), focus.z + 44 * this.unitSide + dr(1, 0.13)); this.dt.set(focus.x + this.unitDir * 0.5, 6.2, focus.z); this.dfov = 30; break
+        this.dp.set(focus.x + this.unitDir * 16 + dr(1, 0.2), 15 + dr(0.4, 0.17), focus.z + 35 * this.unitSide + dr(0.8, 0.13)); this.dt.set(focus.x + this.unitDir * 0.4, 4.9, focus.z); this.dfov = 30; break
       case 'follow':
-        this.dp.set(focus.x - 44 + dr(2, 0.17), 38 + dr(0.8, 0.2), focus.z + 70 + dr(1.5, 0.12)); this.dt.set(focus.x + 3, 3.2, focus.z); this.dfov = 36; break
+        this.dp.set(focus.x - 72 + dr(3, 0.17), 62 + dr(1.3, 0.2), focus.z + 112 + dr(2.4, 0.12)); this.dt.set(focus.x + 5, 4, focus.z); this.dfov = 36; break
     }
     if (this.first) { this.pos.copy(this.dp); this.target.copy(this.dt); this.fov = this.dfov; this.first = false }
   }
   step(dt: number): void {
-    const r = 2.3
+    this.lastDt = dt
+    const r = this.preset === 'commander' ? 18 : 2.3
     this.pos.set(damp(this.pos.x, this.dp.x, r, dt), damp(this.pos.y, this.dp.y, r, dt), damp(this.pos.z, this.dp.z, r, dt))
     this.target.set(damp(this.target.x, this.dt.x, r * 1.3, dt), damp(this.target.y, this.dt.y, r, dt), damp(this.target.z, this.dt.z, r * 1.3, dt))
     this.fov = damp(this.fov, this.dfov, r, dt)

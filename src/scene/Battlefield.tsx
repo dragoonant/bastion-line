@@ -39,6 +39,10 @@ export interface BattlefieldProps {
   /** continuous card placement: shades the legal area, shows the ghost, ring and catapult arc; reports via callbacks.onPlace. null/undefined ends it */
   placement?: PlacementSpec | null
   callbacks?: SceneCallbacks
+  /** the commander camera stands behind this side's Carrier (the view is mirrored for B). Default 'A' */
+  viewSide?: Side
+  /** corner minimap (click to jump the view). Default off */
+  minimap?: boolean
   /** called every real frame before the scene updates (a host can feed frames and events here) */
   driver?: (dt: number, rt: SceneRuntime) => void
   onReady?: (h: BattlefieldHandle) => void
@@ -102,6 +106,8 @@ export function Battlefield(props: BattlefieldProps) {
   useEffect(() => { handle.current?.rt.setHud(hud ?? {}) }, [hud?.callouts, hud?.endBanner, hud?.strikeRings, hud?.gauges, hud?.surgeText])
   useEffect(() => { handle.current?.rt.setReducedMotion(!!props.reducedMotion) }, [props.reducedMotion])
   useEffect(() => { handle.current?.rt.setPlacement(props.placement ?? null) }, [props.placement])
+  useEffect(() => { handle.current?.rt.setViewSide(props.viewSide ?? 'A') }, [props.viewSide])
+  useEffect(() => { handle.current?.rt.setMinimap(!!props.minimap) }, [props.minimap])
   useEffect(() => { if (props.camera) handle.current?.rt.setCamera(props.camera) }, [props.camera])
   useEffect(() => { if (props.frame) handle.current?.rt.pushFrame(props.frame) }, [props.frame])
   useEffect(() => { if (props.events?.length) handle.current?.rt.play(props.events) }, [props.events])

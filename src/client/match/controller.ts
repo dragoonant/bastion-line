@@ -120,7 +120,7 @@ export class MatchController {
     this.handle = h
     h.rt.reset()
     h.rt.setEnv(this.meta.env)
-    h.rt.setCamera('overview')
+    h.rt.setCamera('commander')
     h.rt.pushFrame(this.adapter.frame(this.driver.state))
     useMatch.setState({ ready: true })
     this.last = performance.now()

@@ -142,8 +142,8 @@ test('two guests meet in a private room, fly the match to the end, and both get 
   await expect(a.page.getByTestId('side-A')).toContainText('Vale')
   await expect(b.page.getByTestId('side-A')).toContainText('Okoro')
   await expect(a.page.getByTestId('side-B')).toContainText('Okoro')
-  // both seats see the same composition: own Carrier line on the left, the enemy's on the right, lane 1 above lane 2,
-  // and the same four points of the field at the same pixels (the camera is the same overview for both)
+  // both seats see the same composition: own Carrier line at the bottom, the enemy's above, lane 1 left of lane 2,
+  // and the same four points of the field at the same pixels (the camera is the same commander view for both)
   const layout = (p: Page): Promise<number[][]> => p.evaluate(() => {
     const rt = (window as unknown as { __blc: { ctl(): { handle: { rt: { projectLane(side: string, lane: number, pos: number): { x: number; y: number } } } } } }).__blc.ctl().handle.rt
     return (['A', 'B'] as const).flatMap((sd) => [0, 1].map((ln) => { const q = rt.projectLane(sd, ln, 0.1); return [Math.round(q.x), Math.round(q.y)] }))
@@ -151,8 +151,9 @@ test('two guests meet in a private room, fly the match to the end, and both get 
   await expect.poll(async () => { const [la, lb] = [await layout(a.page), await layout(b.page)]; return Math.max(...la.flatMap((q, i) => [Math.abs(q[0]! - lb[i]![0]!), Math.abs(q[1]! - lb[i]![1]!)])) }, { timeout: 20_000 }).toBeLessThanOrEqual(6)
   for (const p of [a.page, b.page]) {
     const [a0, a1, b0, b1] = await layout(p)
-    expect(a0![0]!).toBeLessThan(b0![0]!); expect(a1![0]!).toBeLessThan(b1![0]!)
-    expect(a0![1]!).toBeLessThan(a1![1]!); expect(b0![1]!).toBeLessThan(b1![1]!)
+    // commander view: own Carrier line at the bottom (larger y), the enemy's above it; lane 1 left of lane 2
+    expect(a0![1]!).toBeGreaterThan(b0![1]!); expect(a1![1]!).toBeGreaterThan(b1![1]!)
+    expect(a0![0]!).toBeLessThan(a1![0]!); expect(b0![0]!).toBeLessThan(b1![0]!)
   }
   if (SHOTS) { await a.page.waitForTimeout(2500); await shot(a.page, '10-match-a'); await shot(b.page, '11-match-b') }
   // the launched unit is an enemy unit on the other player's screen

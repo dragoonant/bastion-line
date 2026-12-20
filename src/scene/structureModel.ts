@@ -42,11 +42,14 @@ export class StructureModel {
   readonly faction: Faction
   readonly depth: number; readonly halfZ: number; readonly top: number; readonly bottom: number
 
-  constructor(asset: StructureAsset, scale: number, glow: number) {
-    this.asset = asset; this.scale = scale; this.faction = asset.entry.faction
+  /** world units per model unit (the art is drawn this much bigger than 1:1) */
+  readonly wk: number
+
+  constructor(asset: StructureAsset, scale: number, glow: number, wk = 1) {
+    this.asset = asset; this.scale = scale; this.wk = wk; this.faction = asset.entry.faction
     this.inst = asset.scene.clone(true)
     this.root.add(this.inst)
-    this.root.scale.setScalar(1 / scale)
+    this.root.scale.setScalar(wk / scale)
     const b = asset.entry.bounds
     this.depth = b.max[0]! - b.min[0]!; this.halfZ = Math.max(Math.abs(b.min[2]!), Math.abs(b.max[2]!)); this.top = b.max[1]!; this.bottom = b.min[1]!
     // one material clone per instance: flash and the damaged-map swap must not leak to the other structures that share the GLB
@@ -166,7 +169,7 @@ export class StructureModel {
   /** throw the hull chunks and turrets apart; `spread` is the outward speed in world units per second */
   scatter(spread: number, up: number, spin: number): void {
     this.scattered = true
-    const k = 1 / this.scale
+    const k = 1 / this.wk
     for (const c of this.chunks) {
       const hp = _v.copy(c.home)
       const out = Math.hypot(hp.x, hp.z) || 1
@@ -177,7 +180,7 @@ export class StructureModel {
   }
   /** integrate the flying chunks; calls land(worldPos, size) on first ground contact. Chunks and rubble burn and smoke. */
   stepChunks(dt: number, time: number, fx: Fx, land: (p: THREE.Vector3, size: number) => void, g: number, ground = true): void {
-    const k = 1 / this.scale
+    const k = 1 / this.wk
     const floor0 = -this.root.position.y * k
     for (const c of this.chunks) {
       if (c.landed < 0) {
@@ -185,19 +188,19 @@ export class StructureModel {
         c.o.position.addScaledVector(c.v, dt)
         _e.set(c.w.x * dt, c.w.y * dt, c.w.z * dt); _q.setFromEuler(_e); c.o.quaternion.premultiply(_q)
         const fl = floor0 + c.half * (c.turret ? 0.6 : 0.45)
-        if (!ground) { if ((c.o.position.y - floor0) * this.scale < -45) { c.o.visible = false; c.landed = time; continue } }
+        if (!ground) { if ((c.o.position.y - floor0) * this.wk < -45) { c.o.visible = false; c.landed = time; continue } }
         else if (c.o.position.y <= fl && c.v.y < 0) {
           c.o.position.y = fl
-          if (c.bounces++ === 0) { c.v.y *= -0.22; c.v.x *= 0.45; c.v.z *= 0.45; c.w.multiplyScalar(0.4); c.o.getWorldPosition(_w); land(_w, c.half * this.scale) }
+          if (c.bounces++ === 0) { c.v.y *= -0.22; c.v.x *= 0.45; c.v.z *= 0.45; c.w.multiplyScalar(0.4); c.o.getWorldPosition(_w); land(_w, c.half * this.wk) }
           else { c.v.set(0, 0, 0); c.w.set(0, 0, 0); c.landed = time }
         }
-        if (R.next() < dt * 44) { c.o.getWorldPosition(_w); fx.smokeTrail(_w, c.half * 0.8 * this.scale, 2.6, 0.1); if (R.next() < 0.7) fx.fireTrail(_w, c.half * 0.5 * this.scale) }
+        if (R.next() < dt * 44) { c.o.getWorldPosition(_w); fx.smokeTrail(_w, c.half * 0.8 * this.wk, 2.6, 0.1); if (R.next() < 0.7) fx.fireTrail(_w, c.half * 0.5 * this.wk) }
       } else if (c.o.visible) {
         const age = time - c.landed
         // the broken edge of the landed chunk and the hole it left behind burn for a while, hiding the open inside faces
         if (age < 14 && R.next() < dt * (20 * (1 - age / 14) + 2)) {
           c.o.getWorldPosition(_w); _w.x += R.sym(c.half * 0.5); _w.z += R.sym(c.half * 0.5); _w.y += c.half * 0.2
-          fx.smokeTrail(_w, c.half * 0.7 * this.scale, 3.2, 0.1); if (R.next() < 0.7) fx.fireTrail(_w, c.half * 0.5 * this.scale)
+          fx.smokeTrail(_w, c.half * 0.7 * this.wk, 3.2, 0.1); if (R.next() < 0.7) fx.fireTrail(_w, c.half * 0.5 * this.wk)
         }
       }
     }

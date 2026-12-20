@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import '../styles/base.css'
 import './fonts/fonts.css'
 import { Battlefield, type BattlefieldHandle } from './Battlefield'
+import { attachCameraInput } from './camInput'
 import type { CameraPreset, Env, QualityTier, SceneCallbacks } from './types'
 import type { ModelProvider } from './rigs/modelProvider'
 import { structureAssets } from './rigs/structureProvider'
@@ -80,10 +81,13 @@ function App() {
   const [quality, setQuality] = useState<QualityTier>((params.get('quality') as QualityTier) || 'high')
   const [env, setEnv] = useState<Env>((params.get('env') as Env) || 'orbit')
   const [cam, setCam] = useState<CameraPreset>((params.get('cam') as CameraPreset) || 'overview')
+  const [map, setMap] = useState(params.get('minimap') === '1')
+  const [viewSide, setViewSide] = useState<'A' | 'B'>(params.get('view') === 'b' ? 'B' : 'A')
   const [playing, setPlaying] = useState(autoplay)
   const [t, setT] = useState(0)
   const [hud, setHud] = useState('')
   const [ready, setReady] = useState(false)
+  const detachInput = useRef<(() => void) | null>(null)
 
   const onReady = useCallback((h: BattlefieldHandle) => {
     hRef.current = h
@@ -91,6 +95,7 @@ function App() {
     p.env = ((params.get('env') as Env) || 'orbit')
     h.rt.setEnv(p.env)
     h.rt.setCamera(((params.get('cam') as CameraPreset) || 'overview'))
+    detachInput.current?.(); detachInput.current = attachCameraInput(document.body, h.rt, { leftDrag: true, wasd: true, ignore: (t) => t instanceof Element && !!t.closest('.ui, [data-testid=minimap]') })
     p.restart()
     const start = Number(params.get('t') ?? 0)
     if (start > 0) p.seek(start)
@@ -101,6 +106,12 @@ function App() {
       renderNow: () => { h.rt.overlay.update(0, h.rt.camera); h.renderNow() },
       setEnv: (e: Env) => { p.env = e; h.rt.setEnv(e); setEnv(e) },
       setCamera: (c: CameraPreset) => { h.rt.setCamera(c); setCam(c) },
+      setViewSide: (v: 'A' | 'B') => { h.rt.setViewSide(v); setViewSide(v) },
+      setMinimap: (on: boolean) => { h.rt.setMinimap(on); setMap(on) },
+      zoomView: (z: number) => h.rt.setZoomView(z),
+      panView: (fx: number, z: number) => h.rt.panToField(fx, z),
+      resetView: () => h.rt.resetView(),
+      viewState: () => h.rt.viewState,
       setPlacement: (z: import('./types').PlacementSpec | null) => h.rt.setPlacement(z, true),
       placeAt: (lane: 0 | 1, pos: number, lat: number, phase: 'move' | 'release' = 'move') => { const r = h.rt.placeAt(lane, pos, lat, phase); h.rt.placementSnap(); return r },
       focusUnit: (id: string, flip = 1, side?: number) => { h.rt.focusUnit(id, flip, side); setCam('unit') },
@@ -197,7 +208,7 @@ function App() {
 
   return (
     <>
-      <Battlefield callbacks={pageCallbacks} provider={provider} quality={quality} driver={driver} onReady={onReady} />
+      <Battlefield minimap={map} viewSide={viewSide} callbacks={pageCallbacks} provider={provider} quality={quality} driver={driver} onReady={onReady} />
       <div className="ui top">
         <div className="grp">
           <Btn label={playing ? 'Pause' : 'Play'} onClick={toggle} />
@@ -207,7 +218,11 @@ function App() {
           {(['orbit', 'ground', 'storm', 'deep'] as Env[]).map((e) => <Btn key={e} on={env === e} label={e} onClick={() => chooseEnv(e)} />)}
         </div>
         <div className="grp">
-          {(['overview', 'lane0', 'lane1', 'follow', 'horizon'] as CameraPreset[]).map((c) => <Btn key={c} on={cam === c} label={c === 'overview' ? 'Overview' : c === 'follow' ? 'Follow' : c === 'horizon' ? 'Horizon' : `Lane ${Number(c.slice(4)) + 1}`} onClick={() => chooseCam(c)} />)}
+          {(['commander', 'overview', 'lane0', 'lane1', 'follow', 'horizon'] as CameraPreset[]).map((c) => <Btn key={c} on={cam === c} label={c === 'commander' ? 'Commander' : c === 'overview' ? 'Overview' : c === 'follow' ? 'Follow' : c === 'horizon' ? 'Horizon' : `Lane ${Number(c.slice(4)) + 1}`} onClick={() => chooseCam(c)} />)}
+        </div>
+        <div className="grp">
+          <Btn label={map ? 'Map on' : 'Map off'} on={map} onClick={() => setMap(!map)} />
+          <Btn label={viewSide === 'A' ? 'View A' : 'View B'} onClick={() => setViewSide(viewSide === 'A' ? 'B' : 'A')} />
         </div>
         <div className="grp">
           {(['high', 'medium', 'low'] as QualityTier[]).map((q) => <Btn key={q} on={quality === q} label={q} onClick={() => chooseQ(q)} />)}

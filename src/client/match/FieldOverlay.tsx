@@ -27,7 +27,7 @@ function useRefresh(on: boolean) {
   const [, bump] = useReducer((n: number) => n + 1, 0)
   useEffect(() => {
     if (!on) return
-    const id = window.setInterval(bump, 120) // the camera can move (cut-ins, beats): keep the marks on the lanes
+    const id = window.setInterval(bump, 40) // the camera can move (zoom, pan, cut-ins, beats): keep the marks on the lanes
     window.addEventListener('resize', bump)
     return () => { window.clearInterval(id); window.removeEventListener('resize', bump) }
   }, [on])

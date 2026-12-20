@@ -188,7 +188,7 @@ export interface HudSwitches {
 /** a screen point in CSS pixels inside the scene host */
 export interface ScreenPoint { x: number; y: number; visible: boolean }
 export interface LanePoint { lane: Lane; /** 0..1 from `side`'s Carrier line */ pos: number; /** -1..1 */ lat: number; /** the point is inside a lane's playable area */ inside: boolean }
-export type CameraPreset = 'overview' | 'lane0' | 'lane1' | 'follow' | 'horizon' | 'unit'
+export type CameraPreset = 'commander' | 'overview' | 'lane0' | 'lane1' | 'follow' | 'horizon' | 'unit'
 
 export interface CutRect { x: number; y: number; w: number; h: number }
 export interface CutAnchors {
