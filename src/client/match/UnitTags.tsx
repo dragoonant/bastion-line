@@ -24,6 +24,7 @@ export function UnitTags({ handle }: { handle: BattlefieldHandle | null }) {
   const held = useMatch((m) => m.held || m.aim !== null || m.over)
   const selected = useMatch((m) => m.selected)
   const following = useMatch((m) => m.following)
+  const followSide = useMatch((m) => m.followSide)
   if (!handle || !s || held || s.ended) return null
   const hz = tn(s, 'tick.hz')
   const c = ctl()
@@ -38,7 +39,7 @@ export function UnitTags({ handle }: { handle: BattlefieldHandle | null }) {
         const why = manual && c ? c.driver.check(ab.targeting === 'self' || ab.targeting === 'lock' ? { type: 'ability', slot: u.slot } : { type: 'ability', slot: u.slot, point: Math.round(u.x), lane: u.lane }) : null
         const ready = why === null || why === 'point out of range'
         return (
-          <Tag key={id} id={id} handle={handle} className={`utag ut-${side}${side === 'A' && selected === u.slot ? ' sel' : ''}${side === 'A' && following === u.slot ? ' fol' : ''}`}>
+          <Tag key={id} id={id} handle={handle} className={`utag ut-${side}${side === 'A' && selected === u.slot ? ' sel' : ''}${side === followSide && following === u.slot ? ' fol' : ''}`}>
             {manual && (
               <button className={'ut-ab' + (ready ? ' on' : '')} data-testid={`field-ability-${u.slot}`} aria-label={ab.name} onPointerDown={stop} onPointerUp={stop} onClick={(e) => { e.stopPropagation(); c?.ability(u.slot) }}>
                 <span>{ab.name}</span>

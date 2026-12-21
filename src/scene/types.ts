@@ -146,6 +146,8 @@ export interface SceneCallbacks {
   onPlace?: (hit: PlacementHit) => void
   /** screen anchor of the ghost for a client-drawn readout: CSS pixels inside the scene host */
   onPlaceAnchor?: (a: { x: number; y: number; visible: boolean }) => void
+  /** the camera changed shot: a View button, or player input that took a fixed shot back to the commander view */
+  onCamera?: (preset: CameraPreset) => void
 }
 
 /** Imperative director: events can also be pushed without React props. */
@@ -199,7 +201,12 @@ export interface HudSwitches {
 /** a screen point in CSS pixels inside the scene host */
 export interface ScreenPoint { x: number; y: number; visible: boolean }
 export interface LanePoint { lane: Lane; /** 0..1 from `side`'s Carrier line */ pos: number; /** -1..1 */ lat: number; /** the point is inside a lane's playable area */ inside: boolean }
-export type CameraPreset = 'commander' | 'overview' | 'lane0' | 'lane1' | 'follow' | 'horizon' | 'unit'
+/**
+ * 'commander' is the player's own camera (pan, zoom, turn, follow). Fixed shots: 'overview' (the whole battle), 'lane0' / 'lane1'
+ * (fitted to that lane's machines), 'carrierOwn' (from behind the player's Carrier, down the field), 'carrierEnemy' (the enemy
+ * Carrier and Bastions), 'follow' (follows the fighting), 'horizon'; 'unit' is a close-up for demos that hides every other machine.
+ */
+export type CameraPreset = 'commander' | 'overview' | 'lane0' | 'lane1' | 'carrierOwn' | 'carrierEnemy' | 'follow' | 'horizon' | 'unit'
 
 export interface CutRect { x: number; y: number; w: number; h: number }
 export interface CutAnchors {

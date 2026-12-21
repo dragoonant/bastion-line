@@ -16,7 +16,7 @@ import { sortieId } from '../sceneAdapter'
 import { UnitTags } from './UnitTags'
 import { runTagLayout } from './tagLayout'
 import { DragGhost, Hand } from './Hand'
-import { Coach, EndBanner, Feed, PauseMenu, StrikeGauge, SupplyGauge, Tactics, TimingRing, Toasts, TopBar } from './Hud'
+import { Coach, EndBanner, Feed, PauseMenu, StrikeGauge, SupplyGauge, Tactics, TimingRing, Toasts, TopBar, VIEWS } from './Hud'
 import { loadModels } from './models'
 import { useMatch } from './store'
 import { onlineDriver, useOnline } from '../online/store'
@@ -25,10 +25,11 @@ import { NetBanners } from './NetBanners'
 /** the strip that says the camera follows a machine (and how to leave) */
 function FollowBar() {
   const slot = useMatch((m) => m.following)
+  const side = useMatch((m) => m.followSide)
   const s = useMatch((m) => m.state)
   if (slot === null || !s) return null
-  const u = s.sides.A.sorties[slot]
-  return <div className="followbar" data-testid="follow-bar"><b>Following</b><span>{u?.def.rigName}</span><small>tap anywhere to return</small></div>
+  const u = s.sides[side].sorties[slot]
+  return <div className={`followbar fb-${side}`} data-testid="follow-bar"><b>{side === 'A' ? 'Following' : 'Following enemy'}</b><span>{u?.def.rigName}</span><small>tap anywhere to return</small></div>
 }
 
 export function MatchScreen() {
@@ -45,6 +46,7 @@ export function MatchScreen() {
   const held = useMatch((m) => m.held)
   const aim = useMatch((m) => m.aim)
   const cut = useMatch((m) => m.anchors !== null)
+  const placing = useMatch((m) => m.targeting !== null)
   const paused = useMatch((m) => m.paused)
 
   useEffect(() => { let live = true; void loadModels().then((p) => { if (live) setProvider(p) }); return () => { live = false } }, [])
@@ -59,13 +61,15 @@ export function MatchScreen() {
     return () => c.dispose()
   }, [meta, matchKey])
   useEffect(() => { const c = ctl(); if (c && handle && c.handle !== handle) c.attach(handle) }, [handle, meta, matchKey])
-  // the player's camera: wheel / pinch zoom, right-drag / two-finger / arrow-key pan, C to reset; the HUD never pans
+  // the player's camera: wheel / pinch zoom, left- or right-drag / two-finger / arrow-key pan, middle- or Shift+drag, a twist
+  // or [ ] to turn, C to reset; the HUD never pans. Left-drag pans only while nothing is being aimed (the field takes that pick).
   useEffect(() => {
     const host = hostRef.current
     if (!host || !handle) return
     return attachCameraInput(host, handle.rt, {
       ignore: (t) => t instanceof Element && !!t.closest('.hud, .veil, .loadveil, .presscatch, [data-testid=minimap]'),
       arrows: () => { const ui = useMatch.getState(); return !ui.targeting && !ui.aim },
+      leftDrag: () => { const ui = useMatch.getState(); return !ui.targeting && !ui.aim && !ui.held && ui.anchors === null },
     })
   }, [handle])
   // Tap-to-skip: once a signature attack's hit has landed, a tap anywhere (but the pause button and menus) ends the film;
@@ -81,27 +85,34 @@ export function MatchScreen() {
     window.addEventListener('pointerdown', down, true); window.addEventListener('click', click, true)
     return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('click', click, true) }
   }, [])
-  // Camera follow: the first tap outside the followed card only returns the view. A touch waits for its release so a pinch or pan
+  // Camera follow. A tap on a machine on the field (either side) follows it; while following, a tap on another machine switches
+  // to it and any other tap outside the followed card only returns the view. A touch waits for its release so a pinch or pan
   // (which ends follow by itself, keeping the new view) is not mistaken for a tap; the click that follows the tap is swallowed.
+  // Nothing here while a card or Tactic is aimed: the field takes that pick.
+  const unitAtRef = useRef<((x: number, y: number) => { side: 'A' | 'B'; slot: number } | null) | null>(null)
   useEffect(() => {
     const host = hostRef.current
     if (!host) return
-    let pend: { id: number; x: number; y: number } | null = null
+    let pend: { id: number; x: number; y: number; t: number; onHud: boolean } | null = null
     let swallow = 0
-    const outside = (t: EventTarget | null) => !(t instanceof Element && t.closest('.hc, [data-testid=minimap], .presscatch, .veil, .loadveil, .followbar'))
+    const outside = (t: EventTarget | null) => !(t instanceof Element && t.closest('.hc, [data-testid=minimap], .presscatch, .veil, .loadveil, .followbar, .cambar'))
     const down = (e: PointerEvent) => {
-      const c = ctl()
-      if (!c || useMatch.getState().following === null || e.button !== 0 || !outside(e.target) || !(e.target instanceof Node && host.contains(e.target))) return
-      if (useMatch.getState().aim) return
+      const c = ctl(), ui = useMatch.getState()
+      if (!c || e.button !== 0 || !outside(e.target) || !(e.target instanceof Node && host.contains(e.target))) return
+      if (ui.aim || ui.targeting || ui.paused || ui.over || ui.anchors || c.cinematic) return
       if (pend) { pend = null; return } // a second finger: a pinch, not a tap
-      pend = { id: e.pointerId, x: e.clientX, y: e.clientY }
+      pend = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), onHud: e.target instanceof Element && !!e.target.closest('.hud') }
     }
     const up = (e: PointerEvent) => {
       if (!pend || pend.id !== e.pointerId) return
       const p = pend; pend = null
-      if (useMatch.getState().following === null) return
-      if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) return
-      ctl()?.unfollow(true)
+      if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10 || performance.now() - p.t > 450) return // a drag, or a hold (inspect)
+      const ui = useMatch.getState(), c = ctl()
+      if (!c || ui.targeting || ui.aim || ui.anchors || c.cinematic) return
+      const u = p.onHud ? null : unitAtRef.current?.(e.clientX, e.clientY) ?? null
+      if (u && !(ui.following === u.slot && ui.followSide === u.side)) { if (c.follow(u.slot, u.side)) swallow = performance.now() + 500; return }
+      if (ui.following === null) return
+      c.unfollow(true)
       swallow = performance.now() + 500
     }
     const click = (e: MouseEvent) => { if (performance.now() < swallow) { swallow = 0; e.stopPropagation(); e.preventDefault() } }
@@ -167,6 +178,7 @@ export function MatchScreen() {
     }
     return best
   }, [handle])
+  unitAtRef.current = unitAt
   const holdT = useRef(0)
   const fieldDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return
@@ -216,6 +228,11 @@ export function MatchScreen() {
         useMatch.setState({ cursor: { lane, x: Math.max(r.lo, Math.min(r.hi, x)), lat: 0, live: false } })
         return
       }
+      if (k === 'v') { // step through the View buttons' shots (Shift: back)
+        const i = VIEWS.findIndex((v) => v.preset === ui.cam), n = VIEWS.length
+        c.camera(VIEWS[i < 0 ? 0 : (i + (e.shiftKey ? n - 1 : 1)) % n]!.preset)
+        return
+      }
       if (k === 's') { c.strikeKey(); return }
       if (k === 'a' && ui.selected !== null) { c.ability(ui.selected); return }
       if (k === 'r' && ui.selected !== null) { c.relocate(ui.selected); return }
@@ -230,7 +247,7 @@ export function MatchScreen() {
   // (a Strike cut-in is on screen: the scene reports its anchors while it plays)
   if (!meta) return null
   return (
-    <div className={'match' + (held ? ' held' : '') + (cut ? ' cut' : '') + (aim ? ' aiming' : '') + (settings.reducedMotion ? ' rm' : '') + (settings.colourSafe ? ' cs' : '')} data-testid="match" ref={hostRef}
+    <div className={'match' + (held ? ' held' : '') + (cut ? ' cut' : '') + (aim ? ' aiming' : '') + (placing ? ' placing' : '') + (settings.reducedMotion ? ' rm' : '') + (settings.colourSafe ? ' cs' : '')} data-testid="match" ref={hostRef}
       onPointerDown={fieldDown} onPointerUp={fieldUp} onPointerMove={() => window.clearTimeout(holdT.current)} onContextMenu={fieldMenu}>
       {provider !== null && <Battlefield camera="commander" viewSide={viewSide} minimap provider={provider} quality={settings.quality} env={meta.env} onReady={onReady} callbacks={sceneCallbacks} placement={placement} viewInsets={insets} hud={sceneHud} reducedMotion={settings.reducedMotion} />}
       {aim && !aim.result && <div className="presscatch" onPointerDown={(e) => { e.stopPropagation(); ctl()?.press() }} />}

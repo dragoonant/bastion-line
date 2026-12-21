@@ -31,6 +31,7 @@
 | D25 | Rules depth | Match the source game's mechanics, skills and sub-skills as closely as possible with original names, characters, art and numbers; research in `docs/research/` | owner, 2026-12-18 | "you make the rules way too vanilla ... replicate those as close as possible without infringing on the game properties" |
 | D26 | Client rules from tabletop-kb 28-35 | Fill the window; hand at the bottom; drag to play plus click-to-arm; inspect enlarges in place; every pick is a grid of card faces with a named confirm; effects driven by the event log; several takes per frequent sound | standing rules | `docs/kb-digest.md` section 1 |
 | D22 | Models per card | Cards of the same Rig at different rarities share one chassis model with a colour or loadout variant: about 24 chassis for 50 Rig cards | default (cost, D16) | |
+| D27 | Match camera | Free commander camera (drag to pan, middle or Shift+drag and `[` `]` to turn, wheel or pinch to zoom, two-finger twist to turn) plus a View panel of fixed shots: Commander, Battle, Lane 1, Lane 2 (each fitted to the machines in that lane), Carrier, Enemy, Action; `V` steps through them. Tapping a machine on the field, either side's, or a deployed card follows it; any drag, zoom or turn takes the camera back from a fixed shot. Each match starts on the commander view | owner, 2026-12-21 | "the player should be able to free form move the camera wherever they want ... a button option to fix it to different places"; "reframe the lane views so the fighting fills the screen" |
 
 ## 2. Open questions (each with a default; never blocks work)
 | # | Question | Recommended default (in use) | Asked | Answer |
@@ -42,7 +43,7 @@
 | Q5 | Cloud hosting for public PvP | Local only | 2026-12-18 | Local server for now |
 
 ## 3. Standing rules adopted
-KB `rules.md` 1, 2, 6, 8-13, 19-24, 26, 28-30. Rule 25 (tile picking) and 27 (free 3D camera) are adapted: lanes and cards are the pick targets and the match camera is fixed with cut-ins. Rule 7: this game sets its own measured machine style in `docs/figures.md` after D14.
+KB `rules.md` 1, 2, 6, 8-13, 19-24, 26, 28-30. Rule 25 (tile picking) and 27 (free 3D camera) are adapted: lanes, cards and (for the camera only) machines on the field are the pick targets; the match camera is free with fixed shots (D27), and cut-ins take it over. Rule 7: this game sets its own measured machine style in `docs/figures.md` after D14.
 
 ## 4. Milestones
 | # | Milestone | Done when | Status |

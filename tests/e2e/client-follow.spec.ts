@@ -1,7 +1,7 @@
 // Camera follow: tapping a deployed card centres the view on that machine; the next tap elsewhere only returns the view.
 import { expect, test, type Page } from '@playwright/test'
 
-type W = { __blc: { advance(s: number): number; autopilot(on: boolean): void; ui(): { following: number | null; state: { sides: { A: { sorties: { status: string }[] } } } }; ctl(): { handle: { rt: { viewState: { x: number; z: number; zoom: number }; following: string | null; rig: { fol: unknown } } } } } }
+type W = { __blc: { advance(s: number): number; autopilot(on: boolean): void; freeze(on: boolean): void; ui(): { following: number | null; state: { sides: { A: { sorties: { status: string }[] } } } }; ctl(): { handle: { rt: { viewState: { x: number; z: number; zoom: number }; following: string | null; rig: { fol: unknown } } } } } }
 
 async function toMatch(page: Page, query: string) {
   await page.goto('/?' + query)
@@ -22,7 +22,7 @@ for (const mode of ['mouse', 'touch'] as const) {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, hasTouch: mode === 'touch' })
     const page = await ctx.newPage()
     await toMatch(page, 'quality=low&coach=0&seed=7' + (mode === 'touch' ? '&view=a' : ''))
-    await page.evaluate(() => { const b = (window as unknown as W).__blc; b.autopilot(true); b.advance(30); b.autopilot(false) })
+    await page.evaluate(() => { const b = (window as unknown as W).__blc; b.autopilot(true); b.advance(30); b.autopilot(false); b.freeze(true) }) // held still: a machine downed mid-test would end its follow
     const st = await ui(page)
     const fielded = st.status.map((s, i) => (s === 'field' ? i : -1)).filter((i) => i >= 0)
     expect(fielded.length).toBeGreaterThan(1)
@@ -41,7 +41,15 @@ for (const mode of ['mouse', 'touch'] as const) {
     await expect.poll(async () => (await ui(page)).following).toBe(b)
     const launchedBefore = (await ui(page)).status.filter((s) => s === 'ready').length
     // a tap on the field only returns the view
-    const field = { x: 640, y: 300 }
+    // (an empty bit of deck: a tap on a machine would follow that machine instead)
+    const field = await page.evaluate(() => {
+      const b = (window as unknown as W).__blc, h = b.ctl().handle as unknown as { projectEntity(id: string, part: string): { x: number; y: number; visible: boolean } | null }
+      const s = b.ui().state as unknown as { sides: Record<'A' | 'B', { sorties: unknown[] }> }
+      const pts: { x: number; y: number }[] = []
+      for (const side of ['A', 'B'] as const) s.sides[side].sorties.forEach((_, i) => { for (const part of ['chest', 'ground', 'top']) { const q = h.projectEntity(`${side}-${i}`, part); if (q && q.visible) pts.push(q) } })
+      for (const y of [300, 260, 340, 220, 380]) for (const x of [640, 560, 720, 480, 800, 400, 880]) if (pts.every((p) => Math.hypot(p.x - x, p.y - y) > 110)) return { x, y }
+      return { x: 640, y: 300 }
+    })
     if (mode === 'touch') await page.touchscreen.tap(field.x, field.y); else await page.mouse.click(field.x, field.y)
     await expect.poll(async () => (await ui(page)).following).toBe(null)
     await page.waitForTimeout(2500)

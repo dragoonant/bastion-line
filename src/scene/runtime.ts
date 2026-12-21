@@ -14,7 +14,7 @@ import { Overlay, type CutLayout } from './overlay'
 import { composeSubject, composeTwo, DEFAULT_BOUNDS, type Bounds } from './cutcam'
 import { ChargeFx } from './charge'
 import { Post } from './post'
-import { CameraRig, keyExtent } from './camera'
+import { CameraRig, emptyLaneBox, type LaneBox, keyExtent } from './camera'
 import { Minimap, type MapEntity } from './minimap'
 import { GLOW_COLORS, proceduralProvider } from './rigs/createRigModel'
 import type { ModelProvider } from './rigs/modelProvider'
@@ -113,18 +113,22 @@ export class SceneRuntime implements Director {
   // ---- commander view (the player's own camera: zoom, pan, reset; the staged cut-ins layer on top and hand back) ----
   /** which side's Carrier the commander camera stands behind (the view is mirrored for side B) */
   setViewSide(side: Side): void { this.rig.setView(side) }
-  zoomView(factor: number): void { this.rig.zoomBy(factor) }
-  setZoomView(z: number): void { this.rig.setZoom(z) }
-  resetView(): void { this.rig.resetView() }
+  zoomView(factor: number): void { this.toCommander(); this.rig.zoomBy(factor) }
+  setZoomView(z: number): void { this.toCommander(); this.rig.setZoom(z) }
+  resetView(): void { this.toCommander(); this.rig.resetView() }
+  /** turn the commander view around its centre by screen pixels of drag (or radians with `rad`); a follow keeps going */
+  turnView(dxPixels: number, rad = false): void { this.toCommander(); this.rig.turnBy(rad ? dxPixels : -dxPixels * 0.006) }
   /** drag the ground by screen pixels (what you grab follows the pointer) */
   panPixels(dx: number, dy: number): void {
     const { h } = this.lastSize; if (!h) return
+    this.toCommander()
     const rg = this.rig, dist = rg.viewDist(rg.cmd.zoom), wpp = (2 * dist * Math.tan((this.camera.fov * Math.PI) / 360)) / h
     const pitch = Math.asin(clamp(this.camera.position.y / Math.max(1, this.camera.position.distanceTo(rg.target)), 0.2, 1))
     rg.panWorld(-dx * wpp, (dy * wpp) / Math.sin(pitch))
   }
   /** pan by a fraction of the screen height per second */
   panKeys(right: number, up: number, dt: number): void {
+    this.toCommander()
     const rg = this.rig, dist = rg.viewDist(rg.cmd.zoom), span = 2 * dist * Math.tan((rg.fov * Math.PI) / 360) * 0.9 * dt
     rg.panWorld(right * span, up * span / Math.sin((45 * Math.PI) / 180))
   }
@@ -135,14 +139,17 @@ export class SceneRuntime implements Director {
     for (const s of this.structs.values()) out.push({ kind: s.kind, side: s.side, x: s.pos.x, z: s.pos.z, hullPct: s.hullPct, fallen: s.fallen })
   }
   setMinimap(on: boolean): void { this.mini.setVisible(on) }
-  panToField(fieldX: number, z: number): void { this.rig.panTo(fieldX, z) }
+  panToField(fieldX: number, z: number): void { this.toCommander(); this.rig.panTo(fieldX, z) }
   // ---- follow mode (the player taps a deployed card): the view centres on one machine and tracks it ----
   private followId: string | null = null
   /** told when follow ends without the caller asking (the player panned or zoomed, or the machine is gone) */
   onFollowChange: ((id: string | null) => void) | null = null
   get following(): string | null { return this.followId }
+  /** a Strike cut-in or a kill-cam holds the camera: taps on the field are not camera picks then */
+  get cinematic(): boolean { return this.cut.phase !== 'none' || this.kill !== null }
   followUnit(id: string | null, restore = true): void {
     if (id === null) { if (this.followId !== null) { this.followId = null; this.rig.endFollow(restore) } return }
+    this.toCommander()
     if (this.rig.preset !== 'commander') return
     this.followId = id; this.followT0 = performance.now(); this.rig.beginFollow(); this.updateFollow()
   }
@@ -250,6 +257,7 @@ export class SceneRuntime implements Director {
   private freezeT = 0; private killSlow = 0
   private pendingKill: { id: string; style: DeathStyle; by: string | undefined } | null = null
   private focusTmp = new THREE.Vector3(); private lf0 = new THREE.Vector3(); private lf1 = new THREE.Vector3()
+  private laneRaw: [LaneBox, LaneBox] = [emptyLaneBox(0), emptyLaneBox(1)]
 
   constructor(private renderer: THREE.WebGLRenderer, host: HTMLElement, tier: QualityTier = 'high', provider: ModelProvider = proceduralProvider) {
     this.q = QUALITY[tier]; this.provider = provider
@@ -303,7 +311,14 @@ export class SceneRuntime implements Director {
   }
 
   // ---- public API -------------------------------------------------------------
-  setCamera(p: CameraPreset): void { this.rig.preset = p }
+  setCamera(p: CameraPreset): void {
+    if (p !== 'commander' && this.followId !== null) { this.followId = null; this.rig.endFollow(false); this.onFollowChange?.(null) } // a fixed shot ends a follow
+    this.rig.setPreset(p)
+    this.callbacks.onCamera?.(p)
+  }
+  get cameraPreset(): CameraPreset { return this.rig.preset }
+  /** player input in a fixed shot hands the camera back to the commander view (the player's own, as they left it) */
+  private toCommander(): void { if (this.rig.preset !== 'commander' && this.rig.preset !== 'unit') this.setCamera('commander') }
   private unitFocus = ''
   /** close-up camera on one machine (the 'unit' preset) */
   private unitFlip = 1
@@ -1375,6 +1390,7 @@ export class SceneRuntime implements Director {
     }
     let fightN = 0; this.focusTmp.set(0, 0, 0)
     let l0 = 0, l1 = 0; this.lf0.set(0, 0, 0); this.lf1.set(0, 0, 0)
+    for (const b of this.laneRaw) { b.x0 = Infinity; b.x1 = -Infinity; b.z0 = Infinity; b.z1 = -Infinity }
     for (const [id, u] of this.units) {
       const tpos = u.targetId ? this.targetPoint(u.targetId, v3) : null
       u.update(fdt, this.time, this.fx, tpos, this.camera)
@@ -1388,6 +1404,7 @@ export class SceneRuntime implements Director {
       const w = u.state === 'attacking' || u.state === 'strikeWindup' ? 3 : 1
       this.focusTmp.x += u.pos.x * w; this.focusTmp.z += u.pos.z * w; fightN += w
       if (u.lane === 0) { this.lf0.x += u.pos.x; l0++ } else { this.lf1.x += u.pos.x; l1++ }
+      if (!u.flying) { const b = this.laneRaw[u.lane === 0 ? 0 : 1]; b.x0 = Math.min(b.x0, u.pos.x); b.x1 = Math.max(b.x1, u.pos.x); b.z0 = Math.min(b.z0, u.pos.z); b.z1 = Math.max(b.z1, u.pos.z) }
     }
     this.cutAnim(dt)
     if (this.sig) this.applySigPose()
@@ -1430,6 +1447,10 @@ export class SceneRuntime implements Director {
     if (this.interestT > 0) { this.interestT -= dt; const k = clamp(this.interestT / 1.2, 0, 1) * 0.9; this.focus.x = lerp(this.focus.x, this.interest.x, k); this.focus.z = lerp(this.focus.z, this.interest.z, k) }
     this.laneFocus[0].x = damp(this.laneFocus[0].x, l0 ? this.lf0.x / l0 : 0, 2, dt)
     this.laneFocus[1].x = damp(this.laneFocus[1].x, l1 ? this.lf1.x / l1 : 0, 2, dt)
+    for (const lane of [0, 1] as const) { // the lane shots fit the box around each lane's machines, Bastion to Bastion when it is empty
+      const raw = this.laneRaw[lane], box = this.rig.laneBox[lane], t = raw.x0 <= raw.x1 ? raw : emptyLaneBox(lane)
+      box.x0 = damp(box.x0, t.x0, 1.6, dt); box.x1 = damp(box.x1, t.x1, 1.6, dt); box.z0 = damp(box.z0, t.z0, 1.6, dt); box.z1 = damp(box.z1, t.z1, 1.6, dt)
+    }
     const aim = (s: StructureView, range: number) => this.aimFor(s, range)
     for (const s of this.structs.values()) s.update(fdt, this.time, this.fx, aim)
     const env = this.envs[this.envName]
