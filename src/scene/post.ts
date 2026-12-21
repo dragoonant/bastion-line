@@ -26,7 +26,7 @@ const FinalShader = {
     col = mix(col, col*col*(3.0-2.0*col), 0.22 + uCut*0.2);
     float vig = smoothstep(0.95, 0.25, r*(1.0+uVig));
     col *= mix(1.0, vig, uVig+uCut*0.35);
-    col += vec3(1.0,0.96,0.88)*uFlash;
+    col += vec3(0.98,0.99,1.0)*uFlash; // near-neutral: a warm flash over a drained frame reads beige
     // impact frame: a photographic negative for a frame or two (signature hits)
     col = mix(col, vec3(1.0) - clamp(col, 0.0, 1.0), uInv);
     col += (h(vUv*vec2(1920.0,1080.0)+uTime)-0.5)*0.018;

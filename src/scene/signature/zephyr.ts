@@ -61,6 +61,17 @@ function star(c: SigCtx, p: THREE.Vector3, size: number, r: number, g: number, b
   }
   dot(c, hC, size * 0.6, r * 1.3, g * 1.3, b * 1.3, a)
 }
+/** the target's own hit flash (its white-out) also counts down on world time and would hang milky through the
+ * hit-stop: take it down in real time as well, so the machine is back within about 0.15 s */
+function unflash(c: SigCtx): void { if (c.tgt) c.tgt.flashV = Math.max(0, c.tgt.flashV - c.dt * 7) }
+/** the field keeps the target moving through the film (strafing, on world time), which walks it off the hit point
+ * the film aims at: hold it where the film began, by taking its drift on the ground back out through the push */
+function pin(c: SigCtx): void {
+  const tu = c.tgt; if (!tu) return
+  const p0 = c.v('pin0'), on = c.v('pinOn')
+  if (on.x === 0) { p0.copy(tu.pos); on.x = 1 }
+  c.push.x += p0.x - tu.pos.x; c.push.z += p0.z - tu.pos.z
+}
 const AIM = 0.35
 function aim(c: SigCtx, hold: boolean): void {
   const s = c.v('aimT')
@@ -72,7 +83,7 @@ function aim(c: SigCtx, hold: boolean): void {
 }
 
 // ---- the drones: where each one is at time t (pure, so trails can look a moment back) ----
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _l = new THREE.Vector3()
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _l = new THREE.Vector3(), _f = new THREE.Vector3(), _g = new THREE.Vector3(), _h = new THREE.Vector3()
 /** the pods on the back: a ring behind the shoulders, across the machine's facing */
 function podAt(c: SigCtx, i: number, out: THREE.Vector3): THREE.Vector3 {
   const th = (i / N) * 6.2832 + 0.52
@@ -91,6 +102,19 @@ function cageAt(c: SigCtx, i: number, t: number, out: THREE.Vector3, rad = 9.5):
   const th = (i / N) * 6.2832 + 0.3 * (t - CAGE) + 0.26
   return out.copy(c.hit).addScaledVector(_l, Math.cos(th) * rad * c.k).addScaledVector(UP, Math.sin(th) * rad * c.k)
 }
+/** the formation: an arrowhead (a lead, two pairs swept back, a tail), in back / side / up steps */
+const WEDGE: readonly (readonly [number, number, number])[] = [[0, 0, 0], [1, 1, 0.35], [1, -1, 0.35], [2, 2, 0.7], [2, -2, 0.7], [2.6, 0, 1.1]]
+/** the formation's leader over the field, u 0..1: from high over Zephyr to high in front of the target */
+function routeAt(c: SigCtx, u: number, out: THREE.Vector3): THREE.Vector3 {
+  _f.copy(c.home).addScaledVector(c.dir, 5 * c.k).setY(c.home.y + 12 * c.k)
+  _g.copy(c.hit).addScaledVector(c.dir, -11 * c.k).setY(c.hit.y + 9 * c.k)
+  _h.copy(_f).lerp(_g, 0.5).setY(Math.max(_f.y, _g.y) + 6 * c.k)
+  return bez(_f, _h, _g, u, out)
+}
+/** the formation flight's common clock (all six leave together; they peel off to the cage one by one at the end) */
+const flightU = (t: number): number => eIO(win(t, FORM, CAGE - 0.25))
+/** how tightly they hold the arrowhead: they close up into it off the halo and open out of it over the target */
+const holdW = (u: number): number => eIO(win(u, 0, 0.12)) * (1 - eIO(win(u, 0.8, 1)))
 function droneAt(c: SigCtx, i: number, t: number, out: THREE.Vector3): THREE.Vector3 {
   const free = STAGE[FREE[i]!]! + (i >= 3 ? 0.12 : 0)
   if (t < free) return podAt(c, i, out)
@@ -102,13 +126,21 @@ function droneAt(c: SigCtx, i: number, t: number, out: THREE.Vector3): THREE.Vec
     return bez(_a, _c, _b, k, out)
   }
   if (t < FORM) return haloAt(c, i, t, out)
-  const fly = FORM + 0.05 * i, arrive = CAGE - 0.25 + 0.05 * i
+  const arrive = CAGE - 0.25 + 0.05 * i
   if (t < arrive) {
-    // the formation flight: up off the halo, over the field, down round the target
-    const k = eIO(win(t, fly, arrive))
-    haloAt(c, i, Math.min(t, fly), _a); cageAt(c, i, arrive, _b)
+    // the formation flight: up off the halo into an arrowhead, across the field in it, and down round the target
+    const k = eIO(win(t, FORM, arrive))
+    haloAt(c, i, FORM, _a); cageAt(c, i, arrive, _b)
     _c.copy(_a).lerp(_b, 0.5).setY(Math.max(_a.y, _b.y) + 12 * c.k)
-    return bez(_a, _c, _b, k, out)
+    bez(_a, _c, _b, k, out)
+    const u = flightU(t), w = holdW(u)
+    if (w > 0) {
+      const [bk, sd, up] = WEDGE[i]!
+      routeAt(c, u, _a).addScaledVector(c.dir, -bk * 3.4 * c.k).addScaledVector(c.side, sd * 3.0 * c.k)
+      _a.y += up * 1.2 * c.k
+      out.lerp(_a, w)
+    }
+    return out
   }
   if (t < HIT) return cageAt(c, i, t, out)
   if (t < HIT + 0.22) { cageAt(c, i, HIT, _a); return out.copy(_a).lerp(c.hit, eIn(win(t, HIT, HIT + 0.22)) * 0.85) }
@@ -135,15 +167,28 @@ function bez(a: THREE.Vector3, m: THREE.Vector3, b: THREE.Vector3, k: number, ou
 function drawDrone(c: SigCtx, i: number, t: number, a: number): void {
   const p = droneAt(c, i, t, P)
   const k = c.k, sp = t * 7 + i
+  // in flight (out in formation, and home past the camera) the spinning frame dims and the drone reads as a soft bloom
+  // at the head of its contrail, not a hard white cross
+  const fl = (t >= FORM && t < CAGE) || (t >= HOMEWARD && t < DOCK + 0.1) ? 0.2 : 1
   for (const [x, y, z] of [[1, 0, 0], [0, 1, 0], [0, 0, 1]] as const) {
     hA.set(x * Math.cos(sp) - z * Math.sin(sp), y, x * Math.sin(sp) + z * Math.cos(sp)).multiplyScalar(0.75 * k)
     hB.copy(p).add(hA); hC.copy(p).sub(hA)
-    seg(c, hC, hB, 0.22 * k, 0.6, 1.1, 1.7, a)
+    seg(c, hC, hB, 0.22 * k, 0.6, 1.1, 1.7, a * fl)
   }
-  dot(c, p, 2.4 * k, 0.6, 1.1, 1.8, 0.8 * a); dot(c, p, 0.9 * k, 2, 2.2, 2.4, a)
-  // the trail: where it was a moment ago
-  droneAt(c, i, t - 0.08 * Math.max(0.05, c.look.world), Q)
-  if (Q.distanceToSquared(p) > 0.04 * k * k) seg(c, Q, p, 0.35 * k, 0.5, 0.95, 1.6, 0.7 * a, 0.12 * k)
+  dot(c, p, 2.4 * k, 0.6, 1.1, 1.8, 0.8 * a); dot(c, p, 0.9 * k * (0.6 + 0.4 * fl), 2, 2.2, 2.4, a)
+  // the contrail: where it was over the last moments, tapering and fading behind it (long in flight, short in the cage)
+  // (shorter in the formation flight, where they fly fastest: a long trail there crossed the frame in white bars)
+  const step = (t >= FORM && t < CAGE ? 0.028 : 0.05) * Math.max(0.05, c.look.world)
+  hU.copy(p)
+  for (let j = 1; j <= 5; j++) {
+    droneAt(c, i, t - j * step, Q)
+    if (Q.distanceToSquared(hU) > 0.01 * k * k) {
+      const f0 = 1 - (j - 1) / 5, f1 = 1 - j / 5
+      seg(c, Q, hU, 0.42 * k * f1 + 0.04 * k, 0.5, 0.95, 1.6, 0.75 * a * f0, 0.42 * k * f0)
+      if (j <= 2) seg(c, Q, hU, 0.1 * k * f1 + 0.02 * k, 1.5, 1.8, 2.2, a * f0, 0.1 * k * f0)
+    }
+    hU.copy(Q)
+  }
 }
 
 export const zephyr: SignatureDef = {
@@ -199,25 +244,28 @@ export const zephyr: SignatureDef = {
     }))
 
     // ---- the cage: the drones linked by light round the target ----
-    const cageLines = (a: number): void => {
+    // `sp` is the spokes to the front and back points: down the axis they land on the drones' own beams, so the star
+    // shot draws the hexagon alone and lets the beams be the spokes
+    const cageLines = (a: number, sp = 1): void => {
       if (a <= 0.01) return
       const fr = c.v('fr').copy(T).addScaledVector(F, -8 * k), bk = c.v('bk').copy(T).addScaledVector(F, 8 * k)
       let n = 0
-      const line = (x: THREE.Vector3, y: THREE.Vector3, w: number): void => {
+      const line = (x: THREE.Vector3, y: THREE.Vector3, w: number, la: number): void => {
         const show = win(t, CAGE + 0.03 * n, CAGE + 0.03 * n + 0.15); n++
-        if (show <= 0) return
+        if (show <= 0 || la <= 0.01) return
         hU.copy(x).lerp(y, show)
-        seg(c, x, hU, w * 2.2, 0.35, 0.75, 1.4, 0.45 * a); seg(c, x, hU, w * 0.6, 1.4, 1.8, 2.2, a)
+        seg(c, x, hU, w * 2.2, 0.35, 0.75, 1.4, 0.45 * la); seg(c, x, hU, w * 0.6, 1.4, 1.8, 2.2, la)
       }
       for (let i = 0; i < N; i++) {
         droneAt(c, i, t, V); droneAt(c, (i + 1) % N, t, W)
-        line(V, W, 0.2 * k)
+        line(V, W, 0.2 * k, a)
       }
-      for (let i = 0; i < N; i++) { droneAt(c, i, t, V); line(V, fr, 0.12 * k) }
-      for (let i = 0; i < N; i++) { droneAt(c, i, t, V); line(V, bk, 0.12 * k) }
-      dot(c, fr, 2 * k, 0.6, 1.1, 1.8, 0.6 * a); dot(c, bk, 2 * k, 0.6, 1.1, 1.8, 0.6 * a)
+      for (let i = 0; i < N; i++) { droneAt(c, i, t, V); line(V, fr, 0.12 * k, a * sp) }
+      for (let i = 0; i < N; i++) { droneAt(c, i, t, V); line(V, bk, 0.12 * k, a * sp) }
+      dot(c, fr, 2 * k, 0.6, 1.1, 1.8, 0.6 * a * sp); dot(c, bk, 2 * k, 0.6, 1.1, 1.8, 0.6 * a * sp)
     }
-    if (t >= CAGE && t < HIT + 0.22) cageLines(t < HIT ? 1 : 1 - win(t, HIT, HIT + 0.22))
+    const starShot = t >= STAR && t < SLOW
+    if (t >= CAGE && t < HIT + 0.22) cageLines((t < HIT ? 1 : 1 - win(t, HIT, HIT + 0.22)) * (starShot ? 0.6 : 1), starShot ? 0 : 1)
     c.once('cage', CAGE, () => c.sound('barrier.up'))
 
     if (t < STAGE[0]) {
@@ -244,13 +292,16 @@ export const zephyr: SignatureDef = {
       c.look.lines = 0.1 + 0.15 * si
     } else if (t < CAGE) {
       // 5 FORMATION: behind and above the drones as they cross the field together and drop round the target
+      // chasing the arrowhead close from behind and a little above and to the side: the six fill the top of the frame
+      // with their contrails, the target ahead and below them
       const k2 = win(t, FORM, CAGE)
-      hC.set(0, 0, 0)
-      for (let i = 0; i < N; i++) hC.add(droneAt(c, i, t, P))
-      hC.divideScalar(N)
-      c.cam.pos.copy(hC).addScaledVector(F, -lerp(18, 26, eIO(k2)) * k).addScaledVector(S, 6 * k).setY(hC.y + lerp(5, 3, k2) * k)
-      c.cam.target.copy(hC).lerp(T, 0.35 * k2)
-      c.cam.fov = 50; c.cam.roll = 0.05
+      const u = flightU(t)
+      routeAt(c, Math.max(0, u - 0.04), hC)
+      hC.addScaledVector(F, -2.2 * k)
+      c.cam.pos.copy(hC).addScaledVector(F, -lerp(13, 17, eIO(k2)) * k).addScaledVector(S, 5 * k).setY(hC.y + lerp(6, 7.5, eIO(k2)) * k)
+      routeAt(c, Math.min(1, u + 0.08), P)
+      c.cam.target.copy(hC).lerp(P, 0.5).lerp(T, 0.15 + 0.4 * eIO(k2))
+      c.cam.fov = lerp(48, 44, k2); c.cam.roll = 0.06 - 0.04 * k2
       c.look.lines = 0.5
       c.once('form', FORM, () => c.sound('launch.whoosh'))
     } else if (t < STAR) {
@@ -263,8 +314,9 @@ export const zephyr: SignatureDef = {
       // 7 THE STAR: down the line from over Zephyr's shoulder, through the cage; the drones fire inward one by one,
       // then the rifle
       const k2 = win(t, STAR, SLOW)
-      at(c.cam.pos, c, H, -9, 4, 8.5); c.cam.target.copy(T)
-      c.cam.fov = lerp(30, 24, eIO(k2)); c.cam.roll = 0
+      // high and wide of the shoulder, so the machine sits in the corner and nothing stands between the lens and the cage
+      at(c.cam.pos, c, H, -12, 8, 12); c.cam.target.copy(T).addScaledVector(F, -3 * k)
+      c.cam.fov = lerp(27, 22, eIO(k2)); c.cam.roll = 0
       c.look.lines = 0.3 * k2
     } else if (t < HIT) {
       // 8 THROUGH THE FRONT: side-on at the cage's front; the rifle shot crawls through the apex into the centre
@@ -298,13 +350,18 @@ export const zephyr: SignatureDef = {
     }
 
     // ---- the star: each drone fires inward in turn, the beams closing on the target ----
+    // one at a time round the hexagon: each beam flares, then holds as a thin line, so the star builds spoke by spoke
+    // and all six can be counted before the rifle fires; they go out together after the rifle shot
+    const beamsOut = 1 - win(t, FIRE + 0.05, FIRE + 0.3)
     for (let i = 0; i < N; i++) {
       const a = STAR + 0.1 + 0.1 * i
-      if (t >= a && t < a + 0.5) {
-        const k2 = win(t, a, a + 0.06), fade = 1 - win(t, a + 0.18, a + 0.5)
+      if (t >= a && t < HIT && beamsOut > 0.01) {
+        const k2 = win(t, a, a + 0.06), fl = kick(t, a + 0.06, 0.2)
         droneAt(c, i, t, V); hA.copy(V).lerp(T, k2)
-        seg(c, V, hA, 0.5 * k, 0.4, 0.85, 1.6, 0.7 * fade, 0.3 * k); seg(c, V, hA, 0.12 * k, 1.8, 2.0, 2.3, fade, 0.08 * k)
-        if (k2 >= 1) dot(c, T, (3.5 + 0.4 * i) * k * (1 - win(t, a + 0.06, a + 0.3)), 0.8, 1.3, 2.0, 0.8)
+        seg(c, V, hA, (0.18 + 0.4 * fl) * k, 0.4, 0.85, 1.6, (0.35 + 0.4 * fl) * beamsOut, (0.12 + 0.22 * fl) * k)
+        seg(c, V, hA, (0.05 + 0.08 * fl) * k, 1.8, 2.0, 2.3, (0.6 + 0.4 * fl) * beamsOut, (0.03 + 0.05 * fl) * k)
+        dot(c, V, 2.6 * k * kick(t, a, 0.18), 0.9, 1.4, 2.1, 1)
+        if (k2 >= 1) dot(c, T, 2.2 * k * fl, 0.8, 1.3, 2.0, 0.8)
       }
       c.once(`zap${i}`, a + 0.06, () => {
         c.fx.sparks(T, 6, 0.8, 1.3, 1.9, 9, 0.2, 0.14)
@@ -316,7 +373,7 @@ export const zephyr: SignatureDef = {
     if (t >= STAR && t < HIT) {
       let n = 0
       for (let i = 0; i < N; i++) if (t >= STAR + 0.16 + 0.1 * i) n++
-      if (n > 0) circle(c, T, F, (1.5 + 0.35 * n) * k, 0.1 * k, 0.8, 1.3, 1.9, 0.5 + 0.06 * n, 20)
+      if (n > 0) circle(c, T, F, (1.5 + 0.35 * n) * k, 0.08 * k, 0.8, 1.3, 1.9, 0.45 + 0.06 * n, 36)
     }
     // ---- the rifle shot, last, down the axis ----
     c.once('fire', FIRE, () => {
@@ -346,14 +403,14 @@ export const zephyr: SignatureDef = {
     c.once('hit', HIT, () => {
       c.land(c.v('M0'))
       const s = c.power
-      c.fx.glow(T, 14, 0.9, 1.4, 2.0, 0.3, 1)
+      c.fx.glow(T, 9, 0.9, 1.4, 2.0, 0.18, 1)
       c.fx.ring(P.copy(T), 0xdff8ff, 1, 16 * s, 0.4, 1, T.y)
-      c.fx.flash = Math.max(c.fx.flash, 0.3); c.fx.shake = Math.max(c.fx.shake, 1.0 * s); c.fx.chroma = 1
+      c.fx.flash = Math.max(c.fx.flash, 0.22); c.fx.shake = Math.max(c.fx.shake, 1.0 * s); c.fx.chroma = 1
       c.playTarget(c.braced ? 'guard' : 'hit')
     })
     c.once('implode', HIT + 0.22, () => {
       const s = c.power
-      c.fx.explosion(T, (c.kill ? 3.6 : 2.2) * s, 0.8)
+      c.fx.explosion(T, (c.kill ? 3.2 : 1.6) * s, 0.8)
       c.fx.ring(P.set(T.x, 0.3, T.z), 0xffffff, 2, 46 * s, 0.6, 1)
       c.fx.ring(P.set(T.x, 0.3, T.z), 0x9fe8ff, 1, 30 * s, 0.8, 1)
       c.fx.after(0.12, () => c.fx.ring(P.set(T.x, 0.3, T.z), 0xdff8ff, 1, 22 * s, 0.7, 0.8))
@@ -361,13 +418,17 @@ export const zephyr: SignatureDef = {
       c.fx.debrisSpray(T, 30, 1.2)
       // the gale: a wall of air rolling off the blast, away from Zephyr
       if (c.fx.q.smoke) for (let i = 0; i < c.fx.n(24); i++) c.fx.smoke.emit({ x: T.x + R.sym(3), y: H.y + R.range(1, 8), z: T.z + R.sym(6), vx: F.x * R.range(10, 26) + R.sym(4), vy: R.range(0, 3), vz: F.z * R.range(10, 26) + R.sym(4), life: R.range(0.9, 1.6), size0: 3, size1: 9, r0: 0.75, g0: 0.85, b0: 0.95, a0: 0.35, drag: 2, spin: R.sym(1) })
-      c.fx.flash = Math.max(c.fx.flash, 0.2); c.fx.shake = Math.max(c.fx.shake, 1.4 * s)
+      c.fx.flash = Math.max(c.fx.flash, 0.14); c.fx.shake = Math.max(c.fx.shake, 1.4 * s)
       c.sound('weapon.howitzer')
     })
     if (t > HIT + 0.22 && t < HOMEWARD) motes(c, P.copy(Tg).setY(H.y + 8 * k), 1, 10, 0.8, 1.3, 1.9, { vy: -1, life: 1.6, size: 0.4, drift: 3 })
     aim(c, t >= STAR - 0.3 && t < FIRE)
+    // the fx clock runs at world speed, so the hit's flash would hang through the hit-stop: it dies in real time, and
+    // the picture is back within about 0.15 s
+    if (t - HIT >= c.dt && t < HOMEWARD) { c.fx.flash *= Math.exp(-c.dt * 14); c.fx.chroma *= Math.exp(-c.dt * 6); unflash(c) }
     c.badge.k = win(t, HIT + 0.07, HIT + 0.17) * (1 - win(t, HOMEWARD + 0.2, HOMEWARD + 0.35))
     // Soft Gale pushes the target back: a long shove from the implosion, eased back by the end
     c.push.copy(F).multiplyScalar(4 * k * c.power * eOut(win(t, HIT + 0.22, HIT + 0.6)) * (1 - eIO(win(t, HOMEWARD, DOCK))))
+    pin(c)
   },
 }

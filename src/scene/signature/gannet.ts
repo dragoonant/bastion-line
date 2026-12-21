@@ -159,9 +159,9 @@ export const gannet: SignatureDef = {
     /** a per-frame streak's life (fx time runs at world speed: this keeps it one or two frames long) */
     const fl = (x: number): number => x * Math.max(0.02, world)
 
-    // ---- title card: in over the opening, gone as the second turn lights ----
+    // ---- title card: in over the opening, gone as the first turn lights (the lift-off keeps the machine under it) ----
     c.title.text = c.name || NAME; c.title.sub = 'GANNET'; c.title.style = 'sky'; c.title.color = '#8fe6ff'
-    c.title.k = eOut3(win(t, 0.1, 0.32)); c.title.a = 1 - win(t, 1.5, 1.7)
+    c.title.k = eOut3(win(t, 0.1, 0.32)); c.title.a = 1 - win(t, 1.2, 1.4)
     comms(c, gannet.lines(c))
 
     const nozzles = (scale: number, sparks: number): void => {
@@ -229,8 +229,9 @@ export const gannet: SignatureDef = {
         })
       }
       if (t < 1.55) {
-        // 2a lift-off: from the ground, wide, as it swings out and starts to circle
-        at(c.cam.pos, c, H, -4, 26, 1.2); c.cam.target.copy(p).setY(p.y + 4 * k).lerp(P.copy(H).setY(H.y + 6 * k), 0.35)
+        // 2a lift-off: from the ground, wide, as it swings out and starts to circle. Framed on the air above its head,
+        // so the machine rides the lower half of the frame, clear of the title card at the top
+        at(c.cam.pos, c, H, -4, 26, 1.2); c.cam.target.copy(p).setY(p.y + 7 * k).lerp(P.copy(H).setY(H.y + 9 * k), 0.3)
         c.cam.fov = 50; c.cam.roll = 0.05
         c.look.lines = 0.3
       } else if (t < 2.45) {
@@ -294,21 +295,23 @@ export const gannet: SignatureDef = {
       const X = P.copy(lead).addScaledVector(BU, 0.4 * k)
       b1.copy(X).addScaledVector(BL, 2.4 * k); b2.copy(X).addScaledVector(BL, -2.4 * k)
       const slow = t >= SLOW && t < SNAP
+      // (kept thin and short-lived: the falling machine itself must stay readable inside its own light)
       if (t > DROP + 0.04) {
-        ribbon(c, pb1, b1, (slow ? 0.7 : 1.1) * k, cr, cg, cb * 1.2, slow ? 0.12 : 0.9, true)
-        ribbon(c, pb2, b2, (slow ? 0.7 : 1.1) * k, cr, cg, cb * 1.2, slow ? 0.12 : 0.9, true)
-        ribbon(c, pLead, lead, 2.6 * k, cr * 0.8, cg * 0.9, cb * 1.1, slow ? 0.1 : 0.6, false)
+        ribbon(c, pb1, b1, (slow ? 0.6 : 0.8) * k, cr, cg, cb * 1.2, slow ? 0.12 : 0.55, true)
+        ribbon(c, pb2, b2, (slow ? 0.6 : 0.8) * k, cr, cg, cb * 1.2, slow ? 0.12 : 0.55, true)
+        ribbon(c, pLead, lead, 1.4 * k, cr * 0.7, cg * 0.8, cb * 1.0, slow ? 0.1 : 0.4, false)
       }
-      for (const s of [-1, 1]) c.fx.streaks.add({ a0: X.clone().addScaledVector(BL, 2.6 * k).addScaledVector(BF, s * 2.6 * k), b0: X.clone().addScaledVector(BL, -2.6 * k).addScaledVector(BF, -s * 2.6 * k), width: 0.5 * k, width1: 0.1 * k, life: fl(0.06), r: 2.1, g: 2.3, b: 2.6, fadeEnds: true })
+      for (const s of [-1, 1]) c.fx.streaks.add({ a0: X.clone().addScaledVector(BL, 2.6 * k).addScaledVector(BF, s * 2.6 * k), b0: X.clone().addScaledVector(BL, -2.6 * k).addScaledVector(BF, -s * 2.6 * k), width: 0.3 * k, width1: 0.08 * k, life: fl(0.06), r: 1.9, g: 2.1, b: 2.4, fadeEnds: true })
       c.once('drop', DROP, () => { c.sound('launch.whoosh'); c.fx.ring(P.copy(A), 0xdff8ff, 1, 14 * k, 0.4, 0.8); c.fx.flash = Math.max(c.fx.flash, 0.1) })
       c.once('drop-swing', DROP + 0.7, () => c.sound('weapon.blade.swing'))
       if (t < SLOW) {
-        // from the ground straight below: a spinning star falling at the lens
+        // from the ground just off the line below it: a spinning star falling at the lens, the machine inside it
         const kk = win(t, DROP, SLOW)
-        star(c, X, (5 + 4 * kk) * k, -spin * 0.5, cr * 1.2, cg * 1.25, cb * 1.4, fl(0.06))
-        P.copy(D).addScaledVector(S, 4 * k).addScaledVector(F, -2 * k).setY(H.y + 0.6 * k)
+        star(c, X, (3 + 1.6 * kk) * k, -spin * 0.5, cr, cg * 1.05, cb * 1.2, fl(0.06))
+        P.copy(D).addScaledVector(S, 7 * k).addScaledVector(F, -4 * k).setY(H.y + 0.6 * k)
         c.cam.pos.copy(P); c.cam.target.copy(lead).lerp(P.copy(A).setY(lead.y), 0.3)
-        c.cam.fov = lerp(66, 58, kk); c.cam.roll = 0.5 * kk
+        // long lens at the top, widening as it comes: the machine reads large from the start and rushes the frame
+        c.cam.fov = lerp(40, 58, eIn(kk)); c.cam.roll = 0.5 * kk
         c.look.lines = 1; c.look.tint = [0.92, 1.0, 1.1]
         motes(c, X, 2, 2, 1.2, 1.4, 1.6, { vy: 9, life: 1.0, size: 0.5, drift: 3 })
       } else {

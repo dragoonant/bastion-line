@@ -35,6 +35,8 @@ const CUTS: { at: number; psi: number; cam: number; cr: number; cu: number; roll
   { at: 5.01, psi: 0.6, cam: -0.97, cr: 18, cu: 1.6, roll: 0.08, hy: 6.0 },
 ]
 const AFTER_N = 5
+/** how long a cloak layer's scan band takes to run up the body */
+const SCAN_LEN = 0.42
 
 function verdict(o: CommContext): string {
   if (o.kill) return 'Thanks for shopping.'
@@ -48,7 +50,7 @@ function verdict(o: CommContext): string {
 const RIM_VERT = `
 #include <common>
 #include <skinning_pars_vertex>
-varying vec3 vN; varying vec3 vV;
+varying vec3 vN; varying vec3 vV; varying float vY;
 void main(){
   #include <skinbase_vertex>
   #include <begin_vertex>
@@ -56,17 +58,24 @@ void main(){
   #include <skinnormal_vertex>
   #include <skinning_vertex>
   vec4 mv = modelViewMatrix * vec4(transformed, 1.0);
-  vN = normalize(normalMatrix * objectNormal); vV = normalize(-mv.xyz);
+  vN = normalize(normalMatrix * objectNormal); vV = normalize(-mv.xyz); vY = (modelMatrix * vec4(transformed, 1.0)).y;
   gl_Position = projectionMatrix * mv;
 }`
+// uScan: the world height of a band of light running up the body as a cloak layer goes on (uScanA its strength);
+// below the band the layer is on, so the band reads as the edge of the new layer
 const RIM_FRAG = `
-uniform vec3 uColor; uniform float uA; uniform float uFill; uniform float uT;
-varying vec3 vN; varying vec3 vV;
+uniform vec3 uColor; uniform float uA; uniform float uFill; uniform float uT; uniform float uScan; uniform float uScanA; uniform float uScanW;
+varying vec3 vN; varying vec3 vV; varying float vY;
 void main(){
   float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);
   float band = 0.65 + 0.35 * sin(gl_FragCoord.y * 0.42 + uT * 26.0);
   float a = (f * band + uFill) * uA;
-  gl_FragColor = vec4(uColor * a, a);
+  float d = (vY - uScan) / uScanW;
+  float scan = exp(-d * d) * uScanA;
+  // a thin lit layer left behind the band, fading as it settles
+  float wake = step(vY, uScan) * uScanA * 0.18 * (0.5 + f);
+  float s = scan * (0.55 + 0.9 * f) + wake;
+  gl_FragColor = vec4(uColor * (a + s), a + s);
 }`
 interface Shell { holder: THREE.Group; src: THREE.Object3D[]; dst: THREE.Object3D[]; mat: THREE.ShaderMaterial; alive: boolean }
 interface Run { shell: Shell; after: Shell[]; afterAt: number[]; part: THREE.Mesh; sentinel: THREE.Mesh; holds: Map<string, THREE.Quaternion>; sR: number; done: boolean; marks: THREE.Vector3[] }
@@ -76,7 +85,7 @@ const live = (c: SigCtx): boolean => c.src.root.rotation.order === 'YZX'
 function makeShell(c: SigCtx, col: [number, number, number]): Shell {
   const inst = SkeletonUtils.clone(c.src.model.root)
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(col[0], col[1], col[2]) }, uA: { value: 0 }, uFill: { value: 0.04 }, uT: { value: 0 } },
+    uniforms: { uColor: { value: new THREE.Color(col[0], col[1], col[2]) }, uA: { value: 0 }, uFill: { value: 0.04 }, uT: { value: 0 }, uScan: { value: -1e4 }, uScanA: { value: 0 }, uScanW: { value: 1 } },
     vertexShader: RIM_VERT, fragmentShader: RIM_FRAG, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
   })
   inst.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.material = mat; m.frustumCulled = false; m.renderOrder = 16 } })
@@ -93,12 +102,17 @@ function dropShell(s: Shell): void {
   s.mat.dispose()
 }
 /** place a shell; `copy` false keeps the pose it last copied (a frozen afterimage) */
-function poseShell(s: Shell, pos: THREE.Vector3, yaw: number, a: number, t: number, copy = true, scale = 1): void {
+function poseShell(s: Shell, pos: THREE.Vector3, yaw: number, a: number, t: number, copy = true, scale = 1, scanA = 0): void {
   if (!s.alive) return
-  s.holder.visible = a > 0.01
+  s.holder.visible = a > 0.01 || scanA > 0.01
   s.holder.position.copy(pos); s.holder.rotation.set(0, yaw, 0, 'YZX'); s.holder.scale.setScalar(scale)
   if (copy) { const n = Math.min(s.src.length, s.dst.length); for (let i = 0; i < n; i++) { const x = s.src[i]!, y = s.dst[i]!; y.position.copy(x.position); y.quaternion.copy(x.quaternion); y.scale.copy(x.scale) } }
-  s.mat.uniforms.uA!.value = a; s.mat.uniforms.uT!.value = t
+  s.mat.uniforms.uA!.value = a; s.mat.uniforms.uT!.value = t; s.mat.uniforms.uScanA!.value = scanA
+}
+/** the scan band for a shell: world height and width of the band of light running up the body */
+function scanShell(s: Shell, y: number, w: number): void {
+  if (!s.alive) return
+  s.mat.uniforms.uScan!.value = y; s.mat.uniforms.uScanW!.value = w
 }
 
 // ---- arm hold: an extra rotation (machine frame: x forward, y up, z across) laid over whatever clip a bone plays ----
@@ -197,13 +211,23 @@ export const weasel: SignatureDef = {
     const ru = run
 
     // ---- the cloak: how see-through the machine is, and how bright its refraction outline ----
-    const s1 = eOut(win(t, STAGE1, STAGE1 + 0.3)), s2 = eOut(win(t, STAGE2, STAGE2 + 0.3)), s3 = eOut(win(t, STAGE3, STAGE3 + 0.3))
+    // each layer goes on with the scan band (SCAN_LEN to run up the body), so the step is seen, not just a fade
+    const s1 = eIO(win(t, STAGE1, STAGE1 + SCAN_LEN)), s2 = eIO(win(t, STAGE2, STAGE2 + SCAN_LEN)), s3 = eIO(win(t, STAGE3, STAGE3 + SCAN_LEN))
     const reveal = eIO(win(t, BACKHOME, BACKHOME + 0.35))
-    let ghost = (0.35 * s1 + 0.45 * s2 + 0.5 * s3) * (1 - reveal)
-    let rim = (0.55 * s1 + 0.35 * s2 - 0.55 * s3) * (1 - win(t, GONE - 0.1, GONE + 0.1))
+    let ghost = (0.3 * s1 + 0.5 * s2 + 0.5 * s3) * (1 - reveal)
+    // the outline: a bright glass edge at stage one, brighter as the body thins at two, a faint shimmer at three
+    let rim = (0.95 * s1 + 0.45 * s2 - 0.95 * s3) * (1 - win(t, GONE - 0.1, GONE + 0.1))
+    // the band running up the body at each stage, and its strength (it flares as it starts, fades at the top)
+    let scanY = -1e4, scanA = 0
+    for (const a of [STAGE1, STAGE2, STAGE3]) {
+      const u = win(t, a, a + SCAN_LEN)
+      if (t >= a && t < a + SCAN_LEN + 0.12) { scanY = H.y + lerp(-0.6, 9.2, eIO(u)) * c.k; scanA = 0.75 * (1 - win(t, a + SCAN_LEN - 0.05, a + SCAN_LEN + 0.12)) }
+    }
     if (t >= MONTAGE && t < TABLEAU) { ghost = 1.3; rim = 0.75 }
     if (t >= BACKHOME) rim = 1.2 * kick(t, BACKHOME, 0.35)
     rim = Math.max(0, rim) * (0.8 + 0.2 * Math.sin(t * 53)) * (R.next() < 0.05 ? 0.4 : 1)
+    // stage three keeps a heat-haze shimmer on the outline until it winks out, so the nearly invisible body still reads
+    if (t >= STAGE3 + SCAN_LEN && t < GONE) rim = Math.max(rim, 0.32 + 0.14 * Math.sin(t * 23) + (R.next() < 0.12 ? 0.25 : 0))
     c.src.setTranslucent(Math.min(1.32, ghost))
 
     // ---- where the Weasel is ----
@@ -240,7 +264,8 @@ export const weasel: SignatureDef = {
       })
     })
     // the shell: the refraction outline over the machine itself
-    poseShell(ru.shell, p, c.pose.yaw, rim, t, true, 1.035)
+    scanShell(ru.shell, scanY, 0.9 * c.k)
+    poseShell(ru.shell, p, c.pose.yaw, rim, t, true, 1.035, scanA)
     // the afterimages: frozen outlines where it struck, all shown at once in the tableau, then they shatter
     ru.after.forEach((s, a) => {
       const i = ru.afterAt[a]!
@@ -291,7 +316,10 @@ export const weasel: SignatureDef = {
     } else if (t < GONE + 0.2) {
       // 2-4 THE CLOAK, three stages: a slow orbit from the front flank round to the side while it fades from sight
       const k = win(t, STAGE1, GONE + 0.2)
-      orbit(c.cam.pos, c, H, lerp(0.75, -0.25, eIO(k)), lerp(20, 16, eIO(k)), lerp(2.2, 3.6, k)); at(c.cam.target, c, H, 0, 0, 4.6)
+      // from the target's side and above, looking back down the lane: the glass stands against the lit deck and the
+      // home works behind it, not open space (a refraction needs something behind it to bend)
+      // (while the title card is up the frame sits a little higher, so the head stays clear of it)
+      orbit(c.cam.pos, c, H, lerp(1.2, 0.62, eIO(k)), lerp(21, 16, eIO(k)), lerp(7.5, 8.5, k)); at(c.cam.target, c, H, 0, 0, lerp(6.2, 3.9, eIO(win(t, 1.4, 2.2))))
       c.cam.fov = lerp(40, 33, eIO(k)); c.cam.roll = lerp(0.05, -0.05, k)
       c.look.tint = [1 - 0.06 * s3, 1 - 0.02 * s3, 1 + 0.06 * s3]
       c.look.lines = 0.2 * s2 + 0.4 * kick(t, STAGE3, 0.5)
@@ -343,7 +371,7 @@ export const weasel: SignatureDef = {
       const k = win(t, REALISE, SNAP)
       // from behind the target's shoulder, looking back down the lane at the thief holding up what it took
       W.copy(Tg).addScaledVector(F, lerp(13, 11, eIO(k)) * c.k).addScaledVector(S, lerp(8, 6, eIO(k)) * c.k); W.y = H.y + 5.5 * c.k
-      c.cam.pos.copy(W); c.cam.target.copy(T).lerp(H, 0.28).setY(H.y + 4.6 * c.k)
+      c.cam.pos.copy(W); c.cam.target.copy(T).lerp(H, 0.2).setY(H.y + 4.6 * c.k)
       c.cam.fov = t < SNAP ? lerp(42, 36, k) : lerp(36, 31, win(t, SNAP, HIT)); c.cam.roll = lerp(0.06, -0.03, k)
       c.look.world = t < SNAP ? 0.05 : 1; c.look.desat = 0.5; c.look.dim = 0.32; c.look.tint = [1.02, 0.97, 1.05]
       const beat = kick(t, REALISE, 0.22) + 0.8 * kick(t, REALISE + 0.38, 0.22) + 0.9 * kick(t, REALISE + 0.72, 0.18)
@@ -354,9 +382,11 @@ export const weasel: SignatureDef = {
         const on = REALISE + 0.05 + i * 0.07
         if (t < on) return
         P.copy(T).add(m)
-        c.fx.glow(P, 2.2 + 1.4 * kick(t, on, 0.3), MAG[0] * 2, MAG[1] * 2, MAG[2] * 2, 0.06, 1)
+        // per-frame lives in world time (the slow motion): each mark one clean point, not a smear
+        c.fx.glow(P, (0.9 + 0.9 * kick(t, on, 0.3)) * c.k, MAG[0] * 2, MAG[1] * 2, MAG[2] * 2, 0.1 * c.look.world, 1)
+        c.fx.glow(P, 0.35 * c.k, 2.4, 1.6, 2.0, 0.1 * c.look.world, 1)
         c.once(`mark${i}`, on, () => { c.fx.sparks(P, 4, MAG[0] * 1.6, MAG[1] * 1.6, MAG[2] * 1.6, 3, 0.8, 0.14) })
-        if (i > 0 && t < SNAP) { Q.copy(T).add(ru.marks[i - 1]!); c.fx.streaks.add({ a0: Q.clone(), b0: P.clone(), width: 0.12, life: 0.06, r: MAG[0] * 1.8, g: MAG[1] * 1.8, b: MAG[2] * 1.8, alpha: 0.7 }) }
+        if (i > 0 && t < SNAP) { Q.copy(T).add(ru.marks[i - 1]!); c.fx.streaks.add({ a0: Q.clone(), b0: P.clone(), width: 0.1 * c.k, life: 0.08 * c.look.world, r: MAG[0] * 1.8, g: MAG[1] * 1.8, b: MAG[2] * 1.8, alpha: 0.7 }) }
       })
       for (const a of [REALISE + 0.3, REALISE + 0.62]) c.once(`ripple${a}`, a, () => c.fx.ring(P.copy(T), 0xffb0d8, 0.5, 7 * c.k, 0.6, 0.5))
       c.once('last-glint', SNAP - 0.12, () => { glint(c, P.copy(T).add(ru.marks[ru.marks.length - 1]!), 6, 1.8, 1.4, 1.8, 0.3); c.fx.flash = Math.max(c.fx.flash, 0.05) })

@@ -100,28 +100,27 @@ film per chassis in `docs/status/scene/signatures/`.
 
 The Strike's own name (the title card and the shout) comes from the card data; the film name is the direction label.
 
-## Known weak shots (next polish pass)
+## Known weak shots (after the first polish pass)
 
-- **kestrel-zero:** the binder blades clutter the point-blank shots; the crawl bolt reads as a beam; the hit frame goes beige for a frame or two.
-- **mistral:** the scope vignette is a grid of patches, not a clean circle.
-- **tern:** the third lens rack fills the frame with large rings.
-- **zephyr:** the formation flight is thin; the star of beams is busy from over the shoulder.
-- **gannet:** the title card sits over the machine for about 1 s at the start of the climb.
-- **harrier:** the eruptions read as a cluster more than a long walking line; the two machines overlap in the crawl.
-- **albatross:** the sun reads as a bright star rather than a glare; the wave shot opens with the shoulder in the foreground.
-- **basalt:** the climb shot is an empty star field round a small Basalt; at the apex its limbs crop at the top of frame.
-- **flint:** the converging flame fronts are small; smoke hangs over the target through the ending.
-- **scarp:** the pile shot sits close behind Scarp; in a kill the target topples in dust rather than vanishing under rock.
-- **redoubt:** the march is a bob and lean, not a real step (the rig has no walk clip).
-- **granite, tarn-wall:** the first frames after the hit run hot.
-- **auger:** the underground crack is faint; the return dive is mostly lost in smoke.
-- **deepbore:** reads as a glowing band rather than a dark gash.
-- **gimlet:** the stage-two coils are hard to see; shots along the 14-unit lance are awkward.
-- **mattock:** the hammer glow in the overhead turns is modest; the showcase pairs it with the fallback League pilot.
-- **jackal:** the middle stays dim by design; the eyes read as one glint, not a pair.
-- **weasel:** the cloak stages are subtle against the space background.
-- **cutworm:** the tubes read as a warm cluster rather than sixteen lights.
-- **rivet:** the weld torches between stages are thin; the rivet line runs down the side of the shield.
+The first polish pass (2026-12-21) fixed every shot that was listed here. What still reads below the rest:
+
+- **kestrel-zero:** the time-freeze beat is a grey, drained frame by design; check it reads as a freeze, not a fault.
+- **mistral:** the stage-3 crown is a radial burst of ice spikes (by design).
+- **zephyr:** the contrails cross for the first 0.1 s of the formation; the cage collapse is bright for a frame or two.
+- **gannet:** the machine is small inside the spinning light at 4.6-5.0 s.
+- **albatross:** the wave is a big bright arc over much of the frame at 5.1-5.6 s.
+- **flint:** the six fronts read as bars of flame light more than rolling fire.
+- **redoubt:** stage one is shot from behind, so its first steps read less clearly than stage two's.
+- **auger:** the first frame or two of the pop at 9.0 s are empty sky before the machine comes up.
+- **deepbore, gimlet:** the target is pale and pink for about 0.15 to 0.4 s after the hit.
+- **mattock:** the hammer's slow-motion smear washes over both machines; the bone positions run a frame behind, so the
+  glow sometimes sits a little ahead of the block. No Operator card has Mattock (or Basalt) as its signature machine,
+  so the showcase pairs it with a stand-in League pilot.
+- **jackal:** the hit stays bright for about 0.2 s; the close-up eyes are small at phone size.
+- **weasel:** the stage-3 "gone" moment is a wink over an empty deck.
+- **cutworm:** the tube lights are a little small at phone size; the carpet streaks are plain.
+- **rivet:** in the throw shot the rivet line is small and far away.
+- **scarp (kill):** pieces from the target's death and its fire can show through the burial dust.
 
 ## Sound
 
@@ -159,4 +158,14 @@ normal audio cues; the Strike's own hit sounds still land at `hitAt`.
   there, or fire them after the snap.
 - **Ground height:** the deck is at y = 0. `c.home.y` is the attacker's hover height, not the floor.
 - **Holding a bone:** the mixer poses bones after the film runs; a held arm needs a hook after the mixer that removes
-  itself when the film stops asking (`afterMixer` in `auger.ts`, the bone patches in `jackal.ts`).
+  itself when the film stops asking (`afterMixer` in `rig.ts`, the bone patches in `jackal.ts`). `rig.ts` also holds
+  `aimArm`, `spinNode`, `groundCrack`, `clods` and `gash` (a trench torn in the deck, drawn with depth by one shader).
+- **The field moves the target in the showcase:** the demo keeps steering the target during a film, so a film that
+  needs it still pins it (`pin()` in the Concord marksmen's files). In a match the clock is held, so it does not move.
+- **The field's explosion brings smoke:** `c.land()` and `fx.explosion` leave smoke that hangs through the slow
+  release. Films that need a clean frame draw their own smokeless burst (`blast()`, `pop()`, `fireBurst()` in the
+  chassis files).
+- **Hiding the target:** a film that shows the target's end itself (Scarp buries it) sets `c.killShown = true`; the
+  runtime then removes the machine when the film ends and no kill-cam frames the empty spot.
+- **Spaced puffs read as blobs:** a smoke trail made of big puffs a few metres apart reads as a chain of grey balls at a
+  distance. Close-spaced thin puffs merge into a trail (Cutworm's braids).

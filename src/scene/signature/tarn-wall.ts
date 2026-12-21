@@ -84,6 +84,17 @@ function layout(w: Wall, len: number, height: number, thick: number): void {
   }
 }
 
+/** a blast with no smoke cloud: fireballs, sparks and a ground ring (fx.explosion's glow and smoke stacked on the
+ * wall's light into a white frame) */
+function blast(c: SigCtx, p: THREE.Vector3, s: number): void {
+  const n = c.fx.n(Math.round(12 + 12 * s))
+  for (let i = 0; i < n; i++) {
+    const th = R.next() * 6.283, ph = R.next() * 3.1416, sp = s * R.range(3, 10)
+    c.fx.add.emit({ x: p.x + R.sym(0.4 * s), y: p.y + R.sym(0.3 * s), z: p.z + R.sym(0.4 * s), vx: Math.sin(ph) * Math.cos(th) * sp, vy: Math.cos(ph) * sp * 0.7 + s * 2, vz: Math.sin(ph) * Math.sin(th) * sp, life: R.range(0.35, 0.7), size0: s * R.range(0.8, 1.5), size1: s * R.range(1.8, 2.6), r0: 0.85, g0: 0.38, b0: 0.1, r1: 0.3, g1: 0.04, b1: 0.02, a0: 0.45, drag: 2.4, spin: R.sym(2) })
+  }
+  c.fx.sparks(p, 14 + 8 * s, 1.6, 0.8, 0.25, 8 + 7 * s, 0.8, 0.2)
+}
+
 function verdict(o: CommContext): string {
   if (o.kill) return 'Nothing gets past.'
   if (o.braced) return 'Stubborn. So am I.'
@@ -159,7 +170,8 @@ export const tarnWall: SignatureDef = {
       _s.set(b.w, hh, w.thick)
       _q.identity()
       w.blocks.setMatrixAt(n, _m.compose(_p, _q, _s))
-      const fl = 1.1 + 2.2 * kick(t, b.t0, 0.22) + (t >= HIT ? 1.0 * kick(t, HIT, 0.25) : 0) + (b.stage === 2 && t > HOLD && t < FALL ? 0.25 * Math.sin(t * 14 + b.x) : 0)
+      // (no flare on the hit itself: the wall fills the frame there and every block flaring at once whited it out)
+      const fl = 1.1 + 2.2 * kick(t, b.t0, 0.22) + (t >= HIT ? 0.25 * kick(t, HIT, 0.12) : 0) + (b.stage === 2 && t > HOLD && t < FALL ? 0.25 * Math.sin(t * 14 + b.x) : 0)
       w.blocks.setColorAt(n, _col.setRGB(1.0 * fl, 0.64 * fl, 0.18 * fl))
       n++
     }
@@ -261,7 +273,9 @@ export const tarnWall: SignatureDef = {
       c.once('slow', SLOW, () => c.sound('strike.windup'))
       if (c.braced) c.once('guard-t', SLOW + 0.35, () => c.playTarget('guard'))
       for (const [i, a2] of [SLOW + 0.3, SLOW + 0.65, SNAP - 0.12].entries()) {
-        c.once(`glint${i}`, a2, () => { onWall(P, [-0.45, 0.4, 0][i]!, 1); glint(c, P, i === 2 ? 7 : 4, 2.0, 1.6, 0.9, 0.3); if (i === 2) c.fx.flash = Math.max(c.fx.flash, 0.05) })
+        // (each glint's life, in world time, runs out at the snap: a 0.3 s glint at world 0.05 hung on as a star over the
+        // whole release)
+        c.once(`glint${i}`, a2, () => { onWall(P, [-0.45, 0.4, 0][i]!, 1); glint(c, P, i === 2 ? 6 : 4, 2.0, 1.6, 0.9, (SNAP - a2) * 0.05 + 0.004); if (i === 2) c.fx.flash = Math.max(c.fx.flash, 0.03) })
       }
       if (t >= SNAP) { c.look.desat = 0.2; c.look.lines = 1 }
     } else if (t < LINE) {
@@ -328,11 +342,11 @@ export const tarnWall: SignatureDef = {
     c.once('hit', HIT, () => {
       c.land(S)
       const s = c.power
-      c.fx.explosion(T, 1.6 * s, 1.05)
-      c.fx.glow(T, 6 * c.k, 2.2, 1.7, 1.0, 0.2, 1)
+      blast(c, T, 1.2 * s)
+      c.fx.glow(T, 4 * c.k, 2.2, 1.7, 1.0, 0.05, 1)
       c.fx.ring(Q.set(T.x, 0.3, T.z), 0xffffff, 2, 36 * s, 0.5, 1)
-      c.fx.pulse(T, 0xffc060, 26 * s, 0.4)
-      c.fx.flash = Math.max(c.fx.flash, 0.3); c.fx.shake = Math.max(c.fx.shake, 1.3 * s); c.fx.chroma = 1
+      c.fx.pulse(T, 0xffc060, 20 * s, 0.3)
+      c.fx.flash = Math.max(c.fx.flash, 0.18); c.fx.shake = Math.max(c.fx.shake, 1.3 * s); c.fx.chroma = 1
       c.playTarget(c.braced ? 'guard' : 'hit')
     })
     c.once('flat', FLAT, () => {
@@ -365,6 +379,12 @@ export const tarnWall: SignatureDef = {
       }
     }
     if (t >= HIT && t < LINE + 0.6) motes(c, P.copy(Tg).setY(H.y + 3 * c.k), 1, 6 * c.k, 1.6, 0.8, 0.25, { vy: 3, life: 1.4, size: 0.3, drift: 3, gravity: 2 })
+    // the white flash decays in world time and the release runs at world 0.3: held to the impact frames and the wall
+    // landing, and brought back within about 0.15 s of each
+    if (t >= HIT) {
+      const cap = t < HIT + 0.07 ? 1 : t < FLAT ? lerp(0.12, 0.03, win(t, HIT + 0.07, HIT + 0.2)) : lerp(0.12, 0.02, win(t, FLAT + 0.04, FLAT + 0.18))
+      c.fx.flash = Math.min(c.fx.flash, cap)
+    }
     c.badge.k = win(t, HIT + 0.08, HIT + 0.2) * (1 - win(t, LINE - 0.65, LINE - 0.5))
     c.push.copy(F).multiplyScalar(2.2 * c.k * c.power * (t >= HIT ? 1 - kick(t, HIT, 0.5) : 0) * (1 - eIO(win(t, LINE, LINE + 0.8))))
     c.push.y = -1.2 * c.k * (t >= HIT ? 1 - kick(t, HIT, 0.3) : 0) * (1 - eIO(win(t, LINE, LINE + 0.8)))

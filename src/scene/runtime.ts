@@ -1090,7 +1090,7 @@ export class SceneRuntime implements Director {
     const fired = new Set<string>(), mem = new Map<string, THREE.Vector3>()
     const ctx: SigCtx = {
       t: 0, dt: 0, src: su, tgt: tu, hit: hit.clone(), home, dir, side, yaw: Math.atan2(-dir.z, dir.x), k: clamp(c.bA.h / 8, 1, 2.2), col: new THREE.Color(su.glowColor()), fx: this.fx,
-      name: c.name, timing, braced, perfectBrace: brace === 'perfect', amount, kill, size, power,
+      name: c.name, timing, braced, perfectBrace: brace === 'perfect', amount, kill, killShown: false, size, power,
       cam: { pos: this.rig.cutPos.clone(), target: this.rig.cutTarget.clone(), fov: this.rig.cutFov, roll: 0 },
       look: { world: 1, dim: 0.2, desat: 0, tint: null, letterbox: 1, lines: 0, invert: 0 },
       pose: { on: false, pos: new THREE.Vector3(), yaw: 0, pitch: 0, roll: 0 },
@@ -1176,6 +1176,9 @@ export class SceneRuntime implements Director {
     u.root.rotation.order = 'XYZ'; u.root.rotation.set(0, u.heading, 0); u.root.position.copy(u.pos)
     u.model.setLocomotion?.(u.state === 'moving')
     this.sigSweep()
+    // a film that showed the target's end itself: the machine is gone now, with no kill-cam on an empty spot
+    const tk = s.ctx.killShown ? s.ctx.tgt : null
+    if (tk && tk.deadT >= 0) { tk.gone = true; if (this.pendingKill?.id === tk.id) this.pendingKill = null; if (this.kill?.id === tk.id) this.kill = null }
     this.sig = null; this.cutRoll = 0
     for (const id of this.sigKeep) this.vanished.add(id)
     this.sigKeep.clear()
@@ -1194,7 +1197,10 @@ export class SceneRuntime implements Director {
       if (Math.abs(p.y - u.pos.y) > 0.8 || Math.abs(ctx.pose.pitch) > 0.05 || Math.abs(ctx.pose.roll) > 0.05) u.hideGroundRing()
     }
     const t = ctx.tgt
-    if (t && t.deadT < 0 && ctx.push.lengthSq() > 0) { t.root.position.add(ctx.push); t.blob.position.x += ctx.push.x; t.blob.position.z += ctx.push.z }
+    if (t && t.deadT < 0 && ctx.push.lengthSq() > 0) {
+      t.root.position.add(ctx.push); t.blob.position.x += ctx.push.x; t.blob.position.z += ctx.push.z
+      if (Math.abs(ctx.push.y) > 0.8) t.hideGroundRing() // a target thrown into the air leaves its deck ring behind
+    }
   }
 
   private updateCut(dt: number): void {

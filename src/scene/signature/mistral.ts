@@ -5,7 +5,7 @@
 // follows it round the last curve into the target, which blooms into frost, freezes and shatters into glitter.
 import * as THREE from 'three'
 import { R } from '../util'
-import { at, comms, eIn, eIO, eOut, eOut3, glint, kick, lerp, motes, win } from './kit'
+import { at, comms, eIn, eIO, eOut, eOut3, kick, lerp, motes, win } from './kit'
 import type { CommContext, SigCtx, SignatureDef } from './types'
 
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), W = new THREE.Vector3(), V = new THREE.Vector3()
@@ -36,9 +36,45 @@ function dot(c: SigCtx, p: THREE.Vector3, size: number, r: number, g: number, b:
   if (a <= 0.01) return
   c.fx.add.emit({ x: p.x, y: p.y, z: p.z, life: 3 * c.dt * Math.max(0.02, c.look.world), size0: size, r0: r, g0: g, b0: b, a0: a })
 }
-/** a dark soft patch (normal blending): the scope's vignette */
-function shade(c: SigCtx, p: THREE.Vector3, size: number, a: number): void {
-  c.fx.smoke.emit({ x: p.x, y: p.y, z: p.z, life: 3 * c.dt * Math.max(0.02, c.look.world), size0: size, r0: 0.01, g0: 0.015, b0: 0.02, a0: a })
+// ---- the scope's glass: one clean circle drawn in screen space (a full-screen quad, so it never tears or patches) ----
+// Black outside the glass with a soft edge, the glass darkening a little towards its rim, and a thin cold rim line.
+// Radius in units of the screen's half-height, sized to sit whole inside the letterbox.
+const SCOPE_R = 0.78
+const scopeMat = new THREE.ShaderMaterial({
+  uniforms: { uA: { value: 0 }, uAspect: { value: 16 / 9 }, uR: { value: SCOPE_R } },
+  vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: `uniform float uA; uniform float uAspect; uniform float uR; varying vec2 vP;
+void main(){
+  float r = length(vec2(vP.x * uAspect, vP.y));
+  float outside = smoothstep(uR - 0.004, uR + 0.022, r);
+  float falloff = smoothstep(uR * 0.62, uR, r) * 0.42;
+  float a = max(outside, falloff) * uA;
+  float rim = exp(-pow((r - uR + 0.006) / 0.0055, 2.0)) * uA;
+  gl_FragColor = vec4(vec3(0.42, 0.72, 1.05) * rim, a);
+}`,
+  transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, fog: false,
+})
+const scopeMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), scopeMat)
+scopeMesh.frustumCulled = false; scopeMesh.renderOrder = 1000; scopeMesh.visible = false
+scopeMesh.onBeforeRender = (_r, _s, cam) => { const pc = cam as THREE.PerspectiveCamera; if (pc.isPerspectiveCamera) scopeMat.uniforms.uAspect!.value = pc.aspect }
+/** show the glass this frame at opacity `a` (0 hides it) */
+function scope(c: SigCtx, a: number): void {
+  if (scopeMesh.parent !== c.fx.group) c.fx.group.add(scopeMesh)
+  scopeMesh.visible = a > 0.01; scopeMat.uniforms.uA!.value = a
+}
+/** the fx clock runs at world speed, so a flash fired into a hit-stop would hang for a third of a second: let it die
+ * in real time instead, so the picture is back within about 0.15 s */
+function settle(c: SigCtx): void { c.fx.flash *= Math.exp(-c.dt * 14); c.fx.chroma *= Math.exp(-c.dt * 6); unflash(c) }
+/** the target's own hit flash (its white-out) also counts down on world time and would hang milky through the
+ * hit-stop: take it down in real time as well, so the machine is back within about 0.15 s */
+function unflash(c: SigCtx): void { if (c.tgt) c.tgt.flashV = Math.max(0, c.tgt.flashV - c.dt * 7) }
+/** the field keeps the target moving through the film (strafing, on world time), which walks it off the hit point
+ * the film aims at: hold it where the film began, by taking its drift on the ground back out through the push */
+function pin(c: SigCtx): void {
+  const tu = c.tgt; if (!tu) return
+  const p0 = c.v('pin0'), on = c.v('pinOn')
+  if (on.x === 0) { p0.copy(tu.pos); on.x = 1 }
+  c.push.x += p0.x - tu.pos.x; c.push.z += p0.z - tu.pos.z
 }
 /** the camera's own frame this frame: right, up, forward */
 function camFrame(c: SigCtx): void {
@@ -123,6 +159,7 @@ export const mistral: SignatureDef = {
     { at: 4.95, text: `${o.name || NAME}!`, side: 'r', pos: 'bottom', shout: true },
     { at: HIT + 0.5, text: verdict(o), side: 'l', pos: 'bottom' },
   ],
+  end() { scopeMesh.visible = false; scopeMesh.removeFromParent() },
   update(c) {
     const t = c.t, H = c.home, T = c.hit, F = c.dir, S = c.side, k = c.k
     const Tg = c.v('Tg'); Tg.set(T.x, H.y, T.z)
@@ -132,6 +169,8 @@ export const mistral: SignatureDef = {
     // the world speed is set first: everything drawn this frame takes its life from it
     c.look.world = t >= SCOPE && t < FIRE ? 0.3 : t >= SLOW && t < SNAP ? 0.05 : t >= HIT && t < AFTER ? (t < HIT + 0.07 ? 0.02 : t < HIT + 0.6 ? 0.3 : 1) : 1
     c.push.set(0, 0, 0)
+    // the glass is shown only by the scope shot below
+    scope(c, 0)
     const M = c.src.muzzleWorld(c.v('M'))
     c.node('weapon_R', W)
     // the rifle as a line: from behind the grip to the muzzle
@@ -167,18 +206,23 @@ export const mistral: SignatureDef = {
         hA.copy(R0).addScaledVector(ax, rifleLen * 1.25 * u)
         hB.copy(e1).multiplyScalar(Math.cos(th)).addScaledVector(e2, Math.sin(th)).multiplyScalar(0.85).addScaledVector(ax, 0.55).normalize()
         hB.multiplyScalar((0.5 + 1.1 * ln) * k * g).add(hA)
-        seg(c, hA, hB, 0.3 * k, 0.45, 0.85, 1.5, 0.8 * frostA, 0.04 * k)
-        seg(c, hA, hB, 0.09 * k, 1.3, 1.7, 2.1, frostA, 0.02 * k)
-        if (sp > 0.55) dot(c, hB, 0.9 * k * (0.6 + 0.4 * Math.sin(t * 11 + i)), 1.0, 1.4, 2.0, 0.8 * frostA)
+        // the crystals overlap more and more towards the muzzle: they fade there, so the stacked light does not burn white
+        const ca = frostA * (1 - 0.45 * win(u, 0.55, 1))
+        seg(c, hA, hB, 0.3 * k, 0.45, 0.85, 1.5, 0.5 * ca, 0.04 * k)
+        seg(c, hA, hB, 0.09 * k, 1.0, 1.35, 1.8, 0.7 * ca, 0.02 * k)
+        // a few crystal tips catch the light (small, and fewer near the muzzle, where the crown already glows)
+        if (sp > 0.55 && u < 0.85) dot(c, hB, 0.6 * k * (0.6 + 0.4 * Math.sin(t * 11 + i)), 1.0, 1.4, 2.0, 0.6 * frostA)
       }
       if (crown > 0.01) {
         // the crown at the muzzle: spikes forward and out
         for (let i = 0; i < 9; i++) {
           const th = (i / 9) * 6.2832 + 0.3
           hB.copy(e1).multiplyScalar(Math.cos(th)).addScaledVector(e2, Math.sin(th)).addScaledVector(ax, 0.9).normalize().multiplyScalar((1.4 + 0.9 * TAB[40 + i]![0]) * k * crown).add(M)
-          seg(c, M, hB, 0.3 * k, 0.5, 0.95, 1.6, 0.9, 0.04 * k)
+          // each spike a thin cold blade with a bright edge: nine read as nine, not one white blot
+          seg(c, M, hB, 0.16 * k, 0.32, 0.62, 1.1, 0.38, 0.03 * k)
+          seg(c, M, hB, 0.05 * k, 0.75, 1.05, 1.4, 0.65, 0.015 * k)
         }
-        dot(c, M, 1.4 * k * crown, 0.7, 1.2, 1.9, 0.7)
+        dot(c, M, 0.7 * k * crown, 0.5, 0.85, 1.4, 0.4)
       }
       // cold air pours off the rifle and sinks
       if (t < FIRE + 1 && c.fx.q.smoke && R.next() < 0.5 * front) {
@@ -206,21 +250,24 @@ export const mistral: SignatureDef = {
         c.cam.target.copy(foc).setY(foc.y + 0.3 * k)
         c.cam.fov = lerp(34, 30, k2); c.cam.roll = 0.05 - 0.1 * si
       } else {
-        // ahead and to the side of the muzzle, looking back along the frozen rifle at the kneeling machine
-        c.cam.pos.copy(M).addScaledVector(F, 10 * k).addScaledVector(S, 7 * k).setY(M.y + 2.2 * k)
-        c.cam.target.copy(M).lerp(W, 0.6).setY(M.y + 0.8 * k)
+        // a little ahead of the muzzle and well out to the side, looking back at the frozen rifle almost side-on: the
+        // barrel reads in its length with the crown on its tip (closer to end-on, every crystal stacked into one white
+        // star over the muzzle)
+        c.cam.pos.copy(M).addScaledVector(F, 3 * k).addScaledVector(S, 11 * k).setY(M.y + 2.6 * k)
+        c.cam.target.copy(M).lerp(W, 0.5).setY(M.y + 0.6 * k)
         c.cam.fov = lerp(38, 32, eIO(k2)); c.cam.roll = 0.04 + Math.sin(t * 50) * 0.003 * k2
       }
       c.look.tint = [0.92, 1.0, 1.1 + 0.03 * si]; c.look.lines = 0.15 + 0.12 * si
       FROST.forEach((a, i) => c.once(`frost${i}`, a, () => {
         const fp = hA.copy(R0).addScaledVector(ax, rifleLen * 1.25 * [0.3, 0.65, 1][i]!)
-        c.fx.sparks(fp, 14 + i * 8, 0.8, 1.3, 1.9, 6 + i * 3, 0.6, 0.18)
-        c.fx.glow(fp, 2.5 + i, 0.8, 1.3, 2.0, 0.2, 0.8)
+        c.fx.sparks(fp, 14 + i * 4, 0.7, 1.1, 1.6, 6 + i * 2, 0.5, 0.16)
+        c.fx.glow(fp, 2.5 + 0.6 * i, 0.8, 1.3, 2.0, 0.16, 0.7)
         c.fx.ring(P.set(H.x, 0.2, H.z), 0xdff4ff, 2, 10 + i * 8, 0.55, 0.85)
         c.fx.shake = Math.max(c.fx.shake, 0.14 + i * 0.12); c.fx.flash = Math.max(c.fx.flash, 0.03 + i * 0.04); c.fx.chroma = 0.2 + 0.2 * i
         c.sound(i === 0 ? 'status.slow' : 'strike.segment')
       }))
-      c.once('crown', FROST[2] + 0.45, () => { glint(c, M, 3, 0.8, 1.1, 1.6, 0.35); c.fx.flash = Math.max(c.fx.flash, 0.08); c.sound('status.slow') })
+      // the crown catches the light as a soft cold bloom on the muzzle (a cross glint this close covered the forearm)
+      c.once('crown', FROST[2] + 0.45, () => { c.fx.glow(M, 3, 0.8, 1.2, 1.8, 0.25, 0.6); c.fx.flash = Math.max(c.fx.flash, 0.04); c.sound('status.slow') })
     } else if (t < SCOPE) {
       // 5 THE WIND: high over the shoulder; streamers of air curl across the field and draw the line the shot will ride
       const k2 = win(t, WIND, SCOPE)
@@ -263,16 +310,13 @@ export const mistral: SignatureDef = {
       c.once('scope', SCOPE, () => c.sound('ui.arm'))
       camFrame(c)
       const d = 6, settle = eOut(win(t, SCOPE + 0.1, FIRE - 0.15))
-      // the round glass: dark outside a circle, a cold rim
+      // the round glass: one clean circle, black outside it, with a cold rim (a screen-space quad, see scope())
       const h = d * Math.tan((c.cam.fov * Math.PI) / 360)
-      for (let y = -1.1; y <= 1.11; y += 0.2) for (let x = -1.9; x <= 1.91; x += 0.2) if (Math.hypot(x, y) > 1.08) { scr(c, P, x, y, d); shade(c, P, 0.75 * h, 1); shade(c, P, 0.5 * h, 1) }
-      for (let i = 0; i < 40; i++) {
-        const a0 = (i / 40) * 6.2832, a1 = ((i + 1) / 40) * 6.2832
-        seg(c, scr(c, P, Math.cos(a0) * 0.9, Math.sin(a0) * 0.9, d), scr(c, Q, Math.cos(a1) * 0.9, Math.sin(a1) * 0.9, d), 0.014 * h, 0.6, 0.9, 1.3, 0.85)
-      }
-      // the crosshair sways onto the hold point, the wind ticks slide in under it
+      scope(c, eOut(win(t, SCOPE, SCOPE + 0.08)))
+      // the crosshair sways onto the hold point, the wind ticks slide in under it (all inside the glass)
       const sx = (1 - settle) * (0.12 * Math.sin(t * 5.3) - 0.18), sy = (1 - settle) * 0.08 * Math.cos(t * 4.1)
-      for (const [x0, y0, x1, y1] of [[-0.8, 0, -0.08, 0], [0.08, 0, 0.8, 0], [0, -0.8, 0, -0.08], [0, 0.08, 0, 0.5]] as const) seg(c, scr(c, P, x0 + sx, y0 + sy, d), scr(c, Q, x1 + sx, y1 + sy, d), 0.008 * h, 0.7, 1.0, 1.4, 0.9)
+      const cr = SCOPE_R - 0.03
+      for (const [x0, y0, x1, y1] of [[-cr, 0, -0.08, 0], [0.08, 0, cr, 0], [0, -cr, 0, -0.08], [0, 0.08, 0, 0.46]] as const) seg(c, scr(c, P, x0 + sx, y0 + sy, d), scr(c, Q, x1 + sx, y1 + sy, d), 0.008 * h, 0.7, 1.0, 1.4, 0.9)
       for (let i = 1; i <= 5; i++) {
         const x = sx + (0.1 + 0.1 * i) * (2 - settle) * 0.5
         seg(c, scr(c, P, x, sy - 0.03, d), scr(c, Q, x, sy - 0.07 - (i % 2) * 0.03, d), 0.007 * h, 0.7, 1.0, 1.4, 0.8)
@@ -368,9 +412,9 @@ export const mistral: SignatureDef = {
       const s = c.power
       c.fx.ring(P.set(T.x, 0.3, T.z), 0xffffff, 2, 40 * s, 0.6, 1)
       c.fx.ring(P.set(T.x, 0.3, T.z), 0xbfe6ff, 1, 26 * s, 0.8, 1)
-      c.fx.sparks(T, 50, 1.0, 1.5, 2.0, 16, 0.7, 0.24)
-      c.fx.glow(T, 16, 0.8, 1.3, 2.0, 0.35, 1)
-      c.fx.flash = Math.max(c.fx.flash, 0.32); c.fx.shake = Math.max(c.fx.shake, 1.2 * s); c.fx.chroma = 1
+      c.fx.sparks(T, 40, 1.0, 1.5, 2.0, 16, 0.7, 0.24)
+      c.fx.glow(T, 9, 0.8, 1.3, 2.0, 0.18, 1)
+      c.fx.flash = Math.max(c.fx.flash, 0.24); c.fx.shake = Math.max(c.fx.shake, 1.2 * s); c.fx.chroma = 1
       c.sound('status.slow')
       c.playTarget(c.braced ? 'guard' : 'hit')
     })
@@ -383,10 +427,10 @@ export const mistral: SignatureDef = {
         hA.set(Math.cos(th) * Math.cos(ph), Math.sin(ph) + 0.25, Math.sin(th) * Math.cos(ph)).normalize()
         const L = (2.5 + 5 * a3) * k * g * c.power * (c.braced ? 0.6 : 1)
         hB.copy(T).addScaledVector(hA, L + 1.2 * k); hC.copy(T).addScaledVector(hA, 1.2 * k)
-        seg(c, hC, hB, (0.9 + 0.5 * a3) * k, 0.3, 0.6, 1.1, 0.75, 0.06 * k)
-        seg(c, hC, hB, 0.16 * k, 0.9, 1.25, 1.7, 0.85, 0.02 * k)
+        seg(c, hC, hB, (0.8 + 0.4 * a3) * k, 0.3, 0.6, 1.1, 0.55, 0.06 * k)
+        seg(c, hC, hB, 0.14 * k, 0.7, 1.0, 1.4, 0.8, 0.02 * k)
       }
-      dot(c, T, 6 * k * g, 0.4, 0.7, 1.2, 0.45)
+      dot(c, T, 4 * k * g, 0.4, 0.7, 1.2, 0.35)
     }
     c.once('shatter', SHATTER, () => {
       for (let i = 0; i < spikes; i++) {
@@ -399,15 +443,20 @@ export const mistral: SignatureDef = {
         }
       }
       c.fx.ring(P.set(T.x, 0.3, T.z), 0xdff4ff, 2, 30 * c.power, 0.6, 1)
-      c.fx.glow(T, 14, 1.0, 1.4, 2.0, 0.3, 1)
-      c.fx.explosion(T, c.kill ? 3.4 : 1.4 * c.power, 0.7)
-      c.fx.flash = Math.max(c.fx.flash, 0.16); c.fx.shake = Math.max(c.fx.shake, c.kill ? 1.1 : 0.6)
+      c.fx.glow(T, 9, 1.0, 1.4, 2.0, 0.2, 1)
+      // ice, not fire: no fireball or smoke on the shatter (smoke would hang over the target through the ending); a kill
+      // still gets its blast
+      if (c.kill) c.fx.explosion(T, 2.6, 0.7)
+      c.fx.pulse(T, 0xbfe6ff, 10 + 6 * c.power, 0.35)
+      c.fx.flash = Math.max(c.fx.flash, 0.12); c.fx.shake = Math.max(c.fx.shake, c.kill ? 1.1 : 0.6)
       c.sound('barrier.down')
     })
     // glitter settles over the target after the shatter
     if (t > SHATTER && t < END - 0.3) motes(c, P.copy(Tg).setY(H.y + 12 * k), 2, 10, 1.0, 1.4, 1.9, { vy: -1.6, life: 2, size: 0.35, drift: 1.2 })
     aim(c, t >= 0.45 && t < FIRE)
+    if (t - HIT >= c.dt && t < AFTER) settle(c)
     c.badge.k = win(t, HIT + 0.07, HIT + 0.17) * (1 - win(t, AFTER, AFTER + 0.15))
     c.push.copy(F).multiplyScalar(2.2 * c.power * (t >= HIT ? 1 : 0) * (1 - kick(t, HIT, 0.5)) * (1 - win(t, HIT + 0.8, HIT + 1.2)))
+    pin(c)
   },
 }

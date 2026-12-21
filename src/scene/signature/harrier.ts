@@ -18,6 +18,8 @@ const IGNITE = 0.6, BURN = 1.5, BANK = 2.4, LINEUP = 3.4, FIRE = 4.65, SLOW = 6.
 const CLIMB = 8.1, LAND = 9.0, END = 9.6
 /** the run-in, in machine-relative units */
 const RUN = 42
+/** one round every ROUND seconds; the stream stops GAP seconds before the crawl */
+const ROUND = 0.065, GAP = 0.3
 
 function bez(out: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, c2: THREE.Vector3, d: THREE.Vector3, u: number): THREE.Vector3 {
   const v = 1 - u
@@ -31,9 +33,9 @@ function arcK(t: number): number {
 }
 /** the run-in's progress from the line-up mark to the punch: accelerating, the crawl, the snap */
 function runK(t: number): number {
-  if (t < SLOW) { const x = win(t, LINEUP, SLOW); return 0.9 * (0.3 * x + 0.7 * x * x) }
-  if (t < SNAP) return 0.9 + 0.075 * win(t, SLOW, SNAP)
-  return 0.975 + 0.025 * eIn(win(t, SNAP, HIT))
+  if (t < SLOW) { const x = win(t, LINEUP, SLOW); return 0.82 * (0.3 * x + 0.7 * x * x) }
+  if (t < SNAP) return 0.82 + 0.1 * win(t, SLOW, SNAP)
+  return 0.92 + 0.08 * eIn(win(t, SNAP, HIT))
 }
 function worldAt(t: number): number {
   if (t < SLOW) return 1
@@ -52,19 +54,22 @@ function path(c: SigCtx, t: number, out: THREE.Vector3, du = 0): THREE.Vector3 {
   return bez(out, c.v('PP'), c.v('C1'), c.v('C2'), c.home, Math.min(1, c.v('clock').y + du))
 }
 
-/** a round landing: a short column of fire and grit thrown up from the floor */
+/** a round landing: a short, tight spike of fire and grit thrown up from the floor, and a burning point left behind
+ * (kept compact so a stream of them reads as a line of separate hits, not one white wall) */
 function erupt(c: SigCtx, p: THREE.Vector3, s: number, big: boolean): void {
   const fx = c.fx, k = c.k
-  fx.glow(p, 4.5 * s * k, 2.0, 1.5, 0.9, 0.16, 1)
-  fx.glow(p, 2 * s * k, 1.4, 1.9, 2.3, 0.1, 1)
-  fx.sparks(p, big ? 24 : 12, 1.8, 1.2, 0.6, 14, 0.6, 0.24)
+  fx.glow(p, 2.6 * s * k, 2.0, 1.35, 0.7, 0.13, 1)
+  fx.glow(p, 1.1 * s * k, 2.2, 2.2, 2.2, 0.08, 1)
+  fx.sparks(p, big ? 16 : 9, 1.8, 1.1, 0.5, 11, 0.5, 0.2)
   // a spike of light and grit thrown straight up out of the floor
-  const h = (6 + R.next() * 5) * k * s
-  fx.streaks.add({ a0: p.clone(), b0: p.clone().setY(p.y + h * 0.5), a1: p.clone().setY(p.y + h * 0.2), b1: p.clone().setY(p.y + h), width: 1.1 * k * s, width1: 0.25 * k, life: 0.45, r: 2.0, g: 1.5, b: 0.9, fadeEnds: true })
-  const n = fx.n(big ? 16 : 10)
-  for (let i = 0; i < n; i++) fx.add.emit({ x: p.x + R.sym(0.8), y: p.y + 0.3, z: p.z + R.sym(0.8), vx: R.sym(3.5), vy: R.range(12, 26) * s, vz: R.sym(3.5), life: R.range(0.7, 1.2), size0: 1.8 * s * k, size1: 3.8 * s * k, r0: 1.0, g0: 0.5, b0: 0.16, r1: 0.3, g1: 0.08, b1: 0.03, a0: 0.6, drag: 2.0, gravity: 10, spin: R.sym(2) })
-  if (fx.q.smoke) for (let i = 0; i < fx.n(big ? 5 : 3); i++) fx.smoke.emit({ x: p.x + R.sym(1.2), y: p.y + 1, z: p.z + R.sym(1.2), vx: R.sym(2), vy: R.range(4, 9), vz: R.sym(2), life: R.range(1.3, 2.2), size0: 2.5 * s * k, size1: 7 * s * k, r0: 0.42, g0: 0.38, b0: 0.33, a0: 0.55, drag: 1.5, spin: R.sym(1) })
-  if (big) { fx.ring(P.copy(p).setY(p.y + 0.1), 0xffc080, 0.5, 8 * s * k, 0.45, 0.85); fx.debrisSpray(p, 10, 0.7) }
+  const h = (3.2 + R.next() * 2.2) * k * s * (big ? 1.3 : 1)
+  fx.streaks.add({ a0: p.clone(), b0: p.clone().setY(p.y + h * 0.5), a1: p.clone().setY(p.y + h * 0.2), b1: p.clone().setY(p.y + h), width: 0.6 * k * s, width1: 0.15 * k, life: 0.3, r: 2.0, g: 1.4, b: 0.75, fadeEnds: true })
+  const n = fx.n(big ? 7 : 4)
+  for (let i = 0; i < n; i++) fx.add.emit({ x: p.x + R.sym(0.5), y: p.y + 0.3, z: p.z + R.sym(0.5), vx: R.sym(2.5), vy: R.range(7, 13) * s, vz: R.sym(2.5), life: R.range(0.45, 0.7), size0: 1.0 * s * k, size1: 2.0 * s * k, r0: 1.0, g0: 0.48, b0: 0.14, r1: 0.3, g1: 0.08, b1: 0.03, a0: 0.55, drag: 2.4, gravity: 12, spin: R.sym(2) })
+  // the burning point it leaves on the floor: the line of them stays lit behind the walk
+  fx.add.emit({ x: p.x, y: p.y + 0.35, z: p.z, life: 1.6, size0: 2.3 * k * s, size1: 1.4 * k * s, r0: 2.0, g0: 0.85, b0: 0.25, r1: 0.9, g1: 0.25, b1: 0.06, a0: 0.85 })
+  if (fx.q.smoke && big) for (let i = 0; i < fx.n(1); i++) fx.smoke.emit({ x: p.x + R.sym(0.8), y: p.y + 0.6, z: p.z + R.sym(0.8), vx: R.sym(1.5), vy: R.range(2, 4), vz: R.sym(1.5), life: R.range(0.8, 1.2), size0: 1.6 * s * k, size1: 3.6 * s * k, r0: 0.36, g0: 0.33, b0: 0.3, a0: 0.4, drag: 1.8, spin: R.sym(1) })
+  if (big) { fx.ring(P.copy(p).setY(p.y + 0.1), 0xffc080, 0.5, 5 * s * k, 0.4, 0.7); fx.debrisSpray(p, 6, 0.6) }
 }
 
 function verdict(o: CommContext): string {
@@ -98,7 +103,7 @@ export const harrier: SignatureDef = {
     const right = c.v('right').crossVectors(Rd, UP).normalize()
     const skim = H.y + 1.2 * k
     // the punch mark: in front of the target, its left fist on the target's centre line
-    const PP = c.v('PP').copy(Tg).addScaledVector(Rd, -4.5 * k).addScaledVector(right, 0.5 * k).setY(skim)
+    const PP = c.v('PP').copy(Tg).addScaledVector(Rd, -5.2 * k).addScaledVector(right, 0.5 * k).setY(skim)
     const S0 = c.v('S0').copy(PP).addScaledVector(Rd, -RUN * k)
     c.v('B1').copy(H).addScaledVector(F, -5 * k).addScaledVector(S, 12 * k).setY(H.y + 1.5 * k)
     c.v('B2').copy(S0).addScaledVector(Rd, -16 * k)
@@ -119,7 +124,7 @@ export const harrier: SignatureDef = {
     c.push.set(0, 0, 0)
 
     c.title.text = c.name || NAME; c.title.sub = 'HARRIER'; c.title.style = 'sky'; c.title.color = '#8fe6ff'
-    c.title.k = eOut3(win(t, 0.1, 0.3)); c.title.a = 1 - win(t, 1.35, 1.55)
+    c.title.k = eOut3(win(t, 0.1, 0.3)); c.title.a = 1 - win(t, 1.15, 1.35)
     comms(c, harrier.lines(c))
 
     // heading, bank and lean from the path itself
@@ -143,7 +148,8 @@ export const harrier: SignatureDef = {
       V.copy(c.v('B1')).sub(H); V.y = 0
       let dy = yawOf(V) - c.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy))
       c.pose.yaw = c.yaw + dy * eIO(win(t, 0.4, IGNITE))
-      at(c.cam.pos, c, H, 10, 12, 0.6); at(c.cam.target, c, H, 0, 0, 4.4 + 0.6 * kk)
+      // far enough back, and aimed over its head, that it stands in the lower two thirds under the title card
+      at(c.cam.pos, c, H, 14, 17, 0.6); at(c.cam.target, c, H, 0, 0, 6.1 + 0.3 * kk)
       c.cam.fov = lerp(44, 40, eIO(kk)); c.cam.roll = 0.08
       c.look.lines = 0.3
       nozzles(1.5 + 2 * kk, 0)
@@ -175,8 +181,8 @@ export const harrier: SignatureDef = {
       }
       if (t < BURN) {
         // 2a the ignition: the camera stays by home and whips round after it
-        at(c.cam.pos, c, H, 10, 12, 1.2)
-        c.cam.target.copy(H).setY(H.y + 4 * k).lerp(P.copy(p).setY(p.y + 3 * k), eOut(win(t, IGNITE, IGNITE + 0.25)))
+        at(c.cam.pos, c, H, 14, 17, 1.2)
+        c.cam.target.copy(H).setY(H.y + 6 * k).lerp(P.copy(p).setY(p.y + 4.5 * k), eOut(win(t, IGNITE, IGNITE + 0.25)))
         c.cam.fov = lerp(40, 50, win(t, IGNITE, BURN)); c.cam.roll = 0.08 - 0.2 * win(t, IGNITE, BURN)
         c.look.lines = 0.6
       } else if (t < BANK) {
@@ -220,10 +226,15 @@ export const harrier: SignatureDef = {
         c.once('eyes', FIRE - 0.45, () => { glint(c, P.copy(p).addScaledVector(Rd, 1 * k).setY(p.y + 6 * k), 2.4, cr * 1.3, cg * 1.3, cb * 1.6, 0.45) })
         c.fx.flash = Math.max(c.fx.flash, 0.12 * eIn(win(t, FIRE - 0.1, FIRE)))
       } else if (t < SLOW) {
-        // the run: riding alongside, low, at its speed; the rounds walk their line of eruptions up to the target
-        c.cam.pos.copy(p).addScaledVector(right, 17 * k).addScaledVector(Rd, -6 * k); c.cam.pos.y = H.y + 2.2 * k
-        c.cam.target.copy(p).addScaledVector(Rd, 9 * k); c.cam.target.y = H.y + 3 * k
-        c.cam.fov = 46; c.cam.roll = 0.05 + Math.sin(t * 40) * 0.004
+        // the run: broadside to the line and a little above it, tracking slowly along it: the Harrier comes in from
+        // the left, the rounds walk their line of eruptions across the floor ahead of it to the target on the right
+        const kk = win(t, FIRE, SLOW)
+        const L0 = Q.copy(S0).addScaledVector(Rd, 8 * k)
+        const M = W.lerpVectors(L0, Tg, lerp(0.5, 0.72, eIO(kk)))
+        c.cam.pos.copy(M).addScaledVector(right, 32 * k); c.cam.pos.y = H.y + 8.5 * k
+        c.cam.target.copy(M).lerp(p, 0.06); c.cam.target.y = H.y + 2.6 * k
+        c.cam.fov = 48; c.cam.roll = 0.03 + Math.sin(t * 40) * 0.003
+        c.src.muzzleWorld(W)
         c.look.lines = 1
         c.fx.shake = Math.max(c.fx.shake, 0.18)
         for (const a of [FIRE + 0.55, FIRE + 1.1]) c.once(`reshoot${a}`, a, () => c.play('shoot'))
@@ -253,23 +264,25 @@ export const harrier: SignatureDef = {
       }
       // ---- the stream of rounds: tracers from the muzzle, eruptions walking up the floor to the target ----
       c.once('fire', FIRE, () => {
-        Es.copy(p).addScaledVector(Rd, 13 * k).setY(0.2)
+        Es.copy(p).addScaledVector(Rd, 9 * k).setY(0.2)
         c.v('nextRound').x = FIRE
         c.fx.glow(W, 7, 2, 2.1, 2.3, 0.15, 1); c.fx.flash = Math.max(c.fx.flash, 0.1); c.fx.shake = Math.max(c.fx.shake, 0.5)
       })
-      if (t >= FIRE && t < SLOW) {
+      // the stream stops as the fist draws back, so the last bursts have died down before the crawl freezes them
+      if (t >= FIRE && t < SLOW - GAP) {
         const nr = c.v('nextRound')
         let n = 0
-        while (nr.x <= t && n++ < 4) {
-          const w = Math.min(1, (nr.x - FIRE) / (SLOW - FIRE))
-          // the walk: the impacts climb the line a little behind the run, so the run catches them at the target
-          P.lerpVectors(Es, Tb, 0.12 + 0.88 * (0.5 * w + 0.5 * eIn(w))).addScaledVector(right, R.sym(1.2 * k)).addScaledVector(Rd, R.sym(0.8 * k))
+        while (nr.x <= t && n++ < 3) {
+          const w = Math.min(1, (nr.x - FIRE) / (SLOW - GAP - FIRE))
+          // the walk: each round lands a step further up the line (an even march, barely any scatter across it), ahead
+          // of the run, so the impacts read one by one as a line walking up to the target
+          P.lerpVectors(Es, Tb, 0.6 * w + 0.4 * eIn(w)).addScaledVector(right, R.sym(0.35 * k)).addScaledVector(Rd, R.sym(0.3 * k))
           const hitP = P.clone()
-          const dur = c.fx.tracer(W.clone(), hitP, cr * 1.3, cg * 1.35, cb * 1.5, 200, 7, 0.6)
-          c.fx.tracer(W.clone(), hitP, 1.8, 1.8, 1.9, 200, 3, 0.2)
-          const big = Math.floor((nr.x - FIRE) / 0.05) % 3 === 0
-          c.fx.after(dur, () => { erupt(c, hitP, 1.15 + 0.35 * w, big); if (big && w > 0.3) c.fx.scorch(hitP, 3) })
-          nr.x += 0.05
+          const dur = c.fx.tracer(W.clone(), hitP, cr * 1.3, cg * 1.35, cb * 1.5, 200, 7, 0.45)
+          c.fx.tracer(W.clone(), hitP, 1.8, 1.8, 1.9, 200, 3, 0.16)
+          const big = Math.round((nr.x - FIRE) / ROUND) % 3 === 0
+          c.fx.after(dur, () => { erupt(c, hitP, 1.0 + 0.3 * w, big); if (big) c.fx.scorch(hitP, 2.2 * k) })
+          nr.x += ROUND
         }
         c.fx.glow(W, 2.6 + R.next() * 1.5, 1.9, 2.0, 2.3, 0.05, 1)
         if (Math.floor(t / 0.15) !== Math.floor((t - c.dt) / 0.15)) c.sound('weapon.autocannon')
@@ -318,14 +331,15 @@ export const harrier: SignatureDef = {
         c.fx.explosion(T, 1.7 * s)
         c.fx.ring(P.set(T.x, 0.3, T.z), 0xdff8ff, 2, 30 * s, 0.6, 1)
         c.fx.ring(P.set(T.x, 0.3, T.z), 0xffc080, 1, 18 * s, 0.5, 0.9)
-        for (let i = 0; i < 18; i++) {
+        // (a dozen thin, short-lived rays: in the slow open after the hit-stop they would otherwise white out the frame)
+        for (let i = 0; i < 12; i++) {
           N.copy(Rd).addScaledVector(right, R.sym(0.9)).setY(R.sym(0.6)).normalize()
           const a0 = T.clone().addScaledVector(N, 1.5 * k), b0 = T.clone().addScaledVector(N, (6 + R.next() * 8) * k * s)
-          c.fx.streaks.add({ a0, b0, a1: b0.clone(), b1: b0.clone().addScaledVector(N, 6 * k), width: 0.5 * k, width1: 0.1 * k, life: 0.35, r: 2.0, g: 2.1, b: 2.4, fadeEnds: true })
+          c.fx.streaks.add({ a0, b0, a1: b0.clone(), b1: b0.clone().addScaledVector(N, 6 * k), width: 0.3 * k, width1: 0.06 * k, life: 0.2, r: cr * 1.5, g: cg * 1.5, b: cb * 1.7, fadeEnds: true })
         }
-        c.fx.sparks(T, 50, 1.6, 1.5, 1.6, 18, 0.7, 0.22)
-        erupt(c, P.copy(Tb).setY(0.2), 1.6 * s, true)
-        c.fx.flash = Math.max(c.fx.flash, 0.24); c.fx.shake = Math.max(c.fx.shake, 1.4 * s); c.fx.chroma = 1
+        c.fx.sparks(T, 26, 1.6, 1.5, 1.6, 18, 0.5, 0.2)
+        erupt(c, P.copy(Tb).setY(0.2), 1.25 * s, true)
+        c.fx.flash = Math.max(c.fx.flash, 0.2); c.fx.shake = Math.max(c.fx.shake, 1.4 * s); c.fx.chroma = 1
         c.playTarget(c.braced ? 'guard' : 'hit')
         c.sound('weapon.blade.hit')
       })

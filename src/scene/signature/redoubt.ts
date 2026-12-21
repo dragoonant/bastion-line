@@ -5,6 +5,7 @@
 // target in slow motion, a hard frame of force punches through and the target is thrown back down the lane.
 import * as THREE from 'three'
 import { R } from '../util'
+import { afterMixer, rootPos } from './rig'
 import { at, comms, dust, eIn, eIO, eOut, eOut3, glint, kick, lerp, motes, orbit, ribbon, win } from './kit'
 import type { CommContext, SigCtx, SignatureDef } from './types'
 
@@ -36,6 +37,55 @@ function driveK(t: number): number {
   if (t < SLOW) return 0.82 * eOut(win(t, DRIVE, SLOW))
   if (t < SNAP) return 0.82 + 0.16 * win(t, SLOW, SNAP)
   return 0.98 + 0.02 * eIn(win(t, SNAP, HIT))
+}
+
+// ---- the step: the rig has no walk clip the film can call, so the legs are posed by hand after the mixer ----
+/** the stretch before footfall i in which the leg swings (it lands on the beat) */
+const swingLen = (i: number): number => { const b = STEPS[i]!, prv = i ? STEPS[i - 1]! : b - 0.6; return Math.min(0.34, 0.75 * (b - prv)) }
+/** the leg that swings on footfall i (the other one carries the weight): left on the even beats */
+const swingsL = (i: number): boolean => i % 2 === 0
+interface Gait { L: number; R: number; liftL: number; liftR: number; lean: number }
+/** each leg's swing about the hip (radians, + forward), its knee lift (0..1) and the weight shift (-1 onto the right
+ * foot, +1 onto the left) at time t. Between beats both feet are down, the front one at +a and the back one at -a. */
+function gait(t: number, a: number, out: Gait): Gait {
+  out.L = 0; out.R = 0; out.liftL = 0; out.liftR = 0; out.lean = 0
+  for (let i = 0; i < STEPS.length; i++) {
+    const b = STEPS[i]!, m = swingLen(i), sw = swingsL(i)
+    const from = i === 0 ? 0 : a
+    if (t >= b) { if (sw) { out.L = a; out.R = -a } else { out.R = a; out.L = -a } continue }
+    if (t <= b - m) break
+    const u = (t - (b - m)) / m, e = eIO(u), lift = Math.sin(Math.PI * Math.min(1, u * 1.08))
+    // the swing leg comes through from behind with the knee up; the stance leg rolls back under the body as it passes
+    if (sw) { out.L = lerp(-from, a, e); out.R = lerp(from, -a, e); out.liftL = lift; out.lean = -lift }
+    else { out.R = lerp(-from, a, e); out.L = lerp(from, -a, e); out.liftR = lift; out.lean = lift }
+    break
+  }
+  return out
+}
+const _gait: Gait = { L: 0, R: 0, liftL: 0, liftR: 0, lean: 0 }
+const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qc = new THREE.Quaternion()
+const ZAX = new THREE.Vector3(0, 0, 1)
+/** orientation of `o` in the model root's frame */
+function rootQ(o: THREE.Object3D, root: THREE.Object3D, out: THREE.Quaternion): THREE.Quaternion {
+  out.identity()
+  for (let n: THREE.Object3D | null = o; n && n !== root; n = n.parent) out.premultiply(n.quaternion)
+  return out
+}
+/** turn `bone` about the model's lateral axis by `ang` (on top of what the mixer posed), pivoting on its own joint */
+function swingBone(root: THREE.Object3D, bone: THREE.Object3D | undefined, ang: number): void {
+  if (!bone || !bone.parent || Math.abs(ang) < 1e-4) return
+  rootQ(bone, root, _qa)
+  _qb.setFromAxisAngle(ZAX, ang)
+  rootQ(bone.parent, root, _qc).invert()
+  bone.quaternion.copy(_qc.multiply(_qb).multiply(_qa))
+}
+/** one leg: the thigh swings, the knee folds as it lifts, the foot stays level */
+function poseLeg(root: THREE.Object3D, side: 'L' | 'R', swing: number, lift: number): void {
+  // (a heavy machine on short legs: a modest knee lift reads as a stride; more reads as a leap)
+  const th = swing + 0.36 * lift, kn = -0.75 * lift
+  swingBone(root, root.getObjectByName(`thigh_${side}`), th)
+  swingBone(root, root.getObjectByName(`shin_${side}`), kn)
+  swingBone(root, root.getObjectByName(`foot_${side}`), -(th + kn))
 }
 
 /** an upright frame of light the shape of the shield, flying out from `ctr` along `nrm` and opening as it goes */
@@ -100,6 +150,23 @@ export const redoubt: SignatureDef = {
 
     // ---- the body ----
     const mk = marchK(t), dk = driveK(t)
+    // the stride: the hip travels one step's share of the march, so each leg swings through +-legA about the hip and
+    // the planted foot stays put under it (the leg length is measured off the rig on the first frame)
+    const root = c.src.model.root
+    const leg = c.v('leg')
+    if (leg.x === 0) {
+      const th = root.getObjectByName('thigh_L'), ft = root.getObjectByName('foot_L')
+      if (th && ft) {
+        th.getWorldPosition(P); ft.getWorldPosition(Q); leg.x = Math.max(0.5, P.y - Q.y)
+        // which way is the left side in the model's frame (+1 when the left hip is on +Z)
+        leg.y = Math.sign(rootPos(th, root, A0).z) || -1
+      } else leg.x = -1
+    }
+    const stride = H.distanceTo(planted) / STEPS.length
+    const legA = leg.x > 0 ? Math.min(0.32, Math.asin(Math.min(0.9, stride / (2 * leg.x)))) : 0
+    /** a positive roll tips the top towards +Z: onto the left leg when the left hip is on +Z */
+    const lean = leg.y
+    let g: Gait | null = null
     if (t < HIT) {
       p.lerpVectors(H, planted, mk)
       if (t >= DRIVE) p.lerpVectors(planted, stop, dk)
@@ -110,6 +177,9 @@ export const redoubt: SignatureDef = {
         bob += 0.45 * Math.sin(Math.PI * win(t, b - m, b)) - (0.5 + 0.06 * i) * kick(t, b, 0.16) * (t >= b ? 1 : 0)
       }
       p.y = H.y + bob
+      // the weight goes over the stance foot as the other one comes through
+      g = gait(t, legA, _gait)
+      c.pose.roll = lean * 0.075 * g.lean
       // the plant: it sinks behind the shield and coils
       const coil = eIO(win(t, PLANT, PLANT + 0.25)) * (1 - win(t, DRIVE, DRIVE + 0.1))
       p.y -= 0.8 * coil + 1.0 * kick(t, PLANT, 0.25) * (t >= PLANT ? 1 : 0)
@@ -126,6 +196,15 @@ export const redoubt: SignatureDef = {
       const k = eIO(win(t, HOME, END - 0.08))
       p.lerpVectors(stop, H, k); p.y = lerp(H.y - 0.3, H.y, k) + 2.2 * c.k * Math.sin(Math.PI * k)
       c.pose.pitch = 0.12 * Math.sin(Math.PI * k)
+    }
+    // the legs: the march gait, the stance held through the plant, the feet trailing on the drive, back under it after
+    if (leg.x > 0) {
+      const gg = g ?? gait(Math.min(t, PLANT), legA, _gait)
+      const drv = eIO(win(t, DRIVE, DRIVE + 0.25)), back = eIO(win(t, HIT + 0.3, AFTER)), hop = win(t, HOME, END)
+      const settle = (1 - back) * (1 - hop)
+      const gl = lerp(gg.L, -0.18, drv) * settle, gr = lerp(gg.R, -0.12, drv) * settle
+      const ll = gg.liftL * (1 - drv), lr = gg.liftR * (1 - drv)
+      afterMixer(c, () => { poseLeg(root, 'L', gl, ll); poseLeg(root, 'R', gr, lr) })
     }
     N.set(Math.cos(c.pose.yaw), 0, -Math.sin(c.pose.yaw))
     // the shield face (in front of the forearm bone)
@@ -167,8 +246,9 @@ export const redoubt: SignatureDef = {
       // 2 THE COUNT, FIRST STAGE: a fixed camera low on the flank; it marches across and towards us, a jolt on
       // every footfall, the tracers going out over the shield
       const k = win(t, STEPS[0]! - 0.1, STAGE2)
-      at(c.cam.pos, c, H, 13, 17, 1.2); c.cam.target.copy(p).lerp(planted, 0.25).setY(H.y + 3.6 * c.k)
-      c.cam.fov = 44 - 3 * pulse; c.cam.roll = 0.04
+      // (a little higher, and aimed above it: the legs read in profile and the head clears the title band)
+      at(c.cam.pos, c, H, 13, 17, 2.6); c.cam.target.copy(p).lerp(planted, 0.25).setY(H.y + 5.6 * c.k)
+      c.cam.fov = 48 - 3 * pulse; c.cam.roll = 0.04
       void k
       c.look.lines = 0.15 + 0.2 * k
       rim(heat)
@@ -305,14 +385,14 @@ export const redoubt: SignatureDef = {
       P.copy(face).addScaledVector(N, 0.6 * c.k)
       frame(c, P.clone(), N, 2.8 * c.k, 5.0 * c.k, 2.6 * s, 22 * c.k * s, 1.1, 2.2, 1.7, 0.8, 0.6)
       c.fx.after(0.05, () => frame(c, P.clone(), N, 2.4 * c.k, 4.4 * c.k, 2.0 * s, 15 * c.k * s, 0.7, 2.0, 1.2, 0.35, 0.5))
-      c.fx.glow(P, 12 * s, 2.2, 1.8, 1.2, 0.25, 1)
-      c.fx.explosion(T, 1.7 * s, 1.1)
+      c.fx.glow(P, 8 * s, 2.2, 1.8, 1.2, 0.1, 1)
+      c.fx.explosion(T, 1.4 * s, 1.0)
       c.fx.sparks(T, 50, 1.9, 1.3, 0.5, 18, 0.7, 0.22)
       c.fx.ring(Q.set(T.x, 0.3, T.z), 0xffffff, 2, 38 * s, 0.4, 1)
       c.fx.after(0.07, () => c.fx.ring(new THREE.Vector3(T.x, 0.3, T.z), 0xffb040, 2, 28 * s, 0.7, 1))
       dust(c, Q.set(T.x, 0.3, T.z), 18 * s, 1.2); c.fx.scorch(Q, 9)
       c.fx.pulse(T, 0xffc060, 36 * s, 0.5)
-      c.fx.flash = Math.max(c.fx.flash, 0.42); c.fx.shake = Math.max(c.fx.shake, 1.5 * s); c.fx.chroma = 1
+      c.fx.flash = Math.max(c.fx.flash, 0.24); c.fx.shake = Math.max(c.fx.shake, 1.5 * s); c.fx.chroma = 1
       c.playTarget(c.braced ? 'guard' : 'hit')
       c.sound('weapon.shield')
     })
@@ -326,6 +406,9 @@ export const redoubt: SignatureDef = {
       if (sc.lengthSq() === 0 || sc.distanceTo(P) > 3 * c.k) { c.fx.scorch(P.clone().setY(0), 3); sc.copy(P) }
       motes(c, Q.copy(T).add(c.push), 1, 3 * c.k, 1.6, 0.9, 0.3, { vy: 2, life: 1, size: 0.3, drift: 3, gravity: 3 })
     }
+    // the white flash decays in world time and the release runs at world 0.3: held to the impact frames, then brought
+    // back within about 0.15 s
+    if (t >= HIT + 0.07) c.fx.flash = Math.min(c.fx.flash, lerp(0.12, 0.02, win(t, HIT + 0.07, HIT + 0.2)))
     c.badge.k = win(t, HIT + 0.08, HIT + 0.2) * (1 - win(t, AFTER - 0.2, AFTER - 0.05))
   },
 }

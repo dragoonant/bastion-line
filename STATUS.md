@@ -42,7 +42,7 @@ Live site (GitHub Pages, every push to `main`): https://dragoonant.github.io/bas
 - Accepting an AI fill offer starts the match about 25 s late.
 - Model defects: weasel forearm fused to hip pod, rampart shield texture, a few clips (see `docs/status/models.md`).
 - Scene: verdict word placement with rings off, defender wipe over the brace ring, strong impact flash.
-- Signature films: online matches still show the standard impact cut (the match server does not wait for the film). Known weak shots are listed in `docs/signature-attacks.md`. At about 8 Strikes a match, films add about 80 s before skips (a tap skips everything after the hit).
+- Signature films: online matches still show the standard impact cut (the match server does not wait for the film). One polish pass is done; the shots that still read below the rest are listed in `docs/signature-attacks.md`. At about 8 Strikes a match, films add about 80 s before skips (a tap skips everything after the hit).
 - Audio not yet heard by a person.
 
 ## Next

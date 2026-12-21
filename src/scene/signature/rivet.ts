@@ -37,11 +37,11 @@ const _qa = new THREE.Quaternion()
 const IDQ = new THREE.Quaternion(), AZ = new THREE.Vector3(0, 0, 1)
 /** the rivet heads: small hot studs left in the plate (the last one bigger); they clear themselves if the film stops */
 function makeHeads(c: SigCtx, run: Run): void {
-  const geo = new THREE.IcosahedronGeometry(0.3 * c.k, 1)
+  const geo = new THREE.IcosahedronGeometry(0.17 * c.k, 1)
   for (let i = 0; i <= RIVETS; i++) {
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.0, 0.7, 0.12), fog: false }))
     m.visible = false; m.frustumCulled = false; m.renderOrder = 16
-    if (i === RIVETS) m.scale.setScalar(1.9)
+    if (i === RIVETS) m.scale.setScalar(2.6)
     m.onBeforeRender = () => { if (!live(c) || run.done) dropHeads(run) }
     run.heads.push(m); c.fx.group.add(m)
   }
@@ -83,6 +83,64 @@ function setHold(run: Run, name: string, target: THREE.Quaternion, w: number): v
   run.holds.get(name)?.slerpQuaternions(IDQ, target, Math.max(0, Math.min(1, w)))
 }
 
+/** the rivet line across the target's chest (machine-relative offsets from its chest point, across and up): from high
+ * on the far side down to low on the near side, the big one in the middle */
+const LINE_A = [1.6, 2.0], LINE_B = [-1.7, -0.3], BIG = [0.0, 0.7]
+/** lay each rivet on the target's front surface: sample its mesh once, and for each rivet take the front-most point
+ * near its place across the chest (a fallback depth when nothing is there) */
+function layLine(c: SigCtx, run: Run): void {
+  const F = c.dir, S = c.side, k = c.k, T = c.hit
+  const spots: [number, number][] = []
+  for (let i = 0; i < RIVETS; i++) { const u = i / (RIVETS - 1); spots.push([lerp(LINE_A[0]!, LINE_B[0]!, u) * k, lerp(LINE_A[1]!, LINE_B[1]!, u) * k]) }
+  spots.push([BIG[0]! * k, BIG[1]! * k])
+  const front = spots.map(() => Infinity)
+  const tgt = c.tgt
+  if (tgt) {
+    tgt.model.root.updateMatrixWorld(true)
+    const v = new THREE.Vector3(), r2 = (0.75 * k) ** 2
+    tgt.model.root.traverse((o) => {
+      const m = o as THREE.SkinnedMesh
+      if (!m.isMesh) return
+      const pos = m.geometry.attributes.position
+      if (!pos) return
+      for (let i = 0; i < pos.count; i += 2) {
+        v.fromBufferAttribute(pos, i)
+        if (m.isSkinnedMesh) m.applyBoneTransform(i, v)
+        v.applyMatrix4(m.matrixWorld).sub(T)
+        const f = v.dot(F), sd = v.dot(S), y = v.y
+        if (f > 0.5 * k) continue
+        spots.forEach(([ss, yy], j) => { const ds = sd - ss, dy = y - yy; if (ds * ds + dy * dy < r2 && f < front[j]!) front[j] = f })
+      }
+    })
+  }
+  spots.forEach(([ss, yy], j) => {
+    const f = Number.isFinite(front[j]!) ? front[j]! - 0.12 * k : -2.0 * k
+    run.line.push(new THREE.Vector3().copy(S).multiplyScalar(ss).addScaledVector(F, f).setY(yy))
+  })
+}
+/** a welding torch: a soft wide glare with a hot white core and two flickering streaks, sized by its heat */
+function torch(c: SigCtx, p: THREE.Vector3, heat: number, ph: number): void {
+  const k = c.k, fl = 0.8 + 0.2 * Math.sin(c.t * 83 + ph) + (R.next() < 0.15 ? 0.25 : 0)
+  c.fx.glow(p, (2.2 + 1.3 * heat) * k * fl, ARC[0] * 0.9, ARC[1] * 0.9, ARC[2] * 0.9, 0.1, 0.55)
+  c.fx.glow(p, (0.9 + 0.4 * heat) * k * fl, ARC[0] * 2.2, ARC[1] * 2.2, ARC[2] * 2.0, 0.1, 1)
+  c.fx.glow(p, (0.35 + 0.12 * heat) * k, 3.0, 3.0, 3.2, 0.1, 1)
+  _tf.copy(c.cam.target).sub(c.cam.pos).normalize()
+  _tr.crossVectors(_tf, _tu.set(0, 1, 0)).normalize(); _tu.crossVectors(_tr, _tf).normalize()
+  const len = (0.9 + 0.75 * heat) * k * fl
+  for (const [ax, l] of [[_tr, len], [_tu, len * 0.55]] as const) {
+    const d = ax.clone().multiplyScalar(l)
+    c.fx.streaks.add({ a0: p.clone().sub(d), b0: p.clone().add(d), width: 0.09 * k, width1: 0.02 * k, life: 0.07, r: ARC[0] * 2.4, g: ARC[1] * 2.4, b: ARC[2] * 2, fadeEnds: true, hold: 0.2 })
+  }
+}
+const _tf = new THREE.Vector3(), _tr = new THREE.Vector3(), _tu = new THREE.Vector3()
+/** the torches' own light, flickering on both machines (the last light of the effect pool; nothing explodes in the weld) */
+function torchLight(c: SigCtx, p: THREE.Vector3, heat: number): void {
+  const L = c.fx.pulses[c.fx.pulses.length - 1]
+  if (!L) return
+  L.light.position.copy(p); L.light.color.setHex(0xa8c8ff); L.t = 0.2; L.max = 0.2
+  L.i = (90 + 70 * heat) * (0.75 + 0.25 * Math.sin(c.t * 71) + (R.next() < 0.12 ? 0.3 : 0))
+}
+
 /** the claw arm's raise (radians forward and up from the clip pose) through the film */
 function armRaise(t: number): number {
   let a = 1.45 * eOut(win(t, CLAMP - 0.12, CLAMP + 0.08)) // swing up to grab
@@ -111,7 +169,7 @@ export const rivet: SignatureDef = {
     { at: 0.3, text: 'Hold still.', side: 'l', pos: 'bottom' },
     { at: 2.1, text: 'Bit of a weld here.', side: 'r', pos: 'top' },
     { at: DRUM - 0.12, text: `${o.name || NAME}!`, side: 'l', pos: 'bottom', shout: true },
-    { at: HIT + 0.45, text: verdict(o), side: 'r', pos: 'bottom' },
+    { at: HIT + 0.45, text: verdict(o), side: 'l', pos: 'bottom' }, // left: a kill's pilot-retreat card takes the right
   ],
   end(c) { const run = RUNS.get(c); if (run) { run.done = true; dropHeads(run) } },
   update(c) {
@@ -128,12 +186,8 @@ export const rivet: SignatureDef = {
       RUNS.set(c, run)
       makeHeads(c, run)
       patchBone(c, run, 'upperarm_R')
-      // the rivet line across the target's front (offsets from its chest): shoulder to hip, the big one in the middle
-      for (let i = 0; i < RIVETS; i++) {
-        const k = i / (RIVETS - 1)
-        run.line.push(new THREE.Vector3().copy(S).multiplyScalar(lerp(1.6, -1.6, k) * c.k).addScaledVector(F, -3.0 * c.k).setY(lerp(2.6, -2.2, k) * c.k))
-      }
-      run.line.push(new THREE.Vector3().copy(F).multiplyScalar(-3.2 * c.k).setY(0.2 * c.k))
+      // the rivet line across the target's chest, each rivet laid on its front surface
+      layLine(c, run)
     }
     const ru = run
     if (ru.done) return
@@ -214,8 +268,9 @@ export const rivet: SignatureDef = {
     } else if (t < SLOW) {
       // 5 THE DRUM: high on the flank, close on the target as the line grows across it; then a cut wider and lower
       const half = t >= DRUM + 0.62
-      if (!half) { orbit(c.cam.pos, c, TC, -0.2, 15, 3.0); c.cam.target.copy(TC).lerp(tip, 0.2); c.cam.fov = 34; c.cam.roll = -0.04 }
-      else { orbit(c.cam.pos, c, P.copy(p).lerp(TC, 0.6), 0.12, 21, 1.4); c.cam.target.copy(TC).lerp(tip, 0.25); c.cam.fov = 36; c.cam.roll = 0.05 }
+      // from the Rivet's side of the pair, facing the target's front so the line reads across its chest
+      if (!half) { orbit(c.cam.pos, c, TC, -0.92, 11.5, 2.0); c.cam.target.copy(TC).lerp(tip, 0.15); c.cam.fov = 36; c.cam.roll = -0.04 }
+      else { orbit(c.cam.pos, c, P.copy(p).lerp(TC, 0.6), -0.62, 22, 1.6); c.cam.target.copy(TC).lerp(tip, 0.25); c.cam.fov = 38; c.cam.roll = 0.05 }
       c.look.lines = 0.4 * kick(t, DRUM + Math.floor((t - DRUM) / BEAT) * BEAT, 0.08)
     } else if (t < HIT) {
       // 6 THE LAST ONE: low on the flank, both machines in frame; the big rivet crawls the last gap
@@ -231,14 +286,16 @@ export const rivet: SignatureDef = {
     } else if (t < HOME) {
       // 7 THE THROW: wide and low, pulling back; it hurls the target off, the line pops where it lands
       const k = win(t, HIT, HOME)
-      orbit(c.cam.pos, c, P.copy(G).lerp(Tg, 0.7), lerp(0.3, 0.05, eOut(k)), lerp(32, 42, eOut(k)), 3.4); c.cam.target.copy(G).lerp(TC, 0.6).setY(H.y + 5.5 * c.k)
+      // from the Rivet's side, so the line on the target's front faces the lens as it glows and pops
+      orbit(c.cam.pos, c, P.copy(G).lerp(Tg, 0.7), lerp(-0.3, -0.48, eOut(k)), lerp(32, 42, eOut(k)), 3.4); c.cam.target.copy(G).lerp(TC, 0.6).setY(H.y + 5.5 * c.k)
       c.cam.fov = 44; c.cam.roll = 0.03
       c.look.world = t < HIT + 0.08 ? 0.02 : t < HIT + 0.45 ? 0.3 : 1
       c.look.invert = t < HIT + 0.05 ? 1 : 0
     } else {
       // 8 HOME: in front of it, low, as it walks back to its spot with the claw steaming; the wreck out of shot behind
       const k = win(t, HOME, END)
-      at(c.cam.pos, c, H, lerp(17, 13, eIO(k)), 9, 1.4); c.cam.target.copy(p).addScaledVector(F, 1 * c.k).setY(H.y + 4.6 * c.k)
+      // well off its path (it walks home along the lane): the lens is never in the machine
+      at(c.cam.pos, c, H, lerp(11, 8, eIO(k)), lerp(18, 15, eIO(k)), 1.6); c.cam.target.copy(p).addScaledVector(F, 1 * c.k).setY(H.y + 4.6 * c.k)
       c.cam.fov = 40; c.cam.roll = -0.03
       c.look.letterbox = 1 - 0.4 * win(t, END - 0.3, END)
       if (c.fx.q.smoke && R.next() < 0.5) c.fx.smoke.emit({ x: tip.x, y: tip.y, z: tip.z, vx: R.sym(0.5), vy: R.range(1.5, 3), vz: R.sym(0.5), life: 1.2, size0: 0.5, size1: 2.4, r0: 0.7, g0: 0.7, b0: 0.7, a0: 0.35, drag: 1.2 })
@@ -259,19 +316,21 @@ export const rivet: SignatureDef = {
       const st = WELD_AT.filter(a => t >= a).length
       const heat = st === 0 ? 0.3 : st
       const face = welded(RIVETS, P)
+      // the torches stay hot between the stage beats: a glare at each tip, the light flickering over both machines
+      torchLight(c, V.copy(tip).lerp(face, 0.3), heat)
       for (const s of [-1, 1]) {
         Q.copy(tip).addScaledVector(S, s * 0.55 * c.k)
-        c.fx.glow(Q, 1.4 + 0.9 * heat + 0.4 * Math.sin(t * 70 + s), ARC[0] * (1 + 0.3 * heat), ARC[1] * (1 + 0.3 * heat), ARC[2] * (1 + 0.2 * heat), 0.05, 1)
-        if (st > 0 && R.next() < 0.5 + 0.15 * st) c.fx.lightning(Q, W.copy(face).addScaledVector(S, s * 0.5 * c.k + R.sym(0.6) * c.k).setY(face.y + R.sym(0.8) * c.k), ARC[0], ARC[1], ARC[2], 4, 0.35 * c.k, 0.08 + 0.03 * st)
+        torch(c, Q, heat, s)
+        if (st > 0 && R.next() < 0.55 + 0.15 * st) c.fx.lightning(Q, W.copy(face).addScaledVector(S, s * 0.5 * c.k + R.sym(0.6) * c.k).setY(face.y + R.sym(0.8) * c.k), ARC[0], ARC[1], ARC[2], 4, 0.35 * c.k, (0.14 + 0.05 * st) * c.k)
         // the shower: hot sparks falling off the join, more each stage
         c.fx.sparks(Q, Math.round(1 + 2 * heat), 1.8, 1.1 + 0.2 * st, 0.45 + 0.2 * st, 6 + 2 * st, 0.6, 0.15)
       }
       if (st >= 2 && R.next() < 0.5) motes(c, face, 1, 0.8 * c.k, 1.8, 0.8, 0.2, { vy: -1, life: 0.9, size: 0.35, gravity: 18, drift: 2 })
     }
     WELD_AT.forEach((a, i) => c.once(`weld${i}`, a, () => {
-      c.fx.glow(tip, 6 + i * 3, ARC[0] * 2, ARC[1] * 2, ARC[2] * 2, 0.22, 1)
+      c.fx.glow(tip, (3.6 + i * 1.6) * c.k, ARC[0] * 1.6, ARC[1] * 1.6, ARC[2] * 1.6, 0.22, 0.8)
       c.fx.sparks(tip, 24 + i * 18, 1.8, 1.2, 0.6, 10 + i * 3, 0.7, 0.18)
-      if (i === 2) glint(c, tip, 3.5, ARC[0] * 1.4, ARC[1] * 1.4, ARC[2] * 1.4, 0.4)
+      glint(c, tip, (1.8 + 0.7 * i) * c.k, ARC[0] * 1.4, ARC[1] * 1.4, ARC[2] * 1.4, 0.3 + 0.05 * i)
       c.fx.shake = Math.max(c.fx.shake, 0.2 + 0.15 * i); c.fx.flash = Math.max(c.fx.flash, 0.04 + 0.04 * i); c.fx.chroma = 0.4 + 0.3 * i
       c.sound(i === 0 ? 'status.heal' : i === 1 ? 'strike.segment' : 'ability')
     }))
@@ -282,7 +341,7 @@ export const rivet: SignatureDef = {
       c.once(`rivet${i}`, a, () => {
         welded(i, P)
         c.fx.tracer(Q.copy(tip), P.clone(), 2.0, 1.1, 0.35, 220, 1.5 * c.k, 0.3)
-        c.fx.sparks(P, 16, 1.8, 1.0, 0.35, 10, 0.4, 0.18); c.fx.glow(P, 4.5, 2, 1.2, 0.4, 0.12, 1); c.fx.ring(P.clone(), 0xffb060, 0.3, 2.4 * c.k, 0.18, 0.8)
+        c.fx.sparks(P, 16, 1.8, 1.0, 0.35, 10, 0.4, 0.18); c.fx.glow(P, 1.8 * c.k, 2, 1.2, 0.4, 0.12, 1); c.fx.ring(P.clone(), 0xffb060, 0.3, 1.6 * c.k, 0.18, 0.8)
         c.fx.shake = Math.max(c.fx.shake, 0.3); c.fx.chroma = 0.3
         c.sound(i % 2 ? 'weapon.autocannon' : 'hit.light')
       })
@@ -297,8 +356,9 @@ export const rivet: SignatureDef = {
         welded(i, P)
         const fresh = kick(t, a, 0.2)
         const h = ru.heads[i]
-        if (h) { h.visible = true; h.position.copy(P); h.scale.setScalar(1 + 0.8 * fresh + 0.5 * white); (h.material as THREE.MeshBasicMaterial).color.setRGB(2.0 + 0.8 * white, 0.7 + 1.6 * white, 0.12 + 1.8 * white) }
-        c.fx.glow(P, 1.8 + 1.4 * fresh + 1.2 * white, HAZ[0] * 2 + white, HAZ[1] * 2 + white, HAZ[2] * 2 + white * 1.5, 0.06, 1)
+        if (h) { h.visible = true; h.position.copy(P); h.scale.setScalar(1 + 0.6 * fresh + 0.3 * white); (h.material as THREE.MeshBasicMaterial).color.setRGB(2.0 + 0.8 * white, 0.7 + 1.6 * white, 0.12 + 1.8 * white) }
+        // each rivet a small hot stud with its own halo, spaced so the line can be counted
+        c.fx.glow(P, (0.55 + 0.6 * fresh + 0.35 * white) * c.k, HAZ[0] * 2 + white, HAZ[1] * 2 + white, HAZ[2] * 2 + white * 1.5, 0.1 * Math.min(1, c.look.world), 1)
       }
     }
     // the last, biggest rivet: drawn back in the claw, then point blank the last gap in slow motion
@@ -306,7 +366,8 @@ export const rivet: SignatureDef = {
       const k = t < SLOW ? 0 : t < SNAP ? 0.75 * win(t, SLOW, SNAP) : 0.75 + 0.25 * eIn(win(t, SNAP, HIT))
       const end = welded(RIVETS, W)
       P.copy(tip).lerp(end, k)
-      c.fx.glow(P, 5, 2.2, 1.3, 0.45, 0.06, 1); c.fx.glow(P, 2, 2.6, 2.4, 2.0, 0.05, 1)
+      const wl = Math.min(1, c.look.world)
+      c.fx.glow(P, 3.2 * c.k, 2.2, 1.3, 0.45, 0.1 * wl, 1); c.fx.glow(P, 1.2 * c.k, 2.6, 2.4, 2.0, 0.1 * wl, 1)
       if (t >= SLOW) ribbon(c, Q.copy(tip), P, 0.5 * c.k, 1.8, 0.9, 0.3, 0.08, true)
       const big = ru.heads[RIVETS]
       if (big) { big.visible = true; big.position.copy(P) }

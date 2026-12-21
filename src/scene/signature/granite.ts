@@ -44,6 +44,18 @@ function vring(c: SigCtx, ctr: THREE.Vector3, nrm: THREE.Vector3, r0: number, r1
   }
 }
 
+/** a blast with no smoke cloud (fx.explosion's smoke hung over the target into the last shot): fireballs, sparks,
+ * a soft glow and a ground ring */
+function blast(c: SigCtx, p: THREE.Vector3, s: number): void {
+  const n = c.fx.n(Math.round(12 + 14 * s))
+  for (let i = 0; i < n; i++) {
+    const th = R.next() * 6.283, ph = R.next() * 3.1416, sp = s * R.range(3, 10)
+    c.fx.add.emit({ x: p.x + R.sym(0.4 * s), y: p.y + R.sym(0.3 * s), z: p.z + R.sym(0.4 * s), vx: Math.sin(ph) * Math.cos(th) * sp, vy: Math.cos(ph) * sp * 0.7 + s * 2, vz: Math.sin(ph) * Math.sin(th) * sp, life: R.range(0.35, 0.75), size0: s * R.range(0.8, 1.5), size1: s * R.range(1.8, 2.6), r0: 0.85, g0: 0.38, b0: 0.1, r1: 0.3, g1: 0.04, b1: 0.02, a0: 0.45, drag: 2.4, spin: R.sym(2) })
+  }
+  c.fx.sparks(p, 14 + 8 * s, 1.6, 0.8, 0.25, 8 + 7 * s, 0.8, 0.2)
+  c.fx.ring(p, 0xffb060, s * 0.8, s * 8, 0.5, 0.85)
+}
+
 function verdict(o: CommContext): string {
   if (o.kill) return 'Paid in full.'
   if (o.braced) return "Keep it. I'll add."
@@ -219,17 +231,19 @@ export const granite: SignatureDef = {
       c.fx.glow(Hd, 0.9 * c.k, 1.9, 1.2, 0.4, 0.07 * c.look.world + 0.001, 0.6)
       c.once('slow', SLOW, () => c.sound('strike.windup'))
       if (c.braced) c.once('guard-t', SLOW + 0.35, () => c.playTarget('guard'))
-      for (const a of [SLOW + 0.3, SLOW + 0.7]) c.once(`ripple${a}`, a, () => vring(c, P.copy(Hd).addScaledVector(F, 1.6 * c.k), F, 0.8 * c.k, 3.5 * c.k, 0.3, 1.6, 1.3, 0.8, 0.5))
-      c.once('last-glint', SNAP - 0.12, () => { glint(c, P.copy(Hd).addScaledVector(F, 0.6 * c.k), 6, 2.0, 1.6, 0.9, 0.3); c.fx.flash = Math.max(c.fx.flash, 0.05) })
+      // (lives in world time, sized to run out at the snap: at world 0.05 a 0.5 s ring hung on through the hit and the
+      // release, a bright frame over the fifteen blows)
+      for (const a of [SLOW + 0.3, SLOW + 0.7]) c.once(`ripple${a}`, a, () => vring(c, P.copy(Hd).addScaledVector(F, 1.6 * c.k), F, 0.8 * c.k, 3.5 * c.k, 0.3, 1.6, 1.3, 0.8, (SNAP - a) * 0.05))
+      c.once('last-glint', SNAP - 0.12, () => { glint(c, P.copy(Hd).addScaledVector(F, 0.6 * c.k), 6, 2.0, 1.6, 0.9, 0.12 * 0.05 + 0.004); c.fx.flash = Math.max(c.fx.flash, 0.03) })
       if (t >= SNAP) { c.look.desat = 0.2; c.look.lines = 1 }
     } else if (t < AFTER) {
       // 8 THE COUNT PAID: low on the flank and pulling back; the fifteen blows, then the blast
       const k = win(t, HIT, AFTER)
       const mid = Q.copy(stop).lerp(Tg, 0.6)
-      at(c.cam.pos, c, mid, lerp(1, 3, eOut(k)), lerp(15, 21, eOut(win(t, BURST, AFTER))), lerp(1.8, 2.6, k)); c.cam.target.copy(mid).setY(H.y + 3.8 * c.k)
-      c.cam.fov = 38; c.cam.roll = 0.03
-      const b2 = t < BURST ? 1 : t < BURST + 0.06 ? 0.02 : t < BURST + 0.5 ? 0.35 : 1
-      c.look.world = Math.min(t < HIT + 0.07 ? 0.02 : t < BURST ? 0.25 : 1, b2)
+      at(c.cam.pos, c, mid, lerp(1, 3, eOut(k)), lerp(18, 24, eOut(win(t, BURST, AFTER))), lerp(1.8, 2.6, k)); c.cam.target.copy(mid).setY(H.y + 3.8 * c.k)
+      c.cam.fov = 40; c.cam.roll = 0.03
+      const b2 = t < BURST ? 1 : t < BURST + 0.06 ? 0.02 : t < BURST + 0.45 ? 0.4 : 1
+      c.look.world = Math.min(t < HIT + 0.07 ? 0.02 : t < BURST ? 0.35 : 1, b2)
       c.look.invert = t < HIT + 0.06 || (t >= BURST && t < BURST + 0.04) ? 1 : 0
       c.look.tint = [1.1, 0.97, 0.86]
       c.look.lines = t < BURST ? 0.5 : 0
@@ -300,8 +314,8 @@ export const granite: SignatureDef = {
     // ---- the hit: the count released, blow by blow, then the blast ----
     c.once('hit', HIT, () => {
       c.land(H)
-      c.fx.glow(T, 5 * c.k, 2.2, 1.8, 1.2, 0.05, 1)
-      c.fx.flash = Math.max(c.fx.flash, 0.22); c.fx.shake = Math.max(c.fx.shake, 1.0); c.fx.chroma = 1
+      c.fx.glow(T, 4 * c.k, 2.2, 1.8, 1.2, 0.03, 1)
+      c.fx.flash = Math.max(c.fx.flash, 0.16); c.fx.shake = Math.max(c.fx.shake, 1.0); c.fx.chroma = 1
       c.playTarget(c.braced ? 'guard' : 'hit')
     })
     for (let i = 0; i < MARKS; i++) {
@@ -309,31 +323,39 @@ export const granite: SignatureDef = {
         const s = c.power
         P.copy(T).addScaledVector(c.side, R.sym(1.6 * c.k)).setY(T.y + R.sym(1.8 * c.k)).addScaledVector(F, -0.8 * c.k)
         // a crisp flash per blow (short in world time: the world is slowed), a starburst, frozen sparks
-        c.fx.glow(P, (2.0 + R.next() * 1.2) * c.k * Math.min(1.3, s), 2.2, 1.7, 0.8, 0.012, 1)
-        glint(c, P, (1.6 + R.next()) * c.k, 2.0, 1.6, 0.8, 0.02)
+        // (kept small and short: fifteen of them land in 0.4 s and stack under the bloom)
+        c.fx.glow(P, (1.4 + R.next() * 0.8) * c.k * Math.min(1.2, s), 2.0, 1.5, 0.7, 0.01, 0.9)
+        glint(c, P, (1.2 + 0.7 * R.next()) * c.k, 1.8, 1.4, 0.7, 0.016)
         c.fx.sparks(P, 5, 1.9, 1.3, 0.5, 14, 0.3, 0.18)
-        if (i % 3 === 0) vring(c, P.clone(), F, 0.4 * c.k, 3 * c.k, 0.22, 2.0, 1.5, 0.7, 0.06)
-        c.fx.shake = Math.max(c.fx.shake, 0.4 + 0.03 * i); c.fx.flash = Math.max(c.fx.flash, 0.03)
+        if (i % 3 === 0) vring(c, P.clone(), F, 0.4 * c.k, 3 * c.k, 0.18, 1.8, 1.3, 0.6, 0.05)
+        c.fx.shake = Math.max(c.fx.shake, 0.4 + 0.03 * i)
+        if (i % 5 === 4) c.fx.flash = Math.max(c.fx.flash, 0.04)
         c.sound(i % 5 === 4 ? 'hit.crit' : 'hit.light')
       })
     }
     c.once('burst', BURST, () => {
       const s = c.power
-      c.fx.explosion(T, 2.0 * s, 1.1)
-      c.fx.glow(T, 7 * c.k, 2.2, 1.8, 1.2, 0.2, 1)
+      blast(c, T, 1.6 * s)
+      c.fx.glow(T, 5 * c.k, 2.2, 1.8, 1.2, 0.1, 1)
       vring(c, P.copy(T).addScaledVector(F, -1 * c.k), F, 1 * c.k, 16 * c.k * s, 0.9, 2.0, 1.5, 0.7, 0.55)
       c.fx.ring(Q.set(T.x, 0.3, T.z), 0xffffff, 2, 40 * s, 0.5, 1)
       const q0 = Q.clone()
       c.fx.after(0.06, () => c.fx.ring(q0, 0xffb040, 2, 30 * s, 0.7, 1))
       if (c.timing === 'perfect') c.fx.after(0.14, () => c.fx.ring(q0, 0xffd8a0, 1, 22 * s, 0.8, 0.9))
       dust(c, q0, 18 * s, 1.3); c.fx.debrisSpray(T, 40, 1.3); c.fx.scorch(q0, 10)
-      c.fx.pulse(T, 0xffc060, 44 * s, 0.5)
-      c.fx.flash = Math.max(c.fx.flash, 0.45); c.fx.shake = Math.max(c.fx.shake, 1.6 * s); c.fx.chroma = 1
+      c.fx.pulse(T, 0xffc060, 30 * s, 0.4)
+      c.fx.flash = Math.max(c.fx.flash, 0.28); c.fx.shake = Math.max(c.fx.shake, 1.6 * s); c.fx.chroma = 1
       if (!c.braced) c.playTarget('hit')
       c.sound('weapon.howitzer.impact')
     })
     c.once('stun', BURST + 0.25, () => { if (!c.kill) c.sound('status.stun') })
     if (t >= BURST && t < AFTER + 0.5) motes(c, P.copy(Tg).setY(H.y + 3 * c.k), 1, 5 * c.k, 1.6, 0.8, 0.25, { vy: 3, life: 1.4, size: 0.3, drift: 3, gravity: 2 })
+    // the white flash decays in world time, and the release runs slow: held to the impact frames and brought back
+    // within about 0.15 s of each (otherwise it hung over the blows as a beige wash)
+    if (t >= HIT) {
+      const cap = t < HIT + 0.07 ? 1 : t < BURST ? lerp(0.12, 0.03, win(t, HIT + 0.07, HIT + 0.2)) : t < BURST + 0.06 ? 1 : lerp(0.16, 0, win(t, BURST + 0.06, BURST + 0.22))
+      c.fx.flash = Math.min(c.fx.flash, cap)
+    }
     c.badge.k = win(t, HIT + 0.08, HIT + 0.2) * (1 - win(t, AFTER - 0.2, AFTER - 0.05))
     // the blows rock it, the blast rams it back down the lane
     const ram = (t >= HIT && t < BURST ? 0.5 * win(t, HIT, BURST) : 0) + (t >= BURST ? 0.5 + 5.0 * (1 - kick(t, BURST, 0.5)) : 0)

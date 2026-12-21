@@ -14,13 +14,14 @@ of light, fire inward one by one, and Zephyr's own shot is the last.
 | 2 Halo, stage 1 | 0.90-1.70 | Behind and above | Still | The first two pods come off its back (sparks, glow) and climb into a ring of light turning over it. Ground ring, flash, shake, chime |
 | 3 Halo, stage 2 | 1.70-2.50 | Orbiting round to the side | Still | Two more join; the halo turns faster. Bigger ring, harder shake |
 | 4 Halo, stage 3 | 2.50-3.30 | Low in front, looking up into the halo | Still | The last two join; the six link with lines of light; a burst of glow over its head. Comms (2.4-4.35): "Ring's up. Close it." |
-| 5 Formation | 3.30-4.30 | Behind and above the drones, following them | Still | The six fly out in formation, up over the field and down round the target, each with a short trail |
+| 5 Formation | 3.30-4.30 | A chase camera close behind the formation, its target easing onto the enemy | Still | The six leave together and fly out as one arrowhead (a lead, two pairs, a tail) up over the field and down towards the target, each with a tapered contrail; they open out of the wedge only to take their cage slots |
 | 6 The cage | 4.30-5.45 | A slow orbit round the target | Raises the rifle to its aim at 5.15 | The drones settle into a turning hexagon across the line of fire; lines of light join drone to drone and to a point in front of and behind the target: a cage. Comms (shout, 5.05-6.65): "SOFT GALE!" |
-| 7 The star | 5.45-6.30 | Over Zephyr's shoulder down the line, through the cage | Rifle shot at 6.15, recoil | Each drone fires inward in turn (5.55 to 6.05), a star of beams closing on the target; a ring round the target grows with each beam; then the rifle shot, last, down the axis |
+| 7 The star | 5.45-6.30 | High and wide over Zephyr's shoulder, looking down into the cage | Rifle shot at 6.15, recoil | The cage lines dim and its spokes drop out; each drone fires inward in turn (5.55 to 6.05): a flare at the drone, a thin beam that holds, a spark at the target, so the star builds spoke by spoke; a thin ring round the target grows with each beam; then the rifle shot, last, down the axis |
 | 8 Through the front | 6.30-7.10 | High side-on beside the cage, the target inside it | | The rifle shot crawls through the cage's front point in slow motion (world 0.05, drained, heartbeat thumps, ripples); a last glint at 7.0, the snap |
-| Hit | 7.10 | Wide round the target | | Impact negative, white flash, hit-stop; the cage falls in on the target for 0.22 s |
+| Hit | 7.10 | Wide round the target | | Impact negative, a short white flash that settles in real time, hit-stop; the cage falls in on the target for 0.22 s |
 | 9 Implosion | 7.10-8.20 | Wide orbit, following the target as it is pushed | | At 7.32 the cage blows out: burst (bigger on a kill), ground rings, sparks, debris, a wall of grey air rolling away from Zephyr; the target is shoved back and eased home; drones flung out; badge. Comms (7.6-9.4): the verdict ("Not a gap in it." on a perfect) |
 | 10 Home | 8.20-9.70 | In front of Zephyr | Rifle lowered | The drones fly home one by one and lock back into the ring on its back with a glow each; letterbox opens |
 
 Verdicts: kill "Line holds. Clear.", braced "They held. Fine." (the target plays its guard), perfect "Not a gap in
-it.", good "Ring held. Good.", miss "Ring was loose.". Power and kill scale the blow-out and the push.
+it.", good "Ring held. Good.", miss "Ring was loose.". Power and kill scale the blow-out and the push. The target is held where the film began (the field's drift is
+taken back out), so the cage stays on it, and its own hit flash clears in real time.

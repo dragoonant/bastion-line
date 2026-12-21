@@ -17,9 +17,9 @@ The film is about timing: it shoots the overhang loose, runs in under the fallin
 | 6 The charge | 4.30-5.30 | Low in front, falling back as it runs at the lens | Thrusters on, a weaving run | Eight boulders crash down beside it, opposite each weave (4.45-6.13): dust, grit, shake |
 | 7 Under the fall | 5.30-6.25 | Tracking on its flank, the target ahead | Weaving in, blade out | Stones coming down around both machines; the keystone falling over the target |
 | 8 The last metres | 6.25-7.05 | Low at the target's flank, looking up, a slow orbit | Blade swing (melee clip) into the target; target braces (if it braced) | World 0.05, drained colour, three heartbeat pulses, ripples under the keystone, a last glint on the blade at 6.85, the snap at 6.95 |
-| Hit | 7.05 | | | Impact negative, flash, hit-stop; blade and keystone arrive together, a blast, the target sinks under the stone |
+| Hit | 7.05 | | | Impact negative, flash, hit-stop; blade and keystone arrive together, a blast, the target sinks under the stone. On a kill the three last stones land on top of it, bigger, in a mound; with the last one (7.41) a burst of dust and grit and the target is gone under the pile (its death plays on out of sight) |
 | 9 Buried | 7.05-8.20 | Wide and low, pulling back | Thrown back out of the dust | Slow motion while it opens up; three more boulders pile on (7.15-7.38), rolling dust. Comms (7.60-9.51): the verdict ("Right on the clock." on a perfect) |
-| 10 The pile | 8.20-9.00 | Behind it, the rock pile and the settling dust beyond | Steadies | Settling dust |
+| 10 The pile | 8.20-9.00 | Low and side-on, well out on the flank: Scarp at one edge of the frame, the rock pile the subject | Steadies | Settling dust |
 | 11 Home | 9.00-9.60 | Following | A thruster dash back to its spot | The stones crumble to dust and grit |
 
 Verdicts: kill "Buried. Mark it.", braced "Dug in? Fair.", perfect "Right on the clock.", good "Close to the clock.", miss "Early. Reset."
