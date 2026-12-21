@@ -53,6 +53,8 @@ export class MatchController {
   private nextId = 1
   private feed: FeedItem[] = []
   private pausedByUser = false
+  /** a kill-cam holds the match clock while a machine goes down (local play only) */
+  private deathHold = false
   private aimTimer = 0
   private endTimer = 0
   private finished = false
@@ -445,11 +447,22 @@ export class MatchController {
     // a timing ring runs on the wall clock: no pause while one is open
     if (on && useMatch.getState().aim && !useMatch.getState().aim?.result) return
     this.pausedByUser = on
-    this.driver.frozen = on
+    this.driver.frozen = on || this.deathHold
     this.handle?.setPaused(on)
     this.last = performance.now()
     useMatch.setState({ paused: on, targeting: null })
     if (on) this.saveSnapshot()
+  }
+  /** The scene's kill-cam holds the field: the match clock stops until the dying machine is gone. A network
+   *  match cannot stop the server's clock, so there the scene only hides the field. */
+  setDeathHold(on: boolean): void {
+    if (on === this.deathHold) return
+    this.deathHold = on
+    useMatch.setState({ killCam: on })
+    // a debug fast-forward (?speed above 1) runs through kills: the hold is for play at the real pace
+    if (this.finished || !this.driver.canHold || (on && this.driver.speed > 1)) return
+    this.driver.frozen = on || this.pausedByUser
+    this.last = performance.now()
   }
   /** Debug: run match time at once without playing the scene effects, then show the result. */
   advance(seconds: number): number {

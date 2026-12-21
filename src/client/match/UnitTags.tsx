@@ -21,7 +21,7 @@ function Tag({ id, handle, className, children }: { id: string; handle: Battlefi
 
 export function UnitTags({ handle }: { handle: BattlefieldHandle | null }) {
   const s = useMatch((m) => m.state)
-  const held = useMatch((m) => m.held || m.aim !== null || m.over)
+  const held = useMatch((m) => m.held || m.aim !== null || m.over || m.killCam)
   const selected = useMatch((m) => m.selected)
   const following = useMatch((m) => m.following)
   if (!handle || !s || held || s.ended) return null

@@ -37,7 +37,7 @@ class Player {
     }
   }
   tick(dt: number): void {
-    if (!this.playing) return
+    if (!this.playing || this.h.rt.killHold) return // a kill-cam stops the match clock
     this.t = Math.min(DEMO_DURATION, this.t + dt * this.speed)
     this.feed(this.t)
     if (this.t >= DEMO_DURATION) this.playing = false
@@ -50,7 +50,7 @@ class Player {
     let t = 0
     while (t < to - 1e-9) {
       const step = to - t > 4 ? 0.1 : 1 / 30
-      t = Math.min(to, t + step); this.t = t
+      if (!rt.killHold) { t = Math.min(to, t + step); this.t = t } // a kill-cam holds script time, as in live play
       this.feed(t)
       rt.update(step)
     }

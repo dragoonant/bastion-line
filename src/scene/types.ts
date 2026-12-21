@@ -136,6 +136,8 @@ export interface SceneCallbacks {
   onSurge?: (on: boolean) => void
   /** Audio hook for the cut-in, so the game can duck music. */
   onCutIn?: (on: boolean) => void
+  /** A kill-cam holds the field (true) or hands it back (false): the game stops its match clock meanwhile. */
+  onKillCam?: (on: boolean) => void
   /** where the cut-in's elements are, in CSS pixels of the scene host, whenever they change (null when the cut-in ends); for clients that draw their own timing rings (`hud.strikeRings` off) */
   onCutAnchors?: (a: CutAnchors | null) => void
   /** placement pointer moves and release (see PlacementSpec) */
