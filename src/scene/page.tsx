@@ -7,13 +7,26 @@ import { attachCameraInput } from './camInput'
 import type { CameraPreset, Env, QualityTier, SceneCallbacks } from './types'
 import type { ModelProvider } from './rigs/modelProvider'
 import { structureAssets } from './rigs/structureProvider'
+import { DUELS, Showcase } from './demo/showcase'
+import tuning from '../data/tuning.json'
 import { DEMO_DURATION, demoPlan, eventsBetween, frameAt, FRAME_DT, match, matchChassis, matchFactions, MATCHES, setMatch, setSides, type Match } from './demo/script'
 
 const params = new URLSearchParams(location.search)
 const matchParam = params.get('match') as Match | null
 if (matchParam && MATCHES.includes(matchParam)) setMatch(matchParam)
 { const sd = params.get('sides')?.split('-'); const F = ['concord', 'dominion', 'league']; if (sd && sd.length === 2 && sd.every((x) => F.includes(x))) setSides(sd[0] as 'concord', sd[1] as 'concord') }
-const autoplay = params.get('autoplay') !== '0'
+/** ?sig=<chassis>: the signature showcase (one staged duel, looped) instead of the scripted match */
+const sigParam = params.get('sig')
+const duel = sigParam ? DUELS[sigParam] ?? null : null
+const pick = <T extends string>(v: string | null, ok: readonly T[], d: T): T => (v && (ok as readonly string[]).includes(v) ? (v as T) : d)
+const showTiming = pick(params.get('timing'), ['perfect', 'good', 'miss'] as const, 'perfect')
+const showBrace = pick(params.get('brace'), ['none', 'good', 'perfect'] as const, 'none')
+/** the showcase hit is a 323 base scaled by the same timing and brace multipliers the engine uses (perfect, unbraced: 420) */
+const T = tuning as Record<string, number>
+const showAmount = Math.round(323 * (T[`strike.timing.${showTiming}`] ?? 1) * (showBrace === 'none' ? 1 : T[`strike.brace.${showBrace}`] ?? 1))
+const showOpts = { timing: showTiming, brace: showBrace, kill: params.get('kill') === '1', amount: Number(params.get('amount') ?? showAmount), loop: params.get('loop') !== '0' }
+let showcase: Showcase | null = null
+const autoplay = params.get('autoplay') !== '0' && !duel
 const perf = params.get('perf') === 'hud'
 
 /** Plays the scripted demo against the scene: feeds frames at 10 Hz and the events between them. */
@@ -68,7 +81,7 @@ async function loadProvider(): Promise<void> {
     const { createGlbProvider, loadManifest } = await import('./rigs/glbProvider')
     const urls = await loadManifest()
     if (!urls.kestrel) { const r = await fetch('/models/kestrel.glb', { method: 'HEAD' }); if (r.ok) urls.kestrel = '/models/kestrel.glb' }
-    if (Object.keys(urls).length) { provider = await createGlbProvider(urls, {}); await provider.ensure?.(matchChassis(match)) }
+    if (Object.keys(urls).length) { provider = await createGlbProvider(urls, {}); await provider.ensure?.(duel ? [duel.chassis, duel.target] : matchChassis(match)) }
   } catch { /* stand-ins */ }
 }
 
@@ -99,6 +112,7 @@ function App() {
     p.restart()
     const start = Number(params.get('t') ?? 0)
     if (start > 0) p.seek(start)
+    if (duel) { p.playing = false; showcase = new Showcase(h.rt, duel, showOpts, p.env) }
     const w = window as unknown as { __bl: unknown }
     w.__bl = {
       rt: h.rt,
@@ -132,6 +146,12 @@ function App() {
       projectEntity: (id: string, part?: 'top' | 'chest' | 'ground', offset?: { x?: number; y?: number; z?: number }) => h.rt.projectEntity(id, part, offset),
       placementInfo: () => h.rt.placementInfo(),
       demoPlan: () => demoPlan(),
+      /** signature showcase: stage a duel for a chassis and play its Strike once (or in a loop) */
+      signature: (chassis: string, o: Partial<typeof showOpts> = {}) => { const d = DUELS[chassis]; if (!d) return false; p.playing = false; showcase = new Showcase(h.rt, d, { ...showOpts, loop: false, ...o }, p.env); return true },
+      get showcase() { return showcase ? { t: showcase.t, done: showcase.done, sig: h.rt.sigInfo() } : null },
+      /** step the showcase and the scene together by hand (frame grabs): pause first with `h.setPaused` via `pauseLoop` */
+      sigStep: (n: number, dt = 1 / 30) => { for (let i = 0; i < n; i++) { showcase?.tick(dt); h.rt.update(dt) } h.rt.overlay.update(0, h.rt.camera); h.rt.render() },
+      pauseLoop: (on: boolean) => h.setPaused(on),
       /** a live attacker of this chassis and its nearest enemy (Strike cut-in checks) */
       cutPair: (chassis: string) => { const us = [...h.rt.unitsDebug()]; const me = us.find((u) => u.chassis === chassis); if (!me) return null; let best: (typeof us)[number] | null = null; for (const o of us) if (o.side !== me.side && (!best || Math.abs(o.pos.x - me.pos.x) < Math.abs(best.pos.x - me.pos.x))) best = o; return best ? { src: me.id, tgt: best.id } : null },
       /** step the runtime by hand (cut-in frames): n steps of dt seconds, then render */
@@ -175,7 +195,7 @@ function App() {
     ;(window as unknown as { __blReady: boolean }).__blReady = true
   }, [])
 
-  const driver = useCallback((dt: number) => { pRef.current?.tick(dt) }, [])
+  const driver = useCallback((dt: number) => { if (showcase) showcase.tick(dt); else pRef.current?.tick(dt) }, [])
 
   useEffect(() => {
     const id = setInterval(() => {

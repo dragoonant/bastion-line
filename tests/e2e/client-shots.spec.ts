@@ -29,7 +29,7 @@ const shot = async (page: Page, name: string, hold = false) => {
   await page.screenshot({ path: `${dir}${name}${tag}.png` })
 }
 
-// the cut-in sweeps a striped panel across the screen at its start and where it turns to the defender: wait it out
+// the cut-in sweeps a striped panel across the screen at its start: wait it out
 async function wipeGone(page: Page): Promise<void> {
   await page.waitForFunction(() => { const w = document.querySelector('.bl-wipe'); return !w || getComputedStyle(w).display === 'none' }, undefined, { polling: 'raf', timeout: 15_000 })
   await page.waitForTimeout(350)
@@ -79,8 +79,8 @@ test('client screenshots', async ({ page }) => {
     if (kind === 'brace' || kind === 'ended') break
   }
   expect(kind, 'the enemy started a Strike before the match ended').toBe('brace')
-  // the match stays held (the ring's clock with it) while the cut-in plays to the defender's beat, past its wipe
-  await expect(page.getByTestId('timing-ring')).toHaveAttribute('data-stage', 'defender', { timeout: 15_000 })
+  // the timing window is one steady shot (no cut to the defender before the press): the brace ring stays put
+  await expect(page.getByTestId('timing-ring')).toHaveAttribute('data-stage', 'attacker', { timeout: 15_000 })
   await wipeGone(page)
   await page.screenshot({ path: `${dir}09-brace${tag}.png` })
   await page.keyboard.press('Space')

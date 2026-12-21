@@ -2,7 +2,7 @@
 
 **Rewrite this file at the end of every milestone; do not append.** `ls` every path before claiming it exists.
 
-**As of:** 2026-12-19 | **Milestone:** M4 (local playtest grade) | **Last commit:** see `git log -1`
+**As of:** 2026-12-20 | **Milestone:** M4 (local playtest grade) | **Last commit:** see `git log -1`
 
 Live site (GitHub Pages, every push to `main`): https://dragoonant.github.io/bastion-line/ . The site is the offline game (vs AI) plus `/battlefield.html` (scripted scene demo) and `/sounds.html` (audio audition). Online play needs the local match server.
 
@@ -15,6 +15,7 @@ Live site (GitHub Pages, every push to `main`): https://dragoonant.github.io/bas
 | Card set | 89 launch cards (50 Rigs, 39 Operators) plus 8 Tactics, three starters | `src/data/cards/`, `docs/cards.md` |
 | Art | 24 chassis concepts (2.8 head-heights, distinct liveries), 21 Operator portraits | `art/concepts/`, `public/art/`, `docs/figures.md` |
 | 3D | 24 rigged, animated chassis models; two wide lanes, Carriers, Bastions, four environments, staged Strike cut-in | `public/models/`, `src/scene/`, `docs/status/models.md` |
+| Signature attacks | every chassis plays its own 9.4-9.9 s Strike film (staged power-up, pilot comms queue, slow motion into the hit, outcome verdict); the timing ring stays on one steady shot until the press; after the hit, a tap, Space or Enter skips the rest | `docs/signature-attacks.md`, `docs/signatures/`, `docs/status/scene/signatures/*.mp4`, `battlefield.html?sig=<chassis>` |
 | Client | title, starter pick, deck builder, ladder (12 rungs), match with drag-to-place launches, Strike and brace timing, rewards (card every match, winners pick 1 of 3), collection and workshop, save and continue | `docs/status/M2-client.md`, `docs/status/M3-client.md`, `docs/status/client/*.png` |
 | Online | authoritative match server: accounts and guests, casual, ranked, private rooms, AI fill, reconnect, rematch, server-side collection and rewards, replays | `server/`, `src/net/`, `docs/status/M4-server.md`, `docs/status/client/M4-online.md` |
 | Audio | placeholder pass from the local audio studio: 77 effects, 9 music tracks, 36 voice lines | `public/audio/`, `docs/status/audio.md` |
@@ -41,6 +42,7 @@ Live site (GitHub Pages, every push to `main`): https://dragoonant.github.io/bas
 - Accepting an AI fill offer starts the match about 25 s late.
 - Model defects: weasel forearm fused to hip pod, rampart shield texture, a few clips (see `docs/status/models.md`).
 - Scene: verdict word placement with rings off, defender wipe over the brace ring, strong impact flash.
+- Signature films: online matches still show the standard impact cut (the match server does not wait for the film). Known weak shots are listed in `docs/signature-attacks.md`. At about 8 Strikes a match, films add about 80 s before skips (a tap skips everything after the hit).
 - Audio not yet heard by a person.
 
 ## Next

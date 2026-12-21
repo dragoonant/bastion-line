@@ -44,6 +44,9 @@ export const sceneCallbacks: SceneCallbacks = {
   onCutIn: () => {},
   // a kill-cam stops the match clock until the machine is down
   onKillCam: (on) => ctl()?.setDeathHold(on),
+  // a signature attack holds the local clock until it hands back
+  onSignature: (on) => ctl()?.onSignature(on),
+  onSigSound: (name) => ctl()?.onSigSound(name),
   // the staged cut-in says where its clear space is: the timing rings are drawn there
   onCutAnchors: (a) => {
     const cur = useMatch.getState().anchors

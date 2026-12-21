@@ -68,6 +68,19 @@ export function MatchScreen() {
       arrows: () => { const ui = useMatch.getState(); return !ui.targeting && !ui.aim },
     })
   }, [handle])
+  // Tap-to-skip: once a signature attack's hit has landed, a tap anywhere (but the pause button and menus) ends the film;
+  // that tap does nothing else, and the click it makes is swallowed.
+  useEffect(() => {
+    let swallow = 0
+    const down = (e: PointerEvent) => {
+      if (e.target instanceof Element && e.target.closest('.pausebtn, .veil')) return
+      if (useMatch.getState().paused || !ctl()?.skipSignature()) return
+      e.stopImmediatePropagation(); e.preventDefault(); swallow = performance.now() + 600
+    }
+    const click = (e: MouseEvent) => { if (performance.now() < swallow) { swallow = 0; e.stopImmediatePropagation(); e.preventDefault() } }
+    window.addEventListener('pointerdown', down, true); window.addEventListener('click', click, true)
+    return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('click', click, true) }
+  }, [])
   // Camera follow: the first tap outside the followed card only returns the view. A touch waits for its release so a pinch or pan
   // (which ends follow by itself, keeping the new view) is not mistaken for a tap; the click that follows the tap is swallowed.
   useEffect(() => {
@@ -180,6 +193,7 @@ export function MatchScreen() {
         else c.setPaused(!ui.paused)
         return
       }
+      if (!ui.paused && (e.code === 'Space' || e.key === 'Enter') && c.skipSignature()) { e.preventDefault(); return }
       if (ui.paused || ui.over) return
       if (e.code === 'Space' || e.key === 'Enter') {
         e.preventDefault()

@@ -4,7 +4,7 @@ import { ENGINE_VERSION, query, tn } from '../../engine'
 import type { Command, GameEvent, Lane, Setup, State, Timing } from '../../engine'
 import type { BattlefieldHandle } from '../../scene/Battlefield'
 import type { SceneEvent } from '../../scene/types'
-import { cue, duck, loop, music, say as sayLine } from '../audio'
+import { cue, duck, loop, music, say as sayLine, type Cue } from '../audio'
 import { db } from '../data'
 import { inboundOf, launchBlock, launchCommand, launchRange } from '../launchApi'
 import type { MatchMeta, MatchSnapshot } from '../save'
@@ -53,10 +53,13 @@ export class MatchController {
   private nextId = 1
   private feed: FeedItem[] = []
   private pausedByUser = false
-  /** a kill-cam holds the match clock while a machine goes down (local play only) */
+  /** a kill-cam has the screen; `deathClock` is whether it holds the match clock (local play at the real pace) */
   private deathHold = false
+  private deathClock = false
   private aimTimer = 0
   private endTimer = 0
+  /** the end sequence's own wait, without a signature's length (a skipped signature shortens the end to this) */
+  private endWait = 0
   private finished = false
   private quiet = false
   private heldStart: SceneEvent | null = null
@@ -65,6 +68,11 @@ export class MatchController {
   private bastionHit = false
   private remoteEnd: DriverEnd | null = null
   private wantFinish = false
+  /** a signature attack is playing: the local clock waits for it (presentation only; the Strike has resolved) */
+  private cineHold = false
+  private cineTimer = 0
+  /** a ring for a Strike that opened while a signature played: it opens when the signature hands back */
+  private pendingAim: Aim | null = null
 
   /** `onFinish` replaces the local result flow (network play: the server decides rewards and rating). */
   constructor(readonly meta: MatchMeta, resume: MatchSnapshot | null, driver?: MatchDriver, private opts: { onFinish?: () => void } = {}) {
@@ -115,7 +123,7 @@ export class MatchController {
       this.endTimer = window.setTimeout(() => this.finish(false), this.driver.state.ended ? 2200 : 1200)
     }
   }
-  private clearAimSoon(): void { this.aimTimer = window.setTimeout(() => { const a = useMatch.getState().aim; if (a?.result) useMatch.setState({ aim: null }) }, 900) }
+  private clearAimSoon(ms = 900): void { this.aimTimer = window.setTimeout(() => { const a = useMatch.getState().aim; if (a?.result) useMatch.setState({ aim: null }) }, ms) }
 
   // ---- lifecycle ------------------------------------------------------------------
   attach(h: BattlefieldHandle): void {
@@ -123,6 +131,9 @@ export class MatchController {
     h.rt.reset()
     h.rt.setEnv(this.meta.env)
     h.rt.setCamera('commander')
+    // signature attacks hold the clock while they play: only a local match can wait for them
+    h.rt.signatures = this.driver.canHold && !this.driver.remote
+    h.rt.sigSkip = true
     h.rt.onFollowChange = () => useMatch.setState({ following: null })
     h.rt.pushFrame(this.adapter.frame(this.driver.state))
     useMatch.setState({ ready: true })
@@ -134,7 +145,7 @@ export class MatchController {
   }
   dispose(): void {
     if (this.handle) this.handle.rt.onFollowChange = null
-    window.clearInterval(this.timer); window.clearTimeout(this.aimTimer); window.clearTimeout(this.endTimer)
+    window.clearInterval(this.timer); window.clearTimeout(this.aimTimer); window.clearTimeout(this.endTimer); window.clearTimeout(this.cineTimer)
     document.removeEventListener('visibilitychange', this.onVisibility)
     window.removeEventListener('blur', this.onBlur)
     this.driver.dispose()
@@ -149,7 +160,32 @@ export class MatchController {
     const dt = (now - this.last) / 1000
     this.last = now
     if (document.hidden) return // the match waits while the tab is hidden
+    // the player always gets the whole ring: if the engine has run ahead of it (a stalled frame), the hold's last
+    // tick waits until the ring has finished closing on screen
+    const aim = useMatch.getState().aim, hold = this.driver.state.hold
+    if (aim && !aim.result && !this.driver.remote && hold && hold.ticksLeft <= 1 && this.ringP(aim) < 1) return
     this.driver.run(dt)
+  }
+  /** the local clock stops for the pause menu and for a signature attack */
+  private syncFrozen(): void { if (this.driver.canHold) this.driver.frozen = this.pausedByUser || this.cineHold || this.debugFrozen || this.deathClock }
+  private debugFrozen = false
+  /** debug and tests: stop the local clock until released (a signature's own hold does not release it) */
+  debugFreeze(on: boolean): void { this.debugFrozen = on; this.syncFrozen() }
+  /** the scene began (true) or finished (false) a signature attack */
+  /** a signature attack's own sound beat (its hit sounds are the Strike's, timed to its hit) */
+  onSigSound(name: string): void { if (!this.quiet && this.cineHold) cue(name as Cue) }
+  onSignature(on: boolean): void {
+    if (on) return
+    window.clearTimeout(this.cineTimer)
+    if (!this.cineHold) return
+    this.cineHold = false
+    this.last = performance.now()
+    this.syncFrozen()
+    const p = this.pendingAim; this.pendingAim = null
+    if (p && this.driver.state.hold) {
+      useMatch.setState({ aim: { ...p, startedAt: performance.now() } })
+      if (p.kind === 'brace') cue('brace.prompt')
+    }
   }
   private fast(): boolean { return this.driver.speed > 3 || this.quiet }
 
@@ -168,8 +204,22 @@ export class MatchController {
     let flash = useMatch.getState().flash
     let inbound = this.inbound.filter((m) => m.landsAtTick > state.tick)
     // sound comes from the engine's events and state only (matchAudio.ts); nothing is cued from animations
-    if (!this.fast()) playSounds(soundsFor(prev, state, events, this.audioMemo))
-    else soundsFor(prev, state, events, this.audioMemo)
+    // a signature attack began this tick: the clock waits for it, and this tick's sounds land with its hit
+    const sig = h && !this.quiet && !fast ? h.rt.sigInfo() : null
+    const sigBegan = !!sig && sig.t === 0 && events.some((e) => e.type === 'strike')
+    if (sigBegan && sig) {
+      this.cineHold = true; this.syncFrozen()
+      window.clearTimeout(this.cineTimer)
+      this.cineTimer = window.setTimeout(() => this.onSignature(false), (sig.duration + 2) * 1000) // never stuck if the scene stops drawing
+    }
+    if (!this.fast()) {
+      const list = soundsFor(prev, state, events, this.audioMemo)
+      if (sigBegan && sig) {
+        const now = list.filter((x) => 'duck' in x || 'music' in x), later = list.filter((x) => !('duck' in x || 'music' in x))
+        playSounds(now)
+        window.setTimeout(() => { if (current === this) playSounds(later) }, sig.hitAt * 1000)
+      } else playSounds(list)
+    } else soundsFor(prev, state, events, this.audioMemo)
     for (const e of events) {
       const ib = inboundOf(state, e)
       if (ib) inbound = [...inbound, { id: this.nextId++, ...ib }]
@@ -185,8 +235,10 @@ export class MatchController {
           if (!this.driver.remote) {
             // both rings run for the engine's window (less one tick, so a press on the mark always arrives in time)
             const ticks = typeof e.window === 'number' ? e.window : typeof e.ticks === 'number' ? e.ticks : tn(state, 'strike.windup')
-            aim = { kind: mine ? 'strike' : 'brace', slot: typeof e.slot === 'number' ? e.slot : 0, name: String(e.name ?? 'Strike'), startedAt: performance.now(), duration: (Math.max(2, ticks - 1) / this.driver.hz) * 1000 / this.driver.speed, result: null }
-            if (!mine) cue('brace.prompt')
+            const ring: Aim = { kind: mine ? 'strike' : 'brace', slot: typeof e.slot === 'number' ? e.slot : 0, name: String(e.name ?? 'Strike'), startedAt: performance.now(), duration: (Math.max(2, ticks - 1) / this.driver.hz) * 1000 / this.driver.speed, result: null }
+            // a Strike queued behind one that plays a signature: its ring waits for the signature (the clock is held too)
+            if (this.cineHold) this.pendingAim = ring
+            else { aim = ring; if (!mine) cue('brace.prompt') }
           }
           if (mine) this.markCoach('strike')
           break
@@ -207,7 +259,7 @@ export class MatchController {
           else {
             // leave the ring's verdict up for a moment (a ring nobody pressed reads as a miss)
             if (!aim.result) { const v = aim.kind === 'strike' ? e.timing : e.brace; aim = { ...aim, result: v === 'perfect' || v === 'good' ? v : 'miss' } }
-            window.clearTimeout(this.aimTimer); this.clearAimSoon()
+            window.clearTimeout(this.aimTimer); this.clearAimSoon(sigBegan ? 550 : 900)
           }
           break
         }
@@ -233,7 +285,10 @@ export class MatchController {
     useMatch.setState({ over: true, targeting: null, aim: null })
     const rm = useApp.getState().save.settings.reducedMotion
     const wait = this.fast() ? 400 : state.ended.reason === 'carrier' && !rm ? 6500 : 2200
-    this.endTimer = window.setTimeout(() => this.finish(false), wait)
+    // a match won by a signature attack shows the whole attack before the end sequence
+    const sig = this.cineHold ? this.handle?.rt.sigInfo() : null
+    this.endWait = wait
+    this.endTimer = window.setTimeout(() => this.finish(false), wait + (sig ? sig.duration * 1000 : 0))
   }
   private finish(conceded: boolean): void {
     if (this.opts.onFinish) {
@@ -245,6 +300,14 @@ export class MatchController {
     const s = this.driver.state
     const ended = s.ended ?? { winner: 'B' as const, reason: 'gauge' as const, gauges: { A: query.gauge(s, 'A'), B: query.gauge(s, 'B') } }
     useApp.getState().finishMatch({ ended, meta: this.meta, stats: this.driver.stats, seconds: Math.round(s.clock / this.driver.hz), conceded, hz: this.driver.hz })
+  }
+  /** Tap-to-skip: once a signature's hit has been seen, a tap jumps to the hand-back (the clock starts again at once). */
+  skipSignature(): boolean {
+    const h = this.handle
+    if (!h || !this.cineHold || !h.rt.skipSignature()) return false
+    // a match won by the signature: the end sequence starts now instead of after the whole film
+    if (this.finished) { window.clearTimeout(this.endTimer); this.endTimer = window.setTimeout(() => this.finish(false), this.endWait) }
+    return true
   }
   /** Skip the end sequence (click on the end banner). */
   skipEnd(): void { if (this.finished) { window.clearTimeout(this.endTimer); this.finish(false) } }
@@ -447,7 +510,7 @@ export class MatchController {
     // a timing ring runs on the wall clock: no pause while one is open
     if (on && useMatch.getState().aim && !useMatch.getState().aim?.result) return
     this.pausedByUser = on
-    this.driver.frozen = on || this.deathHold
+    this.syncFrozen()
     this.handle?.setPaused(on)
     this.last = performance.now()
     useMatch.setState({ paused: on, targeting: null })
@@ -459,10 +522,11 @@ export class MatchController {
     if (on === this.deathHold) return
     this.deathHold = on
     useMatch.setState({ killCam: on })
+    if (this.finished) return
     // a debug fast-forward (?speed above 1) runs through kills: the hold is for play at the real pace
-    if (this.finished || !this.driver.canHold || (on && this.driver.speed > 1)) return
-    this.driver.frozen = on || this.pausedByUser
+    this.deathClock = on && this.driver.speed <= 1
     this.last = performance.now()
+    this.syncFrozen()
   }
   /** Debug: run match time at once without playing the scene effects, then show the result. */
   advance(seconds: number): number {

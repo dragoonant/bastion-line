@@ -1,0 +1,1 @@
+jackal: 384 frames at 30 fps (12.8 s), timing perfect
