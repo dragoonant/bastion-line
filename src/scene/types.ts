@@ -136,6 +136,8 @@ export interface SceneCallbacks {
   onSurge?: (on: boolean) => void
   /** Audio hook for the cut-in, so the game can duck music. */
   onCutIn?: (on: boolean) => void
+  /** A kill-cam holds the field (true) or hands it back (false): the game stops its match clock meanwhile. */
+  onKillCam?: (on: boolean) => void
   /** a signature attack sequence began (true) or handed back (false); a host holding its clock for it lets go on false */
   onSignature?: (on: boolean) => void
   /** a signature attack's sound beat (a client cue name) */

@@ -99,7 +99,7 @@ export function MatchScreen() {
     const down = (e: PointerEvent) => {
       const c = ctl(), ui = useMatch.getState()
       if (!c || e.button !== 0 || !outside(e.target) || !(e.target instanceof Node && host.contains(e.target))) return
-      if (ui.aim || ui.targeting || ui.paused || ui.over || ui.anchors || c.cinematic) return
+      if (ui.aim || ui.targeting || ui.paused || ui.over || ui.anchors || ui.killCam || c.cinematic) return
       if (pend) { pend = null; return } // a second finger: a pinch, not a tap
       pend = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), onHud: e.target instanceof Element && !!e.target.closest('.hud') }
     }
@@ -108,7 +108,7 @@ export function MatchScreen() {
       const p = pend; pend = null
       if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10 || performance.now() - p.t > 450) return // a drag, or a hold (inspect)
       const ui = useMatch.getState(), c = ctl()
-      if (!c || ui.targeting || ui.aim || ui.anchors || c.cinematic) return
+      if (!c || ui.targeting || ui.aim || ui.anchors || ui.killCam || c.cinematic) return
       const u = p.onHud ? null : unitAtRef.current?.(e.clientX, e.clientY) ?? null
       if (u && !(ui.following === u.slot && ui.followSide === u.side)) { if (c.follow(u.slot, u.side)) swallow = performance.now() + 500; return }
       if (ui.following === null) return
