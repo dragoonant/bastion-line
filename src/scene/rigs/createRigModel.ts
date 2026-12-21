@@ -75,8 +75,9 @@ export function createRigModel(chassis: string, faction: Faction, cls: RigClass)
   root.add(body)
 
   // legs and feet (short, thick)
+  const legs: THREE.Group[] = []
   for (const s of [-1, 1]) {
-    const leg = new THREE.Group(); leg.position.z = s * 0.46; body.add(leg)
+    const leg = new THREE.Group(); leg.position.z = s * 0.46; body.add(leg); legs.push(leg)
     put(leg, boxG(1.05, 0.28, 0.66), mDark, 0.12, 0.14, 0)
     put(leg, wedgeG(0.5, 0.26, 0.6), mPrim, 0.78, 0.13, 0)
     put(leg, boxG(0.56, 0.62, 0.56), mPrim, -0.02, 0.62, 0)
@@ -231,7 +232,7 @@ export function createRigModel(chassis: string, faction: Faction, cls: RigClass)
 
   const glowMats = [mGlow]
   return {
-    root, height: 4.0, muzzle, armR, armL, head,
+    root, height: 4.0, muzzle, armR, armL, head, legs,
     nozzles,
     setFlash(v: number) {
       for (const m of flashables) { m.emissive.setRGB(v, v * 0.92, v * 0.8); m.emissiveIntensity = v > 0.01 ? 0.55 : 0 }

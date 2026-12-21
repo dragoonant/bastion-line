@@ -18,6 +18,8 @@ export type StrikeShape = 'single' | 'line' | 'areaTarget' | 'areaSelf' | 'cone'
 export type Timing = 'miss' | 'good' | 'perfect'
 export type BraceTiming = 'none' | Timing
 export type QualityTier = 'high' | 'medium' | 'low'
+/** How a downed machine dies on screen (see src/scene/deaths.ts). */
+export type DeathStyle = 'spiral' | 'breach' | 'dismember' | 'slam'
 
 export interface SceneSortie {
   id: string
@@ -41,6 +43,10 @@ export interface SceneSortie {
   marked?: boolean
   /** presentation-only sideways position, -1..1 across the lane (+1 = the +z rail); absent = the scene slots it itself */
   lat?: number
+  /** the Operator flying it, shown on the retreat card when it is downed */
+  pilot?: string
+  /** URL of the Operator portrait for the retreat card; a drawn stand-in is used when absent */
+  portrait?: string
 }
 
 /** EFF-22: a lockable helper. Drones follow their owner, turrets stay put. */
@@ -102,7 +108,8 @@ export type SceneEvent =
     })
   | (Ev & { type: 'hit'; source: string; target: string; amount: number; crit: boolean; weapon: 'melee' | 'ranged' })
   | (Ev & { type: 'structureHit'; source: string; target: string; amount: number; crit?: boolean; weapon?: 'melee' | 'ranged'; /** GUARD-1 reduced it: shown as a deflected shot */ deflected?: boolean })
-  | (Ev & { type: 'downed'; id: string })
+  /** `by` is the last attacker (kill-cam angle), `style` forces a death sequence, `line` forces the pilot's retreat line */
+  | (Ev & { type: 'downed'; id: string; by?: string; style?: DeathStyle; line?: string })
   | (Ev & {
       type: 'ability'; source: string; name: string; kind: AbilityKind; point?: number
       /** enemies (or allies) the effect touches: pierce/cone victims, taunted Sorties, the mark target */

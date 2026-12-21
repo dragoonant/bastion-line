@@ -1,5 +1,6 @@
 import type * as THREE from 'three'
 import type { Faction, RigClass } from '../types'
+import type { SplitPart } from './splitPart'
 
 /** What the scene needs from a machine model, whether procedural or a GLB. */
 export interface RigModel {
@@ -12,6 +13,11 @@ export interface RigModel {
   armR: THREE.Group
   armL: THREE.Group
   head: THREE.Group
+  /** optional leg groups (children of the model, origin at the foot) for death sequences */
+  legs?: THREE.Group[]
+  /** GLBs: cut the part rooted at this bone (`head`, `upperarm_R`, `thigh_L`, `chest`, `root`...) off the skinned mesh as a
+   *  plain mesh under `root` and hide it on the model; null when the bone is absent or already cut */
+  split?(bone: string): SplitPart | null
   /** world-space anchors for exhaust particles */
   nozzles: THREE.Object3D[]
   /** 0..1 hit flash, 0..1 thrust (flame length) */

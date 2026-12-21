@@ -3,7 +3,7 @@ import { abilityCooldown, abilityCostOf, checkCommand, discountFor, launchCostOf
 import { CONTINUOUS_TRIGGERS } from './cards'
 import {
   atPost, attackTicks, bastionX, carrierX, computeLock, dirOf, flightTicks, gaugePct, holdRange, inert, lanes, launchX, lockedByCount, ownX, resolveLaunchPos, mainWeapon, nearestEnemy, onField, oneSided, postX,
-  refTargetable, refX, sameRef, sharedTarget, speedOf, weaponFor,
+  refTargetable, refX, sameRef, sharedTarget, speedOf, wardenReach, weaponFor,
 } from './core'
 import { freshSortie } from './create'
 import { applyEffects, computeHit, dealDamage, landHit, landLeap, scaleEffects } from './effects'
@@ -161,6 +161,8 @@ function applyCommand(s: State, ev: GameEvent[], side: Side, c: Command): boolea
       const pos = resolveLaunchPos(s, side, u, c.lane, c.pos, c.depth)
       const lx = ownX(s, side, pos)
       u.status = 'field'; u.lane = c.lane; u.x = lx; u.lat = Math.round((c.lat ?? 0) * 100) / 100
+      // LAUNCH-7d: a Warden placed off its circle walks to its post before it may go on a foray (LOCK-3a)
+      if (u.def.doctrine === 'warden' && Math.abs(lx - postX(s, side, c.lane)) > tn(s, 'warden.zone')) u.foray = -1
       u.transit = flightTicks(s, pos); u.transitKind = 'launch'
       u.dest = { lane: c.lane, x: lx }
       for (const b of u.def.linkBuffs) u.buffs.push({ stat: b.stat, mult: b.mult, until: -1, tag: b.tag, kind: 'fixed' })
@@ -318,6 +320,20 @@ function lockPhase(s: State, ev: GameEvent[], side: Side, u: Sortie): void {
   }
 }
 
+/**
+ * LOCK-3a: foray clock of a Warden. Off its circle the clock runs; at `warden.forayMax` seconds it breaks off (foray < 0) and
+ * walks back. Back inside its circle it rests `warden.forayRest` seconds (counting up to 0) before it may go out again.
+ */
+function forayTick(s: State, u: Sortie, post: number): void {
+  const off = Math.abs(u.x - post) > tn(s, 'warden.zone')
+  const f = u.foray ?? 0
+  if (f >= 0) {
+    if (!off) { u.foray = 0; return }
+    u.foray = f + 1
+    if (u.foray >= secToTicks(s, tn(s, 'warden.forayMax'))) { u.foray = -Math.max(1, secToTicks(s, tn(s, 'warden.forayRest'))); u.lock = null }
+  } else if (!off) u.foray = f + 1
+}
+
 /** Decides from start-of-tick positions: moves are collected and committed together (RULING DOC-7). */
 function sortieAct(s: State, ev: GameEvent[], side: Side, u: Sortie, pend: Pending[], moves: Move[]): void {
   if (u.status !== 'field' || u.hp <= 0 || u.transit > 0) return
@@ -325,7 +341,9 @@ function sortieAct(s: State, ev: GameEvent[], side: Side, u: Sortie, pend: Pendi
   if (inert(u)) return
   const warden = u.def.doctrine === 'warden'
   const post = warden ? postX(s, side, u.lane) : 0
-  const zone = tn(s, 'warden.zone')
+  if (warden) forayTick(s, u, post)
+  // LOCK-3a: on a foray the Warden may chase up to its leash; breaking off, it keeps to its circle
+  const zone = warden ? wardenReach(s, u) : Infinity
   const outside = warden && Math.abs(u.x - post) > zone
   const lo = warden && !outside ? post - zone : -Infinity, hi = warden && !outside ? post + zone : Infinity
   const t = u.lock

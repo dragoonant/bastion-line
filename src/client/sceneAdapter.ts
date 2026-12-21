@@ -69,6 +69,11 @@ export function toFrame(db: CardDb, s: State): SceneFrame {
       if (u.stealth > 0) o.stealth = true
       if (u.markUntil > s.clock) o.marked = true
       if (typeof u.lat === 'number') o.lat = u.lat
+      // the Operator flying it, for the retreat card when it goes down (name without the card's epithet)
+      if (u.def.opName) o.pilot = u.def.opName.split(',')[0]!.trim()
+      const op = db.operators[u.def.opId]
+      const art = op ? operatorArt(op) : undefined
+      if (art) o.portrait = art
       sorties.push(o)
     }
     for (const m of sd.summons) deployables.push({ id: summonId(side, m.id), owner: sortieId(side, m.owner), side, lane: m.lane, x: m.x, kind: m.unit, hullPct: pct(m.hp, m.maxHp) })
@@ -166,7 +171,15 @@ export class SceneAdapter {
           out.push({ t, type: 'structureHit', source: this.srcId(s, e.source, e.target), target: refId(e.target), amount: num(e.amount), deflected: e.guarded === true })
           break
         }
-        case 'downed': if (side) out.push({ t, type: 'downed', id: sortieId(side, slot) }); break
+        case 'downed': {
+          if (!side) break
+          // the engine names the last attacker: the kill-cam frames the shot from it
+          const by = e.by as { side?: unknown; slot?: unknown } | null | undefined
+          const ev: Extract<SceneEvent, { type: 'downed' }> = { t, type: 'downed', id: sortieId(side, slot) }
+          if (by && isSide(by.side) && typeof by.slot === 'number') ev.by = sortieId(by.side, by.slot)
+          out.push(ev)
+          break
+        }
         case 'summonDowned': if (side) out.push({ t, type: 'downed', id: summonId(side, num(e.id)) }); break
         case 'ability': {
           if (!side) break

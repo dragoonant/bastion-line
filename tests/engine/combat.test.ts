@@ -57,6 +57,44 @@ describe('roles, locks and guard', () => {
     expect(r.state.sides.A.sorties[0]!.lock).toEqual({ kind: 'sortie', side: 'B', slot: 1 })
     expect(r.state.sides.A.sorties[0]!.x).toBeGreaterThanOrEqual(27 - 14)
   })
+  it('LOCK-3a a Warden goes out after an enemy inside warden.alert, chases up to warden.leash, and walks back when it leaves', () => {
+    // post 27 (Bastion 22 + 5); circle 14, alert 24, leash 30
+    const s = duel(withSlot0('FR1', 'FO7'))
+    put(s, 'A', 0, { x: 27, lane: 0 }); put(s, 'B', 1, { x: 50, lane: 0, stun: 99999 })
+    let r = run(s, 2)
+    expect(r.state.sides.A.sorties[0]!.lock).toEqual({ kind: 'sortie', side: 'B', slot: 1 })
+    r = run(r.state, 40)
+    expect(r.state.sides.A.sorties[0]!.x).toBeGreaterThan(27 + 5)
+    // the enemy steps past the leash: the lock drops and the Warden heads home
+    r.state.sides.B.sorties[1]!.x = 27 + 31
+    r = run(r.state, 2)
+    expect(r.state.sides.A.sorties[0]!.lock).toBeNull()
+    const out = r.state.sides.A.sorties[0]!.x
+    r = run(r.state, 20)
+    expect(r.state.sides.A.sorties[0]!.x).toBeLessThan(out)
+    // an enemy beyond the alert radius is left alone
+    const far = duel(withSlot0('FR1', 'FO7')); put(far, 'A', 0, { x: 27, lane: 0 }); put(far, 'B', 1, { x: 27 + 26, lane: 0, stun: 99999 })
+    expect(run(far, 4).state.sides.A.sorties[0]!.lock).toBeNull()
+  })
+  it('LOCK-3a after warden.forayMax seconds off its circle a Warden breaks off, walks back, rests, then may go out again', () => {
+    const s = duel(withSlot0('FR1', 'FO7'), withSlot0('FR1', 'FO7'))
+    put(s, 'A', 0, { x: 27, lane: 0 })
+    const e = put(s, 'B', 1, { x: 50, lane: 0, stun: 99999, hp: 999999 }); e.def = { ...e.def, maxHp: 999999 }
+    const xs: number[] = [], forays: number[] = []
+    let cur = s
+    for (let i = 0; i < 400; i++) { cur = run(cur, 1).state; const w = cur.sides.A.sorties[0]!; xs.push(w.x); forays.push(w.foray) }
+    const brk = forays.findIndex((f) => f < 0)
+    expect(brk).toBeGreaterThan(0)
+    // it was fighting off its circle for warden.forayMax (8 s = 80 ticks) before breaking off
+    expect(forays[brk - 1]).toBe(79)
+    expect(xs[brk - 1]!).toBeGreaterThan(27 + 14)
+    // it comes back inside its circle, rests, and goes out again while the enemy still stands
+    const home = xs.findIndex((x, i) => i > brk && x <= 27 + 14)
+    expect(home).toBeGreaterThan(brk)
+    const again = xs.findIndex((x, i) => i > home + 30 && x > 27 + 14)
+    expect(again).toBeGreaterThan(home)
+    expect(forays.slice(home, home + 25).every((f) => f < 0 || f === 0)).toBe(true)
+  })
   it('LOCK-4 locks are exposed: lockedBy, sharedTarget, oneSided', () => {
     const s = duel(FILL)
     put(s, 'A', 1, { x: 50, lane: 0 }); put(s, 'A', 2, { x: 49, lane: 0 }); put(s, 'B', 0, { x: 54, lane: 0 })

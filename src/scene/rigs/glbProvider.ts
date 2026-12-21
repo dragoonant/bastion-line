@@ -6,6 +6,7 @@ import type { Faction, RigClass } from '../types'
 import { hashStr } from '../util'
 import { createRigModel } from './createRigModel'
 import type { ModelProvider, RigModel } from './modelProvider'
+import { makeSplitter } from './splitPart'
 
 /**
  * GLB provider for finished, animated machines (art pipeline output).
@@ -127,6 +128,7 @@ function buildGlbModel(src: Loaded, chassis: string, faction: Faction, seed?: st
 
   // animation: base loop (idle / fly) plus one-shots that return to it
   const mixer = new THREE.AnimationMixer(inst)
+  const splitter = makeSplitter(inst, root)
   const act = (name: string) => { const c = findClip(src.clips, name); return c ? mixer.clipAction(c) : null }
   const A = { idle: act('idle'), fly: act('fly') ?? act('walk'), jump: act('jump'), melee: act('melee'), shoot: act('shoot'), hit: act('hit'), guard: act('guard'), destroyed: act('destroyed') }
   // auger: the drill is one rigid node lying along the drill axis; spin it about its own length after the mixer has posed it
@@ -151,7 +153,9 @@ function buildGlbModel(src: Loaded, chassis: string, faction: Faction, seed?: st
     update(dt: number) {
       mixer.update(dt)
       if (drill) { spinBoost = Math.max(0, spinBoost - dt); spinV = (cur === A.melee || cur === A.shoot ? 34 : moving ? 14 : 7) + spinBoost * 10; spin += spinV * dt; spinQ.setFromAxisAngle(spinAxis, spin); drill.quaternion.multiply(spinQ) }
+      splitter.reapply()
     },
+    split: splitter.split,
     clipDuration(clip) { return A[clip]?.getClip().duration ?? 0.8 },
     setLocomotion(m: boolean) {
       if (m === moving) return

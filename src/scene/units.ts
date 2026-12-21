@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import type { RigModel, ModelProvider } from './rigs/modelProvider'
 import { GLOW_COLORS } from './rigs/createRigModel'
 import type { Fx } from './fx'
-import type { SceneSortie, Side, Lane, SortieState, RigClass, Faction } from './types'
+import { DeathSeq } from './deaths'
+import type { SceneSortie, Side, Lane, SortieState, RigClass, Faction, DeathStyle } from './types'
 import { LAT_REACH, canvasTex, clamp, damp, dirOf, easeOut, hashStr, laneZ, lerp, R, UNIT_SCALE, US, wx } from './util'
 
 export const shieldVert = `varying vec3 vN; varying vec3 vL; varying vec3 vWP; void main(){ vL = normalize(position); vN = normalize(normalMatrix*normal); vec4 w = modelMatrix*vec4(position,1.0); vWP = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`
@@ -52,7 +53,7 @@ export class UnitView {
   readonly chassis: string
   lane: Lane
   readonly root = new THREE.Group()
-  private lean = new THREE.Group()
+  readonly lean = new THREE.Group()
   model: RigModel
   /** wearing the box stand-in while the real model loads */
   placeholder = false
@@ -66,8 +67,12 @@ export class UnitView {
   doctrine = 'hunter'
   targetId: string | undefined
   flashV = 0; recoil = 0; lunge = 0; raise = 0
-  /** lateral placement across the lane (presentation only): stable slot, current and target offset from the lane centre */
-  slot = 0; lat = 0; latTarget = 0
+  /** lateral placement across the lane (presentation only, see lanes.ts): slot, current offset from the lane centre, goal, sideways speed */
+  slot = 0; lat = 0; latTarget = 0; latVel = 0
+  /** free roaming (lanes.ts): wander goal and its timer, per-unit random seed and counter */
+  roam = Number.NaN; roamT = 0; roamSeed = 0; roamN = 0
+  /** the machine target the lateral goal is built around, the side it approaches from, and a marksman's firing spot */
+  engaged: string | undefined = undefined; flankSide: 1 | -1 = 1; spot = 0; spotT = 0
   launchT = -1; launchFrom = 0
   /** deck height of the launch (the Carrier model's launch_start socket when it has one) */
   launchY = LAUNCH_Y
@@ -77,13 +82,17 @@ export class UnitView {
   flightT = -1; flightEta = 0; recoverT = -1
   private flightFrom = new THREE.Vector3(); private flightTo = new THREE.Vector3()
   get flying(): boolean { return this.flightT >= 0 }
-  deadT = -1; deadSpin = new THREE.Vector3(); deadVel = new THREE.Vector3()
+  deadT = -1
+  death: DeathSeq | null = null
+  /** pilot shown on the retreat card when this machine goes down */
+  pilot: string | undefined
+  portrait: string | undefined
   gone = false
   stunT = 0
   private phase: number
   private time = 0
-  private shield: THREE.Mesh; private shieldMat: THREE.ShaderMaterial; private rip: THREE.Vector4[] = []; private ripI = 0
-  blob: THREE.Mesh
+  readonly shield: THREE.Mesh; private shieldMat: THREE.ShaderMaterial; private rip: THREE.Vector4[] = []; private ripI = 0
+  readonly blob: THREE.Mesh
   private trailT = 0
   private strafeAmp: number
   private shieldBlend = 0
@@ -102,10 +111,11 @@ export class UnitView {
   leapT = -1; private leapFrom: Lane = 0; private leapTo: Lane = 0; private leapStart = new THREE.Vector3()
 
   constructor(s: SceneSortie, provider: ModelProvider) {
-    this.id = s.id; this.side = s.side; this.cls = s.class; this.faction = s.faction; this.chassis = s.chassis; this.lane = s.lane
+    this.id = s.id; this.pilot = s.pilot; this.portrait = s.portrait; this.side = s.side; this.cls = s.class; this.faction = s.faction; this.chassis = s.chassis; this.lane = s.lane
     this.model = provider.create(s.chassis, s.faction, s.class, s.id)
     this.placeholder = !provider.has(s.chassis)
     this.phase = (hashStr(s.id) % 628) / 100
+    this.roamSeed = hashStr(s.id)
     this.strafeAmp = this.cls === 'brawler' ? 2.4 : this.cls === 'marksman' ? 4.8 : 5.4
     this.model.root.scale.setScalar(UNIT_SCALE)
     this.lean.add(this.model.root)
@@ -183,7 +193,7 @@ export class UnitView {
     return { w: _bb.max.x - _bb.min.x, d: _bb.max.z - _bb.min.z, h: _bb.max.y - _bb.min.y, yMin: _bb.min.y - this.pos.y }
   }
   attach(parent: THREE.Object3D): void { parent.add(this.root); parent.add(this.blob) }
-  detach(): void { this.root.removeFromParent(); this.blob.removeFromParent() }
+  detach(): void { this.death?.debris.clear(); this.root.removeFromParent(); this.blob.removeFromParent() }
 
   glowColor(): number { return GLOW_COLORS[this.faction] }
   /** hide the thin ground ring for this frame (a signature attack lifts or tilts the machine off its spot) */
@@ -231,13 +241,11 @@ export class UnitView {
     return out
   }
 
-  die(fx: Fx): void {
+  die(fx: Fx, style: DeathStyle = 'spiral'): void {
     if (this.deadT >= 0) return
     this.deadT = 0
-    this.model.play?.('destroyed')
-    this.deadVel.set(dirOf(this.side) * R.range(2, 6), R.range(5, 9), R.sym(4))
-    this.deadSpin.set(R.sym(5), R.sym(3), R.sym(6))
-    fx.explosion(this.chest, 1.0); fx.chroma = Math.max(fx.chroma, 0.4)
+    this.launchT = -1; this.flightT = -1; this.leapT = -1
+    this.death = new DeathSeq(this, style, fx)
   }
 
   shieldRipple(from: THREE.Vector3): void {
@@ -260,6 +268,8 @@ export class UnitView {
 
   /** frame-driven values (already interpolated) */
   applyFrame(s: SceneSortie, x: number): void {
+    if (s.pilot) this.pilot = s.pilot
+    if (s.portrait) this.portrait = s.portrait
     this.fieldX = x; this.hullPct = s.hullPct; this.shieldPct = s.shieldPct; this.gaugePct = s.gaugePct
     this.prevState = this.state; this.state = s.state; this.targetId = s.targetId; this.doctrine = s.doctrine; this.lane = s.lane
     this.stealth = !!s.stealth; this.marked = !!s.marked; if (s.lat !== undefined) this.latHint = s.lat
@@ -268,24 +278,12 @@ export class UnitView {
   update(dt: number, time: number, fx: Fx, targetPos: THREE.Vector3 | null, camera: THREE.Camera): void {
     this.time = time
     const dir = dirOf(this.side)
-    // dying: tumble out
-    if (this.deadT >= 0) {
+    // dying: the death sequence owns the machine until it is gone
+    if (this.deadT >= 0 && this.death) {
       this.model.update?.(dt)
       this.deadT += dt
-      this.deadVel.y -= 16 * dt
-      this.pos.addScaledVector(this.deadVel, dt)
-      this.deadVel.x *= 0.99
-      this.root.rotation.x += this.deadSpin.x * dt; this.root.rotation.y += this.deadSpin.y * dt; this.root.rotation.z += this.deadSpin.z * dt
-      this.root.position.copy(this.pos)
-      this.trailT += dt
-      if (this.trailT > 0.03) { this.trailT = 0; fx.smokeTrail(this.chest, 1.5, 1.6, 0.08); fx.fireTrail(this.chest, 1.1) }
-      if (this.pos.y <= 0.8 && !this.gone) {
-        this.pos.y = 0.8; this.gone = true
-        fx.explosion(this.pos, 2.0); fx.debrisSpray(this.pos, 22, 1.0); fx.scorch(this.pos, 3.2)
-        this.root.visible = false; this.blob.visible = false; this.shield.visible = false
-        fx.shake = Math.max(fx.shake, 0.35)
-      }
-      if (this.deadT > 2.5) this.gone = true
+      this.death.update(dt, time, fx)
+      if (this.death.done) this.gone = true
       return
     }
     // launch from catapult
@@ -357,6 +355,7 @@ export class UnitView {
     let want = this.side === 'A' ? 0 : Math.PI
     if (targetPos && this.state !== 'moving') want = Math.atan2(-(targetPos.z - this.pos.z), targetPos.x - this.pos.x)
     else if (targetPos) want = Math.atan2(-(targetPos.z - this.pos.z) * 0.35, targetPos.x - this.pos.x)
+    else if (this.state === 'moving' && Math.abs(this.latVel) > 0.6) want = Math.atan2(-this.latVel * 0.8, dir * Math.max(3, Math.abs(this.vel))) // turn into a sideways drift
     let d = want - this.heading; d = Math.atan2(Math.sin(d), Math.cos(d))
     this.heading += d * clamp(dt * 7, 0, 1)
     this.root.position.copy(this.pos)
@@ -365,7 +364,7 @@ export class UnitView {
     const speedN = clamp(Math.abs(this.vel) / 7, 0, 1.2)
     const targetLean = -0.22 * speedN - launchBoost * 0.3 + (this.state === 'stunned' ? Math.sin(time * 25) * 0.1 : 0)
     this.lean.rotation.z = damp(this.lean.rotation.z, targetLean, 8, dt)
-    this.lean.rotation.x = damp(this.lean.rotation.x, this.strafeCur * 0.02 + (this.state === 'stunned' ? Math.sin(time * 19) * 0.1 : 0), 6, dt)
+    this.lean.rotation.x = damp(this.lean.rotation.x, this.strafeCur * 0.02 + this.latVel * 0.012 * dir + (this.state === 'stunned' ? Math.sin(time * 19) * 0.1 : 0), 6, dt)
     // arms
     const aim = this.cls === 'marksman' ? 1.0 : 0.6
     this.model.armR.rotation.z = damp(this.model.armR.rotation.z, (this.state === 'attacking' || this.state === 'strikeWindup' ? aim : 0.1) + this.raise * (this.cls === 'brawler' ? 0.3 : 0.2) - this.recoil * 0.2, 14, dt)

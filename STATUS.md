@@ -36,6 +36,7 @@ Live site (GitHub Pages, every push to `main`): https://dragoonant.github.io/bas
 | Internet hosting | owner (host account) | LAN only, plain HTTP |
 
 ## Known failing (left alone on purpose)
+- LOCK-3a Warden forays (2026-12-20) cut the League starter to 38%; TUNE-8 (League Rigs tilted toward firepower) brings it back to 45-48% over two seeds, Dominion 53-55%, Carrier kills 23-28%.
 - Balance bands not met: starter matches 228 s (band 170-225), Carrier kills 28% (band 30-50), random decks lose a Bastion before 45 s in 13%, 3-1-1 vs 1-3-1 at 40.5%, hard beats normal 62% (target 65-75).
 - Two human players by hand: not done. The scripted two-window run saw some Strikes get no timing input; cause unknown.
 - Accepting an AI fill offer starts the match about 25 s late.
