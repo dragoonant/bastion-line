@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { query, tn } from '../../engine'
 import type { Side, State } from '../../engine'
+import type { CameraPreset } from '../../scene/types'
 import { Bolt, Clip, Drop, Pause, Shield } from '../components/Icons'
 import { bind, inspectHandlers } from '../components/Inspect'
 import { db } from '../data'
@@ -109,7 +110,32 @@ function TacticPlate({ s, slot }: { s: State; slot: 'main' | 'sub' }) {
 export function Tactics() {
   const s = useMatch((m) => m.state)
   if (!s) return null
-  return <div className="tacs"><TacticPlate s={s} slot="main" /><TacticPlate s={s} slot="sub" /></div>
+  // the View buttons ride in the same left column, under the two orders
+  return <div className="tacs"><TacticPlate s={s} slot="main" /><TacticPlate s={s} slot="sub" /><CameraBar /></div>
+}
+
+/** The View buttons, in the order the V key steps through them: the player's own commander view, then the fixed shots. */
+export const VIEWS: { preset: CameraPreset; label: string }[] = [
+  { preset: 'commander', label: 'Commander' },
+  { preset: 'overview', label: 'Battle' },
+  { preset: 'lane0', label: 'Lane 1' },
+  { preset: 'lane1', label: 'Lane 2' },
+  { preset: 'carrierOwn', label: 'Carrier' },
+  { preset: 'carrierEnemy', label: 'Enemy' },
+  { preset: 'follow', label: 'Action' },
+]
+
+/** Pick a shot. Any drag, zoom or turn of the field (or a tap on a machine) goes back to the commander view. */
+export function CameraBar() {
+  const cam = useMatch((m) => m.cam)
+  return (
+    <div className="cambar" data-testid="camera-bar">
+      <span className="cam-lbl">View{cam !== 'commander' && <i> · drag to take over</i>}</span>
+      {VIEWS.map((v) => (
+        <button key={v.preset} className={'cam-btn' + (cam === v.preset ? ' on' : '') + (v.preset === 'commander' ? ' cam-cmd' : '')} data-testid={`cam-${v.preset}`} aria-pressed={cam === v.preset} onClick={() => ctl()?.camera(v.preset)}>{v.label}</button>
+      ))}
+    </div>
+  )
 }
 
 export function Feed() {
@@ -222,6 +248,9 @@ export function PauseMenu({ onSettings }: { onSettings: () => void }) {
           <span><kbd>S</kbd> Strike</span><span><kbd>A</kbd> ability, <kbd>R</kbd> relocate (selected card)</span>
           <span><kbd>Z</kbd> <kbd>X</kbd> main and sub Tactic</span><span><kbd>Esc</kbd> cancel or pause</span>
           <span>Right-click or hold: inspect a card or unit</span>
+          <span>Drag the field (left or right button): move the camera</span><span>Middle- or Shift+drag, <kbd>[</kbd> <kbd>]</kbd>: turn it</span>
+          <span>Wheel, pinch or <kbd>-</kbd> <kbd>=</kbd>: zoom; <kbd>C</kbd> resets</span><span>Tap a machine: follow it</span>
+          <span><kbd>V</kbd> next view (Shift: back)</span>
         </div>
       </div>
     </div>

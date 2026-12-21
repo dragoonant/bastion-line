@@ -42,6 +42,8 @@ export const sceneCallbacks: SceneCallbacks = {
   // sound follows engine events (matchAudio.ts), not the scene's animations
   onSurge: () => {},
   onCutIn: () => {},
+  // a kill-cam stops the match clock until the machine is down
+  onKillCam: (on) => ctl()?.setDeathHold(on),
   // a signature attack holds the local clock until it hands back
   onSignature: (on) => ctl()?.onSignature(on),
   onSigSound: (name) => ctl()?.onSigSound(name),
@@ -52,6 +54,7 @@ export const sceneCallbacks: SceneCallbacks = {
     const near = (p: { x: number; y: number; r: number }, q: { x: number; y: number; r: number }): boolean => Math.abs(p.x - q.x) < 2 && Math.abs(p.y - q.y) < 2 && Math.abs(p.r - q.r) < 2
     if (!cur || cur.stage !== a.stage || !near(cur.strike, a.strike) || !near(cur.brace, a.brace)) useMatch.setState({ anchors: { stage: a.stage, strike: { ...a.strike }, brace: { ...a.brace } } })
   },
+  onCamera: (p) => { if (useMatch.getState().cam !== p) useMatch.setState({ cam: p }) },
   onPlace: (hit) => { lastHit = hit; readout?.classList.toggle('edge', !hit.valid) },
   onPlaceAnchor: (p) => {
     if (!readout) return
@@ -87,7 +90,7 @@ export function InboundMarkers({ handle }: { handle: BattlefieldHandle | null })
   const inbound = useMatch((m) => m.inbound)
   const s = useMatch((m) => m.state)
   // hidden while a Strike ring or the end sequence has the screen: the camera is not on the field then
-  const busy = useMatch((m) => m.aim !== null || m.held || m.over)
+  const busy = useMatch((m) => m.aim !== null || m.held || m.over || m.killCam)
   useRefresh(inbound.length > 0)
   if (!handle || !s || inbound.length === 0 || busy) return null
   const hz = tn(s, 'tick.hz')

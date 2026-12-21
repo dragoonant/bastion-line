@@ -1,6 +1,7 @@
 // What the match HUD renders from. The controller writes here once per engine tick; React reads it.
 import { create } from 'zustand'
 import type { Lane, Side, State, Timing } from '../../engine'
+import type { CameraPreset } from '../../scene/types'
 
 export interface FeedItem { id: number; text: string; side: Side | null; big: boolean }
 export type Targeting =
@@ -26,9 +27,15 @@ export interface MatchUi {
   selected: number | null
   /** camera follow: the slot of the machine the view tracks (null = the player's own view) */
   following: number | null
+  /** whose machine `following` names: a tap on the field can follow an enemy too */
+  followSide: Side
+  /** the camera shot on screen: 'commander' is the player's own view; the rest are the View buttons' fixed shots */
+  cam: CameraPreset
   aim: Aim | null
   held: boolean
   paused: boolean
+  /** a kill-cam has the screen (the match clock is held in local play) */
+  killCam: boolean
   over: boolean
   /** network play only: null in a local match */
   opp: OppState | null
@@ -43,6 +50,6 @@ export interface MatchUi {
   flash: { id: number; text: string; tone: 'good' | 'bad' | 'warn' } | null
 }
 export const initialUi = (): MatchUi => ({
-  state: null, feed: [], toast: null, targeting: null, cursor: { lane: 0, x: 30, lat: 0, live: false }, inbound: [], selected: null, following: null, aim: null, held: false, paused: false, over: false, opp: null, anchors: null, verdict: null, remote: false, ready: false, coach: null, flash: null,
+  state: null, feed: [], toast: null, targeting: null, cursor: { lane: 0, x: 30, lat: 0, live: false }, inbound: [], selected: null, following: null, followSide: 'A', cam: 'commander', aim: null, held: false, paused: false, killCam: false, over: false, opp: null, anchors: null, verdict: null, remote: false, ready: false, coach: null, flash: null,
 })
 export const useMatch = create<MatchUi>(() => initialUi())
