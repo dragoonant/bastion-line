@@ -1223,7 +1223,7 @@ export class SceneRuntime implements Director {
     this.sigSweep()
     // a film that showed the target's end itself: the machine is gone now, with no kill-cam on an empty spot
     const tk = s.ctx.killShown ? s.ctx.tgt : null
-    if (tk && tk.deadT >= 0) { tk.gone = true; if (this.pendingKill?.id === tk.id) this.pendingKill = null; if (this.kill?.id === tk.id) this.kill = null }
+    if (tk && tk.deadT >= 0) { tk.gone = true; if (this.pendingKill?.id === tk.id) this.pendingKill = null; if (this.kill?.id === tk.id) this.kill = null; this.killQueue = this.killQueue.filter((q) => q.id !== tk.id) }
     this.sig = null; this.cutRoll = 0
     for (const id of this.sigKeep) this.vanished.add(id)
     this.sigKeep.clear()
