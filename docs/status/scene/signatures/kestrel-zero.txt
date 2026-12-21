@@ -1,0 +1,1 @@
+kestrel-zero: 381 frames at 30 fps (12.7 s), timing perfect

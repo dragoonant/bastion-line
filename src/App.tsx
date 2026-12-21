@@ -52,7 +52,7 @@ export function App() {
       advance: (sec: number) => ctl()?.advance(sec) ?? 0,
       autopilot: (on: boolean) => { const c = ctl(); if (c) c.driver.autopilot = on },
       speed: (n: number) => { const c = ctl(); if (c) c.driver.speed = n },
-      freeze: (on: boolean) => { const c = ctl(); if (c) c.driver.frozen = on },
+      freeze: (on: boolean) => { ctl()?.debugFreeze(on) },
       screen: () => useApp.getState().screen,
       save: () => useApp.getState().save,
       ui: () => useMatch.getState(),

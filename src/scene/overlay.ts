@@ -52,6 +52,37 @@ const CSS = `
 .bl-gauge.ready .cell i{background:#ffe27a;box-shadow:0 0 10px #ffd34a}
 .bl-gauge .cell.cost{outline:1px solid rgba(255,226,122,.0)}
 .bl-wipe{position:absolute;inset:-10%;display:none;background:repeating-linear-gradient(115deg,#f2b81c 0 38px,#1b1f24 38px 76px);transform-origin:50% 50%}
+.bl-sig{position:absolute;left:0;right:0;top:15%;display:none;text-align:center;white-space:nowrap;pointer-events:none}
+.bl-sig .t{display:inline-block;font-family:"Saira Stencil One",Impact,sans-serif;font-size:calc(var(--nf) * 1.55);line-height:1;color:#fff;text-transform:uppercase}
+.bl-sig .s{font-family:"Barlow Condensed","Arial Narrow",Impact,sans-serif;font-weight:700;font-size:calc(var(--nf) * .42);letter-spacing:.7em;color:var(--sc);text-shadow:0 2px 0 #000;margin-top:6px}
+.bl-sig.sky .t{font-style:italic;text-shadow:0 0 22px var(--sc),0 0 6px var(--sc),0 5px 0 rgba(0,0,0,.8)}
+.bl-sig.sky .bk{position:absolute;left:0;right:0;top:4%;height:72%;background:linear-gradient(90deg,transparent,rgba(10,30,48,.55) 25%,rgba(10,30,48,.55) 75%,transparent);border-top:2px solid var(--sc);border-bottom:2px solid var(--sc);transform-origin:50% 50%}
+.bl-sig.siege .t{color:#14181d;padding:6px 34px 2px;background:var(--sc);text-shadow:none;box-shadow:0 6px 0 rgba(0,0,0,.6)}
+.bl-sig.siege .bk{position:absolute;left:0;right:0;top:-12%;height:124%;background:repeating-linear-gradient(-45deg,var(--sc) 0 26px,#14181d 26px 52px);opacity:.85;transform-origin:50% 50%}
+.bl-sig.forge .t{color:#fff;padding:8px 40px 4px;background:linear-gradient(180deg,#3a3f46,#1d2126);border:3px solid var(--sc);clip-path:polygon(0 18%,4% 0,100% 0,100% 82%,96% 100%,0 100%);text-shadow:3px 0 0 rgba(255,40,140,.75),-3px 0 0 rgba(0,220,255,.45),0 4px 0 #000;box-shadow:inset 0 0 0 2px rgba(0,0,0,.6)}
+.bl-sig.forge .bk{position:absolute;left:0;right:0;top:-6%;height:112%;background:linear-gradient(90deg,transparent,rgba(30,8,14,.7) 18%,rgba(30,8,14,.7) 82%,transparent);border-top:3px solid var(--sc);border-bottom:3px solid var(--sc);transform-origin:100% 50%}
+.bl-sig.forge .bk::before,.bl-sig.forge .bk::after{content:"";position:absolute;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:var(--sc);box-shadow:0 0 8px var(--sc)}
+.bl-sig.forge .bk::before{left:22%}.bl-sig.forge .bk::after{right:22%}
+.bl-sig .t,.bl-sig .s{position:relative}
+.bl-comm{position:absolute;display:none;width:min(48%,var(--cw,600px));will-change:transform,opacity;pointer-events:none}
+.bl-comm .in{display:flex;align-items:stretch;filter:drop-shadow(0 6px 0 rgba(0,0,0,.55))}
+.bl-comm.r .in{flex-direction:row-reverse}
+.bl-comm .pf{position:relative;flex:0 0 auto;width:var(--cp,100px);height:var(--cp,100px);background:linear-gradient(160deg,var(--cc) -60%,#0c1117 70%);border:2px solid var(--cc);clip-path:polygon(0 0,100% 0,100% 100%,14px 100%,0 calc(100% - 14px));overflow:hidden}
+.bl-comm.r .pf{clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}
+.bl-comm .pf img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 16%}
+.bl-comm .pf svg{position:absolute;left:12%;bottom:0;width:76%;opacity:.8}
+.bl-comm .pf:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 2px,transparent 2px 4px)}
+.bl-comm .bx{position:relative;flex:1 1 auto;min-width:0;background:rgba(9,13,19,.9);border-top:2px solid var(--cc);border-bottom:2px solid var(--cc);padding:calc(var(--cp,100px)*.07) calc(var(--cp,100px)*.2) calc(var(--cp,100px)*.09) calc(var(--cp,100px)*.16);clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%)}
+.bl-comm.r .bx{clip-path:polygon(18px 0,100% 0,100% 100%,0 100%,0 18px);text-align:right}
+.bl-comm .hd{display:flex;gap:.8em;align-items:center;font-family:"Saira Stencil One",Impact,sans-serif;font-size:calc(var(--cp,100px)*.15);letter-spacing:.16em;color:var(--cc);text-transform:uppercase;white-space:nowrap;overflow:hidden}
+.bl-comm.r .hd{flex-direction:row-reverse}
+.bl-comm .hd b{flex:0 0 auto;width:.6em;height:.6em;border-radius:50%;background:#e5483b;box-shadow:0 0 8px #e5483b}
+.bl-comm .hd em{font-style:normal;color:#8a94a2;font-size:.78em;letter-spacing:.24em}
+.bl-comm .tx{margin-top:.15em;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;font-style:italic;font-size:calc(var(--cp,100px)*.34);line-height:1.08;color:#f1eee4;text-shadow:0 2px 0 #000}
+.bl-comm .tx span+span{opacity:0}
+.bl-comm.shout .bx{background:linear-gradient(100deg,rgba(9,13,19,.94) 40%,rgba(48,20,10,.92));clip-path:polygon(0 0,91% 0,95% 9%,100% 0,97% 28%,100% 44%,96% 58%,100% 76%,95% 84%,98% 100%,0 100%)}
+.bl-comm.shout.r .bx{clip-path:polygon(2% 0,100% 0,100% 100%,5% 100%,0 86%,4% 74%,0 56%,4% 42%,0 26%,5% 10%)}
+.bl-comm.shout .tx{font-family:"Saira Stencil One",Impact,sans-serif;font-style:normal;font-size:calc(var(--cp,100px)*.44);line-height:1;letter-spacing:.03em;text-transform:uppercase;color:#fff;text-shadow:0 0 18px var(--cc),0 0 4px var(--cc),0 4px 0 #000}
 .bl-badge{position:absolute;text-align:left;font-family:"Saira Stencil One",Impact,sans-serif;font-size:58px;letter-spacing:.2em;text-shadow:0 4px 0 rgba(0,0,0,.7),0 0 26px currentColor;display:none}
 .bl-end{position:absolute;left:0;right:0;top:30%;text-align:center;font-family:"Saira Stencil One",Impact,sans-serif;font-size:84px;letter-spacing:.14em;color:#e9e4d4;text-shadow:0 4px 0 #000;display:none}
 .bl-surge{position:absolute;left:0;right:0;top:0;height:6px;display:none;background:repeating-linear-gradient(90deg,#e5483b 0 40px,#1b1f24 40px 80px)}
@@ -80,6 +111,10 @@ export interface CutinView {
   /** layout in fractions of the safe rectangle, from the runtime's cut staging */
   lay: CutLayout
   operator: string; portrait: string; opColor: string; opK: number // 0..1 slide-in
+  /** a signature attack's title card (null: none) */
+  sig?: { text: string; sub: string; k: number; a: number; style: 'sky' | 'siege' | 'forge'; color: string } | null
+  /** a signature's pilot comms box (null: none); the name and portrait are the Operator's above */
+  comm?: { text: string; k: number; a: number; reveal: number; shout: number; side: 'l' | 'r'; pos: 'top' | 'bottom'; color: string; tag: string } | null
 }
 export interface CutLayout {
   /** screen x of the machine in frame (0..1) and which edge the portrait panel hugs */
@@ -103,6 +138,8 @@ export class Overlay {
   private safeRect = { x: 0, y: 0, w: 1, h: 1 }
   private ci: HTMLDivElement; private barsTop: HTMLDivElement; private barsBot: HTMLDivElement; private lines: HTMLDivElement
   private name: HTMLDivElement; private sub: HTMLDivElement; private ring: HTMLDivElement; private ringOuter: HTMLElement; private wipe: HTMLDivElement; private badge: HTMLDivElement
+  private sigEl: HTMLDivElement; private sigT: HTMLElement; private sigS: HTMLElement; private sigBk: HTMLElement
+  private comm: HTMLDivElement; private commImg: HTMLImageElement; private commSil: SVGElement; private commNm: HTMLElement; private commTag: HTMLElement; private commA: HTMLElement; private commB: HTMLElement; private commKey = ''
   private ringB: HTMLDivElement; private ringBOuter: HTMLElement; private ringBResult: HTMLElement; private holdEl: HTMLDivElement
   private gauges: Record<'A' | 'B', { el: HTMLDivElement; fills: HTMLElement[]; em: HTMLElement; sig: string }>
   private endEl: HTMLDivElement; private surgeBar: HTMLDivElement; private surgeT: HTMLDivElement
@@ -146,6 +183,14 @@ export class Overlay {
     }
     this.gauges = { A: mkGauge('A'), B: mkGauge('B') }
     this.badge = document.createElement('div'); this.badge.className = 'bl-badge'; this.ci.appendChild(this.badge)
+    this.sigEl = document.createElement('div'); this.sigEl.className = 'bl-sig'; this.sigEl.innerHTML = '<div class="bk"></div><div class="t"></div><div class="s"></div>'; this.ci.appendChild(this.sigEl)
+    this.sigT = this.sigEl.querySelector('.t') as HTMLElement; this.sigS = this.sigEl.querySelector('.s') as HTMLElement; this.sigBk = this.sigEl.querySelector('.bk') as HTMLElement
+    this.comm = document.createElement('div'); this.comm.className = 'bl-comm'
+    this.comm.innerHTML = '<div class="in"><div class="pf"><svg viewBox="0 0 100 110"><path d="M50 8c-13 0-22 11-22 25 0 10 5 19 12 23-20 5-32 17-34 54h88c-2-37-14-49-34-54 7-4 12-13 12-23 0-14-9-25-22-25z" fill="#0b0e13"/></svg><img alt=""></div><div class="bx"><div class="hd"><b></b><span></span><em></em></div><div class="tx"><span></span><span></span></div></div></div>'
+    this.ci.appendChild(this.comm)
+    this.commImg = this.comm.querySelector('img') as HTMLImageElement; this.commSil = this.comm.querySelector('svg') as SVGElement
+    this.commNm = this.comm.querySelector('.hd span') as HTMLElement; this.commTag = this.comm.querySelector('.hd em') as HTMLElement
+    const tx = this.comm.querySelectorAll<HTMLElement>('.tx span'); this.commA = tx[0]!; this.commB = tx[1]!
     this.wipe = document.createElement('div'); this.wipe.className = 'bl-wipe'; this.safe.insertBefore(this.wipe, this.ci)
     this.surgeBar = document.createElement('div'); this.surgeBar.className = 'bl-surge'; this.root.appendChild(this.surgeBar)
     this.surgeT = document.createElement('div'); this.surgeT.className = 'bl-surge-t'; this.surgeT.textContent = 'SURGE'; this.root.appendChild(this.surgeT)
@@ -310,9 +355,70 @@ export class Overlay {
     this.badge.style.opacity = String(Math.min(1, c.badgeK * 2)); this.badge.style.transform = `scale(${1 + (1 - Math.min(1, c.badgeK * 4)) * 0.6})`
     this.wipe.style.display = c.wipe >= 0 && c.wipe <= 1 ? 'block' : 'none'
     if (c.wipe >= 0 && c.wipe <= 1) this.wipe.style.transform = `translateX(${(-100 + c.wipe * 200).toFixed(1)}%) skewX(-18deg)`
+    // signature title card: the sky style slides in and its letters close up; the siege style stamps down on a hazard band;
+    // the forge style slams a riveted plate in from the side
+    const sg = c.sig
+    const sk = sg ? Math.max(0, Math.min(1, sg.k)) : 0, sa = sg ? Math.max(0, Math.min(1, sg.a)) : 0
+    this.sigEl.style.display = sk > 0.005 && sa > 0.005 ? 'block' : 'none'
+    if (sg && sk > 0.005 && sa > 0.005) {
+      this.sigEl.className = `bl-sig ${sg.style}`
+      this.sigEl.style.setProperty('--sc', sg.color)
+      if (this.sigT.textContent !== sg.text) this.sigT.textContent = sg.text
+      if (this.sigS.textContent !== sg.sub) this.sigS.textContent = sg.sub
+      this.sigEl.style.opacity = String(Math.min(1, sk * 2.5) * sa)
+      if (sg.style === 'sky') {
+        this.sigT.style.letterSpacing = `${(0.06 + (1 - sk) * 0.9).toFixed(3)}em`
+        this.sigT.style.transform = `translateX(${((1 - sk) * -38).toFixed(1)}%) skewX(-14deg)`
+        this.sigBk.style.transform = `scaleX(${sk.toFixed(3)})`
+      } else if (sg.style === 'forge') {
+        // slams in from the right, overshoots, and the type tears sideways for a moment as it lands
+        const over = sk < 1 ? Math.sin(sk * Math.PI) * 0.06 : 0
+        const tear = sk > 0.6 && sk < 0.98 ? (Math.sin(performance.now() * 0.09) * 8 * (1 - sk)) : 0
+        this.sigT.style.letterSpacing = '.08em'
+        this.sigT.style.transform = `translateX(${((1 - sk) * 120 - over * 100 + tear).toFixed(1)}%) skewX(${(-10 * (1 - sk)).toFixed(2)}deg)`
+        this.sigBk.style.transform = `scaleX(${sk.toFixed(3)})`
+      } else {
+        this.sigT.style.letterSpacing = '.12em'
+        this.sigT.style.transform = `scale(${(1 + (1 - sk) * 1.6).toFixed(3)}) rotate(${((1 - sk) * -6).toFixed(2)}deg)`
+        this.sigBk.style.transform = `scaleY(${sk.toFixed(3)}) skewX(-8deg)`
+      }
+    }
+    // the pilot's comms box: slides in from its edge, types its line out; a shout lands whole, bigger, and shakes
+    const cm = c.comm
+    const ck = cm ? Math.max(0, Math.min(1, cm.k)) : 0, ca = cm ? Math.max(0, Math.min(1, cm.a)) : 0
+    this.comm.style.display = cm && ck > 0.005 && ca > 0.005 ? 'block' : 'none'
+    if (cm && ck > 0.005 && ca > 0.005) {
+      const shout = cm.shout > 0
+      this.comm.className = `bl-comm ${cm.side}${shout ? ' shout' : ''}`
+      this.comm.style.setProperty('--cc', cm.color)
+      this.comm.style.setProperty('--cp', `${Math.max(70, Math.min(124, sr.h * 0.14)).toFixed(0)}px`)
+      this.comm.style.setProperty('--cw', `${Math.max(380, Math.min(680, sr.h * 0.8)).toFixed(0)}px`)
+      this.comm.style.left = cm.side === 'l' ? '2.5%' : 'auto'; this.comm.style.right = cm.side === 'r' ? '2.5%' : 'auto'
+      const edge = `${(c.letterbox * L.bar * 100 + 3).toFixed(1)}%`
+      this.comm.style.top = cm.pos === 'top' ? edge : 'auto'; this.comm.style.bottom = cm.pos === 'bottom' ? edge : 'auto'
+      if (c.portrait) { if (this.commImg.getAttribute('src') !== c.portrait) this.commImg.src = c.portrait; this.commImg.style.display = 'block'; this.commSil.style.display = 'none' }
+      else { this.commImg.style.display = 'none'; this.commSil.style.display = 'block' }
+      this.commNm.textContent = c.operator || 'OPERATOR'; this.commTag.textContent = cm.tag
+      const n = Math.ceil(cm.text.length * Math.max(0, Math.min(1, cm.reveal)))
+      const key = `${cm.text}|${n}`
+      if (key !== this.commKey) { this.commKey = key; this.commA.textContent = cm.text.slice(0, n); this.commB.textContent = cm.text.slice(n) }
+      const out = (cm.side === 'l' ? -1 : 1) * (1 - ck) * 220
+      const sh = shout ? cm.shout * 7 : 0, ph = performance.now() / 23
+      const pop = shout ? 1 + (1 - ck) * 0.45 : 1
+      this.comm.style.transformOrigin = cm.side === 'l' ? '0% 50%' : '100% 50%'
+      this.comm.style.transform = `translate(${(out + Math.sin(ph * 1.7) * sh).toFixed(1)}px,${(Math.cos(ph * 2.3) * sh * 0.6).toFixed(1)}px) skewX(-6deg) scale(${pop.toFixed(3)})`
+      this.comm.style.opacity = String(Math.min(1, ck * 2) * ca)
+    }
   }
 
   update(dt: number, camera: THREE.Camera): void {
+    // while the timing badge (PERFECT / GOOD / MISS) is up, numbers that would land on it drop below it
+    let bx0 = 0, bx1 = 0, by0 = 0, by1 = -1
+    if (this.badge.style.display === 'block' && this.nums.some((n) => n.on)) {
+      const r = this.badge.getBoundingClientRect(), o = this.root.getBoundingClientRect()
+      // margins hold half a number's width and height, since a number is placed by its centre
+      bx0 = r.left - o.left - 70; bx1 = r.right - o.left + 70; by0 = r.top - o.top - 34; by1 = r.bottom - o.top + 34
+    }
     for (const n of this.nums) {
       if (!n.on) continue
       n.t += dt
@@ -322,7 +428,9 @@ export class Overlay {
       _v.copy(n.p).project(camera)
       if (_v.z > 1) { n.el.style.display = 'none'; continue }
       n.el.style.display = 'block'
-      const x = (_v.x * 0.5 + 0.5) * this.w, y = (-_v.y * 0.5 + 0.5) * this.h
+      const x = (_v.x * 0.5 + 0.5) * this.w
+      let y = (-_v.y * 0.5 + 0.5) * this.h
+      if (x > bx0 && x < bx1 && y > by0 && y < by1) y = by1 + 6
       const pop = (1 + 0.55 * Math.exp(-n.t * 14)) * n.sc
       n.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%) scale(${pop.toFixed(2)})`
       n.el.style.opacity = String(k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3)

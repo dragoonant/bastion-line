@@ -186,6 +186,8 @@ export class UnitView {
   detach(): void { this.root.removeFromParent(); this.blob.removeFromParent() }
 
   glowColor(): number { return GLOW_COLORS[this.faction] }
+  /** hide the thin ground ring for this frame (a signature attack lifts or tilts the machine off its spot) */
+  hideGroundRing(): void { this.ring.visible = false }
   get chest(): THREE.Vector3 { return _chest.set(this.pos.x, this.pos.y + 2.8 * US, this.pos.z) }
   get top(): THREE.Vector3 { return _top.set(this.pos.x, this.pos.y + 5.9 * US, this.pos.z) }
   muzzleWorld(out: THREE.Vector3): THREE.Vector3 { this.model.muzzle.getWorldPosition(out); return out }

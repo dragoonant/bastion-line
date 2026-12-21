@@ -17,6 +17,7 @@ import { Minimap, type MapEntity } from './minimap'
 import { GLOW_COLORS, proceduralProvider } from './rigs/createRigModel'
 import type { ModelProvider } from './rigs/modelProvider'
 import { steerLateral } from './lanes'
+import { SIGNATURES, type SigCtx, type SignatureDef } from './signature'
 import { LAT_REACH, LandingMarkers, PlacementTool, posToX } from './placement'
 import { LANE_Z, FIELD_LEN } from './util'
 import { WORLD_PER_UNIT, laneToWorld, worldToLane, BASTION_SCALE, clamp, damp, dirOf, laneZ, lerp, R, smooth, UNIT_SCALE, US, wx } from './util'
@@ -27,7 +28,7 @@ const _lpA = new THREE.Vector3(), _lpB = new THREE.Vector3()
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3()
 type RGB = [number, number, number]
 
-type CutPhase = 'none' | 'windup' | 'impact' | 'recover'
+type CutPhase = 'none' | 'windup' | 'impact' | 'signature' | 'recover'
 interface Cut {
   stage: 0 | 1; kind: 'melee' | 'ranged'; operator: string; portrait: string; bA: Bounds; bB: Bounds; zs: number; fs: number
   kill: boolean; killFx: boolean; size: 0 | 1 | 2; sA: number; animOn: boolean; guardOn: boolean; animT: number; animDur: number; guardT: number; guardDur: number
@@ -200,6 +201,17 @@ export class SceneRuntime implements Director {
   private vanished = new Set<string>()
   private cut: Cut = NO_CUT()
   private cutSub = ''
+  /** the signature attack playing now (cut phase 'signature') */
+  private sig: { def: SignatureDef; ctx: SigCtx; fired: Set<string>; mem: Map<string, THREE.Vector3>; releaseAt: number; released: boolean } | null = null
+  /** events held back while a signature plays, until its hit is seen (the target's death, a fallen Bastion, the next Strike) */
+  private sigDeferred: SceneEvent[] = []
+  /** a Strike that opened while a signature played: it starts when the signature hands back */
+  private pendingStart: Extract<SceneEvent, { type: 'strikeStart' }> | null = null
+  /** units the field dropped during a signature (a downed target): removed once it is over */
+  private sigKeep = new Set<string>()
+  private cutRoll = 0
+  /** signature attacks play for chassis that have one (a host turns them off where the clock cannot wait, e.g. network play) */
+  signatures = true
   private surge = false
   private slowT = 0
   private worldScale = 1
@@ -301,6 +313,7 @@ export class SceneRuntime implements Director {
 
   reset(): void {
     R.reseed(777)
+    this.sigSweep()
     for (const u of this.units.values()) { u.detach(); u.dispose() }
     this.units.clear(); this.pendingLaunch.clear(); this.factionSet.clear(); this.markers.clear()
     for (const d of this.deploys.values()) { d.detach(); d.dispose() }
@@ -309,6 +322,7 @@ export class SceneRuntime implements Director {
     this.fx.reset(); this.overlay.reset()
     this.fPrev = null; this.fCur = null; this.alpha = 1; this.time = 0; this.timeAbs = 0
     this.cut = NO_CUT(); this.beat = null; this.beatW = 0
+    this.sig = null; this.sigDeferred = []; this.pendingStart = null; this.sigKeep.clear(); this.cutRoll = 0
     this.surge = false; this.slowT = 0; this.worldScale = 1; this.dimK = 0; this.endShown = false; this.endT = -1; this.surgeLight = 0
     this.rig.cutW = 0
     this.callbacks.onSurge?.(false); this.callbacks.onCutIn?.(false)
@@ -379,7 +393,23 @@ export class SceneRuntime implements Director {
     v.detach(); v.dispose(); this.deploys.delete(id)
   }
 
-  play(events: SceneEvent[]): void { for (const e of events) this.handle(e) }
+  play(events: SceneEvent[]): void {
+    for (const e of events) {
+      // while a signature plays, what follows its Strike waits until the hit is seen
+      if (this.sig && !this.sig.released) { this.sigDeferred.push(e); continue }
+      this.handle(e)
+    }
+  }
+  /** the signature attack playing now: its length and when its hit is seen (null when none plays) */
+  sigInfo(): { chassis: string; duration: number; hitAt: number; t: number } | null {
+    const s = this.sig
+    return s ? { chassis: s.def.chassis, duration: s.def.duration, hitAt: s.def.hitAt, t: s.ctx.t } : null
+  }
+  /** the signature a Strike by this unit would play (null when it has none or signatures are off) */
+  signatureFor(id: string): SignatureDef | null {
+    const u = this.units.get(id)
+    return u && this.signatures && !this.reducedMotion ? SIGNATURES[u.chassis] ?? null : null
+  }
 
   /** pull the follow camera toward a notable point for a few seconds */
   setInterest(x: number, z: number, secs: number): void { this.interest.set(x, 0, z); this.interestT = secs }
@@ -782,6 +812,7 @@ export class SceneRuntime implements Director {
 
   // ---- strike cut-in -------------------------------------------------------------
   private startStrike(src: string, tgt: string, name: string, shape: StrikeShape, targets: string[], hold: number, operator = '', portrait = '', kind?: 'melee' | 'ranged'): void {
+    if (this.sig) { this.pendingStart = { type: 'strikeStart', t: 0, source: src, target: tgt, name, shape, targets, hold, operator, portrait, kind }; return }
     if (this.cut.phase !== 'none') this.endCut(true)
     const u = this.units.get(src), tu = this.units.get(tgt)
     const H = this.reducedMotion ? Math.min(hold, 1.2) : hold
@@ -845,6 +876,9 @@ export class SceneRuntime implements Director {
     const braced = brace === 'good' || brace === 'perfect'
     this.cut.badge = braced ? (brace === 'perfect' ? 'PERFECT BRACE' : 'BRACED') : timing === 'perfect' ? 'PERFECT' : timing === 'good' ? 'GOOD' : 'STRIKE'
     this.cut.badgeColor = braced ? '#7fe6ff' : timing === 'perfect' ? '#ffd21f' : '#ffffff'
+    // a chassis with a signature attack plays it instead of the standard impact cut
+    const sigDef = su ? this.signatureFor(srcId) : null
+    if (sigDef && su) { this.beginSignature(sigDef, su, tu ?? null, target, timing, brace, amount, kill); return }
     this.worldScale = 0.004 // hit-stop; updateCut releases it
     const sizeK = [0.8, 1, 1.35][this.cut.size]!
     const c: RGB = su ? this.col(su) : [1, 1, 1]
@@ -888,10 +922,125 @@ export class SceneRuntime implements Director {
     }
   }
 
+  // ---- signature attacks (src/scene/signature) -------------------------------------
+  private beginSignature(def: SignatureDef, su: UnitView, tu: UnitView | null, hit: THREE.Vector3, timing: 'miss' | 'good' | 'perfect', brace: 'none' | 'miss' | 'good' | 'perfect', amount: number, kill: boolean): void {
+    const c = this.cut
+    c.phase = 'signature'; c.t = 0
+    const home = su.pos.clone()
+    const dir = new THREE.Vector3(hit.x - home.x, 0, hit.z - home.z)
+    if (dir.lengthSq() < 1e-4) dir.set(dirOf(su.side), 0, 0)
+    dir.normalize()
+    // the camera keeps the flank the wind-up close-up was shot from
+    const side = new THREE.Vector3(-dir.z, 0, dir.x)
+    if (side.z * (c.zs || 1) < 0) side.negate()
+    const braced = brace === 'good' || brace === 'perfect'
+    const size: 0 | 1 | 2 = amount < STRIKE_SIZE[0] ? 0 : amount < STRIKE_SIZE[1] ? 1 : 2
+    const power = (braced ? 0.6 : timing === 'perfect' ? 1.35 : timing === 'good' ? 1.12 : 1) * [0.85, 1, 1.25][size]!
+    const fired = new Set<string>(), mem = new Map<string, THREE.Vector3>()
+    const ctx: SigCtx = {
+      t: 0, dt: 0, src: su, tgt: tu, hit: hit.clone(), home, dir, side, yaw: Math.atan2(-dir.z, dir.x), k: clamp(c.bA.h / 8, 1, 2.2), col: new THREE.Color(su.glowColor()), fx: this.fx,
+      name: c.name, timing, braced, perfectBrace: brace === 'perfect', amount, kill, size, power,
+      cam: { pos: this.rig.cutPos.clone(), target: this.rig.cutTarget.clone(), fov: this.rig.cutFov, roll: 0 },
+      look: { world: 1, dim: 0.2, desat: 0, tint: null, letterbox: 1, lines: 0, invert: 0 },
+      pose: { on: false, pos: new THREE.Vector3(), yaw: 0, pitch: 0, roll: 0 },
+      push: new THREE.Vector3(),
+      title: { text: '', sub: '', k: 0, a: 1, style: 'sky', color: '#ffffff' }, badge: { k: 0 },
+      call: { text: '', k: 0, a: 0, reveal: 0, shout: 0, side: 'l', pos: 'bottom' },
+      once: (key, at, fn) => { if (ctx.t >= at && !fired.has(key)) { fired.add(key); fn() } },
+      v: (key) => { let x = mem.get(key); if (!x) { x = new THREE.Vector3(); mem.set(key, x) } return x },
+      land: (from) => this.sigLand(from),
+      play: (clip) => su.model.play?.(clip),
+      playTarget: (clip) => tu?.model.play?.(clip),
+      node: (name, out) => { const n = su.model.root.getObjectByName(name); return n ? n.getWorldPosition(out) : out.copy(su.chest) },
+      sound: (cue) => this.callbacks.onSigSound?.(cue),
+    }
+    this.sig = { def, ctx, fired, mem, releaseAt: def.hitAt + 0.45, released: false }
+    // whatever the film adds to the effect group from here on is hidden when it ends or is cut off (sigSweep)
+    this.sigBase = new Set(this.fx.group.children)
+    this.setSubjects('', '', false)
+    this.charge.hide()
+    this.callbacks.onSignature?.(true)
+  }
+  /** the signature's hit is seen: the payload every Strike shows, whatever the sequence draws around it */
+  private sigLand(from: THREE.Vector3): void {
+    const s = this.sig; if (!s) return
+    const c = this.cut, ctx = s.ctx, fx = this.fx, tu = ctx.tgt
+    if (tu) {
+      tu.holdNoFlash = false; tu.flashV = 1
+      if (ctx.braced) { tu.setShieldBoost(); tu.shieldRipple(from.clone()); fx.ring(v1.set(tu.pos.x, 0, tu.pos.z), 0x7fe6ff, 1, 12, 0.5, 1); fx.glow(tu.chest, 11, 0.5, 1.0, 1.4, 0.3, 0.9) }
+    } else this.structs.get(c.tgt)?.hit(fx, ctx.amount, from)
+    if (c.shape !== 'single') {
+      for (const id of c.targets) {
+        const t = this.units.get(id); if (!t || t.id === c.tgt) continue
+        fx.after(0.1, () => { t.flashV = 1; fx.explosion(t.chest, 1.4); fx.debrisSpray(t.chest, 10, 0.7) })
+      }
+    }
+    fx.scorch(v1.set(ctx.hit.x, 0, ctx.hit.z), 6)
+    this.overlay.number(new THREE.Vector3(ctx.hit.x, ctx.hit.y + 3.5, ctx.hit.z), String(ctx.amount), 'big', 0.9 + 0.25 * ctx.size)
+  }
+  private runSignature(dt: number): void {
+    const s = this.sig; if (!s) { this.endCut(); return }
+    const ctx = s.ctx
+    ctx.dt = dt; ctx.t += dt
+    s.def.update(ctx)
+    const L = ctx.look
+    this.worldScale = L.world; this.dimK = L.dim; this.desatK = L.desat
+    this.cut.w = 1; this.rig.cutW = 1
+    this.rig.cutPos.copy(ctx.cam.pos); this.rig.cutTarget.copy(ctx.cam.target); this.rig.cutFov = ctx.cam.fov; this.cutRoll = ctx.cam.roll
+    this.cutKey.position.copy(ctx.cam.pos); this.cutKey.position.y += 3
+    this.cutRim.position.copy(ctx.src.root.position).addScaledVector(ctx.dir, -8).addScaledVector(ctx.side, -6); this.cutRim.position.y += 9
+    if (!s.released && ctx.t >= s.releaseAt) this.sigRelease()
+    if (ctx.t >= s.def.duration) this.sigFinish()
+  }
+  /** the held-back events go through now (the hit has been seen) */
+  private sigRelease(): void {
+    const s = this.sig; if (!s || s.released) return
+    s.released = true
+    const ev = this.sigDeferred; this.sigDeferred = []
+    this.play(ev)
+  }
+  /** objects a signature film added to the effect group (holograms, walls, studs) never outlive it */
+  private sigBase: Set<THREE.Object3D> | null = null
+  private sigSweep(): void {
+    const s = this.sig
+    if (s?.def.end) { try { s.def.end(s.ctx) } catch { /* a film's cleanup never takes the field down */ } }
+    const base = this.sigBase; if (!base) return
+    for (const o of this.fx.group.children) if (!base.has(o)) o.visible = false
+    this.sigBase = null
+  }
+  private sigFinish(): void {
+    const s = this.sig; if (!s) return
+    this.sigRelease()
+    const u = s.ctx.src
+    u.root.rotation.order = 'XYZ'; u.root.rotation.set(0, u.heading, 0); u.root.position.copy(u.pos)
+    u.model.setLocomotion?.(u.state === 'moving')
+    this.sigSweep()
+    this.sig = null; this.cutRoll = 0
+    for (const id of this.sigKeep) this.vanished.add(id)
+    this.sigKeep.clear()
+    this.endCut()
+    this.callbacks.onSignature?.(false)
+    const ps = this.pendingStart; this.pendingStart = null
+    if (ps) this.handle(ps)
+  }
+  /** the sequence moves the attacker by hand (and pushes the target) after the field has placed them */
+  private applySigPose(): void {
+    const ctx = this.sig!.ctx, u = ctx.src
+    if (ctx.pose.on && u.deadT < 0) {
+      const p = ctx.pose.pos
+      u.root.position.copy(p); u.root.rotation.set(ctx.pose.roll, ctx.pose.yaw, ctx.pose.pitch, 'YZX')
+      u.blob.position.set(p.x, 0.1, p.z); u.blob.visible = p.y - ctx.home.y < 8
+      if (Math.abs(p.y - u.pos.y) > 0.8 || Math.abs(ctx.pose.pitch) > 0.05 || Math.abs(ctx.pose.roll) > 0.05) u.hideGroundRing()
+    }
+    const t = ctx.tgt
+    if (t && t.deadT < 0 && ctx.push.lengthSq() > 0) { t.root.position.add(ctx.push); t.blob.position.x += ctx.push.x; t.blob.position.z += ctx.push.z }
+  }
+
   private updateCut(dt: number): void {
     const c = this.cut
     if (c.phase === 'none') { this.rig.cutW = damp(this.rig.cutW, 0, 8, dt); this.desatK = damp(this.desatK, 0, 10, dt); this.dimK = damp(this.dimK, 0, 8, dt); this.worldScale = damp(this.worldScale, 1, 8, dt); this.charge.hide(); return }
     c.t += dt
+    if (c.phase === 'signature') { this.runSignature(dt); return }
     const su = this.units.get(c.src), tu = this.units.get(c.tgt)
     const tp = this.targetPoint(c.tgt, v2) ?? v2.set(0, 2.5, 0)
     const sb = this.overlay.safeBox
@@ -931,13 +1080,15 @@ export class SceneRuntime implements Director {
     let stageName: CutAnchors['stage'] = 'attacker'
     let machineX = 0.5, fw = 0.3, fill = FILL
     const wt = c.phase === 'windup' ? c.t : 9
-    const stage: 0 | 1 = c.phase === 'windup' && wt < c.sA + 0.14 ? 0 : 1
+    // the timing window is one steady shot: no cut to the defender, no wipe, the rings never move, until the
+    // inputs are in and the Strike resolves (a cut before the mark took the rings away just as the player aimed)
+    const stage: 0 | 1 = c.phase === 'windup' ? 0 : 1
     if (c.phase === 'windup') {
       const kk = clamp(c.t / Math.max(0.5, c.hold), 0, 1)
       const fr = stage === 0 ? c.fs : -c.fs // the clear side (screen +1 right) is the side the machine in frame faces
       machineX = stage === 0 ? (c.fs > 0 ? 0.3 : 0.7) : (c.fs > 0 ? 0.7 : 0.3)
       if (stage === 0) {
-        fw = composeSubject(this.rig.cutPos, this.rig.cutTarget, origin, c.bA, c.zs, fwdX, machineX, FILL, FOV, aspect, 24, 1 - 0.07 * clamp(c.t / c.sA, 0, 1))
+        fw = composeSubject(this.rig.cutPos, this.rig.cutTarget, origin, c.bA, c.zs, fwdX, machineX, FILL, FOV, aspect, 24, 1 - 0.1 * smooth(clamp(c.t / Math.max(0.5, c.hold), 0, 1)))
         stageName = 'attacker'
       } else {
         const bc = tu ? tu.pos : tp
@@ -997,10 +1148,10 @@ export class SceneRuntime implements Director {
   /** wind-up poses: the world is nearly stopped, so the two machines are stepped by hand through the first part of their clips */
   private cutAnim(dt: number): void {
     const c = this.cut
-    if (c.phase === 'windup' || c.phase === 'impact') {
+    if (c.phase === 'windup' || c.phase === 'impact' || c.phase === 'signature') {
       // the cut is a close-up on one machine at a time: bystanders (and the other combatant, during its partner's shot) are out of frame
       for (const u of this.units.values()) {
-        const show = c.phase === 'impact' ? u.id === c.src || u.id === c.tgt : c.stage === 0 ? u.id === c.src : u.id === c.tgt
+        const show = c.phase !== 'windup' ? u.id === c.src || u.id === c.tgt : c.stage === 0 ? u.id === c.src : u.id === c.tgt
         if (!show && u.deadT < 0) { u.root.visible = false; u.blob.visible = false }
       }
     }
@@ -1030,7 +1181,12 @@ export class SceneRuntime implements Director {
     const dt = Math.min(dtReal, 0.1)
     this.timeAbs += dt
     this.alpha = Math.min(1, this.alpha + dt / 0.1)
-    for (const id of this.vanished) { const u = this.units.get(id); if (u && u.deadT < 0) { u.detach(); u.dispose(); this.units.delete(id) } }
+    for (const id of this.vanished) {
+      const u = this.units.get(id)
+      if (!u || u.deadT >= 0) continue
+      if (this.sig && (id === this.cut.src || id === this.cut.tgt)) { this.sigKeep.add(id); continue } // its death is shown after the hit
+      u.detach(); u.dispose(); this.units.delete(id)
+    }
     this.vanished.clear()
     this.updateCut(dt)
     let ws = this.worldScale
@@ -1065,6 +1221,7 @@ export class SceneRuntime implements Director {
       if (u.lane === 0) { this.lf0.x += u.pos.x; l0++ } else { this.lf1.x += u.pos.x; l1++ }
     }
     this.cutAnim(dt)
+    if (this.sig) this.applySigPose()
     for (const [id, d] of this.deploys) {
       d.update(fdt, this.time, this.fx, this.nearestEnemy(d.side, d.lane, d.pos.x))
       if (d.hullPct <= 0 && !this.vanished.has(id)) { /* the frame removes it */ }
@@ -1168,7 +1325,7 @@ export class SceneRuntime implements Director {
     const sh = this.fx.shake * this.fx.shake
     if (sh > 0.001 && !this.reducedMotion) { v1.x += R.sym(1) * sh * 1.1; v1.y += R.sym(1) * sh * 0.9; v1.z += R.sym(1) * sh * 1.1; v2.x += R.sym(1) * sh * 0.6; v2.y += R.sym(1) * sh * 0.6 }
     this.camera.position.copy(v1); this.camera.lookAt(v2)
-    if (e > 0.001) this.camera.rotateZ(Math.sin(this.timeAbs * 0.9) * 0.015 * e)
+    if (e > 0.001) this.camera.rotateZ((Math.sin(this.timeAbs * 0.9) * 0.015 + this.cutRoll) * e)
     const ins = this.insets, { w: cw, h: ch } = this.lastSize
     const has = cw > 0 && (ins.top || ins.right || ins.bottom || ins.left)
     if (has || this.camera.view?.enabled) {
@@ -1207,21 +1364,24 @@ export class SceneRuntime implements Director {
     ov.endBars()
     ov.update(dt, this.camera)
     const wt = c.phase === 'windup' ? c.t : 9
+    const sg = this.sig?.ctx
     ov.setCutin({
       active: c.phase !== 'none',
-      letterbox: smooth(this.rig.cutW),
-      lines: this.reducedMotion ? 0 : c.phase === 'windup' ? smooth((wt - 0.15) / 0.4) * (0.5 + 0.25 * Math.sin(this.timeAbs * 40)) : c.phase === 'impact' ? 0.9 * (1 - smooth(c.t / 0.9)) : 0,
+      letterbox: sg ? sg.look.letterbox : smooth(this.rig.cutW),
+      lines: sg ? sg.look.lines : this.reducedMotion ? 0 : c.phase === 'windup' ? smooth((wt - 0.15) / 0.4) * (0.5 + 0.25 * Math.sin(this.timeAbs * 40)) : c.phase === 'impact' ? 0.9 * (1 - smooth(c.t / 0.9)) : 0,
       name: c.name, sub: this.cutSub,
-      nameK: c.phase === 'windup' ? smooth((wt - 0.1) / 0.3) : c.phase === 'impact' ? 1 - smooth(c.t / 0.2) : 0,
+      nameK: sg ? 0 : c.phase === 'windup' ? smooth((wt - 0.1) / 0.3) : c.phase === 'impact' ? 1 - smooth(c.t / 0.2) : 0,
       ring: c.phase === 'windup' ? this.ringAt(wt, c.hold) : -1,
       braceRing: c.phase === 'windup' && wt > 0.3 ? (c.brace >= 0 ? c.brace : this.ringAt(wt, c.hold, 0.12)) : -1,
       braceResult: c.braceRes, braceColor: c.braceColor, hold: c.phase === 'windup' && wt > 0.35,
-      wipe: c.phase === 'windup' ? (wt < 0.4 ? wt / 0.4 : wt >= c.sA && wt < c.sA + 0.3 ? (wt - c.sA) / 0.3 : -1) : -1,
+      wipe: c.phase === 'windup' && wt < 0.4 ? wt / 0.4 : -1,
       badge: c.badge, badgeColor: c.badgeColor,
-      badgeK: c.phase === 'impact' ? smooth(c.t / 0.12) * (1 - smooth((c.t - 0.7) / 0.3)) : 0,
+      badgeK: sg ? sg.badge.k : c.phase === 'impact' ? smooth(c.t / 0.12) * (1 - smooth((c.t - 0.7) / 0.3)) : 0,
       lay: c.lay,
       operator: c.operator, portrait: c.portrait, opColor: this.units.get(c.src) ? `#${new THREE.Color(this.units.get(c.src)!.glowColor()).getHexString()}` : '#41d6ff',
       opK: c.phase === 'windup' && c.stage === 0 ? smooth((wt - 0.25) / 0.35) : 0,
+      sig: sg ? { text: sg.title.text, sub: sg.title.sub, k: sg.title.k, a: sg.title.a, style: sg.title.style, color: sg.title.color } : null,
+      comm: sg && sg.call.text ? { ...sg.call, color: sg.title.color, tag: sg.title.sub } : null,
     })
     this.emitAnchors()
     ov.setGauges(this.fCur?.gauges ?? null, c.phase === 'none' && this.rig.cutW < 0.02)
@@ -1244,7 +1404,7 @@ export class SceneRuntime implements Director {
     const px = (fx: number) => sb.x + fx * sb.w, py = (fy: number) => sb.y + fy * sb.h
     const mw = c.machineFw * sb.w, mh = c.fill * sb.h
     const a: CutAnchors = {
-      stage: c.phase === 'impact' ? 'impact' : c.stage === 0 ? 'attacker' : 'defender',
+      stage: c.phase === 'impact' || c.phase === 'signature' ? 'impact' : c.stage === 0 ? 'attacker' : 'defender',
       safe: { ...sb },
       strike: { x: px(L.strike.x), y: py(L.strike.y), r: rs }, brace: { x: px(L.brace.x), y: py(L.brace.y), r: rs },
       plate: { x: px(L.plate.x), y: py(L.plate.y), w: sb.w * 0.4, h: sb.h * 0.2 },
@@ -1262,7 +1422,8 @@ export class SceneRuntime implements Director {
       bloomThreshold: LOOKS[this.envName].bloomThreshold, bloomStrength: Math.min(0.5, LOOKS[this.envName].bloomStrength * (1 + this.dimK * 0.3 - this.desatK * 0.4)),
       chroma: this.fx.chroma, flash: this.fx.flash, time: this.timeAbs, cut: smooth(this.rig.cutW), sat: 1 - 0.9 * this.desatK, dark: this.desatK, subject: this.cut.phase === 'windup' && this.subjectsOn.length > 0,
       vig: 0.36 + this.surgeLight * 0.12,
-      tint: this.surgeLight > 0.02 ? [1 + 0.08 * this.surgeLight, 1 - 0.04 * this.surgeLight, 1 - 0.06 * this.surgeLight] : undefined,
+      invert: this.sig?.ctx.look.invert ?? 0,
+      tint: this.sig?.ctx.look.tint ? this.sig.ctx.look.tint : this.surgeLight > 0.02 ? [1 + 0.08 * this.surgeLight, 1 - 0.04 * this.surgeLight, 1 - 0.06 * this.surgeLight] : undefined,
     })
     this.renderer.info.autoReset = false; this.renderer.info.reset()
     this.post.render(0)

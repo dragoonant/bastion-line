@@ -42,6 +42,9 @@ export const sceneCallbacks: SceneCallbacks = {
   // sound follows engine events (matchAudio.ts), not the scene's animations
   onSurge: () => {},
   onCutIn: () => {},
+  // a signature attack holds the local clock until it hands back
+  onSignature: (on) => ctl()?.onSignature(on),
+  onSigSound: (name) => ctl()?.onSigSound(name),
   // the staged cut-in says where its clear space is: the timing rings are drawn there
   onCutAnchors: (a) => {
     const cur = useMatch.getState().anchors

@@ -1,0 +1,1 @@
+granite: 378 frames at 30 fps (12.6 s), timing perfect
