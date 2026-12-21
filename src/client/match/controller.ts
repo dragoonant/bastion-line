@@ -55,6 +55,8 @@ export class MatchController {
   private pausedByUser = false
   private aimTimer = 0
   private endTimer = 0
+  /** the end sequence's own wait, without a signature's length (a skipped signature shortens the end to this) */
+  private endWait = 0
   private finished = false
   private quiet = false
   private heldStart: SceneEvent | null = null
@@ -128,6 +130,7 @@ export class MatchController {
     h.rt.setCamera('commander')
     // signature attacks hold the clock while they play: only a local match can wait for them
     h.rt.signatures = this.driver.canHold && !this.driver.remote
+    h.rt.sigSkip = true
     h.rt.onFollowChange = () => useMatch.setState({ following: null })
     h.rt.pushFrame(this.adapter.frame(this.driver.state))
     useMatch.setState({ ready: true })
@@ -281,6 +284,7 @@ export class MatchController {
     const wait = this.fast() ? 400 : state.ended.reason === 'carrier' && !rm ? 6500 : 2200
     // a match won by a signature attack shows the whole attack before the end sequence
     const sig = this.cineHold ? this.handle?.rt.sigInfo() : null
+    this.endWait = wait
     this.endTimer = window.setTimeout(() => this.finish(false), wait + (sig ? sig.duration * 1000 : 0))
   }
   private finish(conceded: boolean): void {
@@ -293,6 +297,14 @@ export class MatchController {
     const s = this.driver.state
     const ended = s.ended ?? { winner: 'B' as const, reason: 'gauge' as const, gauges: { A: query.gauge(s, 'A'), B: query.gauge(s, 'B') } }
     useApp.getState().finishMatch({ ended, meta: this.meta, stats: this.driver.stats, seconds: Math.round(s.clock / this.driver.hz), conceded, hz: this.driver.hz })
+  }
+  /** Tap-to-skip: once a signature's hit has been seen, a tap jumps to the hand-back (the clock starts again at once). */
+  skipSignature(): boolean {
+    const h = this.handle
+    if (!h || !this.cineHold || !h.rt.skipSignature()) return false
+    // a match won by the signature: the end sequence starts now instead of after the whole film
+    if (this.finished) { window.clearTimeout(this.endTimer); this.endTimer = window.setTimeout(() => this.finish(false), this.endWait) }
+    return true
   }
   /** Skip the end sequence (click on the end banner). */
   skipEnd(): void { if (this.finished) { window.clearTimeout(this.endTimer); this.finish(false) } }

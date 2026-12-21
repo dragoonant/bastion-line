@@ -1159,6 +1159,16 @@ export class SceneRuntime implements Director {
     for (const o of this.fx.group.children) if (!base.has(o)) o.visible = false
     this.sigBase = null
   }
+  /** the match shows the tap-to-skip hint and takes skips (the showcase and the film recorder leave it off) */
+  sigSkip = false
+  /** can the signature playing now be skipped? Only once its hit has been seen and the held-back events have gone through */
+  sigSkippable(): boolean { const s = this.sig; return !!s && s.ctx.t >= s.releaseAt }
+  /** tap-to-skip: jump from after the hit straight to the hand-back. Returns whether it skipped. */
+  skipSignature(): boolean {
+    if (!this.sigSkippable()) return false
+    this.sigFinish()
+    return true
+  }
   private sigFinish(): void {
     const s = this.sig; if (!s) return
     this.sigRelease()
@@ -1545,6 +1555,7 @@ export class SceneRuntime implements Director {
       opK: c.phase === 'windup' && c.stage === 0 ? smooth((wt - 0.25) / 0.35) : 0,
       sig: sg ? { text: sg.title.text, sub: sg.title.sub, k: sg.title.k, a: sg.title.a, style: sg.title.style, color: sg.title.color } : null,
       comm: sg && sg.call.text ? { ...sg.call, color: sg.title.color, tag: sg.title.sub } : null,
+      skip: this.sigSkip && this.sig ? Math.max(0, Math.min(1, (this.sig.ctx.t - this.sig.releaseAt) / 0.3)) : 0,
     })
     this.emitAnchors()
     ov.setGauges(this.fCur?.gauges ?? null, c.phase === 'none' && this.rig.cutW < 0.02)

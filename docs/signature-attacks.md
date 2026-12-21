@@ -57,7 +57,13 @@ wipe went over the screen and the rings moved, right as the player had to press.
 9. **Presentation only**: the engine has resolved the Strike before the signature starts. The scene holds back the
    target's death, a fallen Bastion and the next Strike until the hit is seen. The local match holds its clock while
    the signature plays. Online matches keep the standard impact cut until the match server can wait for the film too.
-10. **Original**: every move, title, line and look is our own. No poses, beam shapes, calls or framing from any
+10. **Tap to skip after the hit**: in a match, once the hit has landed and the held-back events have gone through
+    (`hitAt + 0.45` s), a "TAP TO SKIP" hint shows on the bottom bar. A tap anywhere (but the pause button and menus),
+    Space or Enter ends the film there: the film's `end` hook runs, the machine goes back where the field has it, and
+    the clock starts again. A tap before that does nothing. A match won by the film starts its end sequence at once.
+    The showcase and the film recorder never show the hint (`rt.sigSkip` is off there).
+    `tests/e2e/signature-skip.spec.ts` checks all of it in a real match.
+11. **Original**: every move, title, line and look is our own. No poses, beam shapes, calls or framing from any
     existing show.
 
 ## The machines

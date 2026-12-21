@@ -64,6 +64,8 @@ const CSS = `
 .bl-sig.forge .bk::before,.bl-sig.forge .bk::after{content:"";position:absolute;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:var(--sc);box-shadow:0 0 8px var(--sc)}
 .bl-sig.forge .bk::before{left:22%}.bl-sig.forge .bk::after{right:22%}
 .bl-sig .t,.bl-sig .s{position:relative}
+.bl-skip{position:absolute;right:3.2%;bottom:3%;display:none;font-family:"Saira Stencil One",Impact,sans-serif;font-size:15px;letter-spacing:.24em;color:#e9e4d4;text-shadow:0 2px 0 rgba(0,0,0,.7);pointer-events:none}
+.bl-skip:before{content:"";display:inline-block;width:.55em;height:.55em;margin-right:.6em;border:2px solid currentColor;border-radius:50%;vertical-align:.05em}
 .bl-comm{position:absolute;display:none;width:min(48%,var(--cw,600px));will-change:transform,opacity;pointer-events:none}
 .bl-comm .in{display:flex;align-items:stretch;filter:drop-shadow(0 6px 0 rgba(0,0,0,.55))}
 .bl-comm.r .in{flex-direction:row-reverse}
@@ -162,6 +164,8 @@ export interface CutinView {
   /** a signature attack's title card (null: none) */
   sig?: { text: string; sub: string; k: number; a: number; style: 'sky' | 'siege' | 'forge'; color: string } | null
   /** a signature's pilot comms box (null: none); the name and portrait are the Operator's above */
+  /** the tap-to-skip hint's opacity (0: hidden), shown once a signature can be skipped */
+  skip?: number
   comm?: { text: string; k: number; a: number; reveal: number; shout: number; side: 'l' | 'r'; pos: 'top' | 'bottom'; color: string; tag: string } | null
 }
 export interface CutLayout {
@@ -187,7 +191,7 @@ export class Overlay {
   private ci: HTMLDivElement; private barsTop: HTMLDivElement; private barsBot: HTMLDivElement; private lines: HTMLDivElement
   private name: HTMLDivElement; private sub: HTMLDivElement; private ring: HTMLDivElement; private ringOuter: HTMLElement; private wipe: HTMLDivElement; private badge: HTMLDivElement
   private sigEl: HTMLDivElement; private sigT: HTMLElement; private sigS: HTMLElement; private sigBk: HTMLElement
-  private comm: HTMLDivElement; private commImg: HTMLImageElement; private commSil: SVGElement; private commNm: HTMLElement; private commTag: HTMLElement; private commA: HTMLElement; private commB: HTMLElement; private commKey = ''
+  private comm: HTMLDivElement; private commImg: HTMLImageElement; private commSil: SVGElement; private commNm: HTMLElement; private commTag: HTMLElement; private commA: HTMLElement; private commB: HTMLElement; private commKey = ''; private skipEl: HTMLDivElement
   private ringB: HTMLDivElement; private ringBOuter: HTMLElement; private ringBResult: HTMLElement; private holdEl: HTMLDivElement
   private gauges: Record<'A' | 'B', { el: HTMLDivElement; fills: HTMLElement[]; em: HTMLElement; sig: string }>
   private endEl: HTMLDivElement; private surgeBar: HTMLDivElement; private surgeT: HTMLDivElement
@@ -208,6 +212,7 @@ export class Overlay {
     this.lines = document.createElement('div'); this.lines.className = 'bl-lines'; this.ci.appendChild(this.lines)
     this.barsTop = document.createElement('div'); this.barsTop.className = 'bl-bars'; this.barsTop.style.top = '0'; this.safe.appendChild(this.barsTop)
     this.barsBot = document.createElement('div'); this.barsBot.className = 'bl-bars'; this.barsBot.style.bottom = '0'; this.safe.appendChild(this.barsBot)
+    this.skipEl = document.createElement('div'); this.skipEl.className = 'bl-skip'; this.skipEl.textContent = 'TAP TO SKIP'; this.safe.appendChild(this.skipEl) // over the bottom bar
     this.plate = document.createElement('div'); this.plate.className = 'bl-plate'; this.ci.appendChild(this.plate)
     this.name = document.createElement('div'); this.name.className = 'bl-name'; this.plate.appendChild(this.name)
     this.sub = document.createElement('div'); this.sub.className = 'bl-sub'; this.plate.appendChild(this.sub)
@@ -379,6 +384,13 @@ export class Overlay {
     this.root.classList.toggle('cutting', c.active)
     const lb = c.letterbox * L.bar * 100
     this.barsTop.style.height = `${lb}%`; this.barsBot.style.height = `${lb}%`
+    // the tap-to-skip hint sits on the bottom letterbox bar (on the picture when there is no bar)
+    const skipK = c.skip ?? 0
+    this.skipEl.style.display = skipK > 0.01 ? 'block' : 'none'
+    if (skipK > 0.01) {
+      this.skipEl.style.opacity = String(0.85 * skipK * (0.75 + 0.25 * Math.sin(performance.now() / 260)))
+      this.skipEl.style.bottom = lb > 4 ? `calc(${(lb / 2).toFixed(2)}% - 0.6em)` : '3%'
+    }
     this.safe.style.setProperty('--lx', `${(L.lineX * 100).toFixed(1)}%`)
     this.lines.style.opacity = String(c.lines); this.lines.style.transform = `rotate(${(c.lines * 180).toFixed(1)}deg) scale(${1 + c.lines * 0.2})`
     const unit = sr.h
