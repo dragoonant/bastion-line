@@ -54,7 +54,7 @@ export function tutorialSetup(): Setup | null {
   return {
     seed: TUTORIAL_SEED, env: 'orbit', decks, cards: db,
     handicap: { A: { supplyRate: 2 }, B: { hullMult: 0.6 } },
-    tuning: { 'bastion.shieldSeconds': 0, 'match.seconds': 900, 'fieldEvent.chance': 0, 'strike.start': 2, 'hotLaunch.bonus': 0 },
+    tuning: { 'bastion.shieldSeconds': 0, 'match.seconds': 900, 'fieldEvent.chance': 0, 'strike.start': 2 },
   }
 }
 
