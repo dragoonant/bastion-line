@@ -32,6 +32,10 @@ export interface RemoteHooks {
   /** the opponent dropped (`connected` false, with the ms they have left to return) or came back */
   onOpponent: ((connected: boolean, graceMs: number) => void) | null
   onEnd: ((end: DriverEnd) => void) | null
+  /** D31: present when this client plays Strike films. The remote clock is held for both players from `onFilm` until
+   *  every screen has called `done()` (`done(true)`: the player skipped after the hit), or the remote side ends the
+   *  film first (`onFilmEnd`: the other player skipped, or the cap passed). */
+  films?: { onFilm: (() => void) | null; onFilmEnd: (() => void) | null; done(skip?: boolean): void }
 }
 
 export interface MatchDriver {

@@ -27,6 +27,10 @@ export interface NetMatchLike {
   onReject: ((r: { seq: number; reason: string; command: Command | null }) => void) | null
   onOpponent: ((connected: boolean, graceMs: number) => void) | null
   onEnd: ((m: never) => void) | null
+  /** D31 Strike films (a net client made with `films: true`); absent on a match that does not hold for films */
+  onFilm?: ((f: never) => void) | null
+  onFilmEnd?: ((e: never) => void) | null
+  filmDone?(skip?: boolean): boolean
   check(c: Command): string | null
   submit(c: Command): string | null
   strike(slot: number): string | null
@@ -61,6 +65,13 @@ export class OnlineDriver implements MatchDriver {
       press: (kind) => net.press(kind),
       concede: () => net.concede(),
       onPrompt: null, onPromptResult: null, onReject: null, onOpponent: null, onEnd: null,
+    }
+    if (typeof net.filmDone === 'function') {
+      const films: NonNullable<RemoteHooks['films']> = { onFilm: null, onFilmEnd: null, done: (skip) => { net.filmDone?.(skip) } }
+      remote.films = films
+      // nobody showing films on this screen: say so at once, or the other player waits for the server's cap
+      net.onFilm = () => { if (films.onFilm) films.onFilm(); else net.filmDone?.() }
+      net.onFilmEnd = () => films.onFilmEnd?.()
     }
     this.remote = remote
     net.onTick = (state, events, prev) => {

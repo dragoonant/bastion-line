@@ -74,6 +74,19 @@ export class MatchController {
   private cineTimer = 0
   /** a ring for a Strike that opened while a signature played: it opens when the signature hands back */
   private pendingAim: Aim | null = null
+  /** D31, network play: the server is holding the clock for a Strike film until this screen reports it over */
+  private filmOpen = false
+  /** debug and tests: films the server announced, and how each was reported back */
+  filmCount = 0
+  filmsDone = 0
+  filmsSkipped = 0
+  get filmPlaying(): boolean { return this.filmOpen }
+  private filmOver(skip = false): void {
+    if (!this.filmOpen) return
+    this.filmOpen = false
+    if (skip) this.filmsSkipped++; else this.filmsDone++
+    this.driver.remote?.films?.done(skip)
+  }
 
   /** `onFinish` replaces the local result flow (network play: the server decides rewards and rating). */
   constructor(readonly meta: MatchMeta, resume: MatchSnapshot | null, driver?: MatchDriver, private opts: { onFinish?: () => void } = {}) {
@@ -111,6 +124,12 @@ export class MatchController {
       this.clearAimSoon()
     }
     r.onReject = (reason) => this.say(whyNot(reason))
+    if (r.films) {
+      // D31: the server holds the clock from here until both screens are done; a Strike with no film here is done at once
+      r.films.onFilm = () => { this.filmOpen = true; this.filmCount++; window.setTimeout(() => { if (!this.cineHold) this.filmOver() }, 250) }
+      // the other player skipped, or the cap passed: the clock runs again, so this screen's film ends too
+      r.films.onFilmEnd = () => { this.filmOpen = false; if (this.cineHold && !this.handle?.rt.skipSignature()) window.setTimeout(() => { if (this.cineHold) this.handle?.rt.skipSignature() }, 500) }
+    }
     r.onOpponent = (connected, graceMs) => useMatch.setState({ opp: { connected, until: performance.now() + graceMs } })
     r.onEnd = (end) => {
       this.remoteEnd = end
@@ -134,7 +153,7 @@ export class MatchController {
     h.rt.setEnv(this.meta.env)
     h.rt.setCamera('commander')
     // signature attacks hold the clock while they play: only a local match can wait for them
-    h.rt.signatures = this.driver.canHold && !this.driver.remote
+    h.rt.signatures = (this.driver.canHold && !this.driver.remote) || !!this.driver.remote?.films // online: the server holds the clock (D31)
     h.rt.sigSkip = true
     h.rt.onFollowChange = () => useMatch.setState({ following: null })
     h.rt.pushFrame(this.adapter.frame(this.driver.state))
@@ -183,6 +202,7 @@ export class MatchController {
     this.cineHold = false
     this.last = performance.now()
     this.syncFrozen()
+    this.filmOver()
     const p = this.pendingAim; this.pendingAim = null
     if (p && this.driver.state.hold) {
       useMatch.setState({ aim: { ...p, startedAt: performance.now() } })
@@ -307,6 +327,7 @@ export class MatchController {
   skipSignature(): boolean {
     const h = this.handle
     if (!h || !this.cineHold || !h.rt.skipSignature()) return false
+    this.filmOver(true)
     // a match won by the signature: the end sequence starts now instead of after the whole film
     if (this.finished) { window.clearTimeout(this.endTimer); this.endTimer = window.setTimeout(() => this.finish(false), this.endWait) }
     return true

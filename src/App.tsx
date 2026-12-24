@@ -64,6 +64,8 @@ export function App() {
       cues: () => played.slice(),
       online: () => useOnline.getState(),
       seat: () => onlineDriver()?.seat ?? null,
+      /** D31: Strike films of this network match: announced by the server, reported over, skipped, and whether one has the screen now */
+      films: () => { const c = ctl(); return c ? { count: c.filmCount, done: c.filmsDone, skipped: c.filmsSkipped, playing: c.filmPlaying } : null },
       bridge: () => useBridge.getState().log.slice(),
       bridgeSticky: (on: boolean) => { bridgeDebug.sticky = on; if (!on) useBridge.setState({ line: null }) },
       result: () => useApp.getState().result,

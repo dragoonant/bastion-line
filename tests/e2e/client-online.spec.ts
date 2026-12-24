@@ -180,9 +180,8 @@ test('two guests meet in a private room, fly the match to the end, and both get 
   await a.page.getByTestId('pause').click()
   await expect(a.page.getByTestId('pause-note')).toContainText('cannot be paused')
   const t0 = await a.page.evaluate(() => (window as unknown as { __blc: { state(): { tick: number } } }).__blc.state().tick)
-  await a.page.waitForTimeout(1500)
-  const t1 = await a.page.evaluate(() => (window as unknown as { __blc: { state(): { tick: number } } }).__blc.state().tick)
-  expect(t1).toBeGreaterThan(t0)
+  // (a Strike film may be holding the clock for both players at this moment: it runs on when the film is over)
+  await expect.poll(() => a.page.evaluate(() => (window as unknown as { __blc: { state(): { tick: number } } }).__blc.state().tick), { timeout: 30_000 }).toBeGreaterThan(t0)
   await shot(a.page, '09-match-menu-no-pause-a')
   await a.page.getByTestId('resume').click()
   if (SHOTS) {
@@ -212,9 +211,28 @@ test('two guests meet in a private room, fly the match to the end, and both get 
     if (await ring.waitFor({ timeout: 60_000 }).then(() => true, () => false)) await shot(a.page, '12-server-timed-ring-a')
   }
 
+  // D31: while a Strike film plays the server holds the clock for both seats: each page notes the ticks it saw while a
+  // film had its screen
+  for (const p of [a.page, b.page]) await p.evaluate(() => {
+    const w = window as unknown as { __blc: { state(): { tick: number } | null; films(): { playing: boolean } | null }; __films: { ms: number; ticks: number }[] }
+    w.__films = []
+    let at = 0, from = 0
+    setInterval(() => {
+      const f = w.__blc.films(), t = w.__blc.state()?.tick ?? 0
+      if (f?.playing && !at) { at = performance.now(); from = t }
+      if (!f?.playing && at) { w.__films.push({ ms: Math.round(performance.now() - at), ticks: t - from }); at = 0 }
+    }, 50)
+  })
   // to the end: the autopilot wins against a side that launched once
   // the after-action sheet first (the server's statistics, in each reader's own terms), then the verdict
   for (const p of [a.page, b.page]) await expect(p.getByTestId('online-after-action')).toBeVisible({ timeout: 300_000 })
+  const held = await Promise.all([a.page, b.page].map((p) => p.evaluate(() => (window as unknown as { __films: { ms: number; ticks: number }[] }).__films)))
+  // both screens were shown films, and the match stood still for each one that ran a second or more (10 ticks otherwise)
+  for (const h of held) {
+    expect(h.length, 'Strike films were announced to this screen').toBeGreaterThan(0)
+    for (const f of h.filter((x) => x.ms >= 1000)) expect(f.ticks, `a film of ${f.ms} ms held the clock`).toBeLessThanOrEqual(2)
+  }
+  expect(held.flat().some((f) => f.ms >= 1000), 'at least one film was long enough to prove the hold').toBe(true)
   await shot(a.page, '15a-after-action-a')
   // the other player's best machine is named from the match itself (their deck is not on this device)
   for (const p of [a.page, b.page]) for (const n of await p.locator('[data-testid^="aa-mvp-name-"]').allInnerTexts()) expect(n).not.toMatch(/^Rail \d/)
@@ -266,9 +284,22 @@ test('two guests meet in a private room, fly the match to the end, and both get 
     await win.getByTestId('online-lobby').click()
     await expect(win.getByTestId('lobby')).toBeVisible()
     await expect(win.getByTestId('online-history')).toContainText(/Vale|Okoro/)
-    await expect(win.getByTestId('queue-ranked')).toBeEnabled()
+    // a guest finds Ranked closed, with the reason, and becomes a Commander without losing anything
+    await expect(win.getByTestId('queue-ranked')).toBeDisabled()
+    await expect(win.getByTestId('ranked-note')).toContainText('guest')
     if (SHOTS) await win.waitForTimeout(1200)
     await shot(win, '19-lobby-after-winner')
+    const cards = await win.getByTestId('online-cards').innerText()
+    await win.getByTestId('guest-upgrade-open').click()
+    const callsign = `${win === a.page ? 'Vale' : 'Okoro'} ${Date.now() % 100000}`
+    await win.getByTestId('upg-name').fill(callsign)
+    await win.getByTestId('upg-pass').fill(`e2e-${Math.random().toString(36).slice(2)}-${Date.now()}`)
+    await shot(win, '22-guest-becomes-commander')
+    await win.getByTestId('upg-go').click()
+    await expect(win.getByTestId('online-name')).toHaveText(callsign, { timeout: 10_000 })
+    await expect(win.getByTestId('queue-ranked')).toBeEnabled()
+    await expect(win.getByTestId('online-cards')).toHaveText(cards)
+    await shot(win, '23-lobby-commander-ranked-open')
   }
   // a reload keeps the Commander signed in (the net client holds the token); the local save is untouched by all of this
   await a.page.reload()

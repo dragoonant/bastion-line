@@ -31,6 +31,8 @@ export interface OnlineNet {
   register(name: string, pass: string): Promise<Profile>
   login(name: string, pass: string): Promise<Profile>
   guest(name?: string): Promise<Profile>
+  /** a guest takes a name and a passphrase and keeps everything it has (absent on an older net client) */
+  upgrade?(name: string, pass: string): Promise<Profile>
   logout(): Promise<void>
   chooseStarter(id: string): Promise<Profile>
   importSave(save: unknown): Promise<Profile>
@@ -50,7 +52,7 @@ export interface OnlineNet {
 }
 export interface MissionPaidInfo { id?: string; title: string; reward: MissionReward; card: string | null; converted: number }
 type NetFactory = (wsUrl: string) => OnlineNet
-let makeNet: NetFactory = (url) => new NetClient({ url, storage: typeof localStorage !== 'undefined' ? localStorage : null }) as unknown as OnlineNet
+let makeNet: NetFactory = (url) => new NetClient({ url, storage: typeof localStorage !== 'undefined' ? localStorage : null, films: true }) as unknown as OnlineNet
 export const setNetFactory = (f: NetFactory): void => { makeNet = f }
 
 // ---- finding a server -------------------------------------------------------------------------------------------
@@ -158,6 +160,8 @@ export interface OnlineState {
   register(name: string, pass: string): Promise<void>
   login(name: string, pass: string): Promise<void>
   guest(name?: string): Promise<void>
+  /** the guest of this session becomes a Commander with a passphrase; the passphrase goes straight to the net client */
+  upgrade(name: string, pass: string): Promise<void>
   logout(): Promise<void>
   chooseStarter(id: string): Promise<void>
   importLocal(save: SaveData): Promise<void>
@@ -363,6 +367,10 @@ export const useOnline = create<OnlineState>((set, get) => {
     register: (name, pass) => call(async (n) => setProfile(await n.register(name, pass))),
     login: (name, pass) => call(async (n) => setProfile(await n.login(name, pass))),
     guest: (name) => call(async (n) => setProfile(await n.guest(name))),
+    upgrade: (name, pass) => call(async (n) => {
+      if (!n.upgrade) throw new Error('This match server cannot turn a guest into a Commander.')
+      setProfile(await n.upgrade(name, pass))
+    }),
     logout: () => call(async (n) => { await n.logout(); set({ waiting: null, last: null, leaders: null }); setProfile(null) }),
     chooseStarter: (id) => call(async (n) => setProfile(await n.chooseStarter(id))),
     importLocal: (save) => call(async (n) => {
@@ -432,3 +440,6 @@ export function resetOnline(): void {
   saveTimers.clear()
 }
 export { deckFromDraft }
+
+/** Ranked is closed to guests unless the server says otherwise (a guest is free to make, so its rating could be reset at will). */
+export const guestRankedClosed = (p: Profile | null, info: ServerInfo | null): boolean => !!p?.guest && (info as { guestRanked?: boolean } | null)?.guestRanked !== true

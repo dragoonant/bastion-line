@@ -7,7 +7,7 @@ import { CardFace } from '../components/CardFace'
 import { FactionIcon } from '../components/Icons'
 import { bind, inspectHandlers } from '../components/Inspect'
 import { allCardIds, deckFaction, FACTION_NAME, nameOf, starterIds, starters } from '../data'
-import { deckProblem, useOnline, usableDecks, type Waiting } from '../online/store'
+import { deckProblem, guestRankedClosed, useOnline, usableDecks, type Waiting } from '../online/store'
 import { deckFromDraft } from '../save'
 import { useApp } from '../store'
 import { LIMITS, type Profile } from '../../net/protocol'
@@ -19,6 +19,37 @@ function Face({ id, scale }: { id: string; scale: number }) {
 }
 const rankText = (p: Profile): string => (p.ranked.placed ? `${p.ranked.tier} ${p.ranked.step} · ${p.ranked.rating}` : 'Unplaced')
 const owned = (p: Profile): number => Object.values(p.collection).filter((n) => n > 0).length
+
+/** A guest keeps everything and becomes a Commander with a passphrase, which opens Ranked. The passphrase lives in this
+ *  form only until it is sent. */
+function GuestUpgrade() {
+  const { upgrade, busy, error, clearError } = useOnline()
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState('')
+  const [pass, setPass] = useState('')
+  const nameOk = name.trim().length >= LIMITS.nameMin && name.trim().length <= LIMITS.nameMax
+  const passOk = pass.length >= LIMITS.passMin && pass.length <= LIMITS.passMax
+  if (!open) return (
+    <button className="btn small" data-testid="guest-upgrade-open" onClick={() => { cue('ui.click'); clearError(); setOpen(true) }}>Become a Commander to fly Ranked</button>
+  )
+  return (
+    <form className="on-upgrade" data-testid="guest-upgrade" autoComplete="off" onSubmit={(e) => { e.preventDefault(); cue('ui.confirm'); const p = pass; setPass(''); void upgrade(name.trim(), p) }}>
+      <p className="small">Take a Commander name and a passphrase. Your cards, decks, Parts and missions stay; your rank starts unplaced.</p>
+      <label className="on-field"><span>Commander name</span>
+        <input value={name} maxLength={LIMITS.nameMax} data-testid="upg-name" onChange={(e) => { clearError(); setName(e.target.value) }} placeholder="3 to 24 letters, digits or spaces" />
+      </label>
+      <label className="on-field"><span>Passphrase</span>
+        <input type="password" value={pass} maxLength={LIMITS.passMax} autoComplete="new-password" data-testid="upg-pass" onChange={(e) => { clearError(); setPass(e.target.value) }} placeholder={`${LIMITS.passMin} characters or more`} />
+      </label>
+      <p className="muted small">Use a passphrase you use nowhere else. It is sent to the server and never saved on this device.</p>
+      {error && <p className="problems" data-testid="upg-error">{error}</p>}
+      <div className="bar">
+        <button className="btn stamp" type="submit" disabled={busy || !nameOk || !passOk} data-testid="upg-go">Enlist{nameOk ? ` ${name.trim()}` : ''}</button>
+        <button className="btn small" type="button" data-testid="upg-cancel" onClick={() => { cue('ui.back'); setPass(''); setOpen(false) }}>Not now</button>
+      </div>
+    </form>
+  )
+}
 
 /** The strip that says whose profile this is: the server's, never the local save. */
 export function ProfileStrip() {
@@ -165,7 +196,7 @@ function WaitPanel({ w }: { w: Waiting }) {
 }
 
 function Lobby({ p }: { p: Profile }) {
-  const { deckId, pickDeck, queue, createRoom, joinRoom, waiting, busy, error, leaders, loadLeaders, sendDeck, clearError, openDecks, openMissions, canMissions, profile: prof } = useOnline()
+  const { deckId, pickDeck, queue, createRoom, joinRoom, waiting, busy, error, leaders, loadLeaders, sendDeck, clearError, openDecks, openMissions, canMissions, info, profile: prof } = useOnline()
   const ready = canMissions && prof ? unclaimed(cleanMissions((prof as { missions?: unknown }).missions), Date.now()) : 0
   const localDecks = useApp((a) => a.save.decks)
   const [code, setCode] = useState('')
@@ -176,6 +207,7 @@ function Lobby({ p }: { p: Profile }) {
   const can = !!deck && !waiting && !busy && !blocked
   const sendable = localDecks.map((d) => ({ d, deck: deckFromDraft(d.draft) })).filter((x) => deckProblem(x.deck, p.collection) === null && !p.decks.some((s) => s.name === x.d.name)).slice(0, 3)
   const r = p.ranked
+  const noRank = guestRankedClosed(p, info)
   return (
     <div className="on-lobby" data-testid="lobby">
       <section className="plate on-col">
@@ -207,9 +239,10 @@ function Lobby({ p }: { p: Profile }) {
         {blocked ? <OnlineRewardPick /> : waiting ? <WaitPanel w={waiting} /> : (
           <>
             <h3>Find a match</h3>
-            <button className="on-play" disabled={!can} data-testid="queue-ranked" onClick={() => { cue('ui.confirm'); void queue('ranked') }}>
-              <b>Ranked</b><small>{r.placed ? `${r.tier} ${r.step} · rating ${r.rating} · ${r.wins} W ${r.losses} L` : `Unplaced: your first ranked match sets your rank${r.games > 0 ? '' : ' (start 1000)'}`}</small>
+            <button className="on-play" disabled={!can || noRank} data-testid="queue-ranked" onClick={() => { cue('ui.confirm'); void queue('ranked') }}>
+              <b>Ranked</b><small data-testid="ranked-note">{noRank ? 'Closed to guests: a guest could start over whenever a rating went badly.' : r.placed ? `${r.tier} ${r.step} · rating ${r.rating} · ${r.wins} W ${r.losses} L` : `Unplaced: your first ranked match sets your rank${r.games > 0 ? '' : ' (start 1000)'}`}</small>
             </button>
+            {noRank && <GuestUpgrade />}
             <button className="on-play" disabled={!can} data-testid="queue-casual" onClick={() => { cue('ui.confirm'); void queue('casual') }}>
               <b>Casual</b><small>First come, first paired. No rating.</small>
             </button>

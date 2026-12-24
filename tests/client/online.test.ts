@@ -202,6 +202,7 @@ class FakeNet implements OnlineNet {
   async login(name: string, pass: string) { this.calls.push(`login:${name}`); this.seenPass.push(pass); if (pass !== 'correct horse') throw new NetError('auth', 'Wrong name or passphrase.'); return (this.profile = profile({ name })) }
   async guest(name?: string) { this.calls.push(`guest:${name ?? ''}`); return (this.profile = profile({ name: name ?? 'Guest 41', guest: true, starter: null, decks: [], selectedDeck: null, collection: {} })) }
   async logout() { this.calls.push('logout'); this.profile = null }
+  async upgrade(name: string, pass: string) { this.calls.push(`upgrade:${name}`); this.seenPass.push(pass); if (name === 'Taken') throw new NetError('name', 'That name is already enlisted.'); return (this.profile = { ...this.profile!, name, guest: false }) }
   async chooseStarter(id: string) { this.calls.push(`starter:${id}`); return (this.profile = profile({ name: this.profile!.name, guest: this.profile!.guest, starter: id, decks: [{ id: 'd1', name: 'First deck', deck: starters[id]! }], collection: cardsOf(starters[id]!) })) }
   imported: unknown = null
   async importSave(save: unknown) { this.calls.push('import'); this.imported = save; return (this.profile = profile({ imported: true })) }
@@ -384,6 +385,23 @@ describe('online store', () => {
     const h = html(createElement(Online))
     for (const k of starterIds) expect(h).toContain(`data-testid="ostarter-${k}"`)
     expect(h).toContain('up to 10 other cards'); expect(h).toContain('up to 200 Parts'); expect(h).toContain('level 5')
+  })
+  it('a guest finds Ranked closed with the reason, and becomes a Commander with a name and passphrase that is never kept', async () => {
+    await ready()
+    useOnline.setState({ profile: { ...S().profile!, guest: true } })
+    let h = html(createElement(Online))
+    expect(h).toMatch(/<button[^>]*disabled=""[^>]*data-testid="queue-ranked"/); expect(h).toContain('Closed to guests'); expect(h).toContain('data-testid="guest-upgrade-open"')
+    expect(h).not.toMatch(/<button[^>]*disabled=""[^>]*data-testid="queue-casual"/)
+    await S().upgrade('Taken', 'a long passphrase')
+    expect(S().error).toContain('already enlisted'); expect(S().profile?.guest).toBe(true)
+    await S().upgrade('Vale Two', 'a long passphrase')
+    expect(S().profile?.guest).toBe(false); expect(S().profile?.name).toBe('Vale Two')
+    expect(JSON.stringify(useOnline.getState())).not.toContain('a long passphrase')
+    h = html(createElement(Online))
+    expect(h).not.toMatch(/<button[^>]*disabled=""[^>]*data-testid="queue-ranked"/); expect(h).not.toContain('guest-upgrade-open')
+    // a server that lets guests fly ranked says so, and the button stays open
+    useOnline.setState({ profile: { ...S().profile!, guest: true }, info: { ...(S().info as object), guestRanked: true } as never })
+    expect(html(createElement(Online))).not.toMatch(/<button[^>]*disabled=""[^>]*data-testid="queue-ranked"/)
   })
   it('the lobby lists only usable decks as choosable, shows rank, latency and the queues; waiting shows the code', async () => {
     await ready()
