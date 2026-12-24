@@ -92,17 +92,17 @@ describe('seat mirror', () => {
 })
 
 // ---- a fake network match and a fake net client -------------------------------------------------------------------
-function fakeMatch(seat: 'A' | 'B'): NetMatchInfo & { sent: Command[]; strikes: number[]; presses: string[]; conceded: boolean; push(n: number): void; fire: { prompt(p: NetPrompt): void; end(m: MatchEndInfo): void; opp(c: boolean, g: number): void } } {
+function fakeMatch(seat: 'A' | 'B'): NetMatchInfo & { sent: Command[]; strikes: number[]; joints: [number, number][]; presses: string[]; conceded: boolean; push(n: number): void; fire: { prompt(p: NetPrompt): void; end(m: MatchEndInfo): void; opp(c: boolean, g: number): void } } {
   const sim = MatchSim.start(setup(5), 'normal', 3)
   const m = {
     matchId: 'm1', mode: 'room' as const, side: seat, hz: 10, stats: emptyStats(), held: false, ended: false, end: null as MatchEndInfo | null,
     you: { name: 'Vale', tier: 'bronze', step: 1, rating: 1000, level: 2, ai: false }, opponent: { name: 'Okoro', tier: 'bronze', step: 2, rating: 1040, level: 3, ai: false },
     opponentConnected: true, opponentGraceMs: 0,
     state: sim.state, onTick: null, onPrompt: null, onPromptResult: null, onReject: null, onOpponent: null, onEnd: null,
-    sent: [] as Command[], strikes: [] as number[], presses: [] as string[], conceded: false,
+    sent: [] as Command[], strikes: [] as number[], joints: [] as [number, number][], presses: [] as string[], conceded: false,
     check(c: Command) { return checkCommand(m.state, seat, c) },
     submit(c: Command) { const no = checkCommand(m.state, seat, c); if (no === null) m.sent.push(c); return no },
-    strike(slot: number) { m.strikes.push(slot); return null },
+    strike(slot: number, partner?: number) { if (partner === undefined) m.strikes.push(slot); else m.joints.push([slot, partner]); return null },
     press(kind?: string) { m.presses.push(kind ?? ''); return true },
     concede() { m.conceded = true },
     dispose() {},
@@ -143,6 +143,18 @@ describe('network driver', () => {
     expect(d.state).toBe(net.state)
     net.push(3)
     expect(d.state).toBe(net.state)
+  })
+  it('JOINT-1 OVERDRIVE-1 online: a Joint Strike goes out as a Strike request with its partner, Overdrive as a plain command', () => {
+    const net = fakeMatch('B')
+    const d = new OnlineDriver(net)
+    expect(d.remote.strike(1, 3)).toBeNull()
+    expect(net.joints).toEqual([[1, 3]]); expect(net.strikes).toEqual([])
+    expect(d.remote.strike(2)).toBeNull(); expect(net.strikes).toEqual([2])
+    // before Surge the mirrored view refuses Overdrive with the engine's reason, and nothing is sent
+    expect(d.check({ type: 'overdrive' })).toBe('not unlocked')
+    expect(d.submit({ type: 'overdrive' })).toBe('not unlocked'); expect(net.sent).toEqual([])
+    // the plate reads the same query on the mirrored view as the seat's own
+    expect(query.overdrive(d.state, 'A')).toEqual(query.overdrive(net.state, 'B'))
   })
   it('passes the server\'s rings, the opponent status and the end through the remote hooks', () => {
     const net = fakeMatch('B')

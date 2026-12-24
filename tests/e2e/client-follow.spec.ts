@@ -27,9 +27,15 @@ for (const mode of ['mouse', 'touch'] as const) {
     const fielded = st.status.map((s, i) => (s === 'field' ? i : -1)).filter((i) => i >= 0)
     expect(fielded.length).toBeGreaterThan(1)
     const [a, b] = fielded as [number, number]
-    const tap = (loc: ReturnType<Page['locator']>) => (mode === 'touch' ? loc.tap() : loc.click())
+    // A fielded card lifts a few pixels with a CSS transition, and its control buttons sit just under its middle.
+    // Under a slow renderer that lift is still running when the tap point is worked out, so a tap on the card's
+    // middle could land on the ability button. Tap the picture (as a player does), once the cards have settled.
+    const tap = (loc: ReturnType<Page['locator']>) => { const art = loc.locator('.hc-art'); return mode === 'touch' ? art.tap() : art.click() }
     const before = await view(page)
-    await page.waitForTimeout(3000)
+    await page.waitForFunction((slot) => {
+      const el = document.querySelector(`[data-testid=hand-${slot}]`)
+      return !!el && el.getAttribute('data-status') === 'field' && [...document.querySelectorAll('.hc')].every((c) => c.getAnimations().length === 0)
+    }, a, { timeout: 20_000 })
 
     await tap(page.getByTestId(`hand-${a}`))
     await expect.poll(async () => (await ui(page)).following).toBe(a)
