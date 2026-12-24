@@ -68,11 +68,11 @@
   "title": {
    "file": "music/title.mp3",
    "volume": 0.85,
-   "duration": 60.5,
+   "duration": 40.5,
    "bpm": 96,
    "key": "D minor",
    "loopStart": 0.25,
-   "loopEnd": 60.25,
+   "loopEnd": 40.25,
    "beat": 0.625,
    "source": "elevenlabs",
    "prompt": "Cinematic orchestral rock main theme for a war drama, instrumental. 96 BPM, D minor. A noble French horn melody over a marching snare cadence, clean electric guitar arpeggios, warm strings and deep bass. Solemn, heroic, slowly building, dawn before a battle. Steady pulse throughout, no silence, no fade out."
@@ -80,19 +80,19 @@
   "hangar": {
    "file": "music/hangar.mp3",
    "volume": 0.85,
-   "duration": 55.12,
+   "duration": 44.14,
    "bpm": 88,
    "key": "A minor",
    "loopStart": 0.25,
-   "loopEnd": 54.8718,
-   "beat": 0.68277,
+   "loopEnd": 43.8864,
+   "beat": 0.68182,
    "source": "elevenlabs",
-   "prompt": "Calm focused instrumental for a hangar at night, low key orchestral rock. 88 BPM, A minor. Muted palm-picked electric guitar pattern, soft sustained strings, light snare rudiments with brushes, round bass. Sparse and steady, planning before a mission, no big climax, no silence, no fade out."
+   "prompt": "Calm, focused instrumental for a hangar at night, low key orchestral rock. 88 BPM, A minor. One steady repeating pattern throughout: muted palm-picked electric guitar, soft sustained strings, light brushed snare rudiments, round bass. The same instruments and the same energy from the first bar to the last, no intro, no build, no breakdown, no ending, no silence, no fade out."
   },
   "intro": {
    "file": "music/intro.mp3",
    "volume": 0.85,
-   "duration": 8,
+   "duration": 3.2,
    "bpm": 140,
    "key": "D minor",
    "sting": true,
@@ -114,11 +114,11 @@
   "battle_b": {
    "file": "music/battle_b.mp3",
    "volume": 0.85,
-   "duration": 62.21,
+   "duration": 55.36,
    "bpm": 140,
    "key": "D minor",
    "loopStart": 0.25,
-   "loopEnd": 61.9643,
+   "loopEnd": 55.1071,
    "beat": 0.42857,
    "source": "elevenlabs",
    "prompt": "Tense urgent orchestral rock battle theme, instrumental. 140 BPM, D minor. Syncopated pounding drums with military snare, chugging low electric guitar, tremolo strings, dark low brass swells. Dogged and determined, steady driving groove from the first bar to the last, no breaks, no intro, no fade out."
@@ -126,11 +126,11 @@
   "surge": {
    "file": "music/surge.mp3",
    "volume": 0.85,
-   "duration": 48.5,
+   "duration": 41.64,
    "bpm": 140,
    "key": "D minor",
    "loopStart": 0.25,
-   "loopEnd": 48.25,
+   "loopEnd": 41.3929,
    "beat": 0.42857,
    "source": "elevenlabs",
    "prompt": "Frantic climactic orchestral rock for the final minute of a battle, instrumental. 140 BPM, D minor. Double-time pounding drums, a soaring lead electric guitar over heavy riffs, blaring brass stabs, racing strings. Maximum intensity from the first bar to the last, no breaks, no intro, no fade out."
@@ -158,14 +158,14 @@
   "reward": {
    "file": "music/reward.mp3",
    "volume": 0.85,
-   "duration": 48.84,
+   "duration": 58.1,
    "bpm": 100,
    "key": "G major",
    "loopStart": 0.25,
-   "loopEnd": 48.586,
-   "beat": 0.6042,
+   "loopEnd": 57.85,
+   "beat": 0.6,
    "source": "elevenlabs",
-   "prompt": "Warm hopeful mid-tempo orchestral rock, calm after action, instrumental. 100 BPM, G major. Clean chiming electric guitars, a gentle marching snare, soft strings and French horn. Steady and reassuring, quiet pride, no big climax, no silence, no fade out."
+   "prompt": "Warm, hopeful mid-tempo orchestral rock, calm after action, instrumental. 100 BPM, G major. One steady repeating pattern throughout: clean chiming electric guitars, a gentle marching snare, soft strings and French horn. The same instruments and the same energy from the first bar to the last, no intro, no build, no breakdown, no ending, no silence, no fade out."
   }
  },
  "cues": {
@@ -189,11 +189,10 @@
    "minGapMs": 60,
    "files": [
     "sfx/ui_hover_1.mp3",
-    "sfx/ui_hover_2.mp3",
-    "sfx/ui_hover_3.mp3"
+    "sfx/ui_hover_2.mp3"
    ],
    "source": "elevenlabs",
-   "prompt": "one very soft quiet tick of a small plastic detent dial, subtle, close microphone, dry, single tick"
+   "prompt": "one tiny soft mechanical tick, a single light switch click, very short and dry"
   },
   "ui.confirm": {
    "category": "ui",
@@ -615,7 +614,7 @@
     "sfx/status_slow_2.mp3"
    ],
    "source": "elevenlabs",
-   "prompt": "a heavy motor bogging down and straining, low pitch dropping groan of gears grinding slower, short"
+   "prompt": "a heavy machine bogging down: a hard metal clunk, then servo motors straining and winding down to a stop"
   },
   "status.mark": {
    "category": "sfx",
@@ -906,7 +905,7 @@
     "sfx/brace_prompt_2.mp3"
    ],
    "source": "elevenlabs",
-   "prompt": "an urgent incoming warning, two fast sharp rising electronic alarm chirps, tense, short"
+   "prompt": "a sharp two-note warning alarm stab from a warship klaxon, hard attack, short, urgent"
   },
   "brace.perfect": {
    "category": "sfx",
@@ -1186,7 +1185,7 @@
     "sfx/lock_on_2.mp3"
    ],
    "source": "elevenlabs",
-   "prompt": "a targeting system locking on, three fast rising electronic ticks ending in one firm confirming tone, dry and short"
+   "prompt": "targeting computer lock-on: three sharp short electronic blips getting higher, then one hard metallic latch click, dry, no reverb"
   },
   "vo.officer.match_start": {
    "category": "voice",
@@ -2393,7 +2392,7 @@
     "voice/bridge_dominion_matchStart_1.mp3"
    ],
    "voice": "bridge.dominion",
-   "text": "Gates are shut and the rails are warm. Your word, Commander.",
+   "text": "Gates shut, rails warm. Your word, Commander.",
    "source": "elevenlabs",
    "prompt": "ElevenLabs voice \"designed voice (man in his fifties, low gravelly baritone)\". Karst Dominion deck master. Man, 50s. Low, gravelly, unhurried; a fortress sergeant who has seen every siege; dry approval, never panic."
   },
@@ -2432,7 +2431,7 @@
     "voice/bridge_league_matchStart_2.mp3"
    ],
    "voice": "bridge.league",
-   "text": "Rails are loaded. Every second costs, so spend them well.",
+   "text": "Rails are loaded. Spend the seconds well.",
    "source": "elevenlabs",
    "prompt": "ElevenLabs voice \"Arabella\". Vesper League dispatcher. Woman, 40s. Wry, brisk, counts everything as profit and loss; amused under pressure."
   },
@@ -2640,7 +2639,7 @@
     "voice/bridge_dominion_bastionHit_2.mp3"
    ],
    "voice": "bridge.dominion",
-   "text": "Bastion is taking hits. It will hold a while. Not forever.",
+   "text": "Bastion is taking hits. Holding, for now.",
    "source": "elevenlabs",
    "prompt": "ElevenLabs voice \"designed voice (man in his fifties, low gravelly baritone)\". Karst Dominion deck master. Man, 50s. Low, gravelly, unhurried; a fortress sergeant who has seen every siege; dry approval, never panic."
   },
@@ -2731,7 +2730,7 @@
     "voice/bridge_league_bastionFallenOwn_1.mp3"
    ],
    "voice": "bridge.league",
-   "text": "Bastion written off. Guard the Carrier or we lose the lot.",
+   "text": "Bastion written off. Guard the Carrier.",
    "source": "elevenlabs",
    "prompt": "ElevenLabs voice \"Arabella\". Vesper League dispatcher. Woman, 40s. Wry, brisk, counts everything as profit and loss; amused under pressure."
   },
@@ -2900,7 +2899,7 @@
     "voice/bridge_league_carrierExposedOwn_2.mp3"
    ],
    "voice": "bridge.league",
-   "text": "Carrier exposed. Everything we own is on that deck.",
+   "text": "Carrier exposed. Everything we own is on it.",
    "source": "elevenlabs",
    "prompt": "ElevenLabs voice \"Arabella\". Vesper League dispatcher. Woman, 40s. Wry, brisk, counts everything as profit and loss; amused under pressure."
   },

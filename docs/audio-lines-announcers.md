@@ -81,14 +81,14 @@ For the audio pass. Source of truth: `src/client/data/announcer.json` (a test fa
 
 | id | event | line |
 |---|---|---|
-| `vo.bridge.dominion.matchStart.1` | matchStart | Gates are shut and the rails are warm. Your word, Commander. |
+| `vo.bridge.dominion.matchStart.1` | matchStart | Gates shut, rails warm. Your word, Commander. |
 | `vo.bridge.dominion.matchStart.2` | matchStart | Wall is manned. Send them out. |
 | `vo.bridge.dominion.launch.1` | launch | Off the rail. Hold your line out there. |
 | `vo.bridge.dominion.launch.2` | launch | Machine away. Steady. |
 | `vo.bridge.dominion.firstContact.1` | firstContact | They have found us. Good. Hit back. |
 | `vo.bridge.dominion.firstContact.2` | firstContact | Contact on the line. Stand to. |
 | `vo.bridge.dominion.bastionHit.1` | bastionHit | They are at the wall. Put a Warden on it. |
-| `vo.bridge.dominion.bastionHit.2` | bastionHit | Bastion is taking hits. It will hold a while. Not forever. |
+| `vo.bridge.dominion.bastionHit.2` | bastionHit | Bastion is taking hits. Holding, for now. |
 | `vo.bridge.dominion.bastionFallenOwn.1` | bastionFallenOwn | The wall is breached. Fall back on the Carrier and hold. |
 | `vo.bridge.dominion.bastionFallenOwn.2` | bastionFallenOwn | Bastion lost. They will pay for every stone. |
 | `vo.bridge.dominion.bastionFallenEnemy.1` | bastionFallenEnemy | Their wall is down. Walk through it. |
@@ -115,19 +115,19 @@ For the audio pass. Source of truth: `src/client/data/announcer.json` (a test fa
 | id | event | line |
 |---|---|---|
 | `vo.bridge.league.matchStart.1` | matchStart | Meter is running, Commander. Let us make it pay. |
-| `vo.bridge.league.matchStart.2` | matchStart | Rails are loaded. Every second costs, so spend them well. |
+| `vo.bridge.league.matchStart.2` | matchStart | Rails are loaded. Spend the seconds well. |
 | `vo.bridge.league.launch.1` | launch | Off the books and on the field. |
 | `vo.bridge.league.launch.2` | launch | Launched. Bring something back. |
 | `vo.bridge.league.firstContact.1` | firstContact | First shots. The bill starts now. |
 | `vo.bridge.league.firstContact.2` | firstContact | Contact. Somebody owes us for that paint. |
 | `vo.bridge.league.bastionHit.1` | bastionHit | Someone is denting our Bastion. That comes out of our share. |
 | `vo.bridge.league.bastionHit.2` | bastionHit | Bastion under fire. Protect the investment. |
-| `vo.bridge.league.bastionFallenOwn.1` | bastionFallenOwn | Bastion written off. Guard the Carrier or we lose the lot. |
+| `vo.bridge.league.bastionFallenOwn.1` | bastionFallenOwn | Bastion written off. Guard the Carrier. |
 | `vo.bridge.league.bastionFallenOwn.2` | bastionFallenOwn | There goes a Bastion. Cut the losses, hold the lane. |
 | `vo.bridge.league.bastionFallenEnemy.1` | bastionFallenEnemy | Enemy Bastion scrapped. Collect on that lane. |
 | `vo.bridge.league.bastionFallenEnemy.2` | bastionFallenEnemy | That is one Bastion off their ledger. Keep going. |
 | `vo.bridge.league.carrierExposedOwn.1` | carrierExposedOwn | They have a line on the Carrier. That is the whole account, Commander. |
-| `vo.bridge.league.carrierExposedOwn.2` | carrierExposedOwn | Carrier exposed. Everything we own is on that deck. |
+| `vo.bridge.league.carrierExposedOwn.2` | carrierExposedOwn | Carrier exposed. Everything we own is on it. |
 | `vo.bridge.league.carrierExposedEnemy.1` | carrierExposedEnemy | Their Carrier is open. Time to collect. |
 | `vo.bridge.league.carrierExposedEnemy.2` | carrierExposedEnemy | We can reach their Carrier. Close the deal. |
 | `vo.bridge.league.surge.1` | surge | Surge. Supply is cheap, spend it. |
@@ -167,6 +167,7 @@ For the audio pass. Source of truth: `src/client/data/announcer.json` (a test fa
 All 96 lines are recorded and in `public/audio/manifest.json` under their line ids (`public/audio/voice/bridge_<faction>_<event>_<n>.mp3`, `intercept_<event>_<n>.mp3`), so the client now speaks them instead of showing a caption only. Voices and their ids are listed in `docs/status/audio.md`.
 
 - The three officers are played through a light intercom band-pass; the intercept through a narrow radio band with grit and static under it.
-- Sixteen clips ran over 3.45 seconds as spoken and were tightened by up to 15% in tempo (pitch kept). Five are still over the 3.5 second limit: `bridge.dominion.matchStart.1` (3.70 s), `bridge.league.matchStart.2` (3.97 s), `bridge.dominion.bastionHit.2` (3.70 s), `bridge.league.bastionFallenOwn.1` (3.77 s) and `bridge.league.carrierExposedOwn.2` (3.67 s). Shorten those texts or accept the overrun, then regenerate with `node --env-file=.env.local tools/audio/gen-audio.mjs --only <line id> --force`.
+- Every clip is 3.45 seconds or shorter. Five lines were shortened in the text to fit (Brenk `matchStart.1` and `bastionHit.2`, Corso `matchStart.2`, `bastionFallenOwn.1` and `carrierExposedOwn.2`); thirteen clips are tightened by up to 15% in tempo (pitch kept).
+- All 96 passed a speech-to-text check against the script; "Bastion" is transcribed as "Bastian" in two clips, which is a spelling, not a different word.
 - The generic `vo.officer.*` launch-officer lines are kept, re-recorded with one voice: the match-sound mapping still calls them for moments the bridge officers do not cover (inbound lanes, Strike ready, hull critical, one minute). Where both would speak at the same moment, the client decides which channel wins; nothing was retired.
 - Not judged by ear yet: listen on `/sounds.html`.

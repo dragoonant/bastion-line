@@ -1,0 +1,1127 @@
+{
+ "vo.varen.launch": {
+  "ok": true,
+  "text": "Kestrel Zero, on the rail. Launching.",
+  "heard": "Kestrel Zero on the rail. Launching.",
+  "stamp": 1798102642706.163
+ },
+ "vo.varen.attack": {
+  "ok": true,
+  "text": "Target locked. Taking the shot.",
+  "heard": "Target locked. Taking the shot.",
+  "stamp": 1798102841275.1716
+ },
+ "vo.varen.skill": {
+  "ok": true,
+  "text": "She was built to fly. Watch this.",
+  "heard": "She was built to fly. Watch this.",
+  "stamp": 1798102842697.473
+ },
+ "vo.officer.match_start": {
+  "ok": true,
+  "text": "All rails, stand by. Launch when ready, Commander.",
+  "heard": "All rails, stand by. Launch when ready, Commander.",
+  "stamp": 1798103026504.6506
+ },
+ "vo.officer.rail_away": {
+  "ok": true,
+  "text": "Rail away.",
+  "heard": "Rail away.",
+  "stamp": 1798103027530.6848
+ },
+ "vo.officer.contact": {
+  "ok": true,
+  "text": "Contact. Enemy Rig on the line.",
+  "heard": "Contact. Enemy rig on the line.",
+  "stamp": 1798103028994.3877
+ },
+ "vo.officer.inbound_lane1": {
+  "ok": true,
+  "text": "Inbound, lane one.",
+  "heard": "Inbound, lane one.",
+  "stamp": 1798103030109.0588
+ },
+ "vo.officer.inbound_lane2": {
+  "ok": true,
+  "text": "Inbound, lane two.",
+  "heard": "Inbound, lane two.",
+  "stamp": 1798103031148.3623
+ },
+ "vo.officer.bastion_down": {
+  "ok": true,
+  "text": "Bastion down.",
+  "heard": "Bastion down.",
+  "stamp": 1798103032105.5332
+ },
+ "vo.officer.bastion1_breached": {
+  "ok": true,
+  "text": "Bastion one breached.",
+  "heard": "Bastion one breached.",
+  "stamp": 1798103033255.8562
+ },
+ "vo.officer.bastion2_breached": {
+  "ok": true,
+  "text": "Bastion two breached.",
+  "heard": "Bastion two breached.",
+  "stamp": 1798103034372.6533
+ },
+ "vo.officer.enemy_bastion_breached": {
+  "ok": true,
+  "text": "Enemy Bastion breached. The lane is open.",
+  "heard": "Enemy bastion breached. The lane is open.",
+  "stamp": 1798103035664.2139
+ },
+ "vo.officer.carrier_exposed": {
+  "ok": true,
+  "text": "Carrier exposed.",
+  "heard": "Carrier exposed.",
+  "stamp": 1798103036714.7283
+ },
+ "vo.officer.enemy_carrier_exposed": {
+  "ok": true,
+  "text": "Enemy Carrier exposed. Press the attack.",
+  "heard": "Enemy carrier exposed. Press the attack.",
+  "stamp": 1798103038111.3496
+ },
+ "vo.officer.own_carrier_exposed": {
+  "ok": true,
+  "text": "Our Carrier is exposed. All Sorties, hold the line.",
+  "heard": "Our carrier is exposed. All sorties, hold the line.",
+  "stamp": 1798103040036.3616
+ },
+ "vo.officer.carrier_hit": {
+  "ok": true,
+  "text": "Carrier taking fire.",
+  "heard": "Carrier taking fire.",
+  "stamp": 1798103041031.2756
+ },
+ "vo.officer.hull_critical": {
+  "ok": true,
+  "text": "Hull critical. Damage control to all decks.",
+  "heard": "Hull critical. Damage control to all decks.",
+  "stamp": 1798103042584.995
+ },
+ "vo.officer.surge": {
+  "ok": true,
+  "text": "Surge. All rails hot.",
+  "heard": "Surge. All rails hot.",
+  "stamp": 1798103043891.2832
+ },
+ "vo.officer.strike_ready": {
+  "ok": true,
+  "text": "Strike ready.",
+  "heard": "Strike ready.",
+  "stamp": 1798103044831.3076
+ },
+ "vo.officer.strike_away": {
+  "ok": true,
+  "text": "Strike away.",
+  "heard": "Strike away.",
+  "stamp": 1798103045690.0405
+ },
+ "vo.officer.brace": {
+  "ok": true,
+  "text": "Brace, brace, brace.",
+  "heard": "Brace, brace, brace.",
+  "stamp": 1798103047138.0784
+ },
+ "vo.officer.sortie_down": {
+  "ok": true,
+  "text": "Sortie down. Repair crew moving.",
+  "heard": "Sortie down. Repair crew moving.",
+  "stamp": 1798104511567.892
+ },
+ "vo.officer.splash": {
+  "ok": true,
+  "text": "Splash one.",
+  "heard": "Splash one.",
+  "stamp": 1798103048912.2412
+ },
+ "vo.officer.sortie_ready": {
+  "ok": true,
+  "text": "Sortie ready on the rail.",
+  "heard": "Sortie ready on the rail.",
+  "stamp": 1798103050015.0154
+ },
+ "vo.officer.supply_low": {
+  "ok": true,
+  "text": "Supply is low.",
+  "heard": "Supply is low.",
+  "stamp": 1798103051151.1355
+ },
+ "vo.officer.tactic_away": {
+  "ok": true,
+  "text": "Tactic away.",
+  "heard": "Tactic away.",
+  "stamp": 1798103052184.5754
+ },
+ "vo.officer.one_minute": {
+  "ok": true,
+  "text": "One minute on the clock.",
+  "heard": "One minute on the clock.",
+  "stamp": 1798103053290.0122
+ },
+ "vo.officer.victory": {
+  "ok": true,
+  "text": "Enemy Carrier is down. The line holds, Commander.",
+  "heard": "Enemy carrier is down. The line holds, Commander.",
+  "stamp": 1798103054816.976
+ },
+ "vo.officer.defeat": {
+  "ok": true,
+  "text": "Carrier lost. All hands, abandon ship.",
+  "heard": "Carrier lost. All hands, abandon ship.",
+  "stamp": 1798103056170.7583
+ },
+ "vo.officer.draw": {
+  "ok": true,
+  "text": "Time. Both lines hold.",
+  "heard": "Time. Both lines hold.",
+  "stamp": 1798103057238.3535
+ },
+ "vo.brandt.launch": {
+  "ok": true,
+  "text": "Brandt, taking the field. Hold your ground.",
+  "heard": "Brandt, taking the field. Hold your ground.",
+  "stamp": 1798103059479.1392
+ },
+ "vo.brandt.attack": {
+  "ok": true,
+  "text": "Let them come. Then break them.",
+  "heard": "Let them come, then break them.",
+  "stamp": 1798103060664.5322
+ },
+ "vo.brandt.skill": {
+  "ok": true,
+  "text": "Tarn Deep did not fall. Neither will this line.",
+  "heard": "Tarn Deep did not fall. Neither will this line.",
+  "stamp": 1798103062499.1853
+ },
+ "vo.magpie.launch": {
+  "ok": true,
+  "text": "Magpie on the rail. Meter is running.",
+  "heard": "Magpie on the rail. Meter is running.",
+  "stamp": 1798102844211.629
+ },
+ "vo.magpie.attack": {
+  "ok": true,
+  "text": "Charge is set. Mind your ears.",
+  "heard": "Charge is set. Mind your ears.",
+  "stamp": 1798102845309.5652
+ },
+ "vo.magpie.skill": {
+  "ok": true,
+  "text": "Pay is the same either way. Break it open.",
+  "heard": "Pay is the same either way. Break it open.",
+  "stamp": 1798102846712.4858
+ },
+ "vo.solvik.launch": {
+  "ok": true,
+  "text": "Solvik, on the rail. Straight line.",
+  "heard": "Solvik, on the rail, straight line.",
+  "stamp": 1798102848579.8894
+ },
+ "vo.solvik.attack": {
+  "ok": true,
+  "text": "Lined up. Sending it.",
+  "heard": "Lined up. Sending it.",
+  "stamp": 1798102849609.2605
+ },
+ "vo.solvik.skill": {
+  "ok": true,
+  "text": "The rail runs one way. Mine.",
+  "heard": "The rail runs one way, mine.",
+  "stamp": 1798102851115.932
+ },
+ "vo.corvane.launch": {
+  "ok": true,
+  "text": "Corvane, taking station. Stay behind me.",
+  "heard": "Corvaim, taking station. Stay behind me.",
+  "stamp": 1798102852586.5205,
+  "name": "corvane heard as corvaim"
+ },
+ "vo.corvane.attack": {
+  "ok": true,
+  "text": "You wanted through. Come and try.",
+  "heard": "You wanted through. Come and try.",
+  "stamp": 1798102853742.5051
+ },
+ "vo.corvane.skill": {
+  "ok": true,
+  "text": "Everyone behind me goes home.",
+  "heard": "Everyone behind me goes home.",
+  "stamp": 1798102854925.4678
+ },
+ "vo.ekdal.launch": {
+  "ok": true,
+  "text": "Ekdal, away. Form up on me.",
+  "heard": "Echtel, away. Form up on me.",
+  "stamp": 1798104509315.7805,
+  "name": "ekdal heard as echtel"
+ },
+ "vo.ekdal.attack": {
+  "ok": true,
+  "text": "Got them. Count them after.",
+  "heard": "Got them. Count them after.",
+  "stamp": 1798102857967.3838
+ },
+ "vo.ekdal.skill": {
+  "ok": true,
+  "text": "Look sharp. Here we go.",
+  "heard": "Look sharp. Here we go.",
+  "stamp": 1798102859015.9167
+ },
+ "vo.merrow.launch": {
+  "ok": true,
+  "text": "Merrow, launching. Mind the door.",
+  "heard": "Marrow launching. Mind the door.",
+  "stamp": 1798102860166.3694,
+  "name": "merrow heard as marrow"
+ },
+ "vo.merrow.attack": {
+  "ok": true,
+  "text": "Door is open. Going through.",
+  "heard": "Door is open. Going through.",
+  "stamp": 1798102861097.706
+ },
+ "vo.merrow.skill": {
+  "ok": true,
+  "text": "A door is only a promise.",
+  "heard": "A door is only a promise.",
+  "stamp": 1798102862066.101
+ },
+ "vo.halvard.launch": {
+  "ok": true,
+  "text": "Halvard, up. Late, as usual.",
+  "heard": "Halvard, up. Late, as usual.",
+  "stamp": 1798103063941.245
+ },
+ "vo.halvard.attack": {
+  "ok": true,
+  "text": "One shot. That is all it needs.",
+  "heard": "One shot. That is all it needs.",
+  "stamp": 1798103065392.3188
+ },
+ "vo.halvard.skill": {
+  "ok": true,
+  "text": "Late is another word for decisive.",
+  "heard": "Late is another word for decisive.",
+  "stamp": 1798103066658.572
+ },
+ "vo.arkos.launch": {
+  "ok": true,
+  "text": "Arkos, outbound. I will bring them back.",
+  "heard": "Arkos, outbound. I will bring them back.",
+  "stamp": 1798103068260.931
+ },
+ "vo.arkos.attack": {
+  "ok": true,
+  "text": "Clear the lane. Coming through.",
+  "heard": "Clear the lane. Coming through.",
+  "stamp": 1798103069354.1362
+ },
+ "vo.arkos.skill": {
+  "ok": true,
+  "text": "No one is gone until I stop looking.",
+  "heard": "No one is gone until I stop looking.",
+  "stamp": 1798103070838.8699
+ },
+ "vo.krall.launch": {
+  "ok": true,
+  "text": "Krall, on the line. Heads down.",
+  "heard": "Crawl on the line. Heads down.",
+  "stamp": 1798102863352.1677,
+  "name": "krall heard as crawl"
+ },
+ "vo.krall.attack": {
+  "ok": true,
+  "text": "I know where they are. Firing.",
+  "heard": "I know where they are. Firing.",
+  "stamp": 1798102864514.351
+ },
+ "vo.krall.skill": {
+  "ok": true,
+  "text": "Habit keeps me. Guns up.",
+  "heard": "Habit keeps me. Guns up.",
+  "stamp": 1798102865726.276
+ },
+ "vo.voss.launch": {
+  "ok": true,
+  "text": "Voss, going under. Do not wait up.",
+  "heard": "Voss, going under. Do not wait up.",
+  "stamp": 1798102866992.8672
+ },
+ "vo.voss.attack": {
+  "ok": true,
+  "text": "Walls are for opening. Fire.",
+  "heard": "Walls are for opening. Fire.",
+  "stamp": 1798102868142.3054
+ },
+ "vo.voss.skill": {
+  "ok": true,
+  "text": "Pushing from below. Stand clear.",
+  "heard": "Pushing from below. Stand clear.",
+  "stamp": 1798102869244.291
+ },
+ "vo.hroch.launch": {
+  "ok": true,
+  "text": "Hroch. The ground is mine.",
+  "heard": "Croak. The ground is mine.",
+  "stamp": 1798104510352.637,
+  "name": "hroch heard as croak"
+ },
+ "vo.hroch.attack": {
+  "ok": true,
+  "text": "Asked politely. Now this.",
+  "heard": "Asked politely. Now this.",
+  "stamp": 1798102871670.4207
+ },
+ "vo.hroch.skill": {
+  "ok": true,
+  "text": "Hold. Then hold some more.",
+  "heard": "Hold. Then hold some more.",
+  "stamp": 1798102872685.921
+ },
+ "vo.stahl.launch": {
+  "ok": true,
+  "text": "Stahl, launching. Same as always.",
+  "heard": "Stall, launching. Same as always.",
+  "stamp": 1798102874084.908,
+  "name": "stahl heard as stall"
+ },
+ "vo.stahl.attack": {
+  "ok": true,
+  "text": "Target marked. It ends here.",
+  "heard": "Target marked. It ends here.",
+  "stamp": 1798102875254.8086
+ },
+ "vo.stahl.skill": {
+  "ok": true,
+  "text": "Habit is what is left after fear.",
+  "heard": "Habit is what is left after fear.",
+  "stamp": 1798102876546.5525
+ },
+ "vo.lindt.launch": {
+  "ok": true,
+  "text": "Lindt, away. Plenty of time.",
+  "heard": "Lint, away. Plenty of time.",
+  "stamp": 1798103072048.7012,
+  "name": "lindt heard as lint"
+ },
+ "vo.lindt.attack": {
+  "ok": true,
+  "text": "Timer is set. Three, two, one.",
+  "heard": "Timer is set. Three, two, one.",
+  "stamp": 1798103073471.629
+ },
+ "vo.lindt.skill": {
+  "ok": true,
+  "text": "The clock tightens. I do not.",
+  "heard": "The clock tightens. I do not.",
+  "stamp": 1798103075008.0466
+ },
+ "vo.ostrow.launch": {
+  "ok": true,
+  "text": "Ostrow, on the field. Brick by brick.",
+  "heard": "Ostrow, on the field, brick by brick.",
+  "stamp": 1798103076750.0583
+ },
+ "vo.ostrow.attack": {
+  "ok": true,
+  "text": "Stand back. This one is heavy.",
+  "heard": "Stand back. This one is heavy.",
+  "stamp": 1798103077889.2578
+ },
+ "vo.ostrow.skill": {
+  "ok": true,
+  "text": "Lost a wall? I will raise another.",
+  "heard": "Lost a wall? I will raise another.",
+  "stamp": 1798103079149.3877
+ },
+ "vo.sprat.launch": {
+  "ok": true,
+  "text": "Sprat, off the rail. Try to keep up.",
+  "heard": "Sprat, off the rail. Try to keep up.",
+  "stamp": 1798102877999.3599
+ },
+ "vo.sprat.attack": {
+  "ok": true,
+  "text": "Small fish, big bite. Here it comes.",
+  "heard": "Small fish, big bite. Here it comes.",
+  "stamp": 1798102879419.5037
+ },
+ "vo.sprat.skill": {
+  "ok": true,
+  "text": "Want me? You will have to run.",
+  "heard": "Want me? You will have to run.",
+  "stamp": 1798102880732.7815
+ },
+ "vo.cinder.launch": {
+  "ok": true,
+  "text": "Cinder, launching. Light it.",
+  "heard": "Cinder launching. Light it.",
+  "stamp": 1798102882033.6873
+ },
+ "vo.cinder.attack": {
+  "ok": true,
+  "text": "Point it. Leave it. Burn.",
+  "heard": "Point it, leave it, burn.",
+  "stamp": 1798102883364.699
+ },
+ "vo.cinder.skill": {
+  "ok": true,
+  "text": "Now it burns. Now it all burns.",
+  "heard": "Now it burns. Now it all burns.",
+  "stamp": 1798102884868.9153
+ },
+ "vo.tinker.launch": {
+  "ok": true,
+  "text": "Tinker, away. She will hold together.",
+  "heard": "Tinker, away. She will hold together.",
+  "stamp": 1798102886291.3262
+ },
+ "vo.tinker.attack": {
+  "ok": true,
+  "text": "It was broken when I got it. Watch.",
+  "heard": "It was broken when I got it. Watch.",
+  "stamp": 1798102887624.155
+ },
+ "vo.tinker.skill": {
+  "ok": true,
+  "text": "A little fix. There. Better.",
+  "heard": "A little fix. There, better.",
+  "stamp": 1798102888741.3418
+ },
+ "vo.fuse.launch": {
+  "ok": true,
+  "text": "Fuse, going out. I count to three.",
+  "heard": "Fuse going out. I count to three.",
+  "stamp": 1798103081188.428
+ },
+ "vo.fuse.attack": {
+  "ok": true,
+  "text": "One, two... close enough!",
+  "heard": "One, two... Close enough.",
+  "stamp": 1798103082576.809
+ },
+ "vo.fuse.skill": {
+  "ok": true,
+  "text": "Short fuse. Cover your ears.",
+  "heard": "Short fuse. Cover your ears.",
+  "stamp": 1798103083874.5962
+ },
+ "vo.rook.launch": {
+  "ok": true,
+  "text": "Rook, in play. Your move.",
+  "heard": "Rook in play. Your move.",
+  "stamp": 1798103086009.0662
+ },
+ "vo.rook.attack": {
+  "ok": true,
+  "text": "Checkmate. You were playing checkers.",
+  "heard": "Checkmate. You were playing checkers.",
+  "stamp": 1798103087308.1409
+ },
+ "vo.rook.skill": {
+  "ok": true,
+  "text": "A sacrifice is a move like any other.",
+  "heard": "A sacrifice is a move like any other.",
+  "stamp": 1798103088679.0215
+ },
+ "vo.lantern.launch": {
+  "ok": true,
+  "text": "Lantern, lit. Eyes on me.",
+  "heard": "Lantern lit. Eyes on me.",
+  "stamp": 1798103089926.009
+ },
+ "vo.lantern.attack": {
+  "ok": true,
+  "text": "Look at me. Not at the others.",
+  "heard": "Look at me, not at the others.",
+  "stamp": 1798103091282.9897
+ },
+ "vo.lantern.skill": {
+  "ok": true,
+  "text": "Follow the light. It leads somewhere.",
+  "heard": "Follow the light. It leads somewhere.",
+  "stamp": 1798103092264.6135
+ },
+ "vo.bridge.concord.matchStart.1": {
+  "ok": true,
+  "text": "Board is green, Commander. Rails are yours.",
+  "heard": "Board is green, Commander. Rails are yours.",
+  "stamp": 1798102889973.4924
+ },
+ "vo.bridge.concord.matchStart.2": {
+  "ok": true,
+  "text": "All stations report ready. Launch when you like.",
+  "heard": "All stations report ready. Launch when you like.",
+  "stamp": 1798102891599.6157
+ },
+ "vo.bridge.dominion.matchStart.1": {
+  "ok": true,
+  "text": "Gates shut, rails warm. Your word, Commander.",
+  "heard": "Gates shut, rails warm. Your word, Commander.",
+  "stamp": 1798104322999.797
+ },
+ "vo.bridge.dominion.matchStart.2": {
+  "ok": true,
+  "text": "Wall is manned. Send them out.",
+  "heard": "Wall is manned. Send them out.",
+  "stamp": 1798102895483.91
+ },
+ "vo.bridge.league.matchStart.1": {
+  "ok": true,
+  "text": "Meter is running, Commander. Let us make it pay.",
+  "heard": "Meter is running, Commander. Let us make it pay.",
+  "stamp": 1798102897051.7556
+ },
+ "vo.bridge.league.matchStart.2": {
+  "ok": true,
+  "text": "Rails are loaded. Spend the seconds well.",
+  "heard": "Rails are loaded. Spend the seconds well.",
+  "stamp": 1798104324073.7317
+ },
+ "vo.bridge.concord.launch.1": {
+  "ok": true,
+  "text": "Clean launch. Good hunting.",
+  "heard": "Clean launch. Good hunting.",
+  "stamp": 1798102900038.0178
+ },
+ "vo.bridge.concord.launch.2": {
+  "ok": true,
+  "text": "Away and climbing.",
+  "heard": "Away and climbing.",
+  "stamp": 1798102901056.4277
+ },
+ "vo.bridge.dominion.launch.1": {
+  "ok": true,
+  "text": "Off the rail. Hold your line out there.",
+  "heard": "Off the rail. Hold your line out there.",
+  "stamp": 1798102902177.7222
+ },
+ "vo.bridge.dominion.launch.2": {
+  "ok": true,
+  "text": "Machine away. Steady.",
+  "heard": "Machine away. Steady.",
+  "stamp": 1798102903429.7954
+ },
+ "vo.bridge.league.launch.1": {
+  "ok": true,
+  "text": "Off the books and on the field.",
+  "heard": "Off the books and on the field.",
+  "stamp": 1798102904663.5242
+ },
+ "vo.bridge.league.launch.2": {
+  "ok": true,
+  "text": "Launched. Bring something back.",
+  "heard": "Launched. Bring something back.",
+  "stamp": 1798102905882.2832
+ },
+ "vo.bridge.concord.firstContact.1": {
+  "ok": true,
+  "text": "Contact. Weapons free.",
+  "heard": "Contact. Weapons free.",
+  "stamp": 1798102906814.2866
+ },
+ "vo.bridge.concord.firstContact.2": {
+  "ok": true,
+  "text": "First contact. Stay sharp.",
+  "heard": "First contact. Stay sharp.",
+  "stamp": 1798102908009.4155
+ },
+ "vo.bridge.dominion.firstContact.1": {
+  "ok": true,
+  "text": "They have found us. Good. Hit back.",
+  "heard": "They have found us. Good. Hit back.",
+  "stamp": 1798102909286.1477
+ },
+ "vo.bridge.dominion.firstContact.2": {
+  "ok": true,
+  "text": "Contact on the line. Stand to.",
+  "heard": "Contact on the line. Stand to.",
+  "stamp": 1798102910324.585
+ },
+ "vo.bridge.league.firstContact.1": {
+  "ok": true,
+  "text": "First shots. The bill starts now.",
+  "heard": "First shots. The bill starts now.",
+  "stamp": 1798102911800.8591
+ },
+ "vo.bridge.league.firstContact.2": {
+  "ok": true,
+  "text": "Contact. Somebody owes us for that paint.",
+  "heard": "Contact. Somebody owes us for that paint.",
+  "stamp": 1798102913346.474
+ },
+ "vo.bridge.concord.bastionHit.1": {
+  "ok": true,
+  "text": "Bastion taking fire. Get a guard on it.",
+  "heard": "Bastian taking fire. Get a guard on it.",
+  "stamp": 1798102914760.13,
+  "name": "bastion heard as bastian"
+ },
+ "vo.bridge.concord.bastionHit.2": {
+  "ok": true,
+  "text": "Our Bastion is under attack.",
+  "heard": "Our bastion is under attack.",
+  "stamp": 1798102915910.636
+ },
+ "vo.bridge.dominion.bastionHit.1": {
+  "ok": true,
+  "text": "They are at the wall. Put a Warden on it.",
+  "heard": "They are at the wall. Put a warden on it.",
+  "stamp": 1798102917168.9
+ },
+ "vo.bridge.dominion.bastionHit.2": {
+  "ok": true,
+  "text": "Bastion is taking hits. Holding, for now.",
+  "heard": "Bastion is taking hits. Holding for now.",
+  "stamp": 1798104325287.8884
+ },
+ "vo.bridge.league.bastionHit.1": {
+  "ok": true,
+  "text": "Someone is denting our Bastion. That comes out of our share.",
+  "heard": "Someone is denting our bastion. That comes out of our share.",
+  "stamp": 1798102920718.6836
+ },
+ "vo.bridge.league.bastionHit.2": {
+  "ok": true,
+  "text": "Bastion under fire. Protect the investment.",
+  "heard": "Bastion under fire. Protect the investment.",
+  "stamp": 1798102922042.661
+ },
+ "vo.bridge.concord.bastionFallenOwn.1": {
+  "ok": true,
+  "text": "Bastion down. Our Carrier is open on that lane.",
+  "heard": "Bastion down. Our carrier is open on that lane.",
+  "stamp": 1798102923527.2512
+ },
+ "vo.bridge.concord.bastionFallenOwn.2": {
+  "ok": true,
+  "text": "We have lost a Bastion. Close the gap.",
+  "heard": "We have lost a bastion. Close the gap.",
+  "stamp": 1798102924758.9304
+ },
+ "vo.bridge.dominion.bastionFallenOwn.1": {
+  "ok": true,
+  "text": "The wall is breached. Fall back on the Carrier and hold.",
+  "heard": "The wall is breached. Fall back on the carrier and hold.",
+  "stamp": 1798102926356.4265
+ },
+ "vo.bridge.dominion.bastionFallenOwn.2": {
+  "ok": true,
+  "text": "Bastion lost. They will pay for every stone.",
+  "heard": "Bastion lost. They will pay for every stone.",
+  "stamp": 1798102928075.8264
+ },
+ "vo.bridge.league.bastionFallenOwn.1": {
+  "ok": true,
+  "text": "Bastion written off. Guard the Carrier.",
+  "heard": "Bastian written off. Guard the carrier.",
+  "stamp": 1798104326494.8774,
+  "name": "bastion heard as bastian"
+ },
+ "vo.bridge.league.bastionFallenOwn.2": {
+  "ok": true,
+  "text": "There goes a Bastion. Cut the losses, hold the lane.",
+  "heard": "There goes a bastion. Cut the losses, hold the lane.",
+  "stamp": 1798102932116.739
+ },
+ "vo.bridge.concord.bastionFallenEnemy.1": {
+  "ok": true,
+  "text": "Enemy Bastion down. The lane is open, push through.",
+  "heard": "Enemy Bastion down. The lane is open. Push through.",
+  "stamp": 1798102933488.1858
+ },
+ "vo.bridge.concord.bastionFallenEnemy.2": {
+  "ok": true,
+  "text": "Bastion destroyed. Their Carrier is in reach.",
+  "heard": "Bastion destroyed. Their carrier is in reach.",
+  "stamp": 1798102935068.7761
+ },
+ "vo.bridge.dominion.bastionFallenEnemy.1": {
+  "ok": true,
+  "text": "Their wall is down. Walk through it.",
+  "heard": "Their wall is down. Walk through it.",
+  "stamp": 1798102936300.0005
+ },
+ "vo.bridge.dominion.bastionFallenEnemy.2": {
+  "ok": true,
+  "text": "Enemy Bastion broken. Forward.",
+  "heard": "Enemy bastion broken. Forward.",
+  "stamp": 1798102937363.548
+ },
+ "vo.bridge.league.bastionFallenEnemy.1": {
+  "ok": true,
+  "text": "Enemy Bastion scrapped. Collect on that lane.",
+  "heard": "Enemy bastion scrapped. Collect on that lane.",
+  "stamp": 1798102938794.2048
+ },
+ "vo.bridge.league.bastionFallenEnemy.2": {
+  "ok": true,
+  "text": "That is one Bastion off their ledger. Keep going.",
+  "heard": "That is one bastion off their ledger. Keep going.",
+  "stamp": 1798102940305.41
+ },
+ "vo.bridge.concord.carrierExposedOwn.1": {
+  "ok": true,
+  "text": "They can reach the Carrier. Everything back to that lane.",
+  "heard": "They can reach the carrier. Everything back to that lane.",
+  "stamp": 1798102941846.2498
+ },
+ "vo.bridge.concord.carrierExposedOwn.2": {
+  "ok": true,
+  "text": "Carrier exposed. Defend the deck.",
+  "heard": "Carrier exposed. Defend the deck.",
+  "stamp": 1798102943238.8855
+ },
+ "vo.bridge.dominion.carrierExposedOwn.1": {
+  "ok": true,
+  "text": "They are inside the wall. Defend the Carrier.",
+  "heard": "They are inside the wall. Defend the carrier.",
+  "stamp": 1798102944509.7725
+ },
+ "vo.bridge.dominion.carrierExposedOwn.2": {
+  "ok": true,
+  "text": "Carrier is open to them. Nobody gets past.",
+  "heard": "Carrier is open to them. Nobody gets past.",
+  "stamp": 1798102946074.3928
+ },
+ "vo.bridge.league.carrierExposedOwn.1": {
+  "ok": true,
+  "text": "They have a line on the Carrier. That is the whole account, Commander.",
+  "heard": "They have a line on the carrier. That is the whole account, Commander.",
+  "stamp": 1798102947502.6829
+ },
+ "vo.bridge.league.carrierExposedOwn.2": {
+  "ok": true,
+  "text": "Carrier exposed. Everything we own is on it.",
+  "heard": "Carrier exposed. Everything we own is on it.",
+  "stamp": 1798104327856.6748
+ },
+ "vo.bridge.concord.carrierExposedEnemy.1": {
+  "ok": true,
+  "text": "Their Carrier is exposed. Take the shot.",
+  "heard": "Their carrier is exposed. Take the shot.",
+  "stamp": 1798102950658.4944
+ },
+ "vo.bridge.concord.carrierExposedEnemy.2": {
+  "ok": true,
+  "text": "We have a line on their Carrier. Press it.",
+  "heard": "We have a line on their carrier. Press it.",
+  "stamp": 1798102952001.3345
+ },
+ "vo.bridge.dominion.carrierExposedEnemy.1": {
+  "ok": true,
+  "text": "Their Carrier is open. Finish the siege.",
+  "heard": "Their carrier is open. Finish the siege.",
+  "stamp": 1798102953253.2678
+ },
+ "vo.bridge.dominion.carrierExposedEnemy.2": {
+  "ok": true,
+  "text": "Nothing between us and their Carrier now.",
+  "heard": "Nothing between us and their carrier now.",
+  "stamp": 1798102954473.749
+ },
+ "vo.bridge.league.carrierExposedEnemy.1": {
+  "ok": true,
+  "text": "Their Carrier is open. Time to collect.",
+  "heard": "Their carrier is open. Time to collect.",
+  "stamp": 1798102955842.541
+ },
+ "vo.bridge.league.carrierExposedEnemy.2": {
+  "ok": true,
+  "text": "We can reach their Carrier. Close the deal.",
+  "heard": "We can reach their carrier, close the deal.",
+  "stamp": 1798102957314.2852
+ },
+ "vo.bridge.concord.surge.1": {
+  "ok": true,
+  "text": "Surge. All rails hot, Supply is flowing.",
+  "heard": "Surge. All rails hot. Supply is flowing.",
+  "stamp": 1798102959154.3418
+ },
+ "vo.bridge.concord.surge.2": {
+  "ok": true,
+  "text": "Surge is on. Launch everything.",
+  "heard": "Surge is on. Launch everything.",
+  "stamp": 1798102960510.7444
+ },
+ "vo.bridge.dominion.surge.1": {
+  "ok": true,
+  "text": "Surge. Empty the hangar.",
+  "heard": "Surge, empty the hangar.",
+  "stamp": 1798102961821.2644
+ },
+ "vo.bridge.dominion.surge.2": {
+  "ok": true,
+  "text": "The reserves are released. Send them all.",
+  "heard": "The reserves are released. Send them all.",
+  "stamp": 1798102963043.5105
+ },
+ "vo.bridge.league.surge.1": {
+  "ok": true,
+  "text": "Surge. Supply is cheap, spend it.",
+  "heard": "Surge. Supply is cheap. Spend it.",
+  "stamp": 1798102964528.868
+ },
+ "vo.bridge.league.surge.2": {
+  "ok": true,
+  "text": "Surge is running. Everything goes on the table.",
+  "heard": "Surge is running. Everything goes on the table.",
+  "stamp": 1798102966259.429
+ },
+ "vo.bridge.concord.strikePerfect.1": {
+  "ok": true,
+  "text": "Perfect timing. Textbook.",
+  "heard": "Perfect timing. Textbook.",
+  "stamp": 1798102967364.4978
+ },
+ "vo.bridge.concord.strikePerfect.2": {
+  "ok": true,
+  "text": "Dead on the mark.",
+  "heard": "Dead on the mark.",
+  "stamp": 1798102968325.4304
+ },
+ "vo.bridge.dominion.strikePerfect.1": {
+  "ok": true,
+  "text": "Right on the mark. That is how it is done.",
+  "heard": "Right on the mark. That is how it is done.",
+  "stamp": 1798102969845.9834
+ },
+ "vo.bridge.dominion.strikePerfect.2": {
+  "ok": true,
+  "text": "Perfect. They felt that in the keel.",
+  "heard": "Perfect. They felt that in the keel.",
+  "stamp": 1798102971452.5637
+ },
+ "vo.bridge.league.strikePerfect.1": {
+  "ok": true,
+  "text": "Perfect. Worth every segment.",
+  "heard": "Perfect. Worth every segment.",
+  "stamp": 1798102972796.3718
+ },
+ "vo.bridge.league.strikePerfect.2": {
+  "ok": true,
+  "text": "On the mark. Full value.",
+  "heard": "On the mark. Full value.",
+  "stamp": 1798102974110.4097
+ },
+ "vo.bridge.concord.overdrive.1": {
+  "ok": true,
+  "text": "Overdrive. All machines, full burn.",
+  "heard": "Overdrive. All machines, full burn.",
+  "stamp": 1798102975275.2373
+ },
+ "vo.bridge.concord.overdrive.2": {
+  "ok": true,
+  "text": "Limiters off. Go, go, go.",
+  "heard": "Limiters off. Go, go, go.",
+  "stamp": 1798102976549.2542
+ },
+ "vo.bridge.dominion.overdrive.1": {
+  "ok": true,
+  "text": "Overdrive. Every machine forward, now.",
+  "heard": "Overdrive. Every machine forward now.",
+  "stamp": 1798102977846.65
+ },
+ "vo.bridge.dominion.overdrive.2": {
+  "ok": true,
+  "text": "Break the seals. All of them, at once.",
+  "heard": "Break the seals, all of them, at once.",
+  "stamp": 1798102979084.7312
+ },
+ "vo.bridge.league.overdrive.1": {
+  "ok": true,
+  "text": "Overdrive. We are all in, Commander.",
+  "heard": "Overdrive. We are all in, Commander.",
+  "stamp": 1798102980618.4172
+ },
+ "vo.bridge.league.overdrive.2": {
+  "ok": true,
+  "text": "Burn the reserve. One push, everything.",
+  "heard": "Burn the reserve. One push, everything.",
+  "stamp": 1798102982209.277
+ },
+ "vo.bridge.concord.jointStrike.1": {
+  "ok": true,
+  "text": "Joint Strike. Both machines, together.",
+  "heard": "Joint strike. Both machines together.",
+  "stamp": 1798102983792.6965
+ },
+ "vo.bridge.concord.jointStrike.2": {
+  "ok": true,
+  "text": "Two on the mark. Fire as one.",
+  "heard": "Two on the mark. Fire as one.",
+  "stamp": 1798102985119.9907
+ },
+ "vo.bridge.dominion.jointStrike.1": {
+  "ok": true,
+  "text": "Joint Strike. Hammer and anvil.",
+  "heard": "Joint strike, hammer and anvil.",
+  "stamp": 1798102986372.2766
+ },
+ "vo.bridge.dominion.jointStrike.2": {
+  "ok": true,
+  "text": "Both together. Break them.",
+  "heard": "Both together, break them.",
+  "stamp": 1798102987577.3647
+ },
+ "vo.bridge.league.jointStrike.1": {
+  "ok": true,
+  "text": "Joint Strike. Two for the price of one.",
+  "heard": "Joint strike. Two for the price of one.",
+  "stamp": 1798102988965.3772
+ },
+ "vo.bridge.league.jointStrike.2": {
+  "ok": true,
+  "text": "Both machines on one target. Make it count.",
+  "heard": "Both machines on one target. Make it count.",
+  "stamp": 1798102990579.0635
+ },
+ "vo.bridge.concord.victory.1": {
+  "ok": true,
+  "text": "Their Carrier is finished. Well flown, Commander.",
+  "heard": "Their carrier is finished. Well flown, Commander.",
+  "stamp": 1798102992248.9507
+ },
+ "vo.bridge.concord.victory.2": {
+  "ok": true,
+  "text": "Victory. Bring them home.",
+  "heard": "Victory. Bring them home.",
+  "stamp": 1798102993656.2383
+ },
+ "vo.bridge.dominion.victory.1": {
+  "ok": true,
+  "text": "It is done. The wall stands, Commander.",
+  "heard": "It is done. The wall stands, Commander.",
+  "stamp": 1798102995131.7725
+ },
+ "vo.bridge.dominion.victory.2": {
+  "ok": true,
+  "text": "Victory. Stand the crews down.",
+  "heard": "Victory. Stand the crews down.",
+  "stamp": 1798102996348.2283
+ },
+ "vo.bridge.league.victory.1": {
+  "ok": true,
+  "text": "Paid in full. Good work, Commander.",
+  "heard": "Paid in full. Good work, Commander.",
+  "stamp": 1798102997612.6365
+ },
+ "vo.bridge.league.victory.2": {
+  "ok": true,
+  "text": "Victory. That one goes in the black.",
+  "heard": "Victory. That one goes in the black.",
+  "stamp": 1798102998676.5212
+ },
+ "vo.bridge.concord.defeat.1": {
+  "ok": true,
+  "text": "We have lost the deck. Get the crews out.",
+  "heard": "We have lost the deck. Get the crews out.",
+  "stamp": 1798103000360.8147
+ },
+ "vo.bridge.concord.defeat.2": {
+  "ok": true,
+  "text": "That is the match. We will fly again.",
+  "heard": "That is the match. We will fly again.",
+  "stamp": 1798103001635.9658
+ },
+ "vo.bridge.dominion.defeat.1": {
+  "ok": true,
+  "text": "The wall is down. Pull them back.",
+  "heard": "The wall is down. Pull them back.",
+  "stamp": 1798103002770.8
+ },
+ "vo.bridge.dominion.defeat.2": {
+  "ok": true,
+  "text": "Lost. We rebuild. We always rebuild.",
+  "heard": "Lost. We rebuild. We always rebuild.",
+  "stamp": 1798103004228.3643
+ },
+ "vo.bridge.league.defeat.1": {
+  "ok": true,
+  "text": "That is a loss on the books. Salvage what you can.",
+  "heard": "That is a loss on the books. Salvage what you can.",
+  "stamp": 1798103006000.449
+ },
+ "vo.bridge.league.defeat.2": {
+  "ok": true,
+  "text": "We are out. Write it off and come back.",
+  "heard": "We are out. Write it off and come back.",
+  "stamp": 1798103007529.8481
+ },
+ "vo.intercept.enemyStrike.1": {
+  "ok": true,
+  "text": "Strike authorised. Fire on my mark.",
+  "heard": "Strike authorized. Fire on my mark.",
+  "stamp": 1798103008730.5608
+ },
+ "vo.intercept.enemyStrike.2": {
+  "ok": true,
+  "text": "All segments to the Strike. Now.",
+  "heard": "All segments to the strike now.",
+  "stamp": 1798103009963.846
+ },
+ "vo.intercept.enemyBastionLost.1": {
+  "ok": true,
+  "text": "We have lost a Bastion. Pull back to the Carrier.",
+  "heard": "We have lost a bastion. Pull back to the carrier.",
+  "stamp": 1798103011899.9368
+ },
+ "vo.intercept.enemyBastionLost.2": {
+  "ok": true,
+  "text": "Bastion is gone. Cover the gap.",
+  "heard": "Bastion is gone. Cover the gap.",
+  "stamp": 1798103013091.5508
+ },
+ "vo.intercept.enemyOverdrive.1": {
+  "ok": true,
+  "text": "All machines, Overdrive. Break their line.",
+  "heard": "All machines, overdrive. Break their line.",
+  "stamp": 1798103014439.7122
+ },
+ "vo.intercept.enemyOverdrive.2": {
+  "ok": true,
+  "text": "Everything forward. Now.",
+  "heard": "Everything forward, now.",
+  "stamp": 1798103015621.792
+ },
+ "vo.intercept.enemyJointStrike.1": {
+  "ok": true,
+  "text": "Joint Strike. Both of you, on that target.",
+  "heard": "Joint strike, both of you, on that target.",
+  "stamp": 1798103017118.007
+ },
+ "vo.intercept.enemyJointStrike.2": {
+  "ok": true,
+  "text": "Two machines, one mark. Fire.",
+  "heard": "Two machines, one mark. Fire!",
+  "stamp": 1798103018683.87
+ },
+ "vo.intercept.enemyCarrierExposed.1": {
+  "ok": true,
+  "text": "They can reach the Carrier. All units, fall back.",
+  "heard": "They can reach the carrier. All units, fall back.",
+  "stamp": 1798103020298.1965
+ },
+ "vo.intercept.enemyCarrierExposed.2": {
+  "ok": true,
+  "text": "Carrier is exposed. Defend it.",
+  "heard": "Carrier is exposed. Defend it.",
+  "stamp": 1798103021543.9453
+ },
+ "vo.intercept.enemyDefeat.1": {
+  "ok": true,
+  "text": "Carrier is lost. All hands, abandon.",
+  "heard": "Carrier is lost. All hands, abandon.",
+  "stamp": 1798103023184.059
+ },
+ "vo.intercept.enemyDefeat.2": {
+  "ok": true,
+  "text": "We are finished. Break off.",
+  "heard": "We are finished. Break off.",
+  "stamp": 1798103024503.096
+ }
+}

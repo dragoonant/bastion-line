@@ -456,12 +456,21 @@ function processMusic(id) {
     const src = decode(path.join(dir, t))
     if (c.sting) {
       let d = trim(src, -45, -50, 0.01, 0.2)
+      const tail = source === 'elevenlabs' ? c.el?.tail : 0
+      if (tail && frames(d) / SR > tail) { d = slice(d, frames(d) - Math.round(tail * SR), frames(d)); fade(d, 0.06, 0.2) }
       if (frames(d) / SR > c.maxLen) { d = slice(d, 0, Math.round(c.maxLen * SR)); fade(d, 0.005, 2) } else fade(d, 0.005, 0.2)
       return { t, d, info: { sting: true }, score: rmsOf(d) > 0.005 ? frames(d) / SR : -100 }
     }
-    const f = findLoop(src, c.bpm, c.loop.bars)
+    // try the longest loop that fits and shorter ones (whole 4-bar phrases); a clearly better join wins over length
+    const lens = source === 'elevenlabs' ? [0, 4, 8, 12, 16] : [0]
+    let f = null
+    for (const less of lens) {
+      if (c.loop.bars - less < 12) break
+      const g = findLoop(src, c.bpm, c.loop.bars - less)
+      if (g && (!f || (g.bars < f.bars && g.corr - 0.004 * (f.bars - g.bars) > f.corr))) f = f && g.bars >= f.bars ? f : g
+    }
     if (!f) return { t, score: -100 }
-    const d = buildLoop(src, f.a, f.L, Math.round(0.25 * SR))
+    const d = buildLoop(src, f.a, f.L, Math.round((c.el?.xfade ?? 0.25) * SR))
     return { t, d, info: { loopStart: +d.loopStart.toFixed(4), loopEnd: +d.loopEnd.toFixed(4), beat: +f.beat.toFixed(5), bars: f.bars, bpmFound: +f.bpm.toFixed(2), loopCorr: +f.corr.toFixed(3), from: +(f.a / SR).toFixed(2) }, score: f.corr }
   }).sort((a, b) => b.score - a.score)
   const pickIdx = c.take !== undefined ? cands.findIndex((x) => x.t.startsWith(`take_${c.take}.`)) : 0

@@ -6,11 +6,11 @@ Date: 2026-12-23. Owner: evilgouki. This replaces every placeholder from the loc
 
 | kind | count | files | size |
 |---|---|---|---|
-| Effects | 80 cues (77 replaced, 3 new: `strike.joint`, `overdrive`, `lock.on`) | 189 takes | 3.2 MB |
-| Music | 9 tracks: title, hangar (deck builder and collection), intro sting, battle_a, battle_b, surge, victory and defeat stingers, reward | 9 | 7.0 MB |
+| Effects | 80 cues (77 replaced, 3 new: `strike.joint`, `overdrive`, `lock.on`) | 188 takes | 3.2 MB |
+| Music | 9 tracks: title, hangar (deck builder and collection), intro sting, battle_a, battle_b, surge, victory and defeat stingers, reward | 9 | 6.3 MB |
 | Voice | 186 lines: 27 launch officer, 63 Operator (21 Operators, 3 each), 84 bridge officer (3 officers, 28 each), 12 enemy intercept | 186 | 3.4 MB |
 
-384 files, 13.7 MB, all mp3 with no metadata tags. Every manifest entry now carries `source: elevenlabs`; no local placeholder is still in use. The placeholders are in git history (commit 8f9207b) and their prompts are still in `tools/audio/prompts.json` (`--provider local`).
+383 files, 13.0 MB, all mp3 with no metadata tags. Every manifest entry now carries `source: elevenlabs`; no local placeholder is still in use. The placeholders are in git history (commit 8f9207b) and their prompts are still in `tools/audio/prompts.json` (`--provider local`).
 
 Ids and file names did not change, so the client needs nothing new for the 77 old cues and the old voice lines. New ids: the three effect cues above, `vo.<operator>.launch|attack|skill` for 18 more Operators, and the 96 bridge and intercept line ids from `docs/audio-lines-announcers.md`.
 
@@ -19,14 +19,14 @@ Ids and file names did not change, so the client needs nothing new for the 77 ol
 | | credits |
 |---|---|
 | Account before the pass | 40,000 (0 used) |
-| Measuring costs (one sting, one line, three effects) and one header check | about 250 |
-| Music (9 tracks, 564 s, plus one redo of the intro) | about 6,300 |
-| Voice (186 lines, 6,353 characters) | about 2,500 |
-| Effects (193 takes) | about 2,900 |
-| **Used in all** | **11,746** |
-| Left | 28,254 |
+| First pass: measuring costs, 9 tracks, 186 lines, 193 effect takes, one redo of the intro | 11,746 |
+| Second pass (fixes, below) | 3,177 |
+| **Used in all** | **14,923** |
+| Left | 25,077 |
 
-Measured rates on this account: music 12.5 credits per second, speech about 0.4 per character, effects 10 per second. The estimate before the batch was about 11,900, so the full pass fitted and nothing was held back. The tool prints an estimate with `--dry-run` and stops at `--max-credits`.
+Second pass in detail: hangar and reward regenerated as 110 s renders (2,750), five bridge lines, three other lines and four effects redone (about 240), speech-to-text check of every line (about 185).
+
+Measured rates on this account: music 12.5 credits per second, speech about 0.4 per character, effects 10 per second, speech-to-text about 1 per short line. The tool prints an estimate with `--dry-run` and stops at `--max-credits`.
 
 ## Voice assignments
 
@@ -69,26 +69,35 @@ Operator lines for the 18 Operators who had none were written for this pass from
 
 | track | length | form | loop match |
 |---|---|---|---|
-| title | 60.5 s | loop 24 bars at 96 bpm | 0.151 |
-| hangar | 55.12 s | loop 20 bars at 87.88 bpm | 0.097 |
-| intro | 8 s | sting |  |
-| battle_a | 62.21 s | loop 36 bars at 140 bpm | 0.285 |
-| battle_b | 62.21 s | loop 36 bars at 140 bpm | 0.39 |
-| surge | 48.5 s | loop 28 bars at 140 bpm | 0.525 |
-| victory | 15.82 s | sting |  |
-| defeat | 14.61 s | sting |  |
-| reward | 48.84 s | loop 20 bars at 99.3 bpm | 0.163 |
+| title | 40.5 s | loop 16 bars at 96 bpm | 0.47 |
+| hangar | 44.1 s | loop 16 bars at 88 bpm | 0.71 |
+| intro | 3.2 s | sting | |
+| battle_a | 62.2 s | loop 36 bars at 140 bpm | 0.29 |
+| battle_b | 55.4 s | loop 32 bars at 140 bpm | 0.55 |
+| surge | 41.6 s | loop 24 bars at 140 bpm | 0.56 |
+| victory | 15.8 s | sting | |
+| defeat | 14.6 s | sting | |
+| reward | 58.1 s | loop 24 bars at 100 bpm | 0.62 |
 
-Loops are cut on whole bars from a longer render with a crossfade at the join and 0.25 s of pre-roll and post-roll, as before; battle_a, battle_b and surge are all 140 bpm in D minor so Surge enters on the beat. Music is levelled to -16 LUFS integrated, effects to -16 LUFS (loudest moment), voice to -17; every file peaks under -1 dBTP.
+Loops are cut on whole bars from a longer render with a crossfade at the join and 0.25 s of pre-roll and post-roll; battle_a, battle_b and surge are all 140 bpm in D minor so Surge enters on the beat. The cutter now tries several loop lengths (whole 4-bar phrases) and takes a shorter loop when its join matches clearly better ("loop match" is how alike the sound is on the two sides of the join, 1 is identical). Music is levelled to -16 LUFS integrated, effects to -16 LUFS (loudest moment), voice to -17; every file peaks under -1 dBTP.
+
+Second-pass changes: the title join went from 0.15 to 0.47 by cutting a 16-bar loop from the same render (shorter: 40 s, was 60 s). Hangar and reward were regenerated as 110 s renders with a prompt that asks for one steady pattern, and their joins went from 0.10 and 0.16 to 0.71 and 0.62. battle_b and surge also got better joins from the same search. battle_a keeps its 36 bars (0.29, the lowest now). The intro sting is the last 3.2 s of its render: the end of the drum roll, the chord and its ring.
 
 ## Weak by measurement (my judgement, not by ear)
 
-- **Loop joins**: title (0.15), hangar (0.10) and reward (0.16) have a low match across the join, which is normal for slow pieces with no steady drum pattern but is where a bump would be. Use the Seam button on the review page. The battle and surge joins score higher (0.29 to 0.53).
-- **Intro sting**: the first render was six seconds of silence and one chord, so it was redone with a clearer prompt; the second is 8 s (roll into a chord). It is longer than the old 3 s sting: check that it sits well before the battle loop.
-- **Bridge lines over 3.5 s**: five remain over the limit after tightening (listed in `docs/audio-lines-announcers.md`).
-- **Flat or tonal effects** (low crest, so they may read as a tone, not a hit): ui.hover takes 2 and 3, lock.on (both), status.slow, status.mark, barrier.up, strike.windup, brace.prompt, overdrive, match.draw take 2. Several of these are meant to be tones or swells.
-- **Fewer usable takes than asked**: supply.tick lost two takes and hit.dodge one to the quality check (too quiet or empty after trimming).
-- **Words**: no speech-to-text check was run, so a misread word in a voice line would only be caught by ear.
+- **Loop lengths**: title, hangar and surge loops are 40 to 44 s, under the 60 s first aimed for; the better join was preferred. If they feel repetitive, a longer render of each (about 1,400 credits a track) gives the cutter more room.
+- **battle_a join** (0.29) is the least alike of the loops. Use the Seam button on the review page.
+- **lock.on** is two short electronic blip takes (0.30 and 0.35 s) and stays tonal after the redo, which is its nature. ui.hover, status.slow and brace.prompt were redone and now have a clear attack (crest 9 to 15; one klaxon take of brace.prompt is 4.3).
+- **Other flat or tonal effects**, left as they were because they are meant as tones or swells: status.mark, barrier.up, strike.windup, overdrive, match.draw take 2.
+- **Fewer usable takes than asked**: supply.tick lost two takes and hit.dodge one to the quality check.
+
+## Speech check
+
+`tools/audio/check-voice.mjs` sends every raw voice take to speech-to-text and compares the words with the script (record: `art/audio/voice-check.json`). All 186 lines match. One line was misread on the first pass and redone (`vo.officer.sortie_down`). In nine lines the only difference is the spelling the transcriber gave one of our own names, so how these names are said still needs an ear: Corvane ("Corvaim"), Ekdal ("Echtel"), Merrow ("Marrow"), Krall ("Crawl"), Hroch ("Croak"), Stahl ("Stall"), Lindt ("Lint") and Bastion ("Bastian", twice).
+
+## Bridge lines
+
+All 96 bridge and intercept clips are now 3.45 s or shorter. Five line texts were shortened in `src/client/data/announcer.json` and `docs/audio-lines-announcers.md` and re-recorded; thirteen clips are tightened in tempo by up to 15%.
 
 ## Changes outside the audio folders
 
@@ -96,6 +105,7 @@ Loops are cut on whole bars from a longer render with a crossfade at the join an
 - `src/client/audio.ts`: three names added to the `Cue` type (`strike.joint`, `overdrive`, `lock.on`). No call site was added: the match-sound mapping should call them on the joint Strike hold, the Overdrive event and a lock-on.
 - `tests/client/matchAudio.test.ts`: bridge and intercept ids are not Operators; the launch test no longer assumes some Operators are silent.
 - `tests/client/audio.test.ts`: bridge line ids come from `src/client/data/announcer.json`.
+- `src/client/data/announcer.json`: five bridge line texts shortened to fit 3.5 s (second pass).
 - `package.json`: `@elevenlabs/elevenlabs-js` as a devDependency (tools only; nothing in the browser bundle imports it).
 - The manifest format gained one optional field, `source`; the player ignores it.
 
@@ -123,11 +133,12 @@ The key stays in the gitignored `.env.local`; the SDK reads it from the environm
 - Cost of a run without spending: `node tools/audio/gen-audio.mjs --dry-run --force --only <cue>`
 - One cue again: `node --env-file=.env.local tools/audio/gen-audio.mjs --only <cue> --force` (`surge` is both an effect and a track: add `--kind sfx` or `--kind music`)
 - Re-level and rebuild the manifest from the raw files: `node tools/audio/gen-audio.mjs --process-only`
+- Speech check: `node --env-file=.env.local tools/audio/check-voice.mjs` (only new or changed lines are sent)
 - Raw downloads and the exact request for each are under `art/audio/raw/el/` (gitignored).
 
 ## Left to do
 
 - The owner's listen on `/sounds.html`; redo what is marked.
 - Call sites for `strike.joint`, `overdrive`, `lock.on` in the match-sound mapping.
-- The signature-film comms lines (text in `src/scene/signature/`) are not voiced.
+- **Signature-film comms lines are not voiced.** They are not data: each chassis file in `src/scene/signature/` builds its lines in code (two lines, the shouted move name and one of five verdicts), and any of the 21 Operators can fly any of the 25 chassis, so one voice per Operator means about 4,200 clips and roughly 30,000 credits, more than the account has left. The scene also has no sound hook for them. A workable smaller version would be the shouted move name only, or lines voiced for the three hook Operators only; that needs a decision and a line table in data first.
 - One battle theme per faction or environment was not made: the manifest has two battle variants that alternate, and that structure was kept.

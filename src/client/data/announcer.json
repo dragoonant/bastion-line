@@ -42,12 +42,12 @@
           "All stations report ready. Launch when you like."
         ],
         "dominion": [
-          "Gates are shut and the rails are warm. Your word, Commander.",
+          "Gates shut, rails warm. Your word, Commander.",
           "Wall is manned. Send them out."
         ],
         "league": [
           "Meter is running, Commander. Let us make it pay.",
-          "Rails are loaded. Every second costs, so spend them well."
+          "Rails are loaded. Spend the seconds well."
         ]
       }
     },
@@ -106,7 +106,7 @@
         ],
         "dominion": [
           "They are at the wall. Put a Warden on it.",
-          "Bastion is taking hits. It will hold a while. Not forever."
+          "Bastion is taking hits. Holding, for now."
         ],
         "league": [
           "Someone is denting our Bastion. That comes out of our share.",
@@ -130,7 +130,7 @@
           "Bastion lost. They will pay for every stone."
         ],
         "league": [
-          "Bastion written off. Guard the Carrier or we lose the lot.",
+          "Bastion written off. Guard the Carrier.",
           "There goes a Bastion. Cut the losses, hold the lane."
         ]
       }
@@ -173,7 +173,7 @@
         ],
         "league": [
           "They have a line on the Carrier. That is the whole account, Commander.",
-          "Carrier exposed. Everything we own is on that deck."
+          "Carrier exposed. Everything we own is on it."
         ]
       }
     },

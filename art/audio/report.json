@@ -72,34 +72,23 @@
    "cue": "ui.hover",
    "source": "elevenlabs",
    "take": "take_0.mp3",
-   "dur": 0.15,
-   "crest": 17.3,
-   "lufsM": -26.5,
-   "tp": -1.1,
-   "gain": 17.9,
-   "bytes": 2320
+   "dur": 0.134,
+   "crest": 14.9,
+   "lufsM": -27.6,
+   "tp": -1,
+   "gain": 13.2,
+   "bytes": 2084
   },
   "sfx/ui_hover_2.mp3": {
    "cue": "ui.hover",
    "source": "elevenlabs",
    "take": "take_1.mp3",
    "dur": 0.15,
-   "crest": 2.4,
-   "lufsM": -26.4,
-   "tp": -1.4,
-   "gain": 52.7,
-   "bytes": 2058
-  },
-  "sfx/ui_hover_3.mp3": {
-   "cue": "ui.hover",
-   "source": "elevenlabs",
-   "take": "take_2.mp3",
-   "dur": 0.15,
-   "crest": 2.2,
-   "lufsM": -23.8,
-   "tp": -1.2,
-   "gain": 53.7,
-   "bytes": 2135
+   "crest": 12.1,
+   "lufsM": -24.7,
+   "tp": -1,
+   "gain": 22.1,
+   "bytes": 2136
   },
   "sfx/ui_confirm_1.mp3": {
    "cue": "ui.confirm",
@@ -974,23 +963,23 @@
    "cue": "status.slow",
    "source": "elevenlabs",
    "take": "take_0.mp3",
-   "dur": 0.882,
-   "crest": 5.1,
-   "lufsM": -16,
-   "tp": -5.2,
-   "gain": 18.8,
-   "bytes": 12620
+   "dur": 0.938,
+   "crest": 9.3,
+   "lufsM": -16.2,
+   "tp": -2.2,
+   "gain": -0.6,
+   "bytes": 10635
   },
   "sfx/status_slow_2.mp3": {
    "cue": "status.slow",
    "source": "elevenlabs",
    "take": "take_1.mp3",
-   "dur": 0.886,
-   "crest": 4.9,
+   "dur": 0.96,
+   "crest": 8.7,
    "lufsM": -16,
-   "tp": -6.3,
-   "gain": 19.8,
-   "bytes": 12206
+   "tp": -2.5,
+   "gain": 0.5,
+   "bytes": 10765
   },
   "sfx/status_mark_1.mp3": {
    "cue": "status.mark",
@@ -1546,23 +1535,23 @@
    "cue": "brace.prompt",
    "source": "elevenlabs",
    "take": "take_0.mp3",
-   "dur": 0.727,
-   "crest": 5.3,
+   "dur": 0.8,
+   "crest": 6.6,
    "lufsM": -16,
-   "tp": -7.6,
-   "gain": -6.5,
-   "bytes": 14133
+   "tp": -7.2,
+   "gain": -5.5,
+   "bytes": 10219
   },
   "sfx/brace_prompt_2.mp3": {
    "cue": "brace.prompt",
    "source": "elevenlabs",
    "take": "take_1.mp3",
-   "dur": 0.745,
-   "crest": 3.8,
-   "lufsM": -15.9,
-   "tp": -10.5,
-   "gain": -9.7,
-   "bytes": 12409
+   "dur": 0.8,
+   "crest": 4.3,
+   "lufsM": -16,
+   "tp": -9,
+   "gain": -8.6,
+   "bytes": 12982
   },
   "sfx/brace_perfect_1.mp3": {
    "cue": "brace.perfect",
@@ -1997,29 +1986,29 @@
    "cue": "title",
    "source": "elevenlabs",
    "take": "take_0.mp3",
-   "dur": 60.5,
-   "lufsI": -16.3,
-   "tp": -1.8,
-   "gain": 1.3,
-   "bytes": 1079411,
+   "dur": 40.5,
+   "lufsI": -16.9,
+   "tp": -1.7,
+   "gain": 2.5,
+   "bytes": 713770,
    "loopStart": 0.25,
-   "loopEnd": 60.25,
+   "loopEnd": 40.25,
    "beat": 0.625,
-   "bars": 24,
+   "bars": 16,
    "bpmFound": 96,
-   "loopCorr": 0.151,
-   "from": 6.58,
+   "loopCorr": 0.474,
+   "from": 11.58,
    "otherTakes": []
   },
   "music/intro.mp3": {
    "cue": "intro",
    "source": "elevenlabs",
    "take": "take_0.mp3",
-   "dur": 8,
+   "dur": 3.2,
    "lufsI": -16,
-   "tp": -1.7,
-   "gain": 1.4,
-   "bytes": 162031,
+   "tp": -2.6,
+   "gain": -2,
+   "bytes": 55979,
    "sting": true,
    "otherTakes": []
   },
@@ -2045,36 +2034,36 @@
    "cue": "battle_b",
    "source": "elevenlabs",
    "take": "take_0.mp3",
-   "dur": 62.21,
+   "dur": 55.36,
    "lufsI": -16,
-   "tp": -5.6,
+   "tp": -5.4,
    "gain": -5.4,
-   "bytes": 1291948,
+   "bytes": 1150893,
    "loopStart": 0.25,
-   "loopEnd": 61.9643,
+   "loopEnd": 55.1071,
    "beat": 0.42857,
-   "bars": 36,
+   "bars": 32,
    "bpmFound": 140,
-   "loopCorr": 0.39,
-   "from": 8.16,
+   "loopCorr": 0.549,
+   "from": 5.59,
    "otherTakes": []
   },
   "music/surge.mp3": {
    "cue": "surge",
    "source": "elevenlabs",
    "take": "take_0.mp3",
-   "dur": 48.5,
+   "dur": 41.64,
    "lufsI": -16,
-   "tp": -5.6,
-   "gain": -5.8,
-   "bytes": 948203,
+   "tp": -5.7,
+   "gain": -5.9,
+   "bytes": 814816,
    "loopStart": 0.25,
-   "loopEnd": 48.25,
+   "loopEnd": 41.3929,
    "beat": 0.42857,
-   "bars": 28,
+   "bars": 24,
    "bpmFound": 140,
-   "loopCorr": 0.525,
-   "from": 9.87,
+   "loopCorr": 0.562,
+   "from": 17.15,
    "otherTakes": []
   },
   "music/victory.mp3": {
@@ -2105,18 +2094,18 @@
    "cue": "reward",
    "source": "elevenlabs",
    "take": "take_0.mp3",
-   "dur": 48.84,
+   "dur": 58.1,
    "lufsI": -16,
-   "tp": -2.9,
-   "gain": -1.8,
-   "bytes": 945469,
+   "tp": -3.2,
+   "gain": -2.6,
+   "bytes": 1153558,
    "loopStart": 0.25,
-   "loopEnd": 48.586,
-   "beat": 0.6042,
-   "bars": 20,
-   "bpmFound": 99.3,
-   "loopCorr": 0.163,
-   "from": 11.41,
+   "loopEnd": 57.85,
+   "beat": 0.6,
+   "bars": 24,
+   "bpmFound": 100,
+   "loopCorr": 0.624,
+   "from": 13.21,
    "otherTakes": []
   },
   "voice/officer_match_start.mp3": {
@@ -2322,11 +2311,11 @@
    "source": "elevenlabs",
    "dur": 2.43,
    "expected": 2.48,
-   "lufsI": -17.9,
-   "lufsM": -15.4,
-   "tp": -1.4,
-   "gain": 1.6,
-   "bytes": 18221
+   "lufsI": -18.4,
+   "lufsM": -16.1,
+   "tp": -1.3,
+   "gain": 1.1,
+   "bytes": 19293
   },
   "voice/officer_splash.mp3": {
    "cue": "vo.officer.splash",
@@ -2519,18 +2508,18 @@
    "cue": "hangar",
    "source": "elevenlabs",
    "take": "take_0.mp3",
-   "dur": 55.12,
+   "dur": 44.14,
    "lufsI": -16,
-   "tp": -3,
-   "gain": -1.8,
-   "bytes": 1115635,
+   "tp": -2.9,
+   "gain": -1.7,
+   "bytes": 914006,
    "loopStart": 0.25,
-   "loopEnd": 54.8718,
-   "beat": 0.68277,
-   "bars": 20,
-   "bpmFound": 87.88,
-   "loopCorr": 0.097,
-   "from": 7.16,
+   "loopEnd": 43.8864,
+   "beat": 0.68182,
+   "bars": 16,
+   "bpmFound": 88,
+   "loopCorr": 0.708,
+   "from": 40.24,
    "otherTakes": []
   },
   "sfx/ui_click_3.mp3": {
@@ -2603,23 +2592,23 @@
    "cue": "lock.on",
    "source": "elevenlabs",
    "take": "take_1.mp3",
-   "dur": 0.474,
-   "crest": 3.4,
-   "lufsM": -16.1,
-   "tp": -5.4,
-   "gain": -6.9,
-   "bytes": 3226
+   "dur": 0.351,
+   "crest": 3.7,
+   "lufsM": -16,
+   "tp": -5.9,
+   "gain": -5.9,
+   "bytes": 3046
   },
   "sfx/lock_on_2.mp3": {
    "cue": "lock.on",
    "source": "elevenlabs",
    "take": "take_0.mp3",
-   "dur": 0.436,
-   "crest": 2.9,
-   "lufsM": -16,
-   "tp": -7.5,
-   "gain": -7.3,
-   "bytes": 3226
+   "dur": 0.304,
+   "crest": 4.9,
+   "lufsM": -15.9,
+   "tp": -3.8,
+   "gain": -5,
+   "bytes": 3126
   },
   "voice/solvik_launch.mp3": {
    "cue": "vo.solvik.launch",
@@ -2690,13 +2679,13 @@
   "voice/ekdal_launch.mp3": {
    "cue": "vo.ekdal.launch",
    "source": "elevenlabs",
-   "dur": 2.51,
+   "dur": 2.41,
    "expected": 2.15,
-   "lufsI": -18.9,
-   "lufsM": -15.9,
-   "tp": -1.2,
-   "gain": -2.3,
-   "bytes": 16545
+   "lufsI": -19.1,
+   "lufsM": -16.1,
+   "tp": -1.3,
+   "gain": -2.1,
+   "bytes": 16004
   },
   "voice/ekdal_attack.mp3": {
    "cue": "vo.ekdal.attack",
@@ -2888,13 +2877,13 @@
   "voice/hroch_launch.mp3": {
    "cue": "vo.hroch.launch",
    "source": "elevenlabs",
-   "dur": 2.6,
+   "dur": 2.65,
    "expected": 2.08,
    "lufsI": -19.5,
-   "lufsM": -15.8,
+   "lufsM": -16.1,
    "tp": -1.3,
    "gain": -1.8,
-   "bytes": 19812
+   "bytes": 19807
   },
   "voice/hroch_attack.mp3": {
    "cue": "vo.hroch.attack",
@@ -3240,14 +3229,14 @@
   "voice/bridge_dominion_matchStart_1.mp3": {
    "cue": "vo.bridge.dominion.matchStart.1",
    "source": "elevenlabs",
-   "dur": 3.7,
-   "tempo": 1.15,
-   "expected": 4.35,
-   "lufsI": -16.9,
-   "lufsM": -13.9,
-   "tp": -2.8,
+   "dur": 3.45,
+   "tempo": 1.128,
+   "expected": 3.35,
+   "lufsI": -17,
+   "lufsM": -14.1,
+   "tp": -2.4,
    "gain": -1.2,
-   "bytes": 28429
+   "bytes": 23655
   },
   "voice/bridge_dominion_matchStart_2.mp3": {
    "cue": "vo.bridge.dominion.matchStart.2",
@@ -3274,14 +3263,13 @@
   "voice/bridge_league_matchStart_2.mp3": {
    "cue": "vo.bridge.league.matchStart.2",
    "source": "elevenlabs",
-   "dur": 3.97,
-   "tempo": 1.15,
-   "expected": 4.15,
-   "lufsI": -19.5,
-   "lufsM": -15.6,
-   "tp": -1.4,
-   "gain": 0.8,
-   "bytes": 29983
+   "dur": 2.92,
+   "expected": 3.08,
+   "lufsI": -19.4,
+   "lufsM": -16.2,
+   "tp": -1.3,
+   "gain": 0.2,
+   "bytes": 21731
   },
   "voice/bridge_concord_launch_1.mp3": {
    "cue": "vo.bridge.concord.launch.1",
@@ -3451,14 +3439,13 @@
   "voice/bridge_dominion_bastionHit_2.mp3": {
    "cue": "vo.bridge.dominion.bastionHit.2",
    "source": "elevenlabs",
-   "dur": 3.7,
-   "tempo": 1.15,
-   "expected": 4.22,
-   "lufsI": -16.9,
+   "dur": 3.13,
+   "expected": 3.08,
+   "lufsI": -17,
    "lufsM": -14.5,
-   "tp": -4.2,
-   "gain": -1.6,
-   "bytes": 25602
+   "tp": -2.1,
+   "gain": -1.4,
+   "bytes": 23009
   },
   "voice/bridge_league_bastionHit_1.mp3": {
    "cue": "vo.bridge.league.bastionHit.1",
@@ -3533,14 +3520,13 @@
   "voice/bridge_league_bastionFallenOwn_1.mp3": {
    "cue": "vo.bridge.league.bastionFallenOwn.1",
    "source": "elevenlabs",
-   "dur": 3.77,
-   "tempo": 1.15,
-   "expected": 4.22,
-   "lufsI": -19.4,
-   "lufsM": -16.3,
-   "tp": -1.3,
-   "gain": 0,
-   "bytes": 26746
+   "dur": 3.2,
+   "expected": 2.95,
+   "lufsI": -18.6,
+   "lufsM": -15.5,
+   "tp": -1.2,
+   "gain": 1.6,
+   "bytes": 21541
   },
   "voice/bridge_league_bastionFallenOwn_2.mp3": {
    "cue": "vo.bridge.league.bastionFallenOwn.2",
@@ -3680,14 +3666,14 @@
   "voice/bridge_league_carrierExposedOwn_2.mp3": {
    "cue": "vo.bridge.league.carrierExposedOwn.2",
    "source": "elevenlabs",
-   "dur": 3.67,
-   "tempo": 1.15,
-   "expected": 3.75,
+   "dur": 3.45,
+   "tempo": 1.138,
+   "expected": 3.28,
    "lufsI": -17,
-   "lufsM": -14.5,
-   "tp": -1.6,
-   "gain": 2.1,
-   "bytes": 27532
+   "lufsM": -13.9,
+   "tp": -1,
+   "gain": 2.5,
+   "bytes": 25448
   },
   "voice/bridge_concord_carrierExposedEnemy_1.mp3": {
    "cue": "vo.bridge.concord.carrierExposedEnemy.1",
@@ -4325,10 +4311,9 @@
    "source": "elevenlabs",
    "files": [
     "sfx/ui_hover_1.mp3",
-    "sfx/ui_hover_2.mp3",
-    "sfx/ui_hover_3.mp3"
+    "sfx/ui_hover_2.mp3"
    ],
-   "rejected": 0,
+   "rejected": 1,
    "usable": 3
   },
   "ui.confirm": {
@@ -4658,8 +4643,8 @@
     "sfx/status_slow_1.mp3",
     "sfx/status_slow_2.mp3"
    ],
-   "rejected": 0,
-   "usable": 2
+   "rejected": 1,
+   "usable": 3
   },
   "status.mark": {
    "kind": "sfx",
@@ -4894,8 +4879,8 @@
     "sfx/brace_prompt_1.mp3",
     "sfx/brace_prompt_2.mp3"
    ],
-   "rejected": 0,
-   "usable": 2
+   "rejected": 1,
+   "usable": 3
   },
   "brace.perfect": {
    "kind": "sfx",
@@ -5420,8 +5405,8 @@
     "sfx/lock_on_1.mp3",
     "sfx/lock_on_2.mp3"
    ],
-   "rejected": 0,
-   "usable": 2
+   "rejected": 1,
+   "usable": 3
   },
   "vo.solvik.launch": {
    "kind": "voice",
@@ -9467,6 +9452,156 @@
    "kind": "music",
    "id": "intro",
    "credits": 113
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "voice",
+   "id": "vo.bridge.dominion.matchStart.1",
+   "credits": 18
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "voice",
+   "id": "vo.bridge.league.matchStart.2",
+   "credits": 16
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "voice",
+   "id": "vo.bridge.dominion.bastionHit.2",
+   "credits": 16
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "voice",
+   "id": "vo.bridge.league.bastionFallenOwn.1",
+   "credits": 16
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "voice",
+   "id": "vo.bridge.league.carrierExposedOwn.2",
+   "credits": 18
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "sfx",
+   "id": "ui.hover",
+   "credits": 5
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "sfx",
+   "id": "ui.hover",
+   "credits": 5
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "sfx",
+   "id": "ui.hover",
+   "credits": 5
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "sfx",
+   "id": "status.slow",
+   "credits": 10
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "sfx",
+   "id": "status.slow",
+   "credits": 10
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "sfx",
+   "id": "status.slow",
+   "credits": 10
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "sfx",
+   "id": "brace.prompt",
+   "credits": 8
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "sfx",
+   "id": "brace.prompt",
+   "credits": 8
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "sfx",
+   "id": "brace.prompt",
+   "credits": 8
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "sfx",
+   "id": "lock.on",
+   "credits": 6
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "sfx",
+   "id": "lock.on",
+   "credits": 6
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "sfx",
+   "id": "lock.on",
+   "credits": 6
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "music",
+   "id": "hangar",
+   "credits": 1375
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "music",
+   "id": "reward",
+   "credits": 1375
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "sfx",
+   "id": "lock.on",
+   "credits": 12
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "sfx",
+   "id": "lock.on",
+   "credits": 12
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "sfx",
+   "id": "lock.on",
+   "credits": 12
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "voice",
+   "id": "vo.ekdal.launch",
+   "credits": 11
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "voice",
+   "id": "vo.hroch.launch",
+   "credits": 10
+  },
+  {
+   "provider": "elevenlabs",
+   "kind": "voice",
+   "id": "vo.officer.sortie_down",
+   "credits": 13
   }
  ]
 }
