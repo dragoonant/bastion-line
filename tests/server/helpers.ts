@@ -64,10 +64,10 @@ export class Raw {
       this.waiters.push({ pred: ok, resolve: (m) => { clearTimeout(timer); resolve(m as ServerMsgOf<T>) } })
     })
   }
-  async hello(token?: string): Promise<ServerMsgOf<'welcome'>> { this.send({ t: 'hello', v: PROTOCOL_VERSION, ...(token ? { token } : {}) }); return this.next('welcome') }
+  async hello(token?: string, films = false): Promise<ServerMsgOf<'welcome'>> { const i = this.msgs.length; this.send({ t: 'hello', v: PROTOCOL_VERSION, ...(token ? { token } : {}), ...(films ? { films: true } : {}) }); return this.next('welcome', () => true, i) }
   /** hello, guest, starter: a Commander ready to queue. */
-  async ready(starter = 'concord'): Promise<{ token: string; deck: ServerMsgOf<'profile'>['profile']['decks'][number]['deck'] }> {
-    await this.hello()
+  async ready(starter = 'concord', films = false): Promise<{ token: string; deck: ServerMsgOf<'profile'>['profile']['decks'][number]['deck'] }> {
+    await this.hello(undefined, films)
     this.send({ t: 'guest' })
     const auth = await this.next('auth')
     this.send({ t: 'chooseStarter', id: starter })

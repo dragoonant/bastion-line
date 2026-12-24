@@ -34,6 +34,9 @@ export interface Config {
   braceMarginTicks: number
   /** the most latency compensation a timing judgement will grant */
   maxLatencyCompMs: number
+  /** Strike films (D31): the longest the clock is held for one film (0 turns the pause off), and the earliest a skip takes effect */
+  filmMaxMs: number
+  filmSkipAfterMs: number
   /** send a view hash every this many ticks */
   hashEveryTicks: number
   sessionTtlMs: number
@@ -89,6 +92,8 @@ export const defaultConfig = (): Config => ({
   promptGraceMs: 150,
   braceMarginTicks: 0,
   maxLatencyCompMs: 200,
+  filmMaxMs: 12000,
+  filmSkipAfterMs: 1000,
   hashEveryTicks: 50,
   sessionTtlMs: 7 * 24 * 3600 * 1000,
   loginMaxFails: 5,

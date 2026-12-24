@@ -23,6 +23,9 @@ export interface BotOptions {
   starter?: string
   /** send Strikes the way the local match screen does (`submit({ type: 'strike', slot, timing })`) instead of `strike()` then `press()` */
   legacyStrike?: boolean
+  /** play Strike films: 'watch' reports the end after `filmMs` (default 300), 'skip' skips at once, 'stall' never answers */
+  films?: 'watch' | 'skip' | 'stall'
+  filmMs?: number
   /** take the card a win offers (default true) */
   claim?: boolean
   log?: (line: string) => void
@@ -43,7 +46,7 @@ export class Bot {
   active = true
 
   constructor(readonly opts: BotOptions) {
-    this.client = new NetClient({ url: opts.url, socket: WebSocket as unknown as new (url: string) => SocketLike, storage: null, pingMs: 250 })
+    this.client = new NetClient({ url: opts.url, socket: WebSocket as unknown as new (url: string) => SocketLike, storage: null, pingMs: 250, ...(opts.films ? { films: true } : {}) })
     this.rng = seedRng(opts.seed ?? Math.floor(Math.random() * 2 ** 32))
   }
   private log(line: string): void { this.opts.log?.(`[bot ${this.client.profile?.name ?? this.opts.name ?? '?'}] ${line}`) }
@@ -84,6 +87,10 @@ export class Bot {
     this.log(`match ${m.matchId} as side ${m.side} against ${m.opponent.name}`)
     m.onTick = (state, events) => { this.events.push(...events); if (this.active) this.think(m, state) }
     m.onPrompt = (p) => this.onPrompt(m, p)
+    m.onFilm = () => {
+      if (this.opts.films === 'skip') m.filmDone(true)
+      else if (this.opts.films === 'watch') { const t = setTimeout(() => { this.timers.delete(t); m.filmDone(false) }, this.opts.filmMs ?? 300); this.timers.add(t) }
+    }
     m.onPromptResult = (r) => { if (r.kind === 'strike') { this.strikeAsked = false; this.wantStrike = null } else this.wantBrace = null }
     m.onReject = (r) => { if (r.command === null) { this.strikeAsked = false; this.wantStrike = null } }
     return new Promise((resolve) => {

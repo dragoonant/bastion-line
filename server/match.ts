@@ -21,7 +21,9 @@ import type { ClientMsg, MatchMode, MatchResult, NetView, Prompt, PublicPlayer, 
 import type { Config } from './config'
 
 /** What a match needs from a connection. */
-export interface Link { send(m: ServerMsg): void; rttMs: number }
+/** `films`: this client plays Strike films and reports when it is done (`hello { films: true }`). */
+export interface Link { send(m: ServerMsg): void; rttMs: number; films?: boolean }
+interface Film { id: number; side: Side; slot: number; startedAt: number; done: { A: boolean; B: boolean }; skipBy: Side | null; deferred: GameEvent[] }
 export interface SeatInit { accountId: string | null; pub: PublicPlayer; link: Link | null; ai: { difficulty: Difficulty; seed: number } | null }
 interface OpenPrompt { id: number; kind: 'strike' | 'brace'; slot: number; holdId: number; sentAt: number; durationMs: number }
 interface Seat {
@@ -83,6 +85,10 @@ export class Match {
   readonly rings = { sent: 0, judged: 0, notPressed: 0, lateMs: [] as number[] }
   private expired = new Map<number, number>()
   private urgent = false
+  /** a Strike film is playing for the players: the server does not call `advance` until it ends (D31). The pause is
+   * outside the engine (`state.tick` counts `advance` calls), so the stored log and `replay()` are untouched by it. */
+  private film: Film | null = null
+  readonly films = { played: 0, skipped: 0, capped: 0 }
 
   constructor(
     readonly id: string, readonly mode: MatchMode, readonly setup: Setup, seats: { A: SeatInit; B: SeatInit },
@@ -110,7 +116,7 @@ export class Match {
     // a ring that is still open is sent again with the time it has left
     const open = seat.strike ?? seat.brace
     const prompt = resumed && open ? this.promptMsg(side, open, Math.max(1, open.durationMs - (this.now() - open.sentAt)), open.durationMs) : null
-    this.send(side, { t: 'matchStart', matchId: this.id, mode: this.mode, side, env: this.setup.env, hz: this.hz, tick: this.state.tick, state: nv, you: seat.pub, opponent: this.seats[other(side)].pub, resumed, frozen: false, prompt })
+    this.send(side, { t: 'matchStart', matchId: this.id, mode: this.mode, side, env: this.setup.env, hz: this.hz, tick: this.state.tick, state: nv, you: seat.pub, opponent: this.seats[other(side)].pub, resumed, frozen: this.film !== null, prompt, film: this.film ? this.filmMsg(this.film) : null })
   }
 
   // ---- connection changes ----
@@ -118,6 +124,8 @@ export class Match {
     const seat = this.seats[side]
     seat.link = link
     seat.droppedAt = null
+    // a player who comes back during a film does not hold it: they see the field paused until it ends
+    if (this.film) this.film.done[side] = true
     this.sendStart(side, true)
     this.send(other(side), { t: 'opp', connected: true, graceMs: 0 })
     if (this.seats[other(side)].droppedAt !== null) this.send(side, { t: 'opp', connected: false, graceMs: Math.max(0, this.cfg.reconnectMs - (this.now() - this.seats[other(side)].droppedAt!)) })
@@ -165,6 +173,13 @@ export class Match {
         this.resolvePrompt(side, p, judgeTiming(elapsed, p.durationMs, this.cfg.ring), elapsed > p.durationMs)
         return
       }
+      case 'filmDone': {
+        const f = this.film
+        if (!f || f.id !== m.id) return
+        f.done[side] = true
+        if (m.skip && f.skipBy === null) f.skipBy = side
+        return
+      }
       case 'concede': seat.pending = [{ type: 'concede' }]; this.urgent = true; return
       case 'resync': { const nv = netView(this.state, side); seat.last = nv; this.send(side, { t: 'snap', tick: this.state.tick, state: nv }); return }
       default: return
@@ -199,17 +214,60 @@ export class Match {
     const goneA = this.gone('A', now), goneB = this.gone('B', now)
     if (goneA && goneB) { this.finish('draw', 'abandoned'); return }
     // a forfeit is the absent side's concession, made in the engine, so the stored log replays to an ended state
-    if (goneA || goneB) { const side: Side = goneA ? 'A' : 'B'; this.seats[side].pending = [{ type: 'concede' }]; this.step('forfeit'); return }
-    if (this.urgent) { this.urgent = false; this.step(); this.nextTickAt = now + this.tickMs; return }
+    if (goneA || goneB) { this.endFilm('ended', now, false); const side: Side = goneA ? 'A' : 'B'; this.seats[side].pending = [{ type: 'concede' }]; this.step('forfeit'); return }
+    if (this.urgent) { this.urgent = false; this.endFilm('ended', now, false); this.step(); this.nextTickAt = now + this.tickMs; return }
+    if (this.film) { this.filmTick(now); return }
     // real time runs one tick per call and never bursts to catch up (a stall is paid once); `maxCatchUp` above 1 is for
     // tests and the soak, which run faster than the timer's resolution
-    for (let n = 0; n < this.cfg.maxCatchUp && !this.result && now >= this.nextTickAt; n++) {
+    for (let n = 0; n < this.cfg.maxCatchUp && !this.result && !this.film && now >= this.nextTickAt; n++) {
       if (this.ringWaits()) { this.nextTickAt = now; break }
       this.step()
       this.nextTickAt += this.tickMs
     }
     if (this.nextTickAt < now - this.tickMs * 2) this.nextTickAt = now + this.tickMs
   }
+  // ---- Strike films (D31) ----
+  private filmMsg(f: Film): { id: number; side: Side; slot: number; maxMs: number; skipAfterMs: number } {
+    const gone = this.now() - f.startedAt
+    return { id: f.id, side: f.side, slot: f.slot, maxMs: Math.max(0, this.cfg.filmMaxMs - gone), skipAfterMs: Math.max(0, this.cfg.filmSkipAfterMs - gone) }
+  }
+  /** The film ends when every player still here has reported its end, when either skipped (not before
+   * `filmSkipAfterMs`), or at the hard cap: a client that stalls or lies can hold the match for `filmMaxMs` at most.
+   * A seat that is the AI, has dropped, or never said it plays films is not waited for. */
+  private filmTick(now: number): void {
+    const f = this.film!
+    const gone = now - f.startedAt
+    for (const side of ['A', 'B'] as Side[]) { const seat = this.seats[side]; if (seat.ai || !seat.link || !seat.link.films) f.done[side] = true }
+    if (f.skipBy !== null && gone >= this.cfg.filmSkipAfterMs) { this.films.skipped++; this.endFilm('skip', now); return }
+    if (f.done.A && f.done.B) { this.endFilm('done', now); return }
+    if (gone >= this.cfg.filmMaxMs) { this.films.capped++; this.endFilm('cap', now) }
+  }
+  private endFilm(why: 'done' | 'skip' | 'cap' | 'ended', now: number, openRings = true): void {
+    const f = this.film
+    if (!f) return
+    this.film = null
+    for (const side of ['A', 'B'] as Side[]) this.send(side, { t: 'filmEnd', id: f.id, why, ...(why === 'skip' && f.skipBy ? { by: f.skipBy } : {}) })
+    // a Strike that was queued behind this one opened its hold in the same tick: its rings start now
+    if (openRings) for (const e of f.deferred) this.openRings(e, now)
+    this.nextTickAt = now + this.tickMs
+  }
+  private openRings(e: GameEvent, sentAt: number): void {
+    if ((e.side !== 'A' && e.side !== 'B') || typeof e.id !== 'number') return
+    const holdId = e.id, slot = typeof e.slot === 'number' ? e.slot : 0
+    const windowMs = (typeof e.ticks === 'number' ? e.ticks : 0) * this.tickMs
+    const open = (side: Side, kind: 'strike' | 'brace', durationMs: number): void => {
+      const seat = this.seats[side]
+      if (seat.ai) return
+      const p: OpenPrompt = { id: this.nextPrompt++, kind, slot, holdId, sentAt, durationMs: Math.max(1, durationMs) }
+      if (kind === 'strike') seat.strike = p; else seat.brace = p
+      this.rings.sent++
+      this.send(side, { t: 'prompt', prompt: this.promptMsg(side, p) })
+    }
+    // the attacker's ring keeps the local game's length when the window allows it; the defender's runs the whole window
+    if (e.twoPhase === true) open(e.side, 'strike', Math.min(windowMs, this.cfg.strikeMs))
+    open(other(e.side), 'brace', windowMs)
+  }
+
   /** The last tick of a hold waits for a ring that is still open: it ends by its own deadline (`pump`) at the latest. */
   private ringWaits(): boolean {
     const h = this.state.hold
@@ -240,23 +298,19 @@ export class Match {
     this.state = res.state
     foldStats(this.stats, res.events)
     const sentAt = this.now()
+    // a landed Strike plays its film for the players who show films: the clock stops after this tick's messages
+    let landed: GameEvent | null = null
+    const holds: GameEvent[] = []
     for (const e of res.events) {
       if (e.type === 'strike' || e.type === 'strikeWasted') this.closePrompts(typeof e.id === 'number' ? e.id : -1)
-      if (e.type !== 'hold' || (e.side !== 'A' && e.side !== 'B') || typeof e.id !== 'number') continue
-      const slot = typeof e.slot === 'number' ? e.slot : 0
-      const windowMs = (typeof e.ticks === 'number' ? e.ticks : 0) * this.tickMs
-      const open = (side: Side, kind: 'strike' | 'brace', durationMs: number): void => {
-        const seat = this.seats[side]
-        if (seat.ai) return
-        const p: OpenPrompt = { id: this.nextPrompt++, kind, slot, holdId: e.id as number, sentAt, durationMs: Math.max(1, durationMs) }
-        if (kind === 'strike') seat.strike = p; else seat.brace = p
-        this.rings.sent++
-        this.send(side, { t: 'prompt', prompt: this.promptMsg(side, p) })
-      }
-      // the attacker's ring keeps the local game's length when the window allows it; the defender's runs the whole window
-      if (e.twoPhase === true) open(e.side, 'strike', Math.min(windowMs, this.cfg.strikeMs))
-      open(other(e.side), 'brace', windowMs)
+      if (e.type === 'strike' && (e.side === 'A' || e.side === 'B')) landed = e
+      if (e.type === 'hold') holds.push(e)
     }
+    const watchers = (['A', 'B'] as Side[]).some((side) => { const seat = this.seats[side]; return !seat.ai && !!seat.link && seat.link.films === true })
+    const film: Film | null = landed && watchers && !this.state.ended && this.cfg.filmMaxMs > 0
+      ? { id: typeof landed.id === 'number' ? landed.id : this.state.tick, side: landed.side as Side, slot: typeof landed.slot === 'number' ? landed.slot : 0, startedAt: sentAt, done: { A: false, B: false }, skipBy: null, deferred: holds }
+      : null
+    if (!film) for (const e of holds) this.openRings(e, sentAt)
     const withHash = this.state.tick % this.cfg.hashEveryTicks === 0 || this.state.ended !== null
     for (const side of ['A', 'B'] as Side[]) {
       const seat = this.seats[side]
@@ -266,6 +320,7 @@ export class Match {
       seat.last = nv
       this.send(side, { t: 'tick', tick: this.state.tick, d, ev: eventsFor(res.events, side), ...(withHash ? { h: hashState(nv) } : {}) })
     }
+    if (film) { this.film = film; this.films.played++; for (const side of ['A', 'B'] as Side[]) this.send(side, { t: 'film', ...this.filmMsg(film) }) }
     const ms = performance.now() - t0
     this.lastStepMs = ms; this.totalStepMs += ms; this.steps++
     if (ms > this.maxStepMs) this.maxStepMs = ms

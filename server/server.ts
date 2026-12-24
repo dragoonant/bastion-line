@@ -25,6 +25,8 @@ interface Conn {
   ws: WebSocket
   ip: string
   hello: boolean
+  /** this client plays Strike films (`hello { films: true }`) */
+  films: boolean
   account: Account | null
   /** round trip measured by the server (pong -> ack), ms */
   rttMs: number
@@ -212,7 +214,7 @@ export class GameServer {
   // ------------------------------------------------------------------------------------------------ sockets
   private onSocket(ws: WebSocket, req: IncomingMessage): void {
     const conn: Conn = {
-      id: this.nextConn++, ws, ip: req.socket.remoteAddress ?? 'unknown', hello: false, account: null, rttMs: 0, pings: new Map(), nextPing: 1,
+      id: this.nextConn++, ws, ip: req.socket.remoteAddress ?? 'unknown', hello: false, films: false, account: null, rttMs: 0, pings: new Map(), nextPing: 1,
       tokens: this.cfg.rateBurst, refilledAt: this.now(), strikes: 0, busy: Promise.resolve(),
       send: (m) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)) },
     }
@@ -274,6 +276,7 @@ export class GameServer {
     if (m.t === 'hello') {
       if (m.v !== PROTOCOL_VERSION) { this.err(conn, 'version', `This server speaks protocol ${PROTOCOL_VERSION}; the client sent ${m.v}. Reload the page.`); conn.ws.close(1002, 'version'); return }
       conn.hello = true
+      conn.films = m.films === true
       const a = !conn.account && m.token ? this.accounts.resume(m.token) : null
       if (a) this.bind(conn, a)
       conn.send({ t: 'welcome', v: PROTOCOL_VERSION, now: this.now(), info: this.info, profile: a ? publicProfile(this.cfg, a) : null, inMatch: !!a && this.matchOf.has(a.id) })
@@ -365,11 +368,11 @@ export class GameServer {
         this.startMatch('room', pr.a, pr.b)
         return
       }
-      case 'cmd': case 'strikeIntent': case 'promptAnswer': case 'concede': case 'resync': {
+      case 'cmd': case 'strikeIntent': case 'promptAnswer': case 'filmDone': case 'concede': case 'resync': {
         const side = match?.sideOf(a.id)
         if (!match || !side) {
           if (m.t === 'cmd' || m.t === 'strikeIntent') conn.send({ t: 'reject', seq: m.seq, reason: 'no match' })
-          else if (m.t !== 'promptAnswer') this.err(conn, 'state', 'No match is running.', m.t)
+          else if (m.t !== 'promptAnswer' && m.t !== 'filmDone') this.err(conn, 'state', 'No match is running.', m.t)
           return
         }
         match.handle(side, m)
@@ -534,6 +537,7 @@ export class GameServer {
     this.stepStats.steps += m.steps; this.stepStats.totalMs += m.totalStepMs
     if (m.maxStepMs > this.stepStats.maxMs) this.stepStats.maxMs = m.maxStepMs
     this.log(`match ${m.id} ended: ${res.winner} by ${res.reason} after ${res.seconds} s`)
+    if (m.films.played) this.log(`match ${m.id} Strike films: ${m.films.played} played, ${m.films.skipped} skipped, ${m.films.capped} ended by the cap`)
     const g = m.rings
     if (g.sent) this.log(`match ${m.id} timing rings: ${g.sent} sent, ${g.judged} pressed in time, ${g.lateMs.length} pressed late${g.lateMs.length ? ` (by ${g.lateMs.join(', ')} ms)` : ''}, ${g.notPressed} not pressed`)
   }

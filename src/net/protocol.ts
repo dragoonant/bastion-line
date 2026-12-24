@@ -74,7 +74,8 @@ export interface MatchResult { winner: Side | 'draw'; reason: Ended['reason'] | 
 
 // ---------------------------------------------------------------------------------------------------- client -> server
 export type ClientMsg =
-  | { t: 'hello'; v: number; token?: string }
+  /** `films`: this client plays Strike films and will answer every `film` with `filmDone` */
+  | { t: 'hello'; v: number; token?: string; films?: boolean }
   | { t: 'register'; name: string; pass: string }
   | { t: 'login'; name: string; pass: string }
   | { t: 'guest'; name?: string }
@@ -103,6 +104,8 @@ export type ClientMsg =
   | { t: 'strikeIntent'; seq: number; slot: number }
   /** "I pressed now": the server judges the timing on its own clock */
   | { t: 'promptAnswer'; id: number }
+  /** the film `id` has finished on this screen, or (`skip`) the player tapped past it after the hit */
+  | { t: 'filmDone'; id: number; skip: boolean }
   | { t: 'concede' }
   | { t: 'resync' }
   | { t: 'ping'; c: number }
@@ -121,6 +124,8 @@ export interface Prompt {
   durationMs: number
   ring: Ring
 }
+/** `maxMs`: the server resumes by then whatever the clients say. `skipAfterMs`: a skip sent earlier takes effect then. */
+export interface FilmInfo { id: number; side: Side; slot: number; maxMs: number; skipAfterMs: number }
 export type ServerMsg =
   | { t: 'welcome'; v: number; now: number; info: ServerInfo; profile: Profile | null; inMatch: boolean }
   | { t: 'auth'; token: string; expires: number; profile: Profile }
@@ -137,7 +142,7 @@ export type ServerMsg =
    * `declined` / `expired`: over (they said no, left, went elsewhere, or the offer ran out). A start arrives as `matchStart`. */
   | { t: 'rematch'; state: 'waiting' | 'offered' | 'declined' | 'expired'; by: string }
   | { t: 'leaderboard'; rows: LeaderRow[] }
-  | { t: 'matchStart'; matchId: string; mode: MatchMode; side: Side; env: Env; hz: number; tick: number; state: NetView; you: PublicPlayer; opponent: PublicPlayer; resumed: boolean; frozen: boolean; prompt: Prompt | null }
+  | { t: 'matchStart'; matchId: string; mode: MatchMode; side: Side; env: Env; hz: number; tick: number; state: NetView; you: PublicPlayer; opponent: PublicPlayer; resumed: boolean; frozen: boolean; prompt: Prompt | null; film: FilmInfo | null }
   /** one engine tick: `d` patches the previous view (see `delta.ts`), `ev` are this side's events, `h` (now and then) the hash of the patched view */
   | { t: 'tick'; tick: number; d: unknown; ev: GameEvent[]; h?: string }
   | { t: 'snap'; tick: number; state: NetView }
@@ -146,6 +151,11 @@ export type ServerMsg =
   | { t: 'promptResult'; id: number; kind: 'strike' | 'brace'; timing: Timing; late: boolean }
   /** not sent since the two-phase Strike (the engine's own hold is the only pause); kept so older clients still compile */
   | { t: 'freeze'; on: boolean; side: Side; slot: number; ms: number }
+  /** The Strike by `side`'s Sortie `slot` landed in the tick just sent and its film plays now: the server holds the
+   * match clock for both players until `filmEnd`. Answer with `filmDone` when the film is over on this screen. */
+  | ({ t: 'film' } & FilmInfo)
+  /** the clock runs again: every screen was done, a player skipped (`by`), the cap was reached, or the match ended */
+  | { t: 'filmEnd'; id: number; why: 'done' | 'skip' | 'cap' | 'ended'; by?: Side }
   | { t: 'opp'; connected: boolean; graceMs: number }
   | { t: 'matchEnd'; matchId: string; mode: MatchMode; result: MatchResult; outcome: 'win' | 'loss' | 'draw'; hash: string; rating: { before: number; after: number; tier: string; step: number } | null; reward: RewardResult; profile: Profile; stats: MatchStats; rematch: boolean }
   | { t: 'pong'; c: number; now: number; n: number }
@@ -206,7 +216,7 @@ export function cleanCommand(v: unknown): Command | null {
 export function parseClientMsg(v: unknown): ClientMsg | null {
   if (!isObj(v) || typeof v.t !== 'string') return null
   switch (v.t) {
-    case 'hello': return isInt(v.v, 0, 1e6) && (v.token === undefined || isStr(v.token, 128, 16)) ? { t: 'hello', v: v.v, ...(v.token !== undefined ? { token: v.token as string } : {}) } : null
+    case 'hello': return isInt(v.v, 0, 1e6) && (v.token === undefined || isStr(v.token, 128, 16)) ? { t: 'hello', v: v.v, ...(v.token !== undefined ? { token: v.token as string } : {}), ...(v.films === true ? { films: true } : {}) } : null
     case 'register': case 'login': return isStr(v.name, 64) && isStr(v.pass, 256) ? { t: v.t, name: v.name, pass: v.pass } : null
     case 'guest': return v.name === undefined || isStr(v.name, 64) ? { t: 'guest', ...(v.name !== undefined ? { name: v.name as string } : {}) } : null
     case 'logout': case 'getProfile': case 'queueCancel': case 'roomLeave': case 'leaderboard': case 'concede': case 'resync': return { t: v.t }
@@ -223,6 +233,7 @@ export function parseClientMsg(v: unknown): ClientMsg | null {
     case 'roomJoin': return isStr(v.code, 12, 1) && isDeckShape(v.deck) ? { t: 'roomJoin', code: v.code, deck: v.deck } : null
     case 'cmd': { const c = cleanCommand(v.c); return isInt(v.seq, 0, 2 ** 31) && c ? { t: 'cmd', seq: v.seq, c } : null }
     case 'strikeIntent': return isInt(v.seq, 0, 2 ** 31) && isInt(v.slot, 0, 15) ? { t: 'strikeIntent', seq: v.seq, slot: v.slot } : null
+    case 'filmDone': return isInt(v.id, 0, 2 ** 31) && typeof v.skip === 'boolean' ? { t: 'filmDone', id: v.id, skip: v.skip } : null
     case 'promptAnswer': return isInt(v.id, 0, 2 ** 31) ? { t: 'promptAnswer', id: v.id } : null
     case 'ping': return isNum(v.c, 0, 1e16) ? { t: 'ping', c: v.c } : null
     case 'ack': return isInt(v.n, 0, 2 ** 31) ? { t: 'ack', n: v.n } : null

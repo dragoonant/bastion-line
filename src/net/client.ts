@@ -10,7 +10,7 @@ import type { Command, Deck, GameEvent, Side, State, Timing } from '../engine'
 import { patch, type Patch } from './delta'
 import { emptyStats, foldStats, type MatchStats } from '../client/stats'
 import { pressAtFor, PROTOCOL_VERSION } from './protocol'
-import type { ClientMsg, DeckEntry, ErrorCode, LeaderRow, MatchMode, Profile, Prompt, PublicPlayer, QueueMode, ServerInfo, ServerMsg, ServerMsgOf } from './protocol'
+import type { ClientMsg, DeckEntry, ErrorCode, FilmInfo, LeaderRow, MatchMode, Profile, Prompt, PublicPlayer, QueueMode, ServerInfo, ServerMsg, ServerMsgOf } from './protocol'
 
 export interface SocketLike {
   readyState: number
@@ -27,6 +27,8 @@ export interface NetOptions {
   url: string
   /** defaults to the global WebSocket */
   socket?: new (url: string) => SocketLike
+  /** this client plays Strike films: the server then holds the clock for each one until `NetMatch.filmDone()` (or its cap) */
+  films?: boolean
   /** where the session token is kept (`bl-net`); null keeps it in memory only */
   storage?: StorageLike | null
   /** reconnect after a dropped connection (default true) */
@@ -72,6 +74,12 @@ export class NetMatch {
   frozen = false
   speed = 1
   autopilot = false
+  /** a Strike film is playing and the server holds the clock for both players (D31): play the film of `side`'s
+   * Sortie `slot`, then call `filmDone()`; `filmDone(true)` when the player skips after the hit. `at` is the local
+   * time it began, `maxMs` the server's cap, `skipAfterMs` the earliest a skip takes effect. Null when none. */
+  film: (FilmInfo & { at: number }) | null = null
+  onFilm: ((f: FilmInfo) => void) | null = null
+  onFilmEnd: ((e: { id: number; why: 'done' | 'skip' | 'cap' | 'ended'; by?: Side }) => void) | null = null
   /** the open timing rings, with the local time each arrived */
   prompts: (Prompt & { at: number })[] = []
   opponentConnected = true
@@ -107,7 +115,7 @@ export class NetMatch {
   get ended(): boolean { return this.end !== null || this.state.ended !== null }
   get tickMs(): number { return 1000 / this.hz }
   /** How far the present is between the last tick and the next, 0..1 (hold at 0 while frozen). */
-  alpha(now = this.now()): number { return this.held ? 0 : Math.max(0, Math.min(1, (now - this.tickAt) / this.tickMs)) }
+  alpha(now = this.now()): number { return this.held || this.film ? 0 : Math.max(0, Math.min(1, (now - this.tickAt) / this.tickMs)) }
 
   /** The engine's verdict on a command against the last view: null when the server would accept it now. */
   check(c: Command): string | null {
@@ -154,12 +162,18 @@ export class NetMatch {
     return true
   }
   concede(): void { this.net.send({ t: 'concede' }) }
+  /** Tells the server the current film is over on this screen (`skip`: the player tapped past it). Safe to call twice. */
+  filmDone(skip = false): boolean {
+    const f = this.film
+    if (!f) return false
+    return this.net.send({ t: 'filmDone', id: f.id, skip })
+  }
   private remember(seq: number, c: Command | null): void { this.sent.set(seq, c); if (this.sent.size > 64) this.sent.delete(this.sent.keys().next().value!) }
 
   /** @internal fed by NetClient */
   receive(m: ServerMsg): void {
     switch (m.t) {
-      case 'matchStart': case 'snap': { const prev = this.state; this.state = m.state; this.tick = m.tick; this.tickAt = this.now(); if (m.t === 'matchStart') { this.prompts = m.prompt ? [{ ...m.prompt, at: this.now() }] : [] } this.onTick?.(this.state, [], prev); return }
+      case 'matchStart': case 'snap': { const prev = this.state; this.state = m.state; this.tick = m.tick; this.tickAt = this.now(); if (m.t === 'matchStart') { this.prompts = m.prompt ? [{ ...m.prompt, at: this.now() }] : []; this.film = m.film ? { ...m.film, at: this.now() } : null } this.onTick?.(this.state, [], prev); return }
       case 'tick': {
         const prev = this.state
         try { this.state = patch(prev, m.d as Patch | null) as State } catch { this.desyncs++; this.net.send({ t: 'resync' }); return }
@@ -182,9 +196,11 @@ export class NetMatch {
       }
       case 'promptResult': this.prompts = this.prompts.filter((p) => p.id !== m.id); this.onPromptResult?.(m); return
       case 'freeze': this.onFreeze?.(m); return
+      case 'film': { const { t: _t, ...f } = m; this.film = { ...f, at: this.now() }; this.onFilm?.(f); return }
+      case 'filmEnd': if (this.film?.id === m.id) { this.film = null; this.tickAt = this.now() } this.onFilmEnd?.(m); return
       case 'reject': { const c = this.sent.get(m.seq) ?? null; this.sent.delete(m.seq); if (c === null) this.auto = null; this.onReject?.({ seq: m.seq, reason: m.reason, command: c }); return }
       case 'opp': this.opponentConnected = m.connected; this.opponentGraceMs = m.graceMs; this.onOpponent?.(m.connected, m.graceMs); return
-      case 'matchEnd': this.end = m; this.prompts = []; if (m.stats) this.stats = m.stats; this.onEnd?.(m); return
+      case 'matchEnd': this.end = m; this.prompts = []; this.film = null; if (m.stats) this.stats = m.stats; this.onEnd?.(m); return
       default: return
     }
   }
@@ -254,7 +270,7 @@ export class NetClient {
     let ws: SocketLike
     try { ws = new Impl(this.opts.url) } catch (e) { this.dropped(e instanceof Error ? e.message : 'could not connect'); return }
     this.ws = ws
-    ws.onopen = () => { this.raw({ t: 'hello', v: PROTOCOL_VERSION, ...(this.token ? { token: this.token } : {}) }) }
+    ws.onopen = () => { this.raw({ t: 'hello', v: PROTOCOL_VERSION, ...(this.token ? { token: this.token } : {}), ...(this.opts.films ? { films: true } : {}) }) }
     ws.onmessage = (ev) => { let m: ServerMsg; try { m = JSON.parse(String(ev.data)) as ServerMsg } catch { return } this.receive(m) }
     ws.onerror = () => { /* onclose follows */ }
     ws.onclose = () => { if (this.ws === ws) { this.ws = null; this.dropped('connection lost') } }
@@ -326,7 +342,7 @@ export class NetClient {
         else this.match = new NetMatch(this, m, this.now)
         break
       }
-      case 'tick': case 'snap': case 'prompt': case 'promptResult': case 'freeze': case 'reject': case 'opp': this.match?.receive(m); break
+      case 'tick': case 'snap': case 'prompt': case 'promptResult': case 'freeze': case 'film': case 'filmEnd': case 'reject': case 'opp': this.match?.receive(m); break
       case 'matchEnd': this.profile = m.profile; this.rematchState = m.rematch ? { state: 'available', by: '' } : null; if (this.match?.matchId === m.matchId) this.match.receive(m); break
       case 'error': if (m.code === 'version') { this.closedWhy = m.msg; this.wanted = false } break
       default: break
