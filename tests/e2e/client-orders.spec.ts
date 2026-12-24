@@ -116,7 +116,8 @@ test('Overdrive: locked until Surge, then ready with its cost, running with a co
   await expect(page.getByTestId('toast')).toHaveText('Overdrive unlocks at Surge.')
   await page.evaluate(() => (window as unknown as W).__blc.freeze(false))
   await shot(page, '29-overdrive-locked', 4000)
-  const surged = await page.evaluate(() => { const b = (window as unknown as W).__blc; b.autopilot(true); for (let i = 0; i < 400 && !b.state()!.ended; i++) { b.advance(0.5); if (b.state()!.surge) { b.autopilot(false); return true } } return false })
+  const surged = await page.evaluate(() => { const b = (window as unknown as W).__blc; b.autopilot(true); for (let i = 0; i < 2000 && !b.state()!.ended; i++) { b.advance(0.1); if (b.state()!.surge) { b.autopilot(false); return true } } return false })
+  // (one tick at a time: in a longer step the autopilot could spend the Overdrive itself in the ticks after Surge began)
   expect(surged).toBe(true)
   // Supply comes back by itself while the hand is left alone
   const ok = await page.evaluate(() => { const b = (window as unknown as W).__blc; for (let i = 0; i < 200 && !b.state()!.ended; i++) { if (!b.state()!.hold && b.orders()!.overdrive.available) { b.freeze(true); return true } b.advance(0.2) } return JSON.stringify({ ended: b.state()!.ended, od: b.orders()!.overdrive }) })

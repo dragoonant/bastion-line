@@ -96,14 +96,15 @@ export function Result() {
             {missionGains.length > 5 && <p className="muted">and {missionGains.length - 5} more on the mission board.</p>}
           </div>
           <p className="muted">Parts in store: <b data-testid="parts">{save.parts}</b>. Cards and Parts come from playing only.</p>
-          <div className="rowbtns">
-            <button className="btn small stamp" disabled={!!pending} data-testid="rematch" onClick={() => startMatch({ env: result.meta.env, level: result.meta.level, deckId: result.meta.deckId, ...(result.meta.rung ? { rung: result.meta.rung } : {}) })}>Rematch</button>
-            <button className="btn small" disabled={!!pending} data-testid="to-ladder" onClick={() => go('setup')}>Launch orders</button>
-            <button className="btn small" disabled={!!pending} data-testid="to-missions" onClick={() => go('missions')}>Missions</button>
-            <button className="btn small" disabled={!!pending} data-testid="to-collection" onClick={() => go('collection')}>Collection</button>
-            <button className="btn small" disabled={!!pending} data-testid="to-deck" onClick={() => go('deck')}>Deck</button>
-            <button className="btn small" disabled={!!pending} data-testid="to-title" onClick={() => { cue('ui.back'); go('title') }}>Title</button>
-          </div>
+        </div>
+        {/* the way on stays at the foot of the sheet however far it is scrolled */}
+        <div className="rowbtns rep-foot">
+          <button className="btn small stamp" disabled={!!pending} data-testid="rematch" onClick={() => startMatch({ env: result.meta.env, level: result.meta.level, deckId: result.meta.deckId, ...(result.meta.rung ? { rung: result.meta.rung } : {}) })}>Rematch</button>
+          <button className="btn small" disabled={!!pending} data-testid="to-ladder" onClick={() => go('setup')}>Launch orders</button>
+          <button className="btn small" disabled={!!pending} data-testid="to-missions" onClick={() => go('missions')}>Missions</button>
+          <button className="btn small" disabled={!!pending} data-testid="to-collection" onClick={() => go('collection')}>Collection</button>
+          <button className="btn small" disabled={!!pending} data-testid="to-deck" onClick={() => go('deck')}>Deck</button>
+          <button className="btn small" disabled={!!pending} data-testid="to-title" onClick={() => { cue('ui.back'); go('title') }}>Title</button>
         </div>
       </div>
     </div>

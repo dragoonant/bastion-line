@@ -20,6 +20,7 @@ export function Title() {
   const online = useOnline()
   const [addr, setAddr] = useState(false)
   const [addrText, setAddrText] = useState('')
+  const openAddr = (): void => { setAddrText(online.manual); setAddr(true) }
   music('title')
   const needName = !save.commander
   const m = save.match
@@ -35,22 +36,30 @@ export function Title() {
       <h1 className="logo">BASTION LINE</h1>
       <p className="tag">Hold the line. Break theirs.</p>
       <nav className="menu">
+        {/* At most five rows and one strip of small switches: the menu fits every window without scrolling
+            (tests/e2e/layout.spec.ts holds it to that). Continue, when there is a game, is always the first row. */}
         {hasSave && <Item id="continue" primary label="Continue" note={contLabel} onClick={() => (save.pendingReward ? go('reward') : m ? resumeMatch() : go('setup'))} />}
-        <div className={'tutor-row' + (suggest ? ' suggest' : '')}>
-          <Item id="tutorial-entry" primary={suggest} label="Guided first match" note={suggest ? 'New on deck? Take one Bastion step by step, in about three minutes' : save.tutorial === 'done' ? 'Flown. Fly the lesson again: take one Bastion step by step' : 'Take one Bastion step by step, in about three minutes'} onClick={() => { const why = startTutorial(); if (why) useApp.setState({ notice: why }) }} />
-          {suggest && <button className="btn small" data-testid="tutorial-skip" onClick={() => { cue('ui.back'); skipTutorial() }}>Not now</button>}
+        {suggest && (
+          <div className="tutor-row suggest">
+            <Item id="tutorial-entry" primary label="Guided first match" note="New on deck? Take one Bastion step by step, about three minutes" onClick={() => { const why = startTutorial(); if (why) useApp.setState({ notice: why }) }} />
+            <button className="btn small" data-testid="tutorial-skip" onClick={() => { cue('ui.back'); skipTutorial() }}>Not now</button>
+          </div>
+        )}
+        {!hasSave && <Item id="new-game" primary={!suggest} label="New game" note="Choose a starter deck and fly your first match" onClick={() => newGame()} />}
+        <button className="lswitch" data-testid="online-entry" data-reach={online.reach} onClick={() => { cue('ui.click'); if (online.reach === 'yes') void online.open(); else openAddr() }}><i /><span><b>Online</b>
+          <small data-testid="online-note">{online.reach === 'yes' ? 'Match server found · queue, ranked play and private rooms' : online.reach === 'no' ? 'Needs a match server · see how' : 'Looking for a match server'}</small></span></button>
+        <div className="menu-pair">
+          <Item id="deck" label="Deck" note={deck ? deck.name : 'Build, save and share decks'} onClick={() => go('deck')} />
+          <Item id="collection" label="Collection" note={`${owned.size} of ${allCardIds().length} cards · ${save.parts} Parts`} onClick={() => go('collection')} />
         </div>
-        <Item id="new-game" primary={!hasSave && !suggest} label="New game" note={hasSave ? 'Start over with a new starter deck' : 'Choose a starter deck and fly your first match'} onClick={() => (hasSave ? setConfirmNew(true) : newGame())} />
-        <Item id="deck" label="Deck" note="Build, save and share decks" onClick={() => go('deck')} />
-        <Item id="collection" label="Collection" note={`${owned.size} of ${allCardIds().length} cards · ${save.parts} Parts · build what you are missing`} onClick={() => go('collection')} />
         <Item id="missions-entry" label="Missions" note={(() => { const rows = board(save.missions, Date.now()); const ready = rows.filter((r) => r.done && !r.claimed).length; return ready ? `${ready} reward${ready === 1 ? '' : 's'} ready to collect` : `${rows.filter((r) => r.done).length} of ${rows.length} done · flight school and this week's orders` })()} onClick={() => go('missions')} />
-        <div className="online-row">
-          <button className="lswitch" data-testid="online-entry" data-reach={online.reach} disabled={online.reach !== 'yes'} onClick={() => { cue('ui.click'); void online.open() }}><i /><span><b>Online</b>
-            <small data-testid="online-note">{online.reach === 'yes' ? `Match server found at ${online.server?.replace(/^https?:\/\//, '')}: queue, ranked play and private rooms` : online.reach === 'no' && online.secure ? 'This page is served over https, and a browser will not let it reach a match server on plain http. Open the game from the server\'s own address instead (for example http://<server>:' + DEFAULT_PORT + '): the server serves the game too.' : online.reach === 'no' ? `No match server found. Start one on this network with "npm run server" (port ${DEFAULT_PORT}), or set its address.` : 'Looking for a match server.'}</small></span></button>
-          <button className="btn small" data-testid="online-addr" onClick={() => { cue('ui.click'); setAddrText(online.manual); setAddr(true) }}>Server address</button>
+        <div className="menu-more" data-testid="menu-more">
+          <button className="btn small" data-testid="howto-entry" onClick={() => { cue('ui.click'); go('howto') }}>How to play</button>
+          {!suggest && <button className="btn small" data-testid="tutorial-entry" data-state={save.tutorial ?? 'new'} onClick={() => { cue('ui.click'); const why = startTutorial(); if (why) useApp.setState({ notice: why }) }}>Guided match</button>}
+          {hasSave && <button className="btn small" data-testid="new-game" onClick={() => { cue('ui.click'); setConfirmNew(true) }}>New game</button>}
+          <button className="btn small" data-testid="settings" onClick={() => { cue('ui.click'); go('settings') }}>Settings</button>
+          <button className="btn small" data-testid="online-addr" onClick={() => { cue('ui.click'); openAddr() }}>Server</button>
         </div>
-        <Item id="howto-entry" label="How to play" note="The three jobs, how to take a Bastion, Strikes and Surge" onClick={() => go('howto')} />
-        <Item id="settings" label="Settings" onClick={() => go('settings')} />
       </nav>
       <p className="credit">An original game by evilgouki</p>
       {notice && <div className="veil"><div className="clipboard"><span className="clip" /><h2>Notice</h2><p data-testid="notice">{notice}</p><button className="btn" data-testid="notice-ok" onClick={dismissNotice}>Understood</button></div></div>}
@@ -65,6 +74,7 @@ export function Title() {
       {addr && (
         <div className="veil"><form className="clipboard" data-testid="addr-form" onSubmit={(e) => { e.preventDefault(); cue('ui.confirm'); void online.setManual(addrText).then(() => { if (!useOnline.getState().error) setAddr(false) }) }}>
           <span className="clip" /><h2>Match server</h2>
+          {online.reach === 'no' && <p data-testid="addr-why">{online.secure ? `This page is served over https, and a browser will not let it reach a match server on plain http. Open the game from the server's own address instead (for example http://<server>:${DEFAULT_PORT}): the server serves the game too.` : `No match server was found. Start one on this network with "npm run server" (port ${DEFAULT_PORT}), or give its address below.`}</p>}
           <p>The game looks for a match server where this page came from and on this machine (port {DEFAULT_PORT}). To use another one on your network, give its address. Leave it empty to look in the usual places.</p>
           <input autoFocus value={addrText} placeholder={`192.168.1.20:${DEFAULT_PORT}`} data-testid="addr-input" onChange={(e) => setAddrText(e.target.value)} />
           {online.error && <p className="problems" data-testid="addr-error">{online.error}</p>}

@@ -51,6 +51,63 @@ Tests: `tests/client/hints.test.ts` (11), `howto.test.ts` (2), `tutorial.test.ts
 
 Known gaps: the How to Play drawings are diagrams, not screenshots of the field; in the guided match the Breachers shoot from the far end of the lane, small in the commander view (the lesson does not move the camera); the lesson's enemy Strike is braced or missed in real time, and a miss gets a single retry.
 
+## Display checks (every screen, every window)
+
+`tests/e2e/layout.spec.ts` walks the whole game (name prompt, title on a first visit and with a save, the server-address
+sheet, starter pick, launch orders in both modes, deck builder, collection, missions, settings, How to play, the match at
+its start, mid-fight and with the menu up, after-action, result, and the online account, guest, first-deck and lobby
+screens) at 1920x1080, 1366x768, 1280x720, 1180x820, 1024x768, 768x1024 and on a touch-emulated tablet at 1000x700.
+It is part of `npm run e2e`. The rules live in `tests/e2e/layout.ts` (`layoutProblems(page, case)`):
+
+- `page-scroll`: the page never scrolls; only the scroll containers a screen names may.
+- `outside` / `cut-top`: no control or text reaches outside the window; nothing starts above its top.
+- `clipped`: nothing is cut by a box that hides its overflow.
+- `text-cut`: no text is wider or taller than its box unless the box ends it with an ellipsis.
+- `overlap`: no two controls that take a press lie over one another (measured on the part of each that is drawn).
+- `apart`: the HUD panels a screen names do not lie over one another (they take no presses, so `overlap` cannot see them).
+- `primary`: the screen's main button is whole, inside the window, and is what a press at its centre reaches.
+- `small-text` / `small-target`: no text under 12 px as drawn (a scaled card face counts at its drawn size), no control under 40 px.
+
+A new screen is one more `at(page, vps, 'name', { primary, scrolls })` line in the journey. A deliberate exception is
+`data-layout="skip"` in the markup or an `ignore` selector on the case; none is in use. With `LAYOUT_SHOTS=1` (or
+`SHOTS=1`) every screen at every window is written to `docs/status/client/layout/<screen>-<window>.jpg`. The online
+screens need the match server: the spec starts its own on `BL_LAYOUT_PORT` (default `BL_ONLINE_PORT` + 1, else 5297).
+`LAYOUT_LOG=1` prints each finding on one line.
+
+What the first run found (931 findings) and what was changed:
+
+- **Title**: nine rows ran off the top of a tablet window, hiding Continue. Now at most five rows (Continue or New
+  game, the guided match on a first visit, Online, Deck | Collection, Missions) and one strip of small switches (How to
+  play, Guided match, New game, Settings, Server). Every note is one line, ended with an ellipsis if it does not fit.
+  Online shows a one-line status ("Needs a match server · see how"); the https explanation is in the server-address sheet.
+- **Starter pick** and **launch orders**: the decks' faces were a fixed size and ran out of their plates (the deck plate
+  scrolled and hid "Open the deck builder"). Faces are now sized to the room they have (`components/useBox.ts`, `fitBlocks`).
+- **Result**: Rematch and the other ways on were below the fold of the scrolling sheet on four windows. They are now a
+  foot bar that stays in view.
+- **Online first deck**: the confirm button was below the fold; it now sits under the scrolling list. **Lobby** at
+  narrow widths: three plates each scrolled inside a scrolling grid; now the lobby alone scrolls.
+- **Match HUD, upright tablet (768x1024)**: the Supply meter and the Strike gauge were pushed off both sides. The hand
+  takes the width and the gauges stand above its ends. The camera buttons were 30 to 32 px tall, now 40.
+- **Callout feed** ran under the Joint Strike panel on three windows: it now shows as many callouts as fit above
+  whatever stands below it.
+- **Deck builder**: the remove buttons on the rails were 32 px wide (now 40), and on a narrow panel names were cut
+  mid-word; the Rig and Operator of a rail now sit one over the other there.
+- **Card faces**: the full face's small print is 14 px, so under scale 0.86 it was drawn under 12 px (deck grid at
+  0.72, rewards at 0.64 to 0.74), and the short face's lines were under 12 px below about half size (starter, launch
+  orders, lobby). The full face is now used from 0.86 up (deck grid on wide windows), the short face below that, and a
+  thumbnail tier under 0.56 keeps art, cost, glyph and name at a fixed drawn size. Hold or right-click still opens the full card.
+
+## React error 185 in matches (fixed)
+
+"Maximum update depth exceeded" on the match screen was not a render loop. React 19 counts commits that end with an
+at-once update still waiting and throws at fifty in a row. The match store commits at once on every tick and event;
+redraw timers (field overlay, banners, the tutor's arrows) and the toast timers set state as ordinary deferred
+updates, which a steady stream of store commits kept waiting. On a busy machine the count reached fifty; online it was
+reached fastest because the debug autopilot re-sent each command every tick until the server answered, and each repeat
+came back as a rejection toast. Fix: timed redraws go through `match/useTicker.ts` (commits at once with `flushSync`),
+the toasts set no state from an effect body, and the online autopilot does not repeat a command for a second.
+`tests/client/ticker.test.ts` keeps bare timers off the match screen; `tests/client/online.test.ts` covers the autopilot.
+
 ## Debug hooks
 
 `?hints=1` shows coach hints even with `?coach=0`. `window.__blc.hints()` (tips shown this match and the one on screen), `.tutorial()` (the guided match's step, whether the clock waits, what it points at).

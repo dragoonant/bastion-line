@@ -97,12 +97,12 @@ test('guided first match: offered on a first visit, flown step by step to a fall
 
   // back on the title: flown, no longer pressed on the Commander, nothing awarded, and it stays on the menu
   await expect(page.getByTestId('title')).toBeVisible()
-  await expect(page.getByTestId('tutorial-entry')).toContainText('Flown')
+  await expect(page.getByTestId('tutorial-entry')).toHaveAttribute('data-state', 'done')
   await expect(page.getByTestId('tutorial-skip')).toHaveCount(0)
   const save = await page.evaluate(() => JSON.parse(localStorage.getItem('bl-save') ?? '{}') as { tutorial?: string; history?: unknown[]; collection?: Record<string, number>; match?: unknown })
   expect(save.tutorial).toBe('done'); expect(save.history).toEqual([]); expect(Object.keys(save.collection ?? {})).toEqual([]); expect(save.match ?? null).toBeNull()
   await page.reload()
-  await expect(page.getByTestId('tutorial-entry')).toContainText('Flown')
+  await expect(page.getByTestId('tutorial-entry')).toHaveAttribute('data-state', 'done')
 })
 
 test('guided first match: "Not now" turns the offer down, and the lesson can be left midway', async ({ page }) => {
@@ -113,6 +113,7 @@ test('guided first match: "Not now" turns the offer down, and the lesson can be 
   // the menu still fits the smallest supported window with the extra item
   const settings = (await page.getByTestId('settings').boundingBox())!
   expect(settings.y + settings.height).toBeLessThanOrEqual(720)
+  expect((await page.getByTestId('title').locator('.logo').boundingBox())!.y).toBeGreaterThanOrEqual(0) // and nothing is pushed off the top (tests/e2e/layout.spec.ts checks every screen)
   await page.getByTestId('tutorial-skip').click()
   await expect(page.getByTestId('tutorial-skip')).toHaveCount(0)
   await page.getByTestId('tutorial-entry').click()

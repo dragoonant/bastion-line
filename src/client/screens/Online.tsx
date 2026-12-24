@@ -136,6 +136,7 @@ function FirstDeck() {
   return (
     <div className="on-first" data-testid="online-starter">
       <div className="on-firsthead"><h2>Your first online deck</h2><p className="muted">A new online Commander starts with one starter deck: its cards are your whole online collection. Right-click or hold a card to read it.</p></div>
+      <div className="on-firstbody">
       <div className="on-starters">
         {starterIds.map((k) => {
           const d = starters[k]!
@@ -156,6 +157,7 @@ function FirstDeck() {
         <button className="btn" disabled={busy || !canImport} data-testid="import-go" onClick={() => { cue('ui.confirm'); void importLocal(save) }}>{canImport ? `Import ${save.commander || 'this Commander'}` : 'No local Commander to import yet'}</button>
       </div>
       {error && <p className="problems" data-testid="online-error">{error}</p>}
+      </div>
       <footer className="bar foot">
         <span />
         <button className="btn stamp" disabled={!sel || busy} data-testid="ostarter-confirm" onClick={() => { if (sel) { cue('ui.confirm'); void chooseStarter(sel) } }}>{sel && selF ? `Take the ${FACTION_NAME[selF]} deck online` : 'Pick a deck above'}</button>

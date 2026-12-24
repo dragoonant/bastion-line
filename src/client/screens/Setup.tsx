@@ -1,5 +1,6 @@
 // Launch orders: the deck, then either the campaign ladder (named Commanders beaten in order, each with their own
 // deck, AI level and field) or a free skirmish (pick the AI level and the field), and the links your deck switches on.
+import { fitBlocks, useBox, useWindowSize } from '../components/useBox'
 import { useEffect, useState } from 'react'
 import { deckErrors, ENVS, query } from '../../engine'
 import type { Env } from '../../engine'
@@ -46,17 +47,24 @@ export function Setup() {
   const deck = sd ? deckFromDraft(sd.draft) : null
   const errs = deck ? deckErrors(db, deck) : ['No deck']
   const links = deck && !errs.length ? query.links(db, deck) : null
+  const [pairsRef, pairsBox] = useBox<HTMLDivElement>()
+  const win = useWindowSize()
+  const across = win.w <= 1150 // the deck plate runs the width of the window there (see the media query in client.css)
+  const fit = across ? fitBlocks(pairsBox.w || win.w - 70, 9999, 5, 2, { perRow: 5, max: 0.45 }) : fitBlocks(pairsBox.w || 400, pairsBox.h || 300, 5, 2, { maxPerRow: 3, max: 0.5 })
   return (
     <div className="screen plain setup" data-testid="setup">
       <header className="bar"><h2>Launch orders</h2><p className="muted">Commander {save.commander} · level {lv.level} {lv.title} · ladder {cleared} of {RUNGS.length} · {save.parts} Parts</p></header>
       <div className="setup-grid">
         <section className="plate">
-          <h3>Deck</h3>
-          <div className="seg wrap">{save.decks.map((d) => <button key={d.id} className={sd?.id === d.id ? 'on' : ''} onClick={() => selectDeck(d.id)}>{d.name}</button>)}</div>
-          {deck && <div className="pairs small">{deck.sorties.map((s, i) => <div className="pair" key={i}><Mini id={s.rig} scale={0.45} /><Mini id={s.operator} scale={0.45} /></div>)}</div>}
+          <div className="deck-head">
+            <h3>Deck</h3>
+            <div className="seg wrap">{save.decks.map((d) => <button key={d.id} className={sd?.id === d.id ? 'on' : ''} onClick={() => selectDeck(d.id)}>{d.name}</button>)}</div>
+            <button className="btn small" data-testid="edit-deck" onClick={() => go('deck')}>Open the deck builder</button>
+          </div>
+          {/* the faces are sized to the plate: one row of five pairs when the plate runs the width of the window */}
+          <div className="pairs small fit" ref={pairsRef}><div className="pairs" style={{ width: fit.rowWidth }}>{deck && deck.sorties.map((s, i) => <div className="pair" key={i}><Mini id={s.rig} scale={fit.scale} /><Mini id={s.operator} scale={fit.scale} /></div>)}</div></div>
           {!tacticsOpen(lv.level) && <p className="muted" data-testid="tactics-locked">Tactics open at Commander level {PROGRESSION.tacticsUnlock.level}: this deck launches without them.</p>}
           {errs.length > 0 && <div className="problems">{deck ? errs.map((e) => <p key={e}>{deckProblem(db, e)}</p>) : <p>You have no deck yet.</p>}</div>}
-          <button className="btn small" data-testid="edit-deck" onClick={() => go('deck')}>Open the deck builder</button>
         </section>
         <section className="plate">
           <div className="seg"><button className={mode === 'campaign' ? 'on' : ''} data-testid="mode-campaign" onClick={() => setMode('campaign')}>Ladder</button><button className={mode === 'skirmish' ? 'on' : ''} data-testid="mode-skirmish" onClick={() => setMode('skirmish')}>Skirmish</button></div>

@@ -61,6 +61,7 @@ export function App() {
       speed: (n: number) => { const c = ctl(); if (c) c.driver.speed = n },
       freeze: (on: boolean) => { ctl()?.debugFreeze(on) },
       screen: () => useApp.getState().screen,
+      go: (s: Parameters<ReturnType<typeof useApp.getState>['go']>[0]) => useApp.getState().go(s),
       save: () => useApp.getState().save,
       ui: () => useMatch.getState(),
       ctl: () => ctl(),

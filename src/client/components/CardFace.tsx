@@ -10,8 +10,10 @@ import { Bolt, ClassIcon, DoctrineIcon, Drop, FactionIcon, ShapeIcon, StatIcon }
 export const CARD_W = 240, CARD_H = 336
 /** a name longer than this may take two lines in the painted frame's text window: the class line gives way to it */
 const NAME_ONE_LINE = 15
-/** below this scale the small print would fall under 12 px: the card shows art, cost, glyph and name only (the inspector has the rest) */
-const COMPACT_BELOW = 0.63
+/** below this scale the small print (14 px on the full face) would fall under 12 px as drawn: the card shows art, cost, glyph and name only (the inspector has the rest) */
+const COMPACT_BELOW = 0.86
+/** below this scale even the short lines of a compact card would fall under 12 px: a thumbnail keeps the art, cost, glyph and the name, each drawn at a fixed size (tests/e2e/layout.ts holds drawn text to 12 px) */
+const THUMB_BELOW = 0.56
 export const linkName = (id: string): string => db.links.tags[id]?.name ?? db.links.counts.find((c) => c.id === id)?.name ?? id
 
 function Stat({ s, v, plus }: { s: 'hp' | 'melee' | 'ranged' | 'speed'; v: number; plus?: boolean }) {
@@ -72,7 +74,7 @@ export function CardFace({ id, scale = 1, className, children, style, ...rest }:
   const card = db.rigs[id] ?? db.operators[id] ?? db.tactics[id]
   if (!card) return <div className={'cardbox missing ' + (className ?? '')} style={{ width: CARD_W * scale, height: CARD_H * scale, ...style }} {...rest}>Unknown card {id}</div>
   return (
-    <div className={'cardbox ' + (scale < COMPACT_BELOW ? 'compact ' : '') + (className ?? '')} data-card={id} style={{ width: CARD_W * scale, height: CARD_H * scale, ...style }} {...rest}>
+    <div className={'cardbox ' + (scale < COMPACT_BELOW ? 'compact ' : '') + (scale < THUMB_BELOW ? 'thumb ' : '') + (className ?? '')} data-card={id} style={{ width: CARD_W * scale, height: CARD_H * scale, '--k': String(1 / scale), ...style } as CSSProperties} {...rest}>
       <div className="cardscale" style={{ transform: `scale(${scale})` }}><CardBody card={card} /></div>
       {children}
     </div>

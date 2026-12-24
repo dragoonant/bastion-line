@@ -189,7 +189,9 @@ test('two guests meet in a private room, fly the match to the end, and both get 
     const rt = (window as unknown as { __blc: { ctl(): { handle: { rt: { projectLane(side: string, lane: number, pos: number): { x: number; y: number } } } } } }).__blc.ctl().handle.rt
     return (['A', 'B'] as const).flatMap((sd) => [0, 1].map((ln) => { const q = rt.projectLane(sd, ln, 0.1); return [Math.round(q.x), Math.round(q.y)] }))
   })
-  await expect.poll(async () => { const [la, lb] = [await layout(a.page), await layout(b.page)]; return Math.max(...la.flatMap((q, i) => [Math.abs(q[0]! - lb[i]![0]!), Math.abs(q[1]! - lb[i]![1]!)])) }, { timeout: 20_000 }).toBeLessThanOrEqual(6)
+  // (a Strike film or a close-up has the camera for a while, and for longer on a slow machine: compare when neither plays)
+  const filming = (p: Page): Promise<boolean> => p.evaluate(() => (window as unknown as { __blc: { ctl(): { cinematic: boolean } } }).__blc.ctl().cinematic)
+  await expect.poll(async () => { if (await filming(a.page) || await filming(b.page)) return 9999; const [la, lb] = [await layout(a.page), await layout(b.page)]; return Math.max(...la.flatMap((q, i) => [Math.abs(q[0]! - lb[i]![0]!), Math.abs(q[1]! - lb[i]![1]!)])) }, { timeout: 60_000 }).toBeLessThanOrEqual(6)
   for (const p of [a.page, b.page]) {
     const [a0, a1, b0, b1] = await layout(p)
     // commander view: own Carrier line at the bottom (larger y), the enemy's above it; lane 1 left of lane 2

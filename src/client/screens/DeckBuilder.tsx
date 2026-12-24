@@ -1,6 +1,7 @@
 // Deck builder: the collection as a grid of card faces with filters, five Sortie rails (a Rig paired with an
 // Operator) plus a main and a sub Tactic, live validation from the engine, live links, and import codes.
 import { useMemo, useRef, useState } from 'react'
+import { useWindowSize } from '../components/useBox'
 import { createMatch, deckErrors, FACTIONS, CLASSES, DOCTRINES, RARITIES, query } from '../../engine'
 import type { Deck } from '../../engine'
 import { cue, music } from '../audio'
@@ -51,8 +52,10 @@ export function place(d: DeckDraft, id: string, slot?: number): DeckDraft | null
 function GridCard({ id, state, armed, onArm, onDragStart }: { id: string; state: 'free' | 'in' | 'locked'; armed: boolean; onArm: () => void; onDragStart: (id: string, e: React.PointerEvent) => void }) {
   const h = useRef(inspectHandlers(() => ({ kind: 'card', id }))).current
   const start = useRef<{ x: number; y: number; id: number } | null>(null)
+  // the full face where there is room for it at a size whose small print is 12 px as drawn; the short face on a narrow window
+  const wide = useWindowSize().w > 1150
   return (
-    <CardFace id={id} scale={0.72} className={`gc ${state}${armed ? ' armed' : ''}`} data-testid={`card-${id}`}
+    <CardFace id={id} scale={wide ? 0.86 : 0.62} className={`gc ${state}${armed ? ' armed' : ''}`} data-testid={`card-${id}`}
       onContextMenu={h.onContextMenu}
       onPointerDown={(e) => { h.onPointerDown(e); if (e.button === 0) start.current = { x: e.clientX, y: e.clientY, id: e.pointerId } }}
       onPointerMove={(e) => { h.onPointerMove(e); const s = start.current; if (s && s.id === e.pointerId && state === 'free' && Math.hypot(e.clientX - s.x, e.clientY - s.y) > (e.pointerType === 'mouse' ? 6 : 10)) { start.current = null; onDragStart(id, e) } }}

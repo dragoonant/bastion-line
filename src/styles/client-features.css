@@ -266,3 +266,18 @@
 .tutor-here { position: absolute; transform: translate(-50%, -62px); background: var(--go); color: var(--ink); font: 400 15px var(--display); letter-spacing: .08em; text-transform: uppercase; padding: 4px 10px; white-space: nowrap; }
 .tutor-here::after { content: ""; position: absolute; left: 50%; bottom: -10px; margin-left: -8px; border: 8px solid transparent; border-top: 10px solid var(--go); border-bottom: 0; }
 @media (max-width: 1150px), (max-height: 800px) { .tutor { font-size: 14px; width: min(400px, 36vw); padding: 8px 12px 10px; gap: 5px; } .tutor h4 { font-size: 18px; } .tutor-clock { display: none; } }
+
+/* ---- thumbnails: a card face under about half size. Art, cost, glyph and name only, each at a fixed drawn size (--k is 1 / scale) ---- */
+.thumb .card .card-mini, .thumb .card .card-mini-ln, .thumb .card.framed .card-mini, .thumb .card.framed .card-mini-ln, .thumb .card.framed.k-tac .card-mini-ln { display: none; }
+.thumb .card .card-name, .thumb .card.framed .card-data .card-name { font-size: calc(12.5px * var(--k)); line-height: 1.05; -webkit-line-clamp: 2; max-height: none; height: auto; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+.thumb .card .card-cost, .thumb .card.framed .card-cost { transform: scale(calc(.6 * var(--k))); transform-origin: 0 0; }
+.thumb .card .card-role, .thumb .card.framed .card-role { transform: scale(calc(.85 * var(--k))); transform-origin: 100% 0; }
+
+/* ---- a window taller than it is wide (a tablet held upright): the hand takes the full width, the two gauges stand above its ends ---- */
+@media (max-width: 900px) {
+  :root { --hand-w: calc((100vw - 44px) / 5); }
+  .deckrow { gap: 0; } .hand { gap: 6px; padding: 0; }
+  .deckrow .supply, .deckrow .sgauge { position: absolute; bottom: calc(var(--hand-h) + 10px); width: 70px; height: 176px; }
+  .deckrow .supply { left: 6px; } .deckrow .sgauge { right: 6px; }
+  .joint { right: 84px; } .coach { left: 84px; }
+}

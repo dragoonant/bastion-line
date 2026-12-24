@@ -1,11 +1,12 @@
 // The match HUD, laid over the 3D battlefield: Carrier and Bastion hull as deck lamps, the launch countdown,
 // Supply as a fuel gauge, the shared Strike gauge, Tactic orders, the callout feed, coach notes and the timing ring.
 // Every number shown comes from query.* or the state.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { query, tn } from '../../engine'
 import type { Side, State } from '../../engine'
 import type { CameraPreset } from '../../scene/types'
+import { useWindowSize } from '../components/useBox'
 import { Bolt, Clip, Cross, Drop, Pause, Shield } from '../components/Icons'
 import { bind, inspectHandlers } from '../components/Inspect'
 import { db } from '../data'
@@ -145,9 +146,33 @@ export function CameraBar() {
   )
 }
 
+/**
+ * The callout feed hangs from the top right; the Joint Strike panel, a gauge or the hand can stand below it. It shows
+ * as many of the latest callouts as fit above whatever is below, never fewer than one (the rest are measured but not drawn).
+ */
 export function Feed() {
   const feed = useMatch((m) => m.feed)
-  return <div className="feed" data-testid="feed">{feed.slice(-5).map((f) => <div key={f.id} className={`call${f.big ? ' big' : ''} ${f.side ? `c-${f.side}` : ''}`}>{f.text}</div>)}</div>
+  useMatch((m) => Math.floor((m.state?.tick ?? 0) / 5)) // the panel below comes and goes with the match: look again twice a second
+  useWindowSize()
+  const ref = useRef<HTMLDivElement>(null)
+  const [room, setRoom] = useState(5)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const me = el.getBoundingClientRect()
+    let limit = window.innerHeight
+    for (const sel of ['[data-testid="joint-panel"]', '[data-testid="strike-gauge"]', '[data-testid="hand"]']) {
+      const o = document.querySelector(sel)?.getBoundingClientRect()
+      if (o && o.height > 0 && o.right > me.left && o.left < me.right && o.top > me.top) limit = Math.min(limit, o.top)
+    }
+    const kids = [...el.children] as HTMLElement[]
+    let h = 0, n = 0
+    for (let i = kids.length - 1; i >= 0; i--) { h += kids[i]!.offsetHeight + (n ? 4 : 0); if (h > limit - 8 - me.top) break; n++ }
+    n = Math.max(1, n)
+    if (n !== room && (n < room || kids.length > room)) setRoom(n)
+  })
+  const shown = feed.slice(-5)
+  return <div className="feed" data-testid="feed" ref={ref}>{shown.map((f, i) => <div key={f.id} className={`call${f.big ? ' big' : ''} ${f.side ? `c-${f.side}` : ''}${shown.length - i > room ? ' over' : ''}`}>{f.text}</div>)}</div>
 }
 
 export function Toasts() {
