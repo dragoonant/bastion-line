@@ -15,6 +15,10 @@ export type Command =
   /** STRIKE-10: `timing` omitted = two-phase (declare now, send `strikeTiming` inside the window); `timing` given = the single-call compatibility path. */
   | { type: 'strike'; slot: number; timing?: Timing }
   | { type: 'strikeTiming'; timing: Timing }
+  /** JOINT-1: two linked Sorties in one lane fire one combined Strike; `a` leads (its shape and lock), `b` adds its power. Timing as for `strike`. */
+  | { type: 'jointStrike'; a: number; b: number; timing?: Timing }
+  /** OVERDRIVE-1: once per match per side, after Surge begins. */
+  | { type: 'overdrive' }
   | { type: 'concede' }
   | { type: 'brace'; timing: Timing }
   | { type: 'tactic'; slot: TacSlotName; lane?: Lane; point?: number }
@@ -121,6 +125,9 @@ export interface SideState {
   /** Strike gauge in thousandths of a segment (STRIKE-1). */
   strike: number
   launched: boolean
+  /** OVERDRIVE-1: true once used; `odUntil` is the clock tick the boost ends (0 = never active). Absent in states from before rules v0.5. */
+  odUsed?: boolean
+  odUntil?: number
   bastions: [Bastion, Bastion]
   carrier: Carrier
   sorties: Sortie[]
@@ -157,8 +164,10 @@ export interface HoldStrike {
   targets: TargetRef[]
   shape: StrikeShape
   name: string
+  /** JOINT-1: the second Sortie of a joint Strike (absent for a normal Strike). */
+  partner?: number
 }
-export interface QueuedStrike { id: number; side: Side; slot: number; timing: Timing | null }
+export interface QueuedStrike { id: number; side: Side; slot: number; timing: Timing | null; partner?: number }
 export interface Shell { id: number; side: Side; slot: number; lane: Lane; x: number; radius: number; amount: number; due: number }
 
 export interface Ended { winner: Side | 'draw'; reason: 'carrier' | 'gauge' | 'draw' | 'concede'; gauges: { A: number; B: number } }

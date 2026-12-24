@@ -9,6 +9,7 @@ import { freshSortie } from './create'
 import { applyEffects, computeHit, dealDamage, landHit, landLeap, scaleEffects } from './effects'
 import type { Ctx, Hit } from './effects'
 import { strikeAmount, strikeTargets } from './strike'
+import { jointCost } from './joint'
 import { secToTicks, tn } from './tuning'
 import type { AdvanceResult, Command, GameEvent, HoldStrike, InputCommand, Lane, Side, SideState, Sortie, State, TargetRef } from './types'
 import { other } from './types'
@@ -101,41 +102,50 @@ function useDiscount(sd: SideState, what: 'ability' | 'launch'): void {
 }
 
 // ---------------------------------------------------------------- strike hold (STRIKE-5)
-function beginHold(s: State, ev: GameEvent[], side: Side, slot: number, timing: HoldStrike['timing'], id: number): boolean {
+function beginHold(s: State, ev: GameEvent[], side: Side, slot: number, timing: HoldStrike['timing'], id: number, partner?: number): boolean {
   const twoPhase = timing === null
   const u = s.sides[side].sorties[slot]!
   const st = onField(u) && u.hp > 0 && !inert(u) ? strikeTargets(s, side, slot) : null
   if (!st) {
     const sd = s.sides[side]
-    sd.strike = Math.min(Math.round(tn(s, 'strike.maxSegments') * 1000), sd.strike + Math.round(u.def.strike.cost * 1000 * tn(s, 'strike.wasteRefund')))
+    const paid = partner !== undefined ? jointCost(s, side, slot, partner) : u.def.strike.cost
+    sd.strike = Math.min(Math.round(tn(s, 'strike.maxSegments') * 1000), sd.strike + Math.round(paid * 1000 * tn(s, 'strike.wasteRefund')))
     ev.push({ type: 'strikeWasted', tick: s.tick, side, slot, id })
     return false
   }
   const window = secToTicks(s, tn(s, 'strike.windup'))
-  s.hold = { id, side, slot, timing, twoPhase, brace: null, ticksLeft: window, window, lock: st.lock, targets: st.targets, shape: u.def.strike.shape, name: u.def.strike.name }
-  ev.push({ type: 'hold', tick: s.tick, id, side, slot, name: u.def.strike.name, shape: u.def.strike.shape, timing, cost: u.def.strike.cost, target: st.lock, targets: st.targets, ticks: window, window, twoPhase, awaiting: twoPhase ? ['strikeTiming', 'brace'] : ['brace'], signature: u.def.signature, cutIn: u.def.strike.cutIn ?? null })
+  s.hold = { id, side, slot, timing, twoPhase, brace: null, ticksLeft: window, window, lock: st.lock, targets: st.targets, shape: u.def.strike.shape, name: u.def.strike.name, ...(partner !== undefined ? { partner } : {}) }
+  ev.push({ type: 'hold', tick: s.tick, id, side, slot, ...(partner !== undefined ? { partner, joint: true } : {}), name: u.def.strike.name, shape: u.def.strike.shape, timing, cost: partner !== undefined ? jointCost(s, side, slot, partner) : u.def.strike.cost, target: st.lock, targets: st.targets, ticks: window, window, twoPhase, awaiting: twoPhase ? ['strikeTiming', 'brace'] : ['brace'], signature: u.def.signature, cutIn: u.def.strike.cutIn ?? null })
   return true
 }
 function nextHold(s: State, ev: GameEvent[]): void {
   while (!s.hold && s.queue.length) {
     const q = s.queue.shift()!
-    beginHold(s, ev, q.side, q.slot, q.timing, q.id)
+    beginHold(s, ev, q.side, q.slot, q.timing, q.id, q.partner)
   }
 }
 function resolveHold(s: State, ev: GameEvent[]): void {
   const k = s.hold!
   s.hold = null
   const u = s.sides[k.side].sorties[k.slot]!
+  const pu = k.partner !== undefined ? s.sides[k.side].sorties[k.partner]! : null
+  const partner = !!pu && onField(pu) && pu.hp > 0
   const res: { target: TargetRef; amount: number }[] = []
   for (const t of k.targets) {
     if (!refTargetable(s, t)) continue
-    const amt = strikeAmount(s, k.side, k.slot, k.timing ?? 'miss', k.brace, t, sameRef(t, k.lock))
+    let amt = strikeAmount(s, k.side, k.slot, k.timing ?? 'miss', k.brace, t, sameRef(t, k.lock))
+    if (partner) amt = Math.max(tn(s, 'damage.min'), Math.round((amt + strikeAmount(s, k.side, k.partner!, k.timing ?? 'miss', k.brace, t, sameRef(t, k.lock))) * tn(s, 'joint.mult')))
     res.push({ target: t, amount: dealDamage(s, ev, t, amt, { side: k.side, slot: k.slot }) })
   }
-  ev.push({ type: 'strike', tick: s.tick, id: k.id, side: k.side, slot: k.slot, name: k.name, shape: k.shape, timing: k.timing ?? 'miss', timed: k.timing !== null, braced: k.brace !== null, brace: k.brace ?? 'none', targets: res, amount: res.reduce((a, r) => a + r.amount, 0) })
+  ev.push({ type: 'strike', tick: s.tick, id: k.id, side: k.side, slot: k.slot, name: k.name, shape: k.shape, timing: k.timing ?? 'miss', timed: k.timing !== null, braced: k.brace !== null, brace: k.brace ?? 'none', ...(k.partner !== undefined ? { partner: k.partner, joint: true } : {}), targets: res, amount: res.reduce((a, r) => a + r.amount, 0) })
   const fx = (u.def.strike.effects ?? []).filter((e) => e.type !== 'aptitudePower' && e.type !== 'killGrowth')
   if (u.hp > 0 && u.status === 'field') applyEffects(s, ev, fx, ctxFor(k.side, u, k.lock))
   if (u.hp > 0 && u.status === 'field') fireSkill(s, ev, u, 'onStrike', k.lock)
+  if (pu && partner) {
+    const pfx = (pu.def.strike.effects ?? []).filter((e) => e.type !== 'aptitudePower' && e.type !== 'killGrowth')
+    applyEffects(s, ev, pfx, ctxFor(k.side, pu, k.lock))
+    if (pu.hp > 0 && pu.status === 'field') fireSkill(s, ev, pu, 'onStrike', k.lock)
+  }
 }
 
 // ---------------------------------------------------------------- commands (step 1)
@@ -191,6 +201,18 @@ function applyCommand(s: State, ev: GameEvent[], side: Side, c: Command): boolea
       const id = s.nextId++
       if (s.hold) { s.queue.push({ id, side, slot: c.slot, timing: c.timing ?? null }); ev.push({ type: 'strikeQueued', tick: s.tick, side, slot: c.slot, id }) }
       else beginHold(s, ev, side, c.slot, c.timing ?? null, id)
+      break
+    }
+    case 'jointStrike': {
+      sd.strike -= jointCost(s, side, c.a, c.b) * 1000
+      const id = s.nextId++
+      if (s.hold) { s.queue.push({ id, side, slot: c.a, timing: c.timing ?? null, partner: c.b }); ev.push({ type: 'strikeQueued', tick: s.tick, side, slot: c.a, partner: c.b, id }) }
+      else beginHold(s, ev, side, c.a, c.timing ?? null, id, c.b)
+      break
+    }
+    case 'overdrive': {
+      sd.supply -= tn(s, 'overdrive.cost'); sd.odUsed = true; sd.odUntil = s.clock + secToTicks(s, tn(s, 'overdrive.seconds'))
+      ev.push({ type: 'overdrive', tick: s.tick, side, until: sd.odUntil, seconds: tn(s, 'overdrive.seconds') })
       break
     }
     case 'brace': {

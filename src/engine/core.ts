@@ -74,12 +74,17 @@ export function slowMult(s: State, u: Sortie): number {
 }
 export function sideOf(s: State, u: Sortie): Side { return s.sides.A.sorties[u.slot] === u ? 'A' : 'B' }
 /** Field units per tick. */
+/** OVERDRIVE-1: the boost factor while the side's Overdrive window is open, else 1. */
+export const odMult = (s: State, u: Sortie, key: string): number => {
+  const sd = s.sides.A.sorties[u.slot] === u ? s.sides.A : s.sides.B
+  return (sd.odUntil ?? 0) > s.clock ? tn(s, key) : 1
+}
 export function speedOf(s: State, u: Sortie, mult = 1): number {
-  return u.def.speed * tn(s, 'move.scale') * aptMult(s, u) * buffMult(s, u, 'speed') * slowMult(s, u) * mult / tn(s, 'tick.hz')
+  return u.def.speed * tn(s, 'move.scale') * aptMult(s, u) * buffMult(s, u, 'speed') * slowMult(s, u) * mult * odMult(s, u, 'overdrive.speed') / tn(s, 'tick.hz')
 }
 export const speedStat = (s: State, u: Sortie): number => u.def.speed * buffMult(s, u, 'speed')
 export const attackTicks = (s: State, u: Sortie, w: Weapon): number =>
-  Math.max(1, Math.round(tn(s, `interval.${w.kind}`) * tn(s, 'tick.hz') * buffMult(s, u, 'rate')))
+  Math.max(1, Math.round(tn(s, `interval.${w.kind}`) * tn(s, 'tick.hz') * buffMult(s, u, 'rate') / odMult(s, u, 'overdrive.rate')))
 
 // ---- structures and targets ----
 export function structureInFront(s: State, side: Side, lane: Lane): TargetRef {

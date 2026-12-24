@@ -1,5 +1,6 @@
 // AI-1..4: pure AI outside the engine core. Reads only the (viewed) state and returns commands plus its own RNG state.
 import { checkCommand, legalCommands, pointsOf } from './commands'
+import { jointCost, jointPairs, overdriveReason } from './joint'
 import { aliasPos, atPost, bastionX, carrierX, guarded, inert, lanes, launchRange, onField, postX, refX, refLane, roleMult, snapPos, structureInFront } from './core'
 import { planLaunch } from './plan'
 import { sfc32Next } from './rng'
@@ -246,9 +247,28 @@ function strikes(s: State, side: Side, d: Difficulty, rng: number[]): Command[] 
     const threshold = trading ? 1.2 : segs >= max - 0.5 ? 1.2 : 2.2
     if (v >= threshold && (!best || v > best.v)) best = { slot: u.slot, v }
   }
+  // JOINT-1: a linked pair in one lane is worth a joint Strike when it beats the best single one clearly
+  if (d !== 'easy') {
+    let bj: { a: number; b: number; v: number } | null = null
+    for (const [a, b] of jointPairs(s, side)) {
+      const v = strikeValue(s, side, a, d) + 0.7 * Math.max(0, strikeValue(s, side, b, d)) - 0.15 * jointCost(s, side, a, b)
+      if (v >= 2.6 && (!bj || v > bj.v)) bj = { a, b, v }
+    }
+    if (bj && (!best || bj.v > best.v * 1.1)) return [{ type: 'jointStrike', a: bj.a, b: bj.b }]
+  }
   if (!best) return []
   const c: Command = { type: 'strike', slot: best.slot } // two-phase (STRIKE-10): the timing follows inside the window
   return checkCommand(s, side, c) === null ? [c] : []
+}
+
+/** OVERDRIVE-1: call the team rush once, when at least two own Sorties are engaged on the field (hard waits for three or a lost Bastion). */
+function overdrives(s: State, side: Side, d: Difficulty): Command[] {
+  if (d === 'easy' || overdriveReason(s, side) !== null) return []
+  const mine = s.sides[side].sorties.filter((u) => onField(u) && u.hp > 0 && u.lock !== null)
+  const need = d === 'hard' ? 3 : 2
+  const lost = s.sides[side].bastions.some((b) => b.fallen)
+  if (mine.length < need && !(d === 'hard' && lost && mine.length >= 2)) return []
+  return [{ type: 'overdrive' }]
 }
 
 function tactics(s: State, side: Side, d: Difficulty): Command[] {
@@ -299,6 +319,7 @@ export function aiCommands(view: State, side: Side, d: Difficulty, rngIn: number
   const noise = tn(view, `ai.${d}.noise`) / 4
   out.push(...strikes(view, side, d, rng))
   out.push(...relocations(view, side, d))
+  out.push(...overdrives(view, side, d))
   if (tn(view, `ai.${d}.plan`) > 0) { const c = planLaunch(view, side, tn(view, `ai.${d}.planTicks`), d === 'hard' ? 1 : 0.5, () => sfc32Next(rng)); if (c) out.push(c) }
   else out.push(...launches(view, side, d, rng, noise))
   out.push(...abilities(view, side, d))

@@ -1,4 +1,5 @@
 // ARCH-4: every number the UI shows is computed here.
+import { jointCost, jointPairs, jointReason, overdriveReason, sharedLinks } from './joint'
 import { abilityCostOf, launchCostOf } from './commands'
 import type { CardDb, Deck, Doctrine, Tier } from './cards'
 import { aptMult, buffMult, DEPTHS, guarded, holdRange, launchX, flightTicks, snapPos, bastionX, carrierX, ownX, postX, aliasPos as coreAlias, launchRange as coreRange, lockedByCount, lanes, oneSided, refX, roleMult, sharedTarget, tierValue as tierVal } from './core'
@@ -131,4 +132,31 @@ export function fieldLayout(s: State) {
     launchRange: ([0, 1] as Lane[]).map((lane) => coreRange(s, sd, lane)),
   })
   return { length, lanes: 2, laneCoordinate: 'x = distance from side A Carrier line; side B pos = length - x', A: side('A'), B: side('B') }
+}
+
+/** JOINT-1: every legal joint Strike pair now, with cost and the shared link tags. */
+export function jointStrikes(s: State, side: Side) {
+  return jointPairs(s, side).map(([a, b]) => ({ a, b, cost: jointCost(s, side, a, b), links: sharedLinks(s, side, a, b), lead: s.sides[side].sorties[a]!.def.strike.name }))
+}
+/** What a joint Strike would do for a timing and brace: the combined damage per target (`joint.mult` x both Strikes). `reason` is why it is illegal now, or null. */
+export function jointPreview(s: State, side: Side, a: number, b: number, timing: Timing) {
+  const reason = jointReason(s, side, a, b)
+  const sd = s.sides[side]
+  const ok = Number.isInteger(a) && Number.isInteger(b) && !!sd.sorties[a] && !!sd.sorties[b] && a !== b
+  const st = ok ? strikeTargets(s, side, a) : null
+  const out = { legal: reason === null, reason, cost: ok ? jointCost(s, side, a, b) : 0, mult: tn(s, 'joint.mult'), shape: ok ? sd.sorties[a]!.def.strike.shape : null, target: st?.lock ?? null, targets: [] as { target: TargetRef; x: number; damage: { none: number; miss: number; good: number; perfect: number } }[] }
+  if (!st) return out
+  const one = (t: TargetRef, lockT: boolean, brace: Timing | null): number => Math.max(tn(s, 'damage.min'), Math.round((strikeAmount(s, side, a, timing, brace, t, lockT) + strikeAmount(s, side, b, timing, brace, t, lockT)) * tn(s, 'joint.mult')))
+  for (const t of st.targets) {
+    const lockT = !!st.lock && t.kind === st.lock.kind && refX(s, t) === refX(s, st.lock)
+    out.targets.push({ target: t, x: refX(s, t), damage: { none: one(t, lockT, null), miss: one(t, lockT, 'miss'), good: one(t, lockT, 'good'), perfect: one(t, lockT, 'perfect') } })
+  }
+  return out
+}
+/** OVERDRIVE-1: the team rush for one side, with every number a button or gauge shows. */
+export function overdrive(s: State, side: Side) {
+  const sd = s.sides[side]
+  const reason = overdriveReason(s, side)
+  const left = Math.max(0, (sd.odUntil ?? 0) - s.clock)
+  return { available: reason === null, reason, used: !!sd.odUsed, unlocked: s.surge, unlockedBy: 'surge', cost: tn(s, 'overdrive.cost'), seconds: tn(s, 'overdrive.seconds'), speedMult: tn(s, 'overdrive.speed'), rateMult: tn(s, 'overdrive.rate'), active: left > 0, secondsLeft: Math.ceil(left / tn(s, 'tick.hz')) }
 }

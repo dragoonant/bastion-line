@@ -1,6 +1,7 @@
 // ARCH-3: command validation and the legal-command list.
 import { carrierX, inert, lanes, launchRange, onField, refTargetable, refX, resolveLaunchPos } from './core'
 import { strikeTargets } from './strike'
+import { jointPairs, jointReason, overdriveReason } from './joint'
 import { tn } from './tuning'
 import type { Command, Depth, Lane, Side, SideState, Sortie, State, Timing } from './types'
 
@@ -36,7 +37,7 @@ export function checkCommand(s: State, side: Side, c: Command): string | null {
   if (!c || typeof c !== 'object') return 'malformed'
   const sd = s.sides[side]
   if (c.type === 'concede') return null
-  if (s.hold && c.type !== 'brace' && c.type !== 'strike' && c.type !== 'strikeTiming') return 'match held'
+  if (s.hold && c.type !== 'brace' && c.type !== 'strike' && c.type !== 'jointStrike' && c.type !== 'strikeTiming') return 'match held'
   switch (c.type) {
     case 'launch': {
       if (!isInt(c.slot) || c.slot < 0 || c.slot >= sd.sorties.length) return 'bad slot'
@@ -81,10 +82,15 @@ export function checkCommand(s: State, side: Side, c: Command): string | null {
       if (!onField(u) || u.hp <= 0) return 'sortie not on field'
       if (inert(u)) return u.stun > 0 ? 'stunned' : 'recovering'
       if (sd.strike < strikeCost(s, side, c.slot) * 1000) return 'not enough segments'
-      if (s.queue.some((q) => q.side === side && q.slot === c.slot) || (s.hold && s.hold.side === side && s.hold.slot === c.slot)) return 'strike already pending'
+      if (s.queue.some((q) => q.side === side && (q.slot === c.slot || q.partner === c.slot)) || (s.hold && s.hold.side === side && (s.hold.slot === c.slot || s.hold.partner === c.slot))) return 'strike already pending'
       if (!strikeTargets(s, side, c.slot)) return 'no target'
       return null
     }
+    case 'jointStrike': {
+      if (c.timing !== undefined && !isTiming(c.timing)) return 'bad timing'
+      return jointReason(s, side, c.a, c.b)
+    }
+    case 'overdrive': return overdriveReason(s, side)
     case 'strikeTiming': {
       if (!isTiming(c.timing)) return 'bad timing'
       if (!s.hold || s.hold.side !== side || s.hold.timing !== null) return 'no timing awaited'
@@ -137,6 +143,8 @@ export function legalCommands(s: State, side: Side): Command[] {
       push({ type: 'relocate', slot: u.slot })
     }
   }
+  for (const [a, b] of jointPairs(s, side)) { push({ type: 'jointStrike', a, b }); for (const timing of TIMINGS) push({ type: 'jointStrike', a, b, timing }) }
+  push({ type: 'overdrive' })
   for (const timing of TIMINGS) { push({ type: 'brace', timing }); push({ type: 'strikeTiming', timing }) } // `concede` is always accepted but never listed
   for (const t of sd.tactics) {
     if (t.target === 'none') push({ type: 'tactic', slot: t.slot })
