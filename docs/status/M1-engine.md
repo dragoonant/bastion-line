@@ -205,3 +205,7 @@ Gerda Lindt and "Fuse" Dura Quill are Line cards now (ids unchanged, doctrines H
 ## Ladder retune for the unique-pilot starters
 
 `ladder_tune.mts` now targets 90 down to 15 and floors at 40. Handicaps (supply/hull %): 200/150, 90/95, 270/185, 90/95, 230/165, 70/85, 74/87, 175/138, 100/100, 100/100, 110/105, 125/113. Climb, 30 games per cell, seed 13 (concord / dominion / league): rung 1 90/87/93, 2 93/97/53, 3 100/80/97, 4 50/70/57, 5 70/83/60, 6 67/50/77, 7 53/80/50, 8 63/77/40, 9 53/10/53, 10 23/30/20, 11 33/3/17, 12 3/10/23. Rung means 90 81 92 59 71 65 61 60 39 24 18 12; every starter is at least 40% on rungs 1-8. Rung 3's League deck cannot be pushed below about 92% by Supply alone (Easy AI). Fixture sim side A: 52.1% over 1400 games.
+
+## Monotone ladder (owner request: smooth it)
+
+The Breacher shield and `role.hunterVsBreacher` change were dropped (owner changed plan); tuning is unchanged. Ladder handicaps (supply/hull %) are non-decreasing inside each AI level: easy 70/85, 90/95, 90/95, 90/95; normal 60/80, 60/80, 70/85, 175/138; hard 100/100, 100/100, 110/105, 115/108. Rung 3 carries no more bonus than rung 4. Measured (autopilot as player, 40 games per cell, seed 17, then 60-game checks of rungs 6, 7, 12): see the final report table. The weak League decks on rungs 3 and 5 stay near 100% at any allowed bonus, so those two rungs are higher than their neighbours; fixing that needs stronger decks there, not a bonus.

@@ -1,5 +1,5 @@
 {
-  "_doc": "The campaign ladder: twelve opposing Commanders in three tiers, beaten in order. Each rung has a stated plan and a hand-checked deck of real cards that fits it: same faction, at least two links switched on, rarer by tier. Every deck must pass deckErrors (tests/client/progress.test.ts). handicap is the difficulty dial: level is the AI level; supplyPct and hullPct are that Commander's Supply income and Bastion/Carrier hull as a percentage of normal (null = 100), passed to the engine as setup.handicap.B (HANDI-1). They were set with src/client/tools/ladder_tune.mts so that the win rate of the three starter decks on the autopilot steps down the ladder, and are measured with src/client/tools/ladder_climb.mts; measure again after a balance pass. env is the battlefield, line what the Commander says on the board. tiers[].needLevel is the Commander level that opens the tier. counter is the pre-match briefing's 'How to beat it': two or three lines written from that rung's deck and plan (tests/client/progress.test.ts checks them against the deck's doctrines); rewrite it when a rung's deck changes.",
+  "_doc": "The campaign ladder: twelve opposing Commanders in three tiers, beaten in order. Each rung has a stated plan and a hand-checked deck of real cards that fits it: same faction, at least two links switched on, rarer by tier. Every deck must pass deckErrors (tests/client/progress.test.ts). handicap is the difficulty dial: level is the AI level; supplyPct and hullPct are that Commander's Supply income and Bastion/Carrier hull as a percentage of normal (null = 100), passed to the engine as setup.handicap.B (HANDI-1, band 40 to 200). Difficulty only ever goes up: from one rung to the next the AI level never drops, and inside a level neither Supply nor hull percent drops (the first rungs sit below 100 so a new player is not facing a bonus; rung 3 carries no more than rung 4). Calibrated with src/client/tools/ladder_tune.mts against the engine's normal AI on the autopilot as the player, 30 to 60 games per cell, so that every starter deck wins at least 40 percent on rungs 1 to 8 and the mean win rate falls from about 100 percent to about 13 percent; measure again with src/client/tools/ladder_climb.mts after any balance pass. Rungs 3 and 5 stay above their neighbours because those League decks cannot be made harder without breaking the monotone order. env is the battlefield, line what the Commander says on the board. tiers[].needLevel is the Commander level that opens the tier.",
   "tiers": [
     {
       "id": "picket",
@@ -35,8 +35,8 @@
       "env": "orbit",
       "handicap": {
         "level": "easy",
-        "supplyPct": 200,
-        "hullPct": 150
+        "supplyPct": 70,
+        "hullPct": 85
       },
       "deck": {
         "sorties": [
@@ -133,8 +133,8 @@
       "env": "storm",
       "handicap": {
         "level": "easy",
-        "supplyPct": 200,
-        "hullPct": 150
+        "supplyPct": 90,
+        "hullPct": 95
       },
       "deck": {
         "sorties": [
@@ -231,8 +231,8 @@
       "env": "orbit",
       "handicap": {
         "level": "normal",
-        "supplyPct": 200,
-        "hullPct": 150
+        "supplyPct": 60,
+        "hullPct": 80
       },
       "deck": {
         "sorties": [
@@ -280,8 +280,8 @@
       "env": "storm",
       "handicap": {
         "level": "normal",
-        "supplyPct": 70,
-        "hullPct": 85
+        "supplyPct": 60,
+        "hullPct": 80
       },
       "deck": {
         "sorties": [
@@ -329,8 +329,8 @@
       "env": "ground",
       "handicap": {
         "level": "normal",
-        "supplyPct": 74,
-        "hullPct": 87
+        "supplyPct": 70,
+        "hullPct": 85
       },
       "deck": {
         "sorties": [
@@ -574,8 +574,8 @@
       "env": "deep",
       "handicap": {
         "level": "hard",
-        "supplyPct": 125,
-        "hullPct": 113
+        "supplyPct": 115,
+        "hullPct": 108
       },
       "deck": {
         "sorties": [
