@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><title>rig audit</title>
+<script type="module">
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import { measureLeg } from '/src/scene/rigs/limits.ts'
+const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder)
+const D = 180 / Math.PI
+window.__audit = async (id) => {
+  const g = await loader.loadAsync(`/models/${id}.glb`)
+  const mixer = new THREE.AnimationMixer(g.scene), res = {}
+  for (const clip of g.animations) {
+    const r = { hip: [9, -9], side: [0, 0], knee: [9, -9], asym: 0 }
+    for (let t = 0; t <= clip.duration + 1e-6; t += 1 / 30) {
+      mixer.stopAllAction(); mixer.uncacheRoot(g.scene)
+      const a = mixer.clipAction(clip); a.play(); a.time = Math.min(t, clip.duration); mixer.update(0); g.scene.updateMatrixWorld(true)
+      const L = measureLeg(g.scene, 'L'), R = measureLeg(g.scene, 'R')
+      if (!L || !R) continue
+      for (const m of [L, R]) { r.hip[0] = Math.min(r.hip[0], m.hip); r.hip[1] = Math.max(r.hip[1], m.hip); r.knee[0] = Math.min(r.knee[0], m.knee); r.knee[1] = Math.max(r.knee[1], m.knee); r.side[1] = Math.max(r.side[1], Math.abs(m.hipSide)) }
+      r.asym = Math.max(r.asym, Math.abs(L.hip - R.hip))
+    }
+    res[clip.name] = { hip: r.hip.map((v) => Math.round(v * D)), knee: r.knee.map((v) => Math.round(v * D)), side: Math.round(r.side[1] * D), scissor: Math.round(r.asym * D) }
+  }
+  return res
+}
+window.__auditReady = true
+</script>

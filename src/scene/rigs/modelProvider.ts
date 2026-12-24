@@ -27,6 +27,12 @@ export interface RigModel {
   dispose(): void
   /** animated models (GLB): advance the mixer */
   update?(dt: number): void
+  /** after every layer that poses bones this frame (the mixer, signature hooks): keep the joints inside plausible ranges */
+  finish?(): void
+  /** anime pose layer: 1 = on, 0 = off (a signature film poses its own bones) */
+  setAnime?(k: number): void
+  /** 0..1 while the weapon sweeps fast: the unit draws a smear ribbon behind the muzzle */
+  readonly smear?: number
   /** locomotion: true while the machine is travelling (fly clip), false when holding (idle clip) */
   /** length in seconds of a one-shot clip (the wind-up is scrubbed through part of it) */
   clipDuration?(clip: 'shoot' | 'melee' | 'guard'): number

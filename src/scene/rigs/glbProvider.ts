@@ -1,3 +1,5 @@
+import { captureRest, enforceLimits } from './limits'
+import { AnimeLayer } from './anime'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
@@ -127,6 +129,15 @@ function buildGlbModel(src: Loaded, chassis: string, faction: Faction, seed?: st
   const drill = inst.getObjectByName('drill')
   let spin = 0, spinV = 5, spinBoost = 0
   const spinQ = new THREE.Quaternion(), spinAxis = new THREE.Vector3(0, 1, 0)
+  // the mixer's own pose: every node's local transform as it stood when the mixer last wrote it
+  const poseNodes: THREE.Object3D[] = []
+  inst.traverse((o) => { if (o !== inst && !(o as THREE.Mesh).isMesh) poseNodes.push(o) })
+  const poseQ = poseNodes.map((o) => o.quaternion.clone()), poseP = poseNodes.map((o) => o.position.clone())
+  let poseOk = false
+  const capturePose = (): void => { for (let i = 0; i < poseNodes.length; i++) { poseQ[i]!.copy(poseNodes[i]!.quaternion); poseP[i]!.copy(poseNodes[i]!.position) } poseOk = true }
+  const restorePose = (): void => { if (!poseOk) return; for (let i = 0; i < poseNodes.length; i++) { poseNodes[i]!.quaternion.copy(poseQ[i]!); poseNodes[i]!.position.copy(poseP[i]!) } }
+  const rest = captureRest(inst)
+  const anime = new AnimeLayer(root, inst)
   let cur: THREE.AnimationAction | null = null
   let base: THREE.AnimationAction | null = A.idle
   let moving = false, dead = false
@@ -143,15 +154,24 @@ function buildGlbModel(src: Loaded, chassis: string, faction: Faction, seed?: st
   return {
     root, height: 4, muzzle, armR: new THREE.Group(), armL: new THREE.Group(), head: new THREE.Group(), nozzles,
     update(dt: number) {
+      // A finished one-shot (clampWhenFinished) is paused, and a paused action no longer writes the bones. Anything layered on
+      // top of the mixer's pose (the signature films' hand-posed legs, the drill spin) would then pile up frame after frame:
+      // the legs of the Shield Bash run reached 150+ degrees of hip swing and knees of -300. So every frame starts from the
+      // pose the mixer itself left, not from what the layers did to it.
+      if (!dead) restorePose()
       mixer.update(dt)
       if (drill) { spinBoost = Math.max(0, spinBoost - dt); spinV = (cur === A.melee || cur === A.shoot ? 34 : moving ? 14 : 7) + spinBoost * 10; spin += spinV * dt; spinQ.setFromAxisAngle(spinAxis, spin); drill.quaternion.multiply(spinQ) }
       splitter.reapply()
+      if (!dead) { capturePose(); anime.update(dt) }
     },
+    get smear() { return anime.smear },
+    setAnime(k: number) { anime.k = k },
+    finish() { if (!dead) enforceLimits(inst, rest) },
     split: splitter.split,
     clipDuration(clip) { return A[clip]?.getClip().duration ?? 0.8 },
     setLocomotion(m: boolean) {
       if (m === moving) return
-      moving = m; base = m ? (A.fly ?? A.idle) : A.idle
+      moving = m; anime.moving = m; base = m ? (A.fly ?? A.idle) : A.idle
       // only change the loop when no one-shot is playing
       if (cur === A.idle || cur === A.fly || !cur) fadeTo(base, 0.25)
     },
@@ -159,6 +179,7 @@ function buildGlbModel(src: Loaded, chassis: string, faction: Faction, seed?: st
       if (dead) return
       const a = A[clip]; if (!a) return
       if (clip === 'destroyed') dead = true
+      else anime.trigger(clip)
       if (drill && (clip === 'melee' || clip === 'shoot')) spinBoost = 0.9
       fadeTo(a, clip === 'hit' ? 0.05 : 0.08)
     },

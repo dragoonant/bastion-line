@@ -1209,6 +1209,8 @@ export class SceneRuntime implements Director {
     {
       fx.explosion(target, 2.6 * strong); fx.ring(new THREE.Vector3(target.x, 0, target.z), 0xffd8a0, 1, 22 * strong, 0.7, 0.9); fx.scorch(target, 6); fx.debrisSpray(target, 30, 1.2)
       fx.shake = Math.max(fx.shake, (braced ? 0.6 : 1.3) * [0.7, 1, 1.4][this.cut.size]!); fx.flash = Math.max(fx.flash, (braced ? 0.03 : 0.07) * (0.8 + 0.2 * this.cut.size)); fx.chroma = 1
+      // anime impact: a hard hit-stop, a speed-line ring burst and a short whiteout the grade can read as an impact frame
+      this.freezeT = Math.max(this.freezeT, braced ? 0.06 : 0.14); fx.ring(new THREE.Vector3(target.x, target.y, target.z), 0xffffff, 1, 34 * strong, 0.35, 1)
       if (tu) {
         tu.holdNoFlash = false; tu.flashV = 0.4
         if (braced) { tu.setShieldBoost(); tu.shieldRipple(from); tu.shieldRipple(new THREE.Vector3(tu.pos.x, 0, tu.pos.z + 3)); fx.ring(new THREE.Vector3(tu.pos.x, 0, tu.pos.z), 0x7fe6ff, 1, 12, 0.5, 1); fx.glow(tu.chest, 11, 0.5, 1.0, 1.4, 0.3, 0.9) }
@@ -1502,11 +1504,11 @@ export class SceneRuntime implements Director {
     const su = this.units.get(c.src), tu = this.units.get(c.tgt)
     if (su && c.animOn && c.stage === 0) {
       const lim = c.animDur * 0.5
-      if (c.animT < lim) { const feed = Math.min(lim - c.animT, (lim / Math.max(0.3, c.sA * 0.9)) * dt); c.animT += feed; su.model.update?.(feed) }
+      if (c.animT < lim) { const feed = Math.min(lim - c.animT, (lim / Math.max(0.3, c.sA * 0.9)) * dt); c.animT += feed; su.model.update?.(feed); su.model.finish?.() }
     }
     if (tu && c.guardOn) {
       const lim = c.guardDur * 0.85
-      if (c.guardT < lim) { const feed = Math.min(lim - c.guardT, (lim / Math.max(0.3, (c.hold - c.sA) * 0.6)) * dt); c.guardT += feed; tu.model.update?.(feed) }
+      if (c.guardT < lim) { const feed = Math.min(lim - c.guardT, (lim / Math.max(0.3, (c.hold - c.sA) * 0.6)) * dt); c.guardT += feed; tu.model.update?.(feed); tu.model.finish?.() }
     }
   }
   private cutWasWindup = false

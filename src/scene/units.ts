@@ -298,7 +298,7 @@ export class UnitView {
     const dir = dirOf(this.side)
     // dying: the death sequence owns the machine until it is gone
     if (this.deadT >= 0 && this.death) {
-      this.model.update?.(dt)
+      this.model.update?.(dt); this.model.finish?.()
       this.deadT += dt
       this.death.update(dt, time, fx)
       if (this.death.done) this.gone = true
@@ -395,7 +395,7 @@ export class UnitView {
     if (this.flashV > this.prevFlash + 0.4) this.model.play?.('hit')
     this.prevFlash = this.flashV
     this.model.setLocomotion?.(speedN > 0.12 || this.state === 'moving')
-    this.model.update?.(dt)
+    this.model.update?.(dt); this.model.finish?.()
     const thrust = clamp(speedN + launchBoost + 0.15 + (this.state === 'attacking' ? 0.1 : 0) + this.boost * 0.55, 0, 1.6)
     this.model.setThrust(thrust, time)
     this.windGlow = damp(this.windGlow, this.state === 'strikeWindup' ? 1 : 0, 6, dt)
