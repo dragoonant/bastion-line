@@ -105,9 +105,17 @@ export function soundsFor(prev: State, state: State, events: readonly GameEvent[
       case 'strike': {
         const t = e.timing === 'perfect' || e.timing === 'good' ? e.timing : 'miss'
         play(`strike.${t}`)
+        if (e.joint === true) play('strike.joint') // JOINT-1: two machines land one Strike
         const cost = memo.strikeCost[num(e.id) ?? -1] ?? 0
         play(audioJson.strikeImpact.find((x) => cost <= x.maxCost)?.cue as Cue | undefined)
         out.push({ duck: false })
+        break
+      }
+      case 'overdrive': play('overdrive'); break
+      // a player unit took a new target: one tick of the lock tone, never a stream of them
+      case 'lock': {
+        const last = memo.lastSaid['lock.on']
+        if (mine && (last === undefined || state.tick - last >= audioJson.lockOnGapTicks)) { memo.lastSaid['lock.on'] = state.tick; play('lock.on') }
         break
       }
       case 'strikeWasted': play('strike.miss'); out.push({ duck: false }); break

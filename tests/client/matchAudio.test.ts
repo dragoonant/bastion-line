@@ -77,3 +77,23 @@ describe('match audio', () => {
     expect(names(soundsFor(s, s, [{ ...ev(0), side: 'B' } as GameEvent], memo)).some((n) => n.startsWith('vo.') && !n.startsWith('vo.officer.'))).toBe(false)
   })
 })
+
+describe('Joint Strike, Overdrive and lock-on cues', () => {
+  const d = localDriver({ seed: 4, env: 'orbit', decks: { A: starters[starterIds[0]!]!, B: starters[starterIds[1]!]! }, cards: db }, 'easy', 4)
+  const s: State = d.state
+  const e = (o: Record<string, unknown>): GameEvent => ({ tick: s.tick, ...o }) as GameEvent
+  it('JOINT-1: a joint Strike adds its own cue to the timing cue; a plain Strike does not', () => {
+    expect(names(soundsFor(s, s, [e({ type: 'strike', id: 1, side: 'A', slot: 0, timing: 'good', joint: true, partner: 1 })], newAudioMemo()))).toContain('strike.joint')
+    expect(names(soundsFor(s, s, [e({ type: 'strike', id: 1, side: 'A', slot: 0, timing: 'good' })], newAudioMemo()))).not.toContain('strike.joint')
+  })
+  it('OD-1: Overdrive starting is heard for either side', () => {
+    for (const side of ['A', 'B']) expect(names(soundsFor(s, s, [e({ type: 'overdrive', side })], newAudioMemo()))).toContain('overdrive')
+  })
+  it('LOCK-1: the lock tone sounds for the player\'s own units only, and not twice in a row', () => {
+    const memo = newAudioMemo()
+    const lock = (side: string, slot: number): GameEvent => e({ type: 'lock', side, slot, target: { kind: 'sortie', side: 'B', slot: 0 } })
+    expect(names(soundsFor(s, s, [lock('B', 0)], memo))).not.toContain('lock.on')
+    expect(names(soundsFor(s, s, [lock('A', 0), lock('A', 1)], memo)).filter((n) => n === 'lock.on')).toHaveLength(1)
+    expect(names(soundsFor(s, s, [lock('A', 2)], memo))).not.toContain('lock.on')
+  })
+})
