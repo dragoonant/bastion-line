@@ -88,6 +88,8 @@ export interface SceneFrame {
   sorties: SceneSortie[]
   structures: SceneStructure[]
   surge: boolean
+  /** OVERDRIVE-1: seconds left of each side's rush (0 or absent = not active); lets the scene recover the state from a frame alone */
+  overdrive?: Partial<Record<Side, number>>
   /** the rules' field length in field units (default 100). Every x in frames and events is in these units; the scene scales to its own 100 */
   fieldLength?: number
   /** each side's faction, known from the first frame so Carriers and Bastions start in faction colours (else learnt from the first Sortie) */
@@ -125,9 +127,11 @@ export type SceneEvent =
     })
   | (Ev & { type: 'skill'; source: string; name: string })
   | (Ev & { type: 'tactic'; side: Side; name: string; lane?: Lane; point?: number })
-  | (Ev & { type: 'strikeStart'; source: string; target: string; name: string; shape?: StrikeShape; targets?: string[]; /** the hold, seconds */ hold?: number; /** Operator shown on the portrait panel */ operator?: string; /** portrait image URL for the panel (absent: a faction-coloured silhouette) */ portrait?: string; /** which clip the wind-up uses; default: melee for brawlers and melee kits, else shoot */ kind?: 'melee' | 'ranged' })
+  | (Ev & { type: 'strikeStart'; source: string; target: string; name: string; shape?: StrikeShape; targets?: string[]; /** the hold, seconds */ hold?: number; /** Operator shown on the portrait panel */ operator?: string; /** portrait image URL for the panel (absent: a faction-coloured silhouette) */ portrait?: string; /** which clip the wind-up uses; default: melee for brawlers and melee kits, else shoot */ kind?: 'melee' | 'ranged'; /** JOINT-1: the second machine of a joint Strike (both are staged side by side in the cut-in) */ partner?: string; joint?: boolean })
   | (Ev & { type: 'brace'; /** the defender (Sortie or structure id) */ target: string; timing: Timing })
-  | (Ev & { type: 'strike'; source: string; target: string; timing: Timing; brace: BraceTiming; amount: number; /** this hit downs the target: the impact gets a finishing beat */ kill?: boolean })
+  | (Ev & { type: 'strike'; source: string; target: string; timing: Timing; brace: BraceTiming; amount: number; /** this hit downs the target: the impact gets a finishing beat */ kill?: boolean; /** JOINT-1: the partner that lands this one hit with `source` */ partner?: string; joint?: boolean })
+  /** OVERDRIVE-1: a side's team rush starts: `seconds` of boosted thrusters and a tinted field */
+  | (Ev & { type: 'overdrive'; side: Side; seconds: number })
   | (Ev & { type: 'bastionFallen'; id: string })
   | (Ev & { type: 'carrierExposed'; id: string })
   | (Ev & { type: 'surge' })

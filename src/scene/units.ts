@@ -97,6 +97,9 @@ export class UnitView {
   private strafeAmp: number
   private shieldBlend = 0
   private windGlow = 0
+  /** OVERDRIVE-1 team rush, 0..1 (smoothed by the runtime): thrusters flare, the machine trails light */
+  boost = 0
+  private boostT = 0
   private relocFade = 1
   private aimYaw = 0
   private prevState: SortieState = 'moving'
@@ -195,6 +198,21 @@ export class UnitView {
   attach(parent: THREE.Object3D): void { parent.add(this.root); parent.add(this.blob) }
   detach(): void { this.death?.debris.clear(); this.root.removeFromParent(); this.blob.removeFromParent() }
 
+  /** the rush's trail: bright streams off every nozzle and sparks climbing around the chest */
+  private boostFx(dt: number, fx: Fx): void {
+    this.boostT += dt
+    if (Math.floor(this.boostT * 2.2) !== Math.floor((this.boostT - dt) * 2.2)) fx.ring(_v.set(this.pos.x, 0.25, this.pos.z), this.glowColor(), 2 * US, 8 * US, 0.55, 0.8 * this.boost)
+    const n = fx.q.particleScale * this.boost, col = new THREE.Color(this.glowColor())
+    if (R.next() < dt * 120 * n) {
+      this.model.nozzles[(R.next() * this.model.nozzles.length) | 0]!.getWorldPosition(_np)
+      fx.add.emit({ x: _np.x, y: _np.y, z: _np.z, vx: -this.dirX() * R.range(5, 11), vy: R.sym(0.6), vz: R.sym(0.6), life: 0.45, size0: 1.3, size1: 0.1, r0: 0.6 + col.r * 1.0, g0: 0.7 + col.g * 0.9, b0: 0.6 + col.b * 0.9, a0: 0.7 })
+    }
+    if (R.next() < dt * 26 * n) {
+      const a = R.next() * Math.PI * 2, r = 1.1 * US
+      fx.add.emit({ x: this.pos.x + Math.cos(a) * r, y: this.pos.y + 0.3 * US, z: this.pos.z + Math.sin(a) * r, vx: 0, vy: R.range(4, 8), vz: 0, life: 0.7, size0: 0.35, size1: 0.05, r0: 0.5 + col.r * 1.2, g0: 0.7 + col.g * 1.0, b0: 0.7 + col.b * 1.0, a0: 0.8 })
+    }
+  }
+  private dirX(): number { return this.side === 'A' ? 1 : -1 }
   glowColor(): number { return GLOW_COLORS[this.faction] }
   /** hide the thin ground ring for this frame (a signature attack lifts or tilts the machine off its spot) */
   hideGroundRing(): void { this.ring.visible = false }
@@ -378,10 +396,11 @@ export class UnitView {
     this.prevFlash = this.flashV
     this.model.setLocomotion?.(speedN > 0.12 || this.state === 'moving')
     this.model.update?.(dt)
-    const thrust = clamp(speedN + launchBoost + 0.15 + (this.state === 'attacking' ? 0.1 : 0), 0, 1.4)
+    const thrust = clamp(speedN + launchBoost + 0.15 + (this.state === 'attacking' ? 0.1 : 0) + this.boost * 0.55, 0, 1.6)
     this.model.setThrust(thrust, time)
     this.windGlow = damp(this.windGlow, this.state === 'strikeWindup' ? 1 : 0, 6, dt)
-    this.model.setGlow(this.windGlow * 1.5 + (this.state === 'attacking' ? 0.3 : 0))
+    this.model.setGlow(this.windGlow * 1.5 + (this.state === 'attacking' ? 0.3 : 0) + this.boost * 0.9)
+    if (this.boost > 0.05) this.boostFx(dt, fx)
     this.root.visible = this.relocFade > 0.1 && this.launchT !== -2
     // exhaust particles
     if (fx.deep && thrust > 0.3 && R.next() < dt * 40 * fx.q.particleScale) {

@@ -241,6 +241,11 @@ function buildEvents(): SceneEvent[] {
     { type: 'bastionFallen', t: 47, id: 'B-bastion-0' },
     { type: 'carrierExposed', t: 47.6, id: 'B-carrier' },
     { type: 'surge', t: 52 },
+    { type: 'overdrive', t: 53, side: 'A', seconds: 8 },
+    // JOINT-1: two Sorties that share a link land one Strike; the cut-in stages them side by side
+    { type: 'strikeStart', t: 55.6, source: 'A-aegis', target: 'B-jackal', name: 'Bulwark Rush', shape: 'single', hold: 2, partner: 'A-wraith', joint: true },
+    { type: 'brace', t: 57.2, target: 'B-jackal', timing: 'good' },
+    { type: 'strike', t: 57.6, source: 'A-aegis', target: 'B-jackal', timing: 'perfect', brace: 'good', amount: 520, partner: 'A-wraith', joint: true },
     { type: 'strikeStart', t: 60, source: 'B-jackal', target: 'A-swift', name: 'Razor Cascade', shape: 'single', hold: 2 },
     { type: 'brace', t: 61.65, target: 'A-swift', timing: 'perfect' },
     { type: 'strike', t: 62, source: 'B-jackal', target: 'A-swift', timing: 'good', brace: 'perfect', amount: 190 },
@@ -309,7 +314,7 @@ export function frameAt(t: number, env: Env = 'orbit'): SceneFrame {
   if (t >= 16 && t < 44) deployables.push({ id: 'A-turret-1', owner: 'A-swift', side: 'A', lane: 1, x: 44, kind: 'turret', hullPct: Math.max(4, 100 - (damageUpTo('A-turret-1', t) / 560) * 100) })
   if (t >= 26.5 && t < 50) deployables.push({ id: 'A-drone-1', owner: 'A-kestrel', side: 'A', lane: 1, x: lerpKF(ACTORS[0]!.path, t) + 3, kind: 'drone', hullPct: 100 })
   return {
-    time: t, env, sorties, structures, surge: t >= 52, factions: { A: sideOverride.A ?? 'concord', B: sideOverride.B ?? bFaction(match) }, deployables,
+    time: t, env, sorties, structures, surge: t >= 52, overdrive: { A: t >= 53 && t < 61 ? Math.ceil(61 - t) : 0 }, factions: { A: sideOverride.A ?? 'concord', B: sideOverride.B ?? bFaction(match) }, deployables,
     gauges: {
       A: { segments: lerpKF(GAUGE_A, t), max: 5, cost: 2 },
       B: { segments: lerpKF(GAUGE_B, t), max: 5, cost: 2 },

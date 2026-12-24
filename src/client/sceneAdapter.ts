@@ -93,7 +93,7 @@ export function toFrame(db: CardDb, s: State): SceneFrame {
     if (g[side].carrier) { c.guarded = true; const w = warden(null); if (w) c.guardedBy = w }
     structures.push(c)
   }
-  return { time: s.tick / tn(s, 'tick.hz'), env: s.env, sorties, structures, surge: s.surge, fieldLength: tn(s, 'field.length'), deployables, factions: { A: deckFaction(db, s, 'A'), B: deckFaction(db, s, 'B') } }
+  return { time: s.tick / tn(s, 'tick.hz'), env: s.env, sorties, structures, surge: s.surge, overdrive: { A: query.overdrive(s, 'A').secondsLeft, B: query.overdrive(s, 'B').secondsLeft }, fieldLength: tn(s, 'field.length'), deployables, factions: { A: deckFaction(db, s, 'A'), B: deckFaction(db, s, 'B') } }
 }
 
 /** The faction whose Carrier and Bastions a side fields: the most common faction among its deck's Rigs (ties go to the first slot's). */
@@ -133,7 +133,7 @@ const timing = (v: unknown): Timing => (v === 'perfect' || v === 'good' ? v : 'm
 
 /** Stateful only to remember what each Strike hold was aimed at (the `brace` and `strike` events name the hold by id). */
 export class SceneAdapter {
-  private holds = new Map<number, { source: string; target: string }>()
+  private holds = new Map<number, { source: string; target: string; partner?: string }>()
   constructor(private db: CardDb) {}
   reset(): void { this.holds.clear() }
   frame(s: State): SceneFrame { return toFrame(this.db, s) }
@@ -218,7 +218,8 @@ export class SceneAdapter {
           const lock = isRef(e.target) ? e.target : refs[0]
           const source = sortieId(side, slot)
           const target = lock ? refId(lock) : source
-          this.holds.set(num(e.id), { source, target })
+          const partner = typeof e.partner === 'number' && s.sides[side].sorties[e.partner] ? sortieId(side, e.partner) : undefined
+          this.holds.set(num(e.id), { source, target, ...(partner ? { partner } : {}) })
           const shape = e.shape
           const u = s.sides[side].sorties[slot]
           const op = u ? this.db.operators[u.def.opId] : undefined
@@ -229,6 +230,7 @@ export class SceneAdapter {
             // the staged cut-in: who is striking, their portrait, and which wind-up clip fits the main weapon
             ...(u ? { operator: u.def.opName, kind: u.def.weapons.main.kind === 'melee' || u.def.class === 'brawler' ? 'melee' as const : 'ranged' as const } : {}),
             ...(portrait ? { portrait } : {}),
+            ...(partner ? { partner, joint: true } : {}),
           })
           break
         }
@@ -245,13 +247,14 @@ export class SceneAdapter {
           const first = res.find((r) => isRef(r.target))
           const target = h?.target ?? (first && isRef(first.target) ? refId(first.target) : sortieId(side, slot))
           const b = e.brace
-          out.push({ t, type: 'strike', source: sortieId(side, slot), target, timing: timing(e.timing), brace: b === 'perfect' || b === 'good' || b === 'miss' ? b : 'none', amount: num(e.amount) })
+          out.push({ t, type: 'strike', source: sortieId(side, slot), target, timing: timing(e.timing), brace: b === 'perfect' || b === 'good' || b === 'miss' ? b : 'none', amount: num(e.amount), ...(h?.partner ? { partner: h.partner, joint: true } : {}) })
           break
         }
         case 'strikeWasted': this.holds.delete(num(e.id)); break
         case 'bastionFallen': if (side) out.push({ t, type: 'bastionFallen', id: bastionId(side, e.lane === 1 ? 1 : 0) }); break
         case 'carrierExposed': if (side) out.push({ t, type: 'carrierExposed', id: carrierId(side) }); break
         case 'surge': out.push({ t, type: 'surge' }); break
+        case 'overdrive': if (side) out.push({ t, type: 'overdrive', side, seconds: num(e.seconds) }); break
         case 'end': out.push({ t, type: 'end', winner: e.winner === 'A' || e.winner === 'B' ? e.winner : 'draw' }); break
       }
     })
