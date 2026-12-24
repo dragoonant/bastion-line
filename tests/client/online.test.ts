@@ -189,6 +189,19 @@ describe('network driver', () => {
     expect(net.sent.some((c) => c.type === 'launch')).toBe(true)
     d.dispose()
   })
+  it('the autopilot does not repeat a command the server has not answered yet (each repeat was a rejection and a toast)', () => {
+    const net = fakeMatch('A')
+    const d = new OnlineDriver(net)
+    d.autopilot = true
+    // the server is slow: the same state comes round again and again, and every command is taken without the state changing
+    const keys: string[] = []
+    ;(net as unknown as { submit(c: Command): string | null }).submit = (c) => { keys.push(c.type + ':' + ('slot' in c ? c.slot : '')); return null }
+    const tick = net.onTick as unknown as (s: State, e: GameEvent[], p: State) => void
+    for (let i = 0; i < 9; i++) tick(net.state, [], net.state)
+    expect(keys.length).toBeGreaterThan(0)
+    expect(new Set(keys).size).toBe(keys.length)
+    d.dispose()
+  })
 })
 
 // ---- the store ---------------------------------------------------------------------------------------------------------

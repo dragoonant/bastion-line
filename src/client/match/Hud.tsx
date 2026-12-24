@@ -2,6 +2,7 @@
 // Supply as a fuel gauge, the shared Strike gauge, Tactic orders, the callout feed, coach notes and the timing ring.
 // Every number shown comes from query.* or the state.
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { query, tn } from '../../engine'
 import type { Side, State } from '../../engine'
 import type { CameraPreset } from '../../scene/types'
@@ -152,14 +153,18 @@ export function Feed() {
 export function Toasts() {
   const toast = useMatch((m) => m.toast)
   const flash = useMatch((m) => (m.aim ? null : m.flash)) // never under a Strike or brace ring
-  const [shown, setShown] = useState<number | null>(null)
-  const [fshown, setF] = useState<number | null>(null)
-  useEffect(() => { if (!toast) return; setShown(toast.id); const t = window.setTimeout(() => setShown(null), 2400); return () => window.clearTimeout(t) }, [toast])
-  useEffect(() => { if (!flash) return; setF(flash.id); const t = window.setTimeout(() => setF(null), 2200); return () => window.clearTimeout(t) }, [flash])
+  // which toast and which flash have run out. Nothing is set from an effect's body, and the timers commit at once
+  // (see useTicker.ts: a deferred update left waiting under the match's stream of store updates trips React's
+  // nested-update guard)
+  const [gone, setGone] = useState<number | null>(null)
+  const [fgone, setFGone] = useState<number | null>(null)
+  const tid = toast?.id ?? null, fid = flash?.id ?? null
+  useEffect(() => { if (tid === null) return; const t = window.setTimeout(() => flushSync(() => setGone(tid)), 2400); return () => window.clearTimeout(t) }, [tid])
+  useEffect(() => { if (fid === null) return; const t = window.setTimeout(() => flushSync(() => setFGone(fid)), 2200); return () => window.clearTimeout(t) }, [fid])
   return (
     <>
-      {toast && shown === toast.id && <div className="toast" key={toast.id} data-testid="toast">{toast.text}</div>}
-      {flash && fshown === flash.id && <div className={`flash ${flash.tone}`} key={flash.id}>{flash.text}</div>}
+      {toast && gone !== toast.id && <div className="toast" key={toast.id} data-testid="toast">{toast.text}</div>}
+      {flash && fgone !== flash.id && <div className={`flash ${flash.tone}`} key={flash.id}>{flash.text}</div>}
     </>
   )
 }

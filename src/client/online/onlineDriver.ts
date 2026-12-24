@@ -113,11 +113,19 @@ export class OnlineDriver implements MatchDriver {
   snapshot(): null { return null }
   dispose(): void { for (const t of this.timers) clearTimeout(t); this.timers.clear(); this.onTick = null; this.net.dispose() }
 
+  /** commands the autopilot sent a moment ago: the state it reads is a tick or two behind the server, so the same
+   *  suggestion comes back until the answer arrives, and every repeat was a rejection (and a toast) */
+  private sent = new Map<string, number>()
   private autoplay(): void {
     if (this.net.ended || this.net.held) return
+    const tick = this.net.state.tick, wait = this.net.hz // one second of ticks
+    for (const [k, at] of this.sent) if (tick - at >= wait || tick < at) this.sent.delete(k)
     const a = aiCommands(this.shown, 'A', 'normal', this.autoRng)
     this.autoRng = a.rngState
     for (const c of a.commands) {
+      const key = c.type + ':' + ('slot' in c ? c.slot : 'a' in c ? `${c.a}-${c.b}` : '')
+      if (this.sent.has(key)) continue
+      this.sent.set(key, tick)
       if (c.type === 'strike') this.net.strike(c.slot)
       else if (c.type === 'jointStrike') this.net.strike(c.a, c.b)
       else if (c.type === 'launch' || c.type === 'ability' || c.type === 'tactic' || c.type === 'relocate' || c.type === 'overdrive') this.submit(c)

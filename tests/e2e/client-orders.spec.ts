@@ -48,8 +48,16 @@ test('Joint Strike: a short pair says why, a ready pair shows cost and preview a
   await page.getByTestId(`joint-${short.a}-${short.b}`).click()
   await expect(page.getByTestId('toast')).toHaveText('Not enough Strike segments.')
   await page.evaluate(() => (window as unknown as W).__blc.freeze(false))
-  // the gauge fills as the machines fight
-  const ready = await page.evaluate(() => { const b = (window as unknown as W).__blc; for (let i = 0; i < 240 && !b.state()!.ended; i++) { b.advance(0.5); if (!b.state()!.hold && b.orders()!.joint.some((r) => r.legal)) { b.freeze(true); return true } } return false })
+  // The gauge is topped up to the pair's cost here rather than waited for: how the fight goes while the hand is left
+  // alone depends on the ticks that ran in real time before the first hook call, and in some runs the pair was shot
+  // down before the gauge filled (the test then failed with no pair ready).
+  const ready = await page.evaluate(() => {
+    const b = (window as unknown as W & { __blc: { ctl(): { driver: { state: { sides: { A: { strike: number } } } } } } }).__blc
+    const st = b.ctl().driver.state, need = Math.max(...b.orders()!.joint.map((r) => r.cost)) * 1000
+    if (st.sides.A.strike < need) st.sides.A.strike = need
+    for (let i = 0; i < 100 && !b.state()!.ended; i++) { b.advance(0.1); if (!b.state()!.hold && b.orders()!.joint.some((r) => r.legal)) { b.freeze(true); return true } }
+    return false
+  })
   expect(ready).toBe(true)
   const o = await orders(page)
   const row = o.joint.find((r) => r.legal)!

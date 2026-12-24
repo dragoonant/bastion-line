@@ -2,7 +2,7 @@
 // the scene shades that stretch and draws the ghost, its reach ring and the catapult arc (`placement` prop);
 // this layer turns pointer, touch, drag and keyboard input into one cursor, moves the scene ghost to it and
 // shows the engine's landing preview beside it. Abilities and Tactics pick a lane or a point the same way.
-import { useEffect, useMemo, useReducer, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { tn } from '../../engine'
 import type { Lane } from '../../engine'
 import type { BattlefieldHandle } from '../../scene/Battlefield'
@@ -15,6 +15,7 @@ import { cap, whyNot } from '../text'
 import { ctl } from './controller'
 import { bandPolygon, fieldToScreen, screenToField } from './field'
 import { useDrag } from './Hand'
+import { useTicker } from './useTicker'
 import { useMatch } from './store'
 import type { InboundMark } from './store'
 import { registerTag } from './tagLayout'
@@ -23,15 +24,8 @@ const LANES: Lane[] = [0, 1]
 /** Touch drags aim above the finger so the ghost is not under it. */
 export const TOUCH_LIFT = 64
 
-function useRefresh(on: boolean) {
-  const [, bump] = useReducer((n: number) => n + 1, 0)
-  useEffect(() => {
-    if (!on) return
-    const id = window.setInterval(bump, 40) // the camera can move (zoom, pan, cut-ins, beats): keep the marks on the lanes
-    window.addEventListener('resize', bump)
-    return () => { window.clearInterval(id); window.removeEventListener('resize', bump) }
-  }, [on])
-}
+// the camera can move (zoom, pan, cut-ins, beats): keep the marks on the lanes
+const useRefresh = (on: boolean): void => useTicker(on, 40, true)
 
 // ---- scene callbacks (one stable object for the whole match) -----------------------------------------------------
 let readout: HTMLDivElement | null = null

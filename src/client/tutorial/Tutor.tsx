@@ -1,10 +1,10 @@
 // The guided first match on screen: the lesson plate (what this step is, what to do now) and the marks on the
 // field (where to land). The hand marks its own cards and Strike buttons from the same view (Hand.tsx).
-import { useEffect, useReducer } from 'react'
 import type { BattlefieldHandle } from '../../scene/Battlefield'
 import { cue } from '../audio'
 import { bandPolygon, fieldToScreen } from '../match/field'
 import { useMatch } from '../match/store'
+import { useTicker } from '../match/useTicker'
 import { useApp } from '../store'
 
 export function TutorPanel() {
@@ -31,15 +31,10 @@ export function TutorPanel() {
 export function TutorMarks({ handle }: { handle: BattlefieldHandle | null }) {
   const t = useMatch((m) => m.tutor)
   const busy = useMatch((m) => m.aim !== null || m.held || m.over || m.killCam || m.paused)
-  const [, bump] = useReducer((n: number) => n + 1, 0)
   const pointAt = t ? [...(t.waiting ? t.target.cards.map((i) => `hand-${i}`) : []), ...(t.target.strike !== undefined ? [`hand-${t.target.strike}`] : [])] : []
   const field = !!t && t.waiting && !!(t.target.spot || t.target.strip)
   const on = field || pointAt.length > 0
-  useEffect(() => {
-    if (!on) return
-    const id = window.setInterval(bump, 40) // the camera moves: keep the marks on the lane
-    return () => window.clearInterval(id)
-  }, [on])
+  useTicker(on, 40) // the camera moves: keep the marks on the lane
   if (!handle || !t || !on || busy) return null
   const { spot, strip } = t.target
   const at = !field ? null : spot ? fieldToScreen(handle, spot.lane, spot.pos) : strip ? fieldToScreen(handle, strip.lane, (strip.from + strip.to) / 2) : null
