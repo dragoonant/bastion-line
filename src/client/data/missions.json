@@ -1,0 +1,31 @@
+{
+  "_doc": "Missions (PROG-5). 'beginner' missions are done once each and teach doctrine, guarding, Strikes and links; 'weekly' is the pool the week's seven are drawn from (the same seven for everyone in a UTC week, Monday to Sunday), and weekly progress starts again each week. A mission counts 'metric' over finished matches until it reaches 'goal'. With 'min', a match counts once when its metric reaches 'min' in that one match. Metrics are read from the match result (the event-log statistics and the deck): matches, wins, ladderWins, launches, downs, strikes, timedStrikes (good or perfect), perfectStrikes, braces, perfectBraces, abilities, tactics, bastions (enemy Bastions destroyed), structureDamage, unitDamage, wardens / hunters / breachers (Operators of that doctrine in the deck flown), doctrines (different doctrines in the deck), links (links switched on in the deck), bastionsKept (own Bastions still standing at the end, wins only). 'reward.parts' is Parts; 'reward.card' rolls one card with the reward odds of that outcome name in rewards.json. Everything is earned by playing.",
+  "version": 1,
+  "weeklyCount": 7,
+  "beginner": [
+    { "id": "b-first-sortie", "teaches": "launching", "title": "First sortie", "text": "Finish a match.", "metric": "matches", "goal": 1, "reward": { "parts": 20 } },
+    { "id": "b-three-doctrines", "teaches": "doctrine", "title": "Three jobs", "text": "Finish a match with a Hunter, a Breacher and a Warden in your deck. Hunters chase machines, Breachers go for structures, Wardens hold a Bastion.", "metric": "doctrines", "min": 3, "goal": 1, "reward": { "parts": 20 } },
+    { "id": "b-break-in", "teaches": "doctrine", "title": "Break in", "text": "Destroy 2 enemy Bastions. Breachers do it fastest.", "metric": "bastions", "goal": 2, "reward": { "parts": 30 } },
+    { "id": "b-hold-the-wall", "teaches": "guarding", "title": "Hold the wall", "text": "Win a match with both of your Bastions still standing. A Warden beside a Bastion guards it.", "metric": "bastionsKept", "min": 2, "goal": 1, "reward": { "card": "draw" } },
+    { "id": "b-brace", "teaches": "guarding", "title": "Brace for it", "text": "Brace 3 enemy Strikes. Press when the ring closes on the mark.", "metric": "braces", "goal": 3, "reward": { "parts": 30 } },
+    { "id": "b-strike", "teaches": "Strikes", "title": "Call the Strike", "text": "Fire 3 Strikes. Every Rig has its own; the Strike gauge is shared.", "metric": "strikes", "goal": 3, "reward": { "parts": 30 } },
+    { "id": "b-on-the-mark", "teaches": "Strikes", "title": "On the mark", "text": "Land 2 Strikes with good or perfect timing.", "metric": "timedStrikes", "goal": 2, "reward": { "card": "draw" } },
+    { "id": "b-links", "teaches": "links", "title": "Wired together", "text": "Finish a match with 2 or more links switched on in your deck. The deck builder shows what one more card would switch on.", "metric": "links", "min": 2, "goal": 1, "reward": { "parts": 40 } },
+    { "id": "b-ladder", "teaches": "the ladder", "title": "Up the line", "text": "Beat 3 Commanders on the ladder.", "metric": "ladderWins", "goal": 3, "reward": { "card": "win" } }
+  ],
+  "weekly": [
+    { "id": "w-fly-5", "title": "Flight hours", "text": "Finish 5 matches.", "metric": "matches", "goal": 5, "reward": { "parts": 40 } },
+    { "id": "w-win-3", "title": "Three for the board", "text": "Win 3 matches.", "metric": "wins", "goal": 3, "reward": { "card": "win" } },
+    { "id": "w-downs-20", "title": "Splash twenty", "text": "Shoot down 20 enemy machines.", "metric": "downs", "goal": 20, "reward": { "parts": 40 } },
+    { "id": "w-bastions-6", "title": "Wrecking crew", "text": "Destroy 6 enemy Bastions.", "metric": "bastions", "goal": 6, "reward": { "parts": 50 } },
+    { "id": "w-strikes-10", "title": "Ten Strikes", "text": "Fire 10 Strikes.", "metric": "strikes", "goal": 10, "reward": { "parts": 40 } },
+    { "id": "w-perfect-3", "title": "Dead centre", "text": "Land 3 Strikes with perfect timing.", "metric": "perfectStrikes", "goal": 3, "reward": { "card": "draw" } },
+    { "id": "w-brace-6", "title": "Shock drill", "text": "Brace 6 enemy Strikes.", "metric": "braces", "goal": 6, "reward": { "parts": 40 } },
+    { "id": "w-abilities-15", "title": "Systems hot", "text": "Use 15 Rig abilities.", "metric": "abilities", "goal": 15, "reward": { "parts": 30 } },
+    { "id": "w-tactics-6", "title": "Orders from the bridge", "text": "Issue 6 Tactics.", "metric": "tactics", "goal": 6, "reward": { "parts": 30 } },
+    { "id": "w-launch-40", "title": "Busy rails", "text": "Launch 40 Sorties.", "metric": "launches", "goal": 40, "reward": { "parts": 30 } },
+    { "id": "w-ladder-2", "title": "Climb", "text": "Beat 2 Commanders on the ladder.", "metric": "ladderWins", "goal": 2, "reward": { "card": "draw" } },
+    { "id": "w-wall-2", "title": "Not one stone", "text": "Win 2 matches with both of your Bastions standing.", "metric": "bastionsKept", "min": 2, "goal": 2, "reward": { "parts": 60 } },
+    { "id": "w-links-3", "title": "Combined arms", "text": "Finish 3 matches with 3 or more links switched on in your deck.", "metric": "links", "min": 3, "goal": 3, "reward": { "parts": 40 } }
+  ]
+}

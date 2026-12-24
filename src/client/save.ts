@@ -2,14 +2,16 @@
 // settings, match history and the snapshot of a match in progress. Never silent: an unreadable save is
 // set aside under `bl-save-corrupt` and the player is told. Version 3 adds the reward loop: the collection
 // (owned copies per card), Parts, the reward generator state, a reward waiting to be picked, ladder progress and XP.
+// Version 4 adds mission progress (PROG-5).
 import type { Deck, Env, State } from '../engine'
 import startersJson from '../data/cards/starters.json'
 import { matchXp } from './xp'
 import type { MatchStats } from './stats'
+import { cleanMissions, emptyMissions, type MissionsState } from './missions'
 
 export const SAVE_KEY = 'bl-save'
 export const CORRUPT_KEY = 'bl-save-corrupt'
-export const SAVE_VERSION = 3
+export const SAVE_VERSION = 4
 
 export type Quality = 'high' | 'medium' | 'low'
 export type AiLevel = 'easy' | 'normal' | 'hard'
@@ -40,6 +42,8 @@ export interface SaveData {
   pendingReward: PendingReward | null
   ladder: { cleared: number }
   xp: number
+  /** beginner and weekly mission progress (PROG-5) */
+  missions: MissionsState
 }
 export interface PendingReward { options: string[]; at: number; enemy: string }
 
@@ -60,7 +64,7 @@ export const deckFromDraft = (d: DeckDraft): Deck => ({
 export const defaultSettings = (): Settings => ({ quality: 'high', master: 0.8, music: 0.6, effects: 0.8, reducedMotion: false, colourSafe: false })
 export const freshSave = (): SaveData => ({
   v: SAVE_VERSION, commander: '', starter: null, decks: [], selectedDeck: null, settings: defaultSettings(), history: [], coachSeen: [], coachOff: false, match: null,
-  collection: {}, parts: 0, rewardRng: 0, pendingReward: null, ladder: { cleared: 0 }, xp: 0,
+  collection: {}, parts: 0, rewardRng: 0, pendingReward: null, ladder: { cleared: 0 }, xp: 0, missions: emptyMissions(),
 })
 
 type Obj = Record<string, unknown>
@@ -100,6 +104,8 @@ const MIGRATIONS: Record<number, (old: Obj) => Obj> = {
       xp: history.reduce((a, h) => a + matchXp(str(h.result)), 0),
     }
   },
+  // v3 had no missions: they start empty (matches already flown do not count)
+  3: (old) => ({ ...old, v: 4, missions: emptyMissions() }),
 }
 
 const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0)
@@ -155,6 +161,7 @@ export function migrate(raw: unknown): SaveData {
       ? { options: o.pendingReward.options as string[], at: count(o.pendingReward.at), enemy: str(o.pendingReward.enemy) } : null,
     ladder: { cleared: isObj(o.ladder) ? count(o.ladder.cleared) : 0 },
     xp: count(o.xp),
+    missions: cleanMissions(o.missions),
   }
 }
 
