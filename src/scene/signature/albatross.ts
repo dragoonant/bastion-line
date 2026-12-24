@@ -148,24 +148,33 @@ function wings(c: SigCtx, w: WingState, life: number): void {
   }
 }
 
-/** the low sun behind it: a core, a wide warm halo, a flat streak across the lens and a few slow rays */
-function sun(c: SigCtx, p: THREE.Vector3, a: number, life: number): void {
+/** the low sun behind it, as a glare rather than a point: a wide warm veil over the sky, a soft halo, a hot white
+ * core, a soft anamorphic band with a bright line through it, and slow rays that taper from the core. `world` is the
+ * fx time scale: the glows live two or three frames so they overlap smoothly. A billboard's alpha counts twice under
+ * additive blending, so a faint wide glow is made with full alpha and dim colour (low alpha makes it vanish), and
+ * the sun's strength `a` scales the colour. Depth-tested, so the machine's body cuts into the glare. */
+function sun(c: SigCtx, p: THREE.Vector3, a: number, world: number): void {
   if (a < 0.01) return
   const fx = c.fx, k = c.k
-  const z = 0.55 + 0.45 * a
-  fx.glow(p, 46 * k * z, 1.5, 0.9, 0.4, life, 0.6 * a)
-  fx.glow(p, 20 * k * z, 2.4, 1.8, 1.0, life, a)
-  fx.glow(p, 8 * k * z, 3.0, 2.8, 2.4, life, a)
-  fx.glow(p, 4 * k * z, 3.0, 3.0, 3.0, life, a)
+  const z = 0.6 + 0.4 * a, gl = 0.12 * Math.max(0.02, world), sl = 0.06 * Math.max(0.02, world)
+  fx.glow(p, 210 * k * z, 1.25 * a, 0.72 * a, 0.3 * a, gl, 1)
+  fx.glow(p, 86 * k * z, 2.6 * a, 1.7 * a, 0.75 * a, gl, 1)
+  fx.glow(p, 32 * k * z, 4.0 * a, 3.0 * a, 1.8 * a, gl, 1)
+  fx.glow(p, 12 * k * z, 6.0 * a, 5.6 * a, 4.8 * a, gl, 1)
+  fx.glow(p, 5 * k * z, 6.0 * a, 6.0 * a, 6.0 * a, gl, 1)
   _f.copy(c.cam.target).sub(c.cam.pos).normalize()
   _r.crossVectors(_f, UP)
   if (_r.lengthSq() < 1e-3) _r.copy(c.side)
   _r.normalize(); _u.crossVectors(_r, _f).normalize()
-  fx.streaks.add({ a0: p.clone().addScaledVector(_r, -60 * k * a), b0: p.clone().addScaledVector(_r, 60 * k * a), width: 1.4 * k * a, width1: 0.3 * k, life, r: 1.6 * a, g: 1.2 * a, b: 0.7 * a, alpha: 0.6, fadeEnds: true })
-  for (let i = 0; i < 6; i++) {
-    const th = c.t * 0.25 + (i * Math.PI) / 6
-    W.copy(_r).multiplyScalar(Math.cos(th)).addScaledVector(_u, Math.sin(th)).multiplyScalar(26 * k * a)
-    fx.streaks.add({ a0: p.clone().sub(W), b0: p.clone().add(W), width: 0.6 * k * a, width1: 0.1 * k, life, r: 1.2 * a, g: 0.9 * a, b: 0.5 * a, alpha: 0.35, fadeEnds: true })
+  // the anamorphic band: a wide soft wash and a bright line through the core
+  fx.streaks.add({ a0: p.clone().addScaledVector(_r, -80 * k * a), b0: p.clone().addScaledVector(_r, 80 * k * a), width: 5 * k * a, width1: 1.2 * k, life: sl, r: 1.1 * a, g: 0.7 * a, b: 0.32 * a, alpha: 0.3, fadeEnds: true })
+  fx.streaks.add({ a0: p.clone().addScaledVector(_r, -55 * k * a), b0: p.clone().addScaledVector(_r, 55 * k * a), width: 0.9 * k * a, width1: 0.25 * k, life: sl, r: 2.0 * a, g: 1.6 * a, b: 1.0 * a, alpha: 0.8, fadeEnds: true })
+  // rays from the core out, wide at the root and tapering, turning slowly
+  for (let i = 0; i < 8; i++) {
+    const th = c.t * 0.18 + (i * Math.PI) / 4 + 0.2
+    const len = (i % 2 === 0 ? 30 : 18) * k * a
+    W.copy(_r).multiplyScalar(Math.cos(th)).addScaledVector(_u, Math.sin(th)).multiplyScalar(len)
+    fx.streaks.add({ a0: p.clone().addScaledVector(W, 0.05), b0: p.clone().add(W), width: 2.2 * k * a, width1: 0.1 * k, life: sl, r: 1.5 * a, g: 1.1 * a, b: 0.55 * a, alpha: 0.32, fadeEnds: false })
   }
 }
 
@@ -229,11 +238,12 @@ export const albatross: SignatureDef = {
 
     // ---- the low sun behind it, and the long shadow it throws over the enemy ----
     const sunA = eOut(win(t, SUN, SHADOW)) * (1 - 0.5 * win(t, DOWN, WAVE)) * (1 - eIO(win(t, SCATTER, END - 0.3)))
+    const glare = t < SHADOW ? 1 : 0.6
     // low behind it, on the line from the sun shot's lens past its head (out over the deck edge, in front of the
     // carriers), so from in front it climbs up out from behind its shoulders and it stands dark against it
     at(Q, c, H, 20, 6, 1.0)
     const sunP = c.v('sun').copy(H).setY(H.y + lerp(3.5, 10.5, eOut(win(t, SUN, SHADOW + 0.4))) * k).sub(Q).multiplyScalar(2.3).add(Q).addScaledVector(S, -3 * k)
-    sun(c, sunP, sunA, fl(0.06))
+    sun(c, sunP, sunA * glare, world)
     if (sunA > 0.02) { P.copy(H).addScaledVector(F, -9 * k).setY(H.y + 8 * k); c.fx.pulse(P, 0xffcf8a, 22 * sunA, 0.12) }
     {
       const sh = shade(c.fx)
@@ -257,7 +267,8 @@ export const albatross: SignatureDef = {
     if (t >= DOWN) {
       const r = waveR(c, t)
       const after = t >= HIT ? clock.x : 0
-      const fade = (t < WAVE ? win(t, DOWN, WAVE) : 1) * (1 - eIn(Math.min(1, after / 1.1)))
+      // after the hit it drops to half at once (so the frame comes back from the flash), then thins as it rolls on
+      const fade = (t < WAVE ? win(t, DOWN, WAVE) : 1) * (1 - eIn(Math.min(1, after / 1.1))) * (1 - 0.55 * win(t, HIT, HIT + 0.15))
       if (fade > 0.01) {
         // a sheet of light: bands from a bright foot line to a crest that leans forward, segment by segment along the arc
         const ss = Math.sqrt(c.power), M = 28, L = 6
@@ -383,9 +394,11 @@ export const albatross: SignatureDef = {
       if (t < SLOW) {
         // 7 THE WAVE
         const kk = win(t, WAVE, SLOW)
-        // high over its shoulder, following: the crescent rolls away over the floor towards the target
-        c.cam.pos.copy(H).addScaledVector(F, -14 * k + 0.5 * r).addScaledVector(S, 4 * k); c.cam.pos.y = lerp(13, 9, kk) * k
-        c.cam.target.copy(H).addScaledVector(F, r + 4 * k).setY(1.5 * k)
+        // high behind it and well up, following: it opens with the whole machine small at the bottom middle of the frame
+        // (clear of the wings, and a little right of centre, clear of the shout box at the lower left), then sinks and
+        // pushes on over it as the crescent rolls away over the floor towards the target
+        c.cam.pos.copy(H).addScaledVector(F, -15 * k + 0.6 * r).addScaledVector(S, -1.5 * k); c.cam.pos.y = lerp(19, 10, eIO(kk)) * k
+        c.cam.target.copy(H).addScaledVector(F, r + 6 * k).setY(1.5 * k)
         c.cam.fov = lerp(54, 48, kk); c.cam.roll = -0.03
         c.look.lines = 0.9; c.look.tint = [1.12, 1.0, 0.86]
         c.fx.shake = Math.max(c.fx.shake, 0.2)

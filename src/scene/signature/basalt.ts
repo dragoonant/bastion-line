@@ -10,6 +10,7 @@ import { at, comms, converge, dust, eIn, eIO, eOut, eOut3, glint, kick, lerp, mo
 import type { CommContext, SigCtx, SignatureDef } from './types'
 
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), W = new THREE.Vector3(), V = new THREE.Vector3()
+const E = new THREE.Euler()
 const NAME = 'Column Drop'
 
 // the beats (seconds)
@@ -29,6 +30,12 @@ const RISE = 10, UP_T = 0.95
 const STEP = 3 // the column Basalt bounds onto
 
 const hash = (i: number): number => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) }
+
+/** the middle of the body this frame (the pose turns about the feet, so a flip swings the body round them) */
+function bodyMid(c: SigCtx, out: THREE.Vector3): THREE.Vector3 {
+  E.set(c.pose.roll, c.pose.yaw, c.pose.pitch, 'YZX')
+  return out.set(0, 4 * c.k, 0).applyEuler(E).add(c.pose.pos)
+}
 
 // ---- the stone columns: meshes this film adds to the scene (pooled; hidden whenever the film is not running) ----
 interface Stone { m: THREE.Mesh; mat: THREE.MeshStandardMaterial }
@@ -138,7 +145,7 @@ export const basalt: SignatureDef = {
     c.push.set(0, 0, 0)
 
     c.title.text = c.name || NAME; c.title.sub = 'BASALT'; c.title.style = 'siege'; c.title.color = '#f2b81c'
-    c.title.k = eOut3(win(t, 0.12, 0.3)); c.title.a = 1 - win(t, 1.5, 1.7)
+    c.title.k = eOut3(win(t, 0.12, 0.3)); c.title.a = 1 - win(t, 1.3, 1.5)
     comms(c, basalt.lines(c))
 
     // ---- fixed marks for this run ----
@@ -241,9 +248,10 @@ export const basalt: SignatureDef = {
 
     // ---- shots ----
     if (t < 0.6) {
-      // 1 OPENING: low on the front flank, looking up at it; the fists knock together under the title
-      at(c.cam.pos, c, H, 11, 8, 0.6); at(c.cam.target, c, H, 0.5, 0, 5.2)
-      c.cam.fov = lerp(46, 41, eIO(win(t, 0, 0.6))); c.cam.roll = -0.06
+      // 1 OPENING: low on the front flank, looking up at it; the fists knock together under the title (framed on the
+      // air over its head, so the head stays below the title card)
+      at(c.cam.pos, c, H, 14, 11, 0.6); at(c.cam.target, c, H, 0.5, 0, 6.3)
+      c.cam.fov = lerp(46, 42, eIO(win(t, 0, 0.6))); c.cam.roll = -0.06
       c.once('knuckles', 0.22, () => {
         c.node('hand_L', P); c.node('hand_R', Q); P.lerp(Q, 0.5)
         c.fx.sparks(P, 26, 1.8, 0.9, 0.3, 10, 0.5, 0.2); c.fx.glow(P, 5, 1.8, 0.9, 0.3, 0.2, 1)
@@ -253,7 +261,8 @@ export const basalt: SignatureDef = {
     } else if (t < BLOW2) {
       // 2 THE FIRST BLOW: side-on at chest height
       const kk = win(t, 0.6, BLOW2)
-      at(c.cam.pos, c, H, 4.5, 17 - 2 * kk, 3.0); at(c.cam.target, c, H, 2.6, 0, 2.8)
+      // (back far enough, and aimed high enough, that the wind-up keeps its head under the hazard band of the title)
+      at(c.cam.pos, c, H, 6, 22 - 2 * kk, 3.6); at(c.cam.target, c, H, 2.6, 0, 6.4)
       c.cam.fov = 40; c.cam.roll = 0.03
     } else if (t < BLOW3) {
       // 3 THE SECOND BLOW: low in front, looking back at it over the cracked ground
@@ -284,12 +293,20 @@ export const basalt: SignatureDef = {
       c.look.tint = [1.08, 0.98, 0.88]; c.look.lines = 0.5
       c.once('clip-thrown', THROW + 0.02, () => c.playTarget('hit'))
     } else if (t < APEX) {
-      // 7 THE CLIMB: wide on the flank; it bounds up the columns and leaps after the target
+      // 7 THE CLIMB: a chase from behind its flank, a little above it: Basalt large in the foreground bounding up the
+      // stone staircase, the columns and the target thrown above them filling the frame ahead of it
       const kk = win(t, CLIMB, APEX)
-      const mid = Q.copy(H).lerp(Tg, 0.62)
-      c.cam.pos.copy(mid).addScaledVector(S, lerp(18, 16, kk) * k).addScaledVector(F, -2 * k); c.cam.pos.y = H.y + lerp(4, 9, eIO(kk)) * k
-      c.cam.target.copy(mid).lerp(p, 0.45); c.cam.target.y = lerp(H.y + 6 * k, (p.y + tTop.y) / 2 - 1.5 * k, eIO(kk))
-      c.cam.fov = lerp(44, 40, kk); c.cam.roll = 0.03
+      // (framed on the pair: centred between them, side-on enough that they never line up, and pulled back just far
+      // enough that both stay whole in frame as Basalt climbs past the target's height)
+      const tc = W.copy(Tg).setY(T.y + lift)
+      bodyMid(c, Q)
+      const sepY = Math.abs(Q.y - tc.y), sepH = Math.abs(V.copy(tc).sub(Q).dot(F)), half = Math.tan((23 * Math.PI) / 180)
+      const d = Math.max(15 * k, (sepY / 2 + 7.5 * k) / half, (sepH / 2 + 7.5 * k) / (half * 1.7))
+      // (a little nearer Basalt than the middle, so on the ground it sits above the shout box at the lower left)
+      Q.lerp(tc, lerp(0.38, 0.46, kk))
+      c.cam.pos.copy(Q).addScaledVector(S, d).addScaledVector(F, -0.12 * d); c.cam.pos.y = Q.y + 1.5 * k
+      c.cam.target.copy(Q)
+      c.cam.fov = 46; c.cam.roll = 0.03
       c.look.lines = 0.3
       c.once('spring', CLIMB + 0.02, () => { dust(c, H, 14, 1.0); c.sound('launch.whoosh'); c.fx.shake = Math.max(c.fx.shake, 0.5) })
       c.once('step', 5.42, () => { dust(c, stepTop, 8, 0.7); grit(c, stepTop, 18, 5, 10, 0.7); c.fx.sparks(stepTop, 16, 1.7, 0.8, 0.3, 8, 0.5, 0.18); c.fx.shake = Math.max(c.fx.shake, 0.5); c.sound('launch.land') })
@@ -297,9 +314,11 @@ export const basalt: SignatureDef = {
       if (t > 5.5) for (const n of c.src.model.nozzles) { n.getWorldPosition(W); c.fx.glow(W, 3.4, 1.9, 0.8, 0.25, 0.08, 0.9) }
       if (t > CLIMB && R.next() < 0.6) grit(c, P.copy(p).setY(p.y + 0.5), 2, 1.5, 2, 0.6)
     } else if (t < SLOW) {
-      // 8 THE APEX: above and behind it, looking down past it at the target and the ground far below
-      at(c.cam.pos, c, apex, -7, 8, 4.5); c.cam.target.copy(p).setY(p.y + 3 * k).lerp(tTop, 0.55)
-      c.cam.fov = 46; c.cam.roll = 0.08
+      // 8 THE APEX: above and behind it, looking down past it at the target and the ground far below; far enough
+      // back that the whole body turns over inside the frame
+      bodyMid(c, Q)
+      at(c.cam.pos, c, apex, -11, 12, 8); c.cam.target.copy(Q).lerp(tTop, 0.42)
+      c.cam.fov = 50; c.cam.roll = 0.08
       c.look.world = 0.45; c.look.tint = [1.1, 0.98, 0.86]
       c.node('hand_R', W); c.fx.glow(W, 3.5 + 3 * win(t, APEX, SLOW), 2.0, 0.9, 0.3, 0.06, 1)
       c.once('fist-glint', APEX + 0.1, () => { c.node('hand_R', Q); glint(c, Q, 3, 1.9, 1.3, 0.6, 0.4); c.fx.flash = Math.max(c.fx.flash, 0.06); c.sound('strike.segment') })

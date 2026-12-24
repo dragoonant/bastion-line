@@ -45,6 +45,13 @@ function darkness(t: number): number {
   for (const a of CLUNKS) if (t > a && t < a + 0.22) d -= 0.18 * Math.max(0, Math.sin((t - a) * 70)) * (1 - win(t, a, a + 0.22))
   return Math.max(0, d) * (1 - eIO(win(t, HIT + 0.1, HIT + 0.4)))
 }
+/** world speed for the frame (set before anything is drawn, so per-frame glows can live in world time) */
+function worldAt(t: number): number {
+  if (t >= SLOW && t < SNAP) return 0.05
+  if (t >= HIT && t < HIT + 0.08) return 0.02
+  if (t >= HIT && t < HIT + 0.55) return 0.3
+  return 1
+}
 /** the lunge's progress: fast to 80%, a crawl while the blades close, then the snap */
 function lungeK(t: number): number {
   if (t < SLOW) return 0.8 * eOut(win(t, LUNGE, SLOW))
@@ -184,7 +191,7 @@ export const jackal: SignatureDef = {
     { at: 0.3, text: 'Lights out. Eyes on me.', side: 'l', pos: 'bottom' },
     { at: 2.55, text: "The pack's all here.", side: 'r', pos: 'bottom' },
     { at: LUNGE - 0.1, text: `${o.name || NAME}!`, side: 'l', pos: 'bottom', shout: true },
-    { at: HIT + 0.45, text: verdict(o), side: 'r', pos: 'bottom' },
+    { at: HIT + 0.45, text: verdict(o), side: 'l', pos: 'bottom' }, // left: a kill's pilot-retreat card takes the right
   ],
   end(c) { const run = RUNS.get(c); if (run) { run.done = true; for (const h of run.holos) dropHolo(h) } },
   update(c) {
@@ -192,8 +199,10 @@ export const jackal: SignatureDef = {
     const Tg = c.v('Tg'); Tg.set(T.x, H.y, T.z)
     const p = c.pose.pos
     c.pose.on = true; c.pose.roll = 0; c.pose.pitch = 0; c.pose.yaw = c.yaw
-    c.look.world = 1; c.look.invert = 0; c.look.letterbox = 1; c.look.lines = 0
+    c.look.world = worldAt(t); c.look.invert = 0; c.look.letterbox = 1; c.look.lines = 0
     c.push.set(0, 0, 0)
+    /** the life of anything drawn every frame, in world time */
+    const pl = 0.1 * Math.min(1, c.look.world)
 
     // ---- run state ----
     let run = RUNS.get(c)
@@ -289,7 +298,7 @@ export const jackal: SignatureDef = {
       if (op > 0.02 && t < dart + DART_LEN + 0.3) {
         // its lantern eyes and blade glow
         eyeAt(c, h.dst, yaws[j]!, Q); lanterns(c, Q, yaws[j]!, 1.0)
-        if (t >= CIRCLE) ribbon(c, c.v(`ey${j}`).lengthSq() ? c.v(`ey${j}`) : Q, Q, 0.8, 2.2, 0.15, 0.1, 0.8, false)
+        if (t >= CIRCLE) ribbon(c, c.v(`ey${j}`).lengthSq() ? c.v(`ey${j}`) : Q, Q, 0.6, 2.2, 0.15, 0.1, 0.4, false)
         c.v(`ey${j}`).copy(Q)
       }
       if (fade < 1 && fade > 0 && R.next() < 0.6) motes(c, P.copy(hp).setY(H.y + R.next() * 8 * c.k), 2, 2.5 * c.k, MAG[0] * 1.6, MAG[1] * 1.6, MAG[2] * 1.6, { vy: 3, life: 0.6, size: 0.4 })
@@ -333,13 +342,13 @@ export const jackal: SignatureDef = {
       eyeAt(c, null, c.pose.yaw, W)
       const flare = kick(t, EYES + 0.15, 0.4) + 1.3 * kick(t, EYES + 0.5, 0.35)
       lanterns(c, W, c.pose.yaw, 1 + 1.6 * flare)
-      if (t >= CIRCLE && t < BACK) ribbon(c, c.v('ey0').lengthSq() ? c.v('ey0') : W, W, 0.9, 2.4, 0.15, 0.1, 0.8, false)
+      if (t >= CIRCLE && t < BACK) ribbon(c, c.v('ey0').lengthSq() ? c.v('ey0') : W, W, 0.7, 2.4, 0.15, 0.1, 0.45 * Math.min(1, c.look.world * 4), false)
       c.v('ey0').copy(W)
     }
     if (t < HIT + 0.3) for (const b of ['weapon_R', 'weapon_L']) {
       c.node(b, Q)
       const gk = t < DARK ? 0.6 : t < LUNGE ? 0.5 + 0.3 * d : 1.4
-      c.fx.glow(Q, 1.2 * gk + (t >= SLOW ? 1.4 : 0), MAG[0] * 1.5, MAG[1] * 1.5, MAG[2] * 1.5, 0.06, 1)
+      c.fx.glow(Q, 1.2 * gk + (t >= SLOW ? 1.4 : 0), MAG[0] * 1.5, MAG[1] * 1.5, MAG[2] * 1.5, pl, 1)
     }
 
     // ---- the lantern light: one red (or magenta) light carried through the dark ----
@@ -377,9 +386,11 @@ export const jackal: SignatureDef = {
       c.cam.target.copy(W).addScaledVector(F, 0.6 * c.k); c.cam.target.y = W.y + 0.1 * c.k
       c.cam.fov = lerp(32, 21, eIO(k)); c.cam.roll = 0.05 + Math.sin(t * 50) * 0.004 * k
       c.look.lines = 0.3 * k
-      c.once('eyes', EYES + 0.15, () => { eyeAt(c, null, c.yaw, Q); glint(c, Q, 2.6, RED[0], RED[1], RED[2], 0.5); c.fx.shake = Math.max(c.fx.shake, 0.35); c.fx.flash = Math.max(c.fx.flash, 0.04); c.sound('strike.segment') })
+      // one flare on each eye, the left a beat before the right: a pair, not one glint
+      c.once('eyes', EYES + 0.15, () => { eyeAt(c, null, c.yaw, Q); eyeFlare(c, eyeL(c, Q, _ea), 1.5 * c.k, 0.45); c.fx.shake = Math.max(c.fx.shake, 0.35); c.fx.flash = Math.max(c.fx.flash, 0.04); c.sound('strike.segment') })
+      c.once('eyes1b', EYES + 0.22, () => { eyeAt(c, null, c.yaw, Q); eyeFlare(c, eyeR(c, Q, _ea), 1.5 * c.k, 0.45) })
       c.once('eyes2', EYES + 0.5, () => {
-        eyeAt(c, null, c.yaw, Q); glint(c, Q, 4.2, RED[0], RED[1], RED[2], 0.6)
+        eyeAt(c, null, c.yaw, Q); eyeFlare(c, eyeL(c, Q, _ea), 2.3 * c.k, 0.55); eyeFlare(c, eyeR(c, Q, _ea), 2.3 * c.k, 0.55)
         // lantern beams sweep out of the eyes
         for (const s of [-1, 1]) c.fx.streaks.add({ a0: Q.clone(), b0: Q.clone().addScaledVector(F, 30 * c.k).addScaledVector(S, s * 6 * c.k), width: 0.5, width1: 2.2, life: 0.45, r: RED[0], g: RED[1], b: RED[2], alpha: 0.6, fadeEnds: true })
         c.fx.shake = Math.max(c.fx.shake, 0.5); c.fx.chroma = 0.7; c.sound('ability')
@@ -447,7 +458,7 @@ export const jackal: SignatureDef = {
       if (c.braced) c.once('guard', SLOW + 0.3, () => c.playTarget('guard'))
       // the blades close: the gap between them lit, the air ahead of them rippling
       c.node('weapon_R', W); c.node('weapon_L', Q)
-      if (t < SNAP) c.fx.streaks.add({ a0: W.clone(), b0: Q.clone(), width: 0.4, life: 0.08, r: MAG[0] * 2, g: MAG[1] * 2, b: MAG[2] * 2, alpha: 0.9 })
+      if (t < SNAP) c.fx.streaks.add({ a0: W.clone(), b0: Q.clone(), width: 0.4, life: 0.08 * c.look.world, r: MAG[0] * 2, g: MAG[1] * 2, b: MAG[2] * 2, alpha: 0.9 })
       for (const a of [SLOW + 0.25, SLOW + 0.6]) c.once(`ripple${a}`, a, () => c.fx.ring(P.copy(W).lerp(Q, 0.5).addScaledVector(F, 2 * c.k), 0xffb0d8, 0.5, 6 * c.k, 0.6, 0.5))
       c.once('last-glint', SNAP - 0.12, () => { glint(c, P.copy(W).lerp(Q, 0.5), 7, 1.0, 1.0, 1.0, 0.3); c.fx.flash = Math.max(c.fx.flash, 0.05) })
       if (t >= SNAP) ribbon(c, prevs[0]!, p, 2.6, MAG[0], MAG[1], MAG[2], 0.4)
@@ -469,13 +480,18 @@ export const jackal: SignatureDef = {
       c.look.letterbox = 1 - 0.4 * win(t, END - 0.3, END)
     }
 
+    // ---- the back light through the dark middle: the subject of each shot keeps its edges ----
+    if (t >= CIRCLE && t < DART1) rimLight(c, P.copy(p).setY(H.y + 4 * c.k), 0xa080ff, 620)
+    else if (t >= DART1 && t < LUNGE) rimLight(c, P.copy(Tg).setY(H.y + 4 * c.k), 0xa080ff, 820)
+    else if (t >= LUNGE && t < HIT) rimLight(c, P.copy(p).lerp(Tg, 0.3).setY(p.y + 4 * c.k), 0xa080ff, 620)
+
     // ---- the hit: a double slash, then the shoulder gun point blank ----
     c.once('hit', HIT, () => {
       c.land(lungeS)
       const s = c.power
       c.fx.slash(T, F.x, F.z, 9.5 * s, MAG[0], MAG[1], MAG[2], 0.95, 0.5, 1.1)
       c.fx.after(0.05, () => c.fx.slash(T, F.x, F.z, 9.5 * s, 1.0, 0.55, 0.12, -0.95, 0.5, 1.1))
-      if (c.timing === 'perfect') c.fx.after(0.1, () => c.fx.slash(T, F.x, F.z, 11.5 * s, 1.6, 1.2, 1.4, 0.0, 0.55, 1.2))
+      if (c.timing === 'perfect') c.fx.after(0.1, () => c.fx.slash(T, F.x, F.z, 11.5 * s, 1.2, 0.9, 1.05, 0.0, 0.45, 1.0))
       c.fx.ring(P.set(T.x, 0.3, T.z), 0xff5aa8, 2, 32 * s, 0.7, 1)
       // the double slash, crossed in the frame whatever the angle: magenta one way, hazard orange the other
       cross(c, T, 12 * c.k * s, 1.0 * s)
@@ -489,7 +505,7 @@ export const jackal: SignatureDef = {
       const M = c.src.muzzleWorld(V).clone()
       c.fx.beam(M, T, 1.9, 0.8, 0.3, 2.6, 0.3)
       c.fx.glow(M, 6, 2, 1.1, 0.4, 0.2, 1)
-      c.fx.explosion(T, (c.kill ? 3.2 : 1.9) * c.power)
+      c.fx.explosion(T, (c.kill ? 3.2 : 1.5) * c.power)
       c.fx.debrisSpray(T, 26, 1.0)
       c.fx.flash = Math.max(c.fx.flash, 0.12); c.fx.shake = Math.max(c.fx.shake, 1.0 * c.power); c.fx.chroma = 1
       c.sound('weapon.autocannon')
@@ -510,19 +526,56 @@ export const jackal: SignatureDef = {
 function eyeAt(c: SigCtx, holo: THREE.Object3D[] | null, yaw: number, out: THREE.Vector3): THREE.Vector3 {
   if (holo) { const h = holo.find((o) => o.name === 'head'); if (h) h.getWorldPosition(out); else out.set(0, 0, 0) }
   else c.node('head', out)
-  out.add(_t.set(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(1.2 * c.k)).setY(out.y - 0.15 * c.k)
-  // lifted a little towards the lens, so the lanterns always read in front of the helmet
-  return out.add(_t.copy(c.cam.pos).sub(out).normalize().multiplyScalar(0.9 * c.k))
+  // on the visor band (above the head bone), then lifted towards the lens so the lanterns read in front of the helmet
+  out.add(_t.set(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(1.2 * c.k)).setY(out.y + 0.3 * c.k)
+  return out.add(_t.copy(c.cam.pos).sub(out).normalize().multiplyScalar(1.5 * c.k))
 }
 
-/** two red lanterns side by side at the eyes, facing `yaw` */
-function lanterns(c: SigCtx, center: THREE.Vector3, yaw: number, size: number): void {
-  _t.set(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(0.24 * c.k)
-  c.fx.glow(_lp.copy(center).add(_t), 1.5 * size, EYE[0], EYE[1], EYE[2], 0.06, 1)
-  c.fx.glow(_lp.copy(center).sub(_t), 1.5 * size, EYE[0], EYE[1], EYE[2], 0.06, 1)
-  c.fx.glow(center, 2.6 * size, EYE[0] * 0.35, EYE[1] * 0.3, EYE[2] * 0.3, 0.06, 0.7)
+/** half the gap between the two lantern eyes (machine-relative) */
+const EYE_GAP = 0.36
+/** the eyes' across axis: the camera's own horizontal, so the pair always reads side by side in the frame */
+function eyeAcross(c: SigCtx, out: THREE.Vector3): THREE.Vector3 {
+  out.copy(c.cam.target).sub(c.cam.pos); out.set(-out.z, 0, out.x)
+  if (out.lengthSq() < 1e-6) out.set(1, 0, 0)
+  return out.normalize()
 }
-const _lp = new THREE.Vector3()
+function eyeL(c: SigCtx, center: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 { return out.copy(center).addScaledVector(eyeAcross(c, _ex), -EYE_GAP * c.k) }
+function eyeR(c: SigCtx, center: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 { return out.copy(center).addScaledVector(eyeAcross(c, _ex), EYE_GAP * c.k) }
+/** two red lanterns side by side at the eyes: each a small hot core in a halo that stays clear of the other, over a
+ * faint shared haze (the haze is wide and dim, so it never fills the gap between them) */
+function lanterns(c: SigCtx, center: THREE.Vector3, _yaw: number, size: number): void {
+  // a glow fades and shrinks over its life: a life of a few frames keeps a steady point bright at 30 fps
+  const k = c.k, s = Math.min(size, 2.2), pl = 0.2 * Math.min(1, c.look.world)
+  for (const e of [eyeL(c, center, _lp), eyeR(c, center, _lq)]) {
+    // the core is near white: the dark look drains and tints the frame, and only a hot core survives it as a point
+    c.fx.glow(e, (0.6 + 0.1 * s) * k, EYE[0] * 1.5, EYE[1] * 1.8, EYE[2] * 1.6, pl, 1)
+    c.fx.glow(e, (0.26 + 0.04 * s) * k, 9, 4.5, 3.5, pl, 1)
+  }
+  c.fx.glow(center, (1.6 + 0.6 * s) * k, EYE[0] * 0.22, EYE[1] * 0.2, EYE[2] * 0.2, pl, 0.45)
+}
+/** a lens flare on one eye: a long thin horizontal streak, a short vertical one and a small core */
+function eyeFlare(c: SigCtx, p: THREE.Vector3, len: number, life: number): void {
+  _f1.copy(c.cam.target).sub(c.cam.pos).normalize()
+  _f2.crossVectors(_f1, _f3.set(0, 1, 0)).normalize(); _f3.crossVectors(_f2, _f1).normalize()
+  for (const [ax, l, w] of [[_f2, len, 0.07], [_f3, len * 0.45, 0.05]] as const) {
+    const d = ax.clone().multiplyScalar(l)
+    c.fx.streaks.add({ a0: p.clone().sub(d), b0: p.clone().add(d), width: w * c.k, width1: 0.015 * c.k, life, r: RED[0] * 1.2, g: RED[1] * 2, b: RED[2] * 2, fadeEnds: true, hold: 0.25 })
+  }
+  c.fx.glow(p, 0.7 * c.k, EYE[0], EYE[1] * 1.6, EYE[2] * 1.6, life * 0.6, 1)
+}
+const _lp = new THREE.Vector3(), _lq = new THREE.Vector3(), _ex = new THREE.Vector3(), _ea = new THREE.Vector3()
+const _f1 = new THREE.Vector3(), _f2 = new THREE.Vector3(), _f3 = new THREE.Vector3()
+/** a cold back light on whatever the shot is about: behind it from the camera and above, so its edges catch in the
+ * dark (the second light of the effect pool; the lantern takes the last, explosions the first) */
+function rimLight(c: SigCtx, subject: THREE.Vector3, color: number, intensity: number): void {
+  const L = c.fx.pulses[1]
+  if (!L) return
+  _rl.copy(subject).sub(c.cam.pos).setY(0)
+  if (_rl.lengthSq() < 1e-6) _rl.copy(c.dir)
+  _rl.normalize().multiplyScalar(8 * c.k).add(subject); _rl.y = subject.y + 7 * c.k
+  L.light.position.copy(_rl); L.light.color.setHex(color); L.t = 0.25; L.max = 0.25; L.i = intensity
+}
+const _rl = new THREE.Vector3()
 /** keep one of the effect lights lit at p this frame (the last of the pool; explosions take the others) */
 function lantern(c: SigCtx, p: THREE.Vector3, color: number, intensity: number): void {
   const L = c.fx.pulses[c.fx.pulses.length - 1]
@@ -539,8 +592,9 @@ function cross(c: SigCtx, p: THREE.Vector3, len: number, width: number): void {
     const d = new THREE.Vector3().copy(_cr).multiplyScalar(x).addScaledVector(_cu, y).normalize().multiplyScalar(len / 2)
     const a0 = p.clone().sub(d), b0 = p.clone().add(d)
     c.fx.after(delay, () => {
-      c.fx.streaks.add({ a0, b0, width: width * 1.2, width1: width * 0.2, life: 0.5, r: r * 1.3, g: g * 1.3, b: b * 1.3, alpha: 0.85, fadeEnds: true, hold: 0.35 })
-      c.fx.streaks.add({ a0: a0.clone(), b0: b0.clone(), width: width * 0.25, life: 0.4, r: 1.6, g: 1.6, b: 1.6, alpha: 1, fadeEnds: true, hold: 0.35 })
+      // short lives: the hit-stop and slow motion stretch them about three times over
+      c.fx.streaks.add({ a0, b0, width: width * 0.85, width1: width * 0.2, life: 0.3, r: r * 1.3, g: g * 1.3, b: b * 1.3, alpha: 0.85, fadeEnds: true, hold: 0.3 })
+      c.fx.streaks.add({ a0: a0.clone(), b0: b0.clone(), width: width * 0.2, life: 0.22, r: 1.15, g: 1.1, b: 1.15, alpha: 1, fadeEnds: true, hold: 0.3 })
     })
   }
 }

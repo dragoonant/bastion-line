@@ -23,7 +23,7 @@ await page.waitForFunction(() => !document.querySelector('[data-testid=launch-ma
 await page.getByTestId('launch-match').click()
 await page.getByTestId('hand').waitFor({ timeout: 120000 })
 await page.waitForFunction(() => !document.querySelector('[data-testid=match-loading]'), null, { timeout: 120000 })
-await page.evaluate(() => { const b = window.__blc; b.autopilot(true); b.advance(40); b.autopilot(false) })
+await page.evaluate(() => { const b = window.__blc; b.autopilot(true); b.advance(40); b.autopilot(false); b.freeze(true) })
 await page.waitForTimeout(2500)
 const calm = () => page.waitForFunction(() => document.querySelector('[data-testid=minimap]')?.style.opacity === '1', null, { timeout: 60000 })
 const shot = async (n) => { await calm(); await page.screenshot({ path: `${out}/follow-${tag}-${n}.png` }) }
