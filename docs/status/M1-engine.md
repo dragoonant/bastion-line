@@ -193,3 +193,7 @@ Starter changes (`tools/cards/build-cards.mjs`, ruling R-D27c): Dominion Barbica
 Starter matrix, 1200 games pooled (4 seeds x 300): concord-dominion 46.5, concord-league 56.4, dominion-league 44.0 (league wins 56.0). Starter Carrier kills 30.7%, 166 s, 1.93 fallen, first fall 94 s. Two pairings sit 1-1.4 points outside 45-55 (inside the sampling error of about 1.5).
 
 Ladder (supply/hull %): 120/110, 80/90, 200/150, 76/88, 135/100, 52/100, 55/100, 80/100, 95/98, 95/98, 83/92, 96/98. Climb at 30 games per cell, rungs 1-8 starters 43-100% (every cell at least 40). Rung 9: 43-70, rung 10: 7-63, rung 11: 13-43, rung 12: 10-30.
+
+## Structure-damage outlier check (struct.rangedMult)
+
+Random legal decks, normal vs normal, 360 matches: structure damage per appearance (mean 1400): Marksmen 1850-2670 (Tern Longshot, Gimlet, Barbican Heavy, Redoubt at the top; Barbican itself 1846 structure plus 797 Carrier, the highest Carrier damage), Brawlers 600-1900, Raiders 330-1900. Median time from a side's first Bastion falling to its Carrier dying is 38 s (p10 9.8 s, p90 74 s), so a 10 s Carrier kill is a tail case, not the norm. A downed machine lives 18-37 s after landing (Marksmen 24-37 s, Raiders and Brawlers 18-24 s), 1.3-2.5 downs per appearance. Fix: `struct.rangedMult` 0.85 on ranged hits against structures, `carrier.hp` 2800. Starters after the change (300 games, seeds 104-105): Carrier kills 28.3% and 31.3%, concord-dominion 41.7-45.3, concord-league 54-56, dominion-league 36.5-47.7 (noisy at 300 games).

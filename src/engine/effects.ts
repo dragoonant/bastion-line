@@ -104,6 +104,7 @@ export function computeHit(s: State, ev: GameEvent[], side: Side, u: Sortie, t: 
   if (u.berserk) stat *= tierValue(s, 'large')
   if (u.revenge && u.revenge.until > s.clock) stat *= 1 + (u.revenge.mult - 1) * (1 - Math.max(0, u.hp) / u.def.maxHp)
   if (t.kind === 'bastion' || t.kind === 'carrier') stat *= buffMult(s, u, 'structureDamage')
+  if ((t.kind === 'bastion' || t.kind === 'carrier') && kind === 'ranged') stat *= tn(s, 'struct.rangedMult') // long guns outrange the Bastion's, so their fire on structures is trimmed
   hit.amount = Math.max(tn(s, 'damage.min'), Math.round(stat * mult * role * hit.apt * guard * (hit.crit ? tn(s, 'crit.mult') : 1)))
   return hit
 }
