@@ -45,6 +45,9 @@ export function CardBody({ card }: { card: AnyCard }) {
         {!rig && !op && <>{cap(card.slot)} Tactic{card.target !== 'none' ? `, aimed at a ${card.target}` : ''}</>}
         <i>{cap(card.rarity)}</i>
       </div>
+      {/* small cards: the essentials at a size that stays readable (the full lines below are hidden there) */}
+      {(rig || op) && <div className="card-mini"><span className="st"><StatIcon s="hp" size={24} /><b>{op && card.hp > 0 ? '+' : ''}{card.hp}</b></span><i>{cap(rig ? card.class : card.doctrine)}</i></div>}
+      <div className={'card-mini-ln' + (rig ? ' strike' : '')}>{rig ? <><Bolt size={22} />{card.strike.name}</> : op ? card.skill.name : card.text}</div>
       {(rig || op) && (
         <div className="card-stats">
           <Stat s="hp" v={card.hp} plus={op} /><Stat s="melee" v={card.melee} plus={op} /><Stat s="ranged" v={card.ranged} plus={op} /><Stat s="speed" v={card.speed} plus={op} />

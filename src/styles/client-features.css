@@ -131,3 +131,13 @@
 .hc.framed:not(.armed):not(.selected):not(.following)::before { display: none; }
 .compact .card.framed .card-data .card-name { white-space: normal; display: -webkit-box; }
 .hc.framed.f-concord { --fc: var(--concord); } .hc.framed.f-dominion { --fc: var(--dominion); } .hc.framed.f-league { --fc: var(--league); }
+
+/* small framed cards: the text window carries name, hull and class, and the Strike or skill name, all large */
+.card-mini, .card-mini-ln { display: none; }
+.compact .card.framed .card-data .card-name { font-size: 27px; line-height: 1.04; -webkit-line-clamp: 2; max-height: 57px; }
+.compact .card.framed .card-mini { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 25px; line-height: 1.2; margin-top: auto; white-space: nowrap; overflow: hidden; }
+.compact .card.framed .card-mini .st { display: flex; align-items: center; gap: 3px; } .compact .card.framed .card-mini b { font-weight: 700; }
+.compact .card.framed .card-mini i { font-style: normal; color: var(--fc2); overflow: hidden; text-overflow: ellipsis; }
+.compact .card.framed .card-mini-ln { display: block; font-size: 23px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--stencil); }
+.compact .card.framed .card-mini-ln.strike { color: #ff9a6e; } .compact .card.framed .card-mini-ln .ico { vertical-align: -3px; margin-right: 2px; }
+.compact .card.framed.k-tac .card-mini-ln { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; font-size: 21px; line-height: 1.1; margin-top: 4px; color: #c9cfd8; }
