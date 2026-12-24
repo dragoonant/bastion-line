@@ -46,3 +46,14 @@ export const Check = (p: P) => <G {...p}><path d="M4 13l5 5L20 6" /></G>
 export const Wrench = (p: P) => <G {...p}><path d="M14 6a4 4 0 015-3l-3 3 2 2 3-3a4 4 0 01-5 5L7 19l-2-2z" /></G>
 export const Swap = (p: P) => <G {...p}><path d="M4 8h14l-4-4M20 16H6l4 4" /></G>
 export const Clip = (p: P) => <G {...p}><path d="M6 5h12v16H6z" /><path d="M9 3h6v4H9z" fill="currentColor" /><path d="M9 12h6M9 16h4" /></G>
+/** The footprint of a Strike: one target, a line, a cone, a blast at the target, or a blast around the machine. */
+export const ShapeIcon = ({ shape, ...p }: P & { shape: string }) => (
+  <G {...p}>
+    {shape === 'single' && <><circle cx="12" cy="12" r="3" fill="currentColor" /><path d="M12 2v5M12 17v5M2 12h5M17 12h5" /></>}
+    {shape === 'line' && <><path d="M2 9h20v6H2z" fill="currentColor" stroke="none" /></>}
+    {shape === 'cone' && <><path d="M3 12L21 4v16z" fill="currentColor" stroke="none" /></>}
+    {shape === 'areaTarget' && <><path d="M2 12h6" /><circle cx="15" cy="12" r="6" /><circle cx="15" cy="12" r="1.6" fill="currentColor" /></>}
+    {shape === 'areaSelf' && <><circle cx="12" cy="12" r="9" /><path d="M8 16l4-9 4 9z" fill="currentColor" stroke="none" /></>}
+    {!['single', 'line', 'cone', 'areaTarget', 'areaSelf'].includes(shape) && <circle cx="12" cy="12" r="6" />}
+  </G>
+)

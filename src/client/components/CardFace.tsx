@@ -4,7 +4,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { db, type AnyCard } from '../data'
 import { cap } from '../text'
 import { ArtSlot, isOperator, isRig } from './ArtSlot'
-import { Bolt, ClassIcon, DoctrineIcon, Drop, FactionIcon, StatIcon } from './Icons'
+import { Bolt, ClassIcon, DoctrineIcon, Drop, FactionIcon, ShapeIcon, StatIcon } from './Icons'
 
 export const CARD_W = 240, CARD_H = 336
 export const linkName = (id: string): string => db.links.tags[id]?.name ?? db.links.counts.find((c) => c.id === id)?.name ?? id
@@ -40,7 +40,7 @@ export function CardBody({ card }: { card: AnyCard }) {
       )}
       <div className="card-lines">
         {rig && <div className="ln"><Drop size={14} /><span>{card.ability ? card.ability.name : 'No ability'}</span>{card.ability && card.ability.mode === 'manual' && <b>{card.ability.cost}</b>}{card.ability?.mode === 'onLaunch' && <b>auto</b>}</div>}
-        {rig && <div className="ln strike"><Bolt size={14} /><span>{card.strike.name}</span><b>{card.strike.cost}</b></div>}
+        {rig && <div className="ln strike"><Bolt size={14} /><span>{card.strike.name}</span><i className="ln-shape"><ShapeIcon shape={card.strike.shape} size={14} />{card.strike.power}</i><b>{card.strike.cost}</b></div>}
         {op && <div className="ln"><span>{card.skill.name}</span></div>}
         {!rig && !op && <div className="ln text">{card.text}</div>}
       </div>

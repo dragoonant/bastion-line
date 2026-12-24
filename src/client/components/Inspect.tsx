@@ -7,8 +7,9 @@ import type { Side } from '../../engine'
 import { cue } from '../audio'
 import { db } from '../data'
 import { useMatch } from '../match/store'
-import { cap } from '../text'
+import { cap, strikeLine } from '../text'
 import { CardFace, CARD_H, CARD_W, linkName } from './CardFace'
+import { ShapeIcon } from './Icons'
 
 export type InspectTarget = { kind: 'card'; id: string } | { kind: 'sortie'; side: Side; slot: number } | { kind: 'pair'; rig?: string; operator?: string }
 interface InspectState { target: InspectTarget | null; at: { x: number; y: number }; sticky: boolean; open(t: InspectTarget, at: { x: number; y: number }, sticky: boolean): void; close(): void }
@@ -83,6 +84,7 @@ function CardText({ id }: { id: string }) {
     <div className="insp-text">
       <h3>{c.name}</h3>
       <pre>{cardText(db, id)}</pre>
+      {'strike' in c && <p className="insp-strike" data-testid="insp-strike"><ShapeIcon shape={c.strike.shape} size={18} /><b>Strike</b> {strikeLine(c.strike)}.</p>}
       {'aptitude' in c && <p className="insp-links">Aptitude: {Object.entries(c.aptitude).map(([e, a]) => `${cap(e)} ${a}`).join(' · ')}</p>}
       {'skill' in c && c.signature && <p className="insp-links">Signature Rig: {cap(c.signature.replace(/-/g, ' '))}</p>}
       {'chassis' in c && c.signature && <p className="insp-links">Signature Operator: {Object.values(db.operators).find((o) => o.character === c.signature)?.name ?? c.signature}</p>}

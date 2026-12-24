@@ -5,10 +5,10 @@ import { create } from 'zustand'
 import { query, tn } from '../../engine'
 import type { State } from '../../engine'
 import { ArtSlot } from '../components/ArtSlot'
-import { Bolt, ClassIcon, DoctrineIcon, Drop, StatIcon, Swap, Wrench } from '../components/Icons'
+import { Bolt, ClassIcon, DoctrineIcon, Drop, ShapeIcon, StatIcon, Swap, Wrench } from '../components/Icons'
 import { inspectHandlers, useInspect } from '../components/Inspect'
 import { db } from '../data'
-import { callsign } from '../text'
+import { callsign, strikeShape } from '../text'
 import { ctl } from './controller'
 import { useMatch } from './store'
 
@@ -91,7 +91,8 @@ function HandCard({ s, slot, onDrop }: { s: State; slot: number; onDrop: (slot: 
               </button>
             )}
             <button className={'hb sk' + (strikeOk ? ' on' : '')} data-testid={`strike-${slot}`} onPointerDown={stop} onPointerUp={stop} onClick={() => c?.beginStrike(slot)}>
-              <span>Strike</span><b><Bolt size={12} />{u.def.strike.cost}<small>/{gauge.whole}</small></b>
+              <span data-testid={`strike-name-${slot}`}>{u.def.strike.name}</span>
+              <b><i className="hb-shape"><ShapeIcon shape={u.def.strike.shape} size={13} />{strikeShape(u.def.strike.shape).word} {u.def.strike.power}</i><Bolt size={12} />{u.def.strike.cost}<small>/{gauge.whole}</small></b>
             </button>
             {st.doctrine === 'warden' && (
               <button className="hb rl on" data-testid={`relocate-${slot}`} onPointerDown={stop} onPointerUp={stop} onClick={() => c?.relocate(slot)}>
@@ -103,7 +104,7 @@ function HandCard({ s, slot, onDrop }: { s: State; slot: number; onDrop: (slot: 
       ) : (
         <div className="hc-lines">
           <div className="ln"><Drop size={12} /><span>{ab ? ab.name : 'No ability'}</span>{ab && <b>{ab.mode === 'manual' ? ab.cost : 'auto'}</b>}</div>
-          <div className="ln strike"><Bolt size={12} /><span>{u.def.strike.name}</span><b>{u.def.strike.cost}</b></div>
+          <div className="ln strike"><Bolt size={12} /><span>{u.def.strike.name}</span><i className="ln-shape"><ShapeIcon shape={u.def.strike.shape} size={12} />{u.def.strike.power}</i><b>{u.def.strike.cost}</b></div>
         </div>
       )}
       {st.status === 'repair' && <div className="hc-repair"><Wrench size={26} /><b>{Math.ceil(st.repairTicks / hz)}</b><span>Repairing</span></div>}

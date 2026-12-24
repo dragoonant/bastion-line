@@ -47,6 +47,15 @@ export function callsign(opName: string): string {
   return parts[parts.length - 1] ?? opName
 }
 
+const SHAPE: Record<string, [string, string]> = {
+  single: ['Single', 'one target'], line: ['Line', 'everything in a line ahead'], cone: ['Cone', 'a cone ahead'],
+  areaTarget: ['Blast', 'a blast at the target'], areaSelf: ['Burst', 'a burst around the machine'],
+}
+/** A Strike's shape in one word (for a button) and in a phrase (for reading). */
+export const strikeShape = (shape: string): { word: string; phrase: string } => { const x = SHAPE[shape]; return x ? { word: x[0], phrase: x[1] } : { word: cap(shape), phrase: shape } }
+/** One readable line for a Strike: "Falling Feather: hits one target, power 860, 2 segments". */
+export const strikeLine = (k: { name: string; shape: string; power: number; cost: number }): string => `${k.name}: hits ${strikeShape(k.shape).phrase}, power ${k.power}, ${k.cost} segment${k.cost === 1 ? '' : 's'}`
+
 export interface Callout { text: string; side: Side | null; big: boolean }
 const isSide = (v: unknown): v is Side => v === 'A' || v === 'B'
 
