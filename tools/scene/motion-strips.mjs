@@ -24,7 +24,7 @@ for (const c of chassis) {
     await page.evaluate(([cl]) => { const u = [...window.__bl.rt.unitsDebug()].find((x) => x.chassis === window.__c); void u }, [clip])
     await page.evaluate(([s, cl]) => {
       const u = [...window.__bl.rt.unitsDebug()].find((x) => x.chassis === s)
-      u.model.setAnime?.(1)
+      u.model.setAnime?.(0); u.model.setAnime?.(1)
       u.model.setDash?.(cl === 'dash'); if (cl === 'run' || cl === 'dash') u.model.setLocomotion?.(true); else u.model.setLocomotion?.(false)
       for (let i = 0; i < 20; i++) u.model.update(1 / 30)
       if (cl === 'down') u.model.play('destroyed'); else if (cl !== 'run' && cl !== 'idle' && cl !== 'dash') u.model.play(cl)

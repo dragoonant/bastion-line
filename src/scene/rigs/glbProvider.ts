@@ -165,7 +165,7 @@ function buildGlbModel(src: Loaded, chassis: string, faction: Faction, seed?: st
       capturePose(); anime.update(dt)
     },
     get smear() { return anime.smear },
-    setAnime(k: number) { anime.k = k },
+    setAnime(k: number) { anime.k = k; if (k <= 0) anime.clear() },
     setDash(on: boolean) { anime.dash = on },
     finish() { enforceLimits(inst, rest) },
     split: splitter.split,

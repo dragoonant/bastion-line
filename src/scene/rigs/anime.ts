@@ -56,6 +56,8 @@ export class AnimeLayer {
   private ev: { kind: AnimeKind; t: number }[] = []
   private b: Record<string, THREE.Object3D | undefined> = {}
   private m: 'L' | 'R'
+  private upper: THREE.Object3D[] = []
+  private shieldArm: 'L' | 'R' | null = null
   private moveK = 0
   // secondary motion: a spring per lagging part, driven by the body's acceleration along the machine's forward axis
   private lag = 0; private lagV = 0; private prevX = 0; private prevV = 0; private havePrev = false
@@ -68,7 +70,12 @@ export class AnimeLayer {
     let m: 'L' | 'R' = 'R'
     for (let o: THREE.Object3D | null = inst.getObjectByName('muzzle') ?? null; o && o !== inst; o = o.parent) if (/_(L|R)$/.test(o.name)) { m = o.name.endsWith('_L') ? 'L' : 'R'; break }
     this.m = m
+    for (const n of ['head', 'chest', 'upperarm_L', 'upperarm_R', 'shield_L', 'weapon_L', 'weapon_R']) { const o = inst.getObjectByName(n); if (o) this.upper.push(o) }
+    // a shield arm stays low and square: sweeping it back lays the plate flat across the back
+    for (const n of ['shield_L', 'shield_R']) for (let o: THREE.Object3D | null = inst.getObjectByName(n) ?? null; o && o !== inst; o = o.parent) if (/^upperarm_(L|R)$/.test(o.name)) this.shieldArm = o.name.endsWith('_L') ? 'L' : 'R'
   }
+  /** drop every running one-shot (a fresh start) */
+  clear(): void { this.ev.length = 0; this.smear = 0 }
   trigger(kind: AnimeKind): void {
     // a new one of the same kind restarts it; a hit may land in the middle of anything
     this.ev = this.ev.filter((e) => e.kind !== kind)
@@ -199,10 +206,15 @@ export class AnimeLayer {
   private capLean(): void {
     const pel = this.b.pelvis, hd = this.b.head
     if (!pel || !pel.parent || !hd) return
-    const a = rootPos(pel, this.root, _p).clone(), c = rootPos(hd, this.root, _p)
-    const pitch = Math.atan2(c.x - a.x, c.y - a.y) / D
-    const cap = 34 + 18 * this.dashK
-    if (pitch > cap) turn(this.root, pel, AX.z, (pitch - cap) * D * this.k)
+    // the visible axis: the pelvis to the middle of everything above it (head, chest, shoulders, shield, weapons), so a plate
+    // swung across the back or an arm cannon counts toward the lean like the head does
+    const pa = rootPos(pel, this.root, _p).clone()
+    let cx = 0, cy = 0, n = 0
+    for (const o of this.upper) { rootPos(o, this.root, _p); cx += _p.x; cy += _p.y; n++ }
+    cx /= n; cy /= n
+    const pitch = Math.atan2(cx - pa.x, cy - pa.y) / D
+    const cap = 24 + 12 * this.dashK
+    if (pitch > cap) turn(this.root, pel, AX.z, (pitch - cap) * 1.3 * D * this.k)
   }
 
   private apply(P: Pose, k: number): void {
@@ -214,10 +226,11 @@ export class AnimeLayer {
     // the head keeps looking where the target is: it takes back part of the torso's turn
     turn(r, b.head, AX.y, (P.torsoYaw * 0.5 - P.headYaw) * D * k); turn(r, b.head, AX.z, (P.torsoPitch * 0.55 - P.headPitch) * D * k); turn(r, b.head, AX.x, P.headRoll * D * k)
     const side = (s: string): number => (s === 'L' ? 1 : -1)
-    turn(r, b[`upperarm_${mS}`], AX.z, P.mArmPitch * D * k); turn(r, b[`upperarm_${mS}`], AX.x, -side(mS) * P.mArmOut * D * k)
-    turn(r, b[`forearm_${mS}`], AX.z, P.mFore * D * k)
-    turn(r, b[`upperarm_${oS}`], AX.z, P.oArmPitch * D * k); turn(r, b[`upperarm_${oS}`], AX.x, -side(oS) * P.oArmOut * D * k)
-    turn(r, b[`forearm_${oS}`], AX.z, P.oFore * D * k)
+    const sa = (s: string): number => (this.shieldArm === s ? 0.1 : 1)
+    turn(r, b[`upperarm_${mS}`], AX.z, P.mArmPitch * sa(mS) * D * k); turn(r, b[`upperarm_${mS}`], AX.x, -side(mS) * P.mArmOut * D * k)
+    turn(r, b[`forearm_${mS}`], AX.z, P.mFore * sa(mS) * D * k)
+    turn(r, b[`upperarm_${oS}`], AX.z, P.oArmPitch * sa(oS) * D * k); turn(r, b[`upperarm_${oS}`], AX.x, -side(oS) * P.oArmOut * D * k)
+    turn(r, b[`forearm_${oS}`], AX.z, P.oFore * sa(oS) * D * k)
     for (const s of ['L', 'R']) {
       turn(r, b[`thigh_${s}`], AX.z, P.hip * D * k); turn(r, b[`shin_${s}`], AX.z, -P.knee * D * k)
       turn(r, b[`foot_${s}`], AX.z, (P.knee - P.hip) * 0.6 * D * k)
