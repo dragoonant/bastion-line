@@ -25,7 +25,7 @@ import type { Config } from './config'
 export interface Link { send(m: ServerMsg): void; rttMs: number; films?: boolean }
 interface Film { id: number; side: Side; slot: number; partner?: number; startedAt: number; done: { A: boolean; B: boolean }; skipBy: Side | null; deferred: GameEvent[] }
 export interface SeatInit { accountId: string | null; pub: PublicPlayer; link: Link | null; ai: { difficulty: Difficulty; seed: number } | null }
-interface OpenPrompt { id: number; kind: 'strike' | 'brace'; slot: number; holdId: number; sentAt: number; durationMs: number }
+interface OpenPrompt { id: number; kind: 'strike' | 'brace'; slot: number; /** the second Sortie of a joint Strike */ partner?: number; holdId: number; sentAt: number; durationMs: number }
 interface Seat {
   accountId: string | null
   pub: PublicPlayer
@@ -195,7 +195,7 @@ export class Match {
     // a ring re-sent after a reconnect keeps its mark where it was: the bands are restated for the time that is left
     const k = fullMs / durationMs
     const ring = durationMs === fullMs ? this.cfg.ring : { sweet: 1 - (1 - this.cfg.ring.sweet) * k, perfect: this.cfg.ring.perfect * k, good: this.cfg.ring.good * k }
-    return { id: p.id, kind: p.kind, slot: p.slot, name, durationMs, ring }
+    return { id: p.id, kind: p.kind, slot: p.slot, name, ...(p.partner !== undefined ? { partner: p.partner } : {}), durationMs, ring }
   }
   private resolvePrompt(side: Side, p: OpenPrompt, timing: Timing, late: boolean): void {
     const seat = this.seats[side]
@@ -257,10 +257,12 @@ export class Match {
     if ((e.side !== 'A' && e.side !== 'B') || typeof e.id !== 'number') return
     const holdId = e.id, slot = typeof e.slot === 'number' ? e.slot : 0
     const windowMs = (typeof e.ticks === 'number' ? e.ticks : 0) * this.tickMs
+    // a joint Strike (JOINT-1) names its second Sortie, so both rings can say what is coming
+    const partner = e.joint === true && typeof e.partner === 'number' ? e.partner : undefined
     const open = (side: Side, kind: 'strike' | 'brace', durationMs: number): void => {
       const seat = this.seats[side]
       if (seat.ai) return
-      const p: OpenPrompt = { id: this.nextPrompt++, kind, slot, holdId, sentAt, durationMs: Math.max(1, durationMs) }
+      const p: OpenPrompt = { id: this.nextPrompt++, kind, slot, ...(partner !== undefined ? { partner } : {}), holdId, sentAt, durationMs: Math.max(1, durationMs) }
       if (kind === 'strike') seat.strike = p; else seat.brace = p
       this.rings.sent++
       this.send(side, { t: 'prompt', prompt: this.promptMsg(side, p) })

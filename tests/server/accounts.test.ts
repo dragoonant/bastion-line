@@ -6,7 +6,7 @@ import { defaultConfig } from '../../server/config'
 import { Match, type Link } from '../../server/match'
 import { db, starters } from '../../server/profile'
 import { PROGRESSION } from '../../src/client/progress'
-import { checkCommand, DEFAULT_TUNING } from '../../src/engine'
+import { checkCommand, DEFAULT_TUNING, legalCommands } from '../../src/engine'
 import type { ServerMsg, ServerMsgOf } from '../../src/net/protocol'
 import { raw, startTestServer, type Harness, type Raw } from './helpers'
 
@@ -162,5 +162,29 @@ describe('M4 server: a timing ring open at a reconnect is sent again', () => {
     expect(res.timing).toBe('perfect')
     m.pump(now)
     expect(m.state.hold?.timing ?? m.state.log.find((c) => c.type === 'strikeTiming')?.timing).toBe('perfect')
+  })
+  it('JOINT-1 the rings of a joint Strike name its second Sortie for the attacker and the defender; a plain Strike names none', () => {
+    let now = 1_000_000
+    const cfg = { ...defaultConfig(), tickMs: 100, log: false }
+    const inbox: { A: ServerMsg[]; B: ServerMsg[] } = { A: [], B: [] }
+    const link = (side: 'A' | 'B'): Link => ({ send: (m) => { inbox[side].push(m) }, rttMs: 0 })
+    const pub = { name: 'x', tier: 'Unplaced', step: 0, rating: null, level: 1, ai: false }
+    const m = new Match('t', 'room', { seed: 5, env: 'orbit', decks: { A: starters.concord!, B: starters.dominion! }, cards: db, tuning: { ...DEFAULT_TUNING } },
+      { A: { accountId: 'a', pub, link: link('A'), ai: null }, B: { accountId: 'b', pub, link: link('B'), ai: null } }, cfg, () => now, () => {})
+    for (const side of ['A', 'B'] as const) for (const u of m.state.sides[side].sorties) Object.assign(u, { status: 'field', lane: 0, x: side === 'A' ? 48 : 52, transit: 0, recover: 0, landed: -100000, hp: u.def.maxHp })
+    m.state.sides.A.strike = 9000
+    const tick = (): void => { now += 100; m.pump(now) }
+    for (let i = 0; i < 4; i++) tick()
+    const pair = legalCommands(m.state, 'A').find((c) => c.type === 'jointStrike')
+    expect(pair?.type).toBe('jointStrike')
+    if (pair?.type !== 'jointStrike') return
+    m.handle('A', { t: 'strikeIntent', seq: 1, slot: pair.a, partner: pair.b })
+    tick()
+    const rings = (side: 'A' | 'B') => inbox[side].filter((x): x is ServerMsgOf<'prompt'> => x.t === 'prompt').map((x) => x.prompt)
+    expect(rings('A')[0]).toMatchObject({ kind: 'strike', slot: pair.a, partner: pair.b })
+    expect(rings('B')[0]).toMatchObject({ kind: 'brace', slot: pair.a, partner: pair.b })
+    // a reconnect during the ring sends it again with the partner
+    m.detach('B'); inbox.B = []; m.attach('B', link('B'))
+    expect(inbox.B.find((x): x is ServerMsgOf<'matchStart'> => x.t === 'matchStart')!.prompt).toMatchObject({ kind: 'brace', partner: pair.b })
   })
 })

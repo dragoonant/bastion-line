@@ -130,6 +130,8 @@ export interface Prompt {
   /** the Sortie that Strikes (the player's own for `strike`, the enemy's for `brace`) */
   slot: number
   name: string
+  /** set when the Strike is a joint Strike (JOINT-1): the second Sortie's slot, on the same side as `slot` */
+  partner?: number
   /** the ring's run in ms, counted from when this message was sent */
   durationMs: number
   ring: Ring
