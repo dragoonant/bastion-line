@@ -2,6 +2,7 @@
 // the local player as side A (mirroring the view, the events and the commands when the server seated them on B),
 // and exposes the server's timing rings, concede and opponent status through `remote`. `NetMatchLike` is the part
 // of `NetMatch` used here, so tests can drive this with a fake.
+import { eventTap } from '../eventTap'
 import { aiCommands, seedRng } from '../../engine'
 import type { Command, GameEvent, Side, State, Timing } from '../../engine'
 import type { DriverEnd, DriverPrompt, MatchDriver, RemoteHooks, TickListener } from '../driver'
@@ -68,6 +69,7 @@ export class OnlineDriver implements MatchDriver {
       this.shown = this.present(state)
       const ev = this.seat === 'B' ? mirrorEvents(events, this.length) : events
       this.onTick?.(this.shown, ev, before)
+      eventTap.fn?.(this.shown, ev, before)
       if (this.autopilot) this.autoplay()
     }
     net.onPrompt = (p) => {

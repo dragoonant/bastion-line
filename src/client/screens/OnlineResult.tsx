@@ -1,6 +1,7 @@
 // The end of a network match: the server's verdict, the rating change, the experience and the card it granted.
 // A win's three faces are picked here and the pick is sent to the server; nothing is rolled on this device.
 import { timeline } from './Result'
+import { AfterActionReport } from './AfterAction'
 import { useEffect, useRef, useState } from 'react'
 import { cue, music } from '../audio'
 import { CardFace } from '../components/CardFace'
@@ -8,6 +9,7 @@ import { bind, inspectHandlers } from '../components/Inspect'
 import { REVEAL_CUE } from '../components/Reward'
 import { cardOf, nameOf } from '../data'
 import { useOnline } from '../online/store'
+import { useApp } from '../store'
 import { clock } from '../text'
 
 function Face({ id, scale }: { id: string; scale: number }) {
@@ -55,9 +57,11 @@ function cause(reason: string, o: 'win' | 'loss' | 'draw', foe: string, mine: nu
   return `Time ran out. Hull left: you ${mine.toFixed(1)}%, ${foe} ${theirs.toFixed(1)}%.`
 }
 
-export function OnlineResult() {
+export function OnlineResult({ start = 'numbers' }: { /** which sheet is up first: the after-action numbers, or the verdict with the reward */ start?: 'numbers' | 'verdict' }) {
   const { last, profile, toLobby, rematch, canRematch, rematchState, answerRematch, leave } = useOnline()
   music('result')
+  const [debrief, setDebrief] = useState(start === 'verdict')
+  const myDeck = useApp((a) => a.meta?.deckA ?? null)
   const o = last?.end.outcome
   useEffect(() => { if (last && last.end.reward.levelAfter > last.end.reward.levelBefore) cue('progress.levelup') }, [last])
   if (!last || !o) return null
@@ -77,6 +81,16 @@ export function OnlineResult() {
     ['Damage to structures', st.A.structureDamage, st.B.structureDamage], ['Strikes (perfect)', `${st.A.strikes} (${st.A.perfectStrikes})`, `${st.B.strikes} (${st.B.perfectStrikes})`],
     ['Braces (perfect)', `${st.A.braces} (${st.A.perfectBraces})`, `${st.B.braces} (${st.B.perfectBraces})`], ['Hull left', `${mine.toFixed(1)}%`, `${theirs.toFixed(1)}%`],
   ] : []
+  if (st && !debrief && rematchState?.state !== 'offered') {
+    // the numbers first (the same after-action sheet as an offline match), then the server's verdict and the card
+    return (
+      <div className={`screen plain result ${o}`} data-testid="online-after-action">
+        <AfterActionReport word={o === 'win' ? 'Victory' : o === 'loss' ? 'Defeat' : 'Draw'} sub={`${MODE[mode]} · ${opponent.name} · ${clock(end.result.seconds)}`}
+          you={last.you.name} foe={opponent.name} stats={st} hz={hz} seconds={end.result.seconds} deckA={myDeck} deckB={null} rigsA={last.rigs?.A} rigsB={last.rigs?.B}
+          continueLabel={pending ? 'To the result and your card' : 'To the result'} onContinue={() => setDebrief(true)} />
+      </div>
+    )
+  }
   return (
     <div className={`screen plain result online-result ${o}`} data-testid="online-result" data-outcome={o}>
       <div className={'clipboard report' + (pending ? ' two' : '')}>
@@ -107,6 +121,9 @@ export function OnlineResult() {
                   : <><b>None</b><span>{rw.noCard ?? 'No card this time'}</span></>}
             </div>
           </div>
+          {end.missions && end.missions.length > 0 && (
+            <p className="on-missions" data-testid="online-missions-moved"><b>Missions:</b> {end.missions.slice(0, 4).map((m) => `${m.title} ${m.after}/${m.goal}${m.done ? ' (done)' : ''}`).join(' · ')}{end.missions.length > 4 ? ` · and ${end.missions.length - 4} more` : ''}</p>
+          )}
           {rw.granted && !rematchState && <div className="on-granted"><Face id={rw.granted.id} scale={0.5} /></div>}
           {last.claimed && !rematchState && <div className="on-granted" data-testid="claimed-card"><Face id={last.claimed} scale={0.5} /></div>}
           {rematchState && (

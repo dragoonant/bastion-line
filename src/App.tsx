@@ -7,6 +7,9 @@ import { useMatch } from './client/match/store'
 import { Collection } from './client/screens/Collection'
 import { DeckBuilder } from './client/screens/DeckBuilder'
 import { Result, RewardScreen } from './client/screens/Result'
+import { AfterAction } from './client/screens/AfterAction'
+import { Missions } from './client/screens/Missions'
+import { Bridge, bridgeDebug, useBridge } from './client/components/Bridge'
 import { SettingsScreen } from './client/screens/Settings'
 import { Setup } from './client/screens/Setup'
 import { Starter } from './client/screens/Starter'
@@ -17,6 +20,7 @@ import { onlineDriver, setOnlineHost, useOnline } from './client/online/store'
 import { Online } from './client/screens/Online'
 import { OnlineResult } from './client/screens/OnlineResult'
 import { OnlineDeck } from './client/screens/OnlineDeck'
+import { OnlineMissions } from './client/screens/OnlineMissions'
 
 declare global { interface Window { __blc?: unknown } }
 
@@ -60,6 +64,9 @@ export function App() {
       cues: () => played.slice(),
       online: () => useOnline.getState(),
       seat: () => onlineDriver()?.seat ?? null,
+      bridge: () => useBridge.getState().log.slice(),
+      bridgeSticky: (on: boolean) => { bridgeDebug.sticky = on; if (!on) useBridge.setState({ line: null }) },
+      result: () => useApp.getState().result,
     }
   }, [])
   return (
@@ -68,6 +75,9 @@ export function App() {
       {screen === 'starter' && <Starter />}
       {screen === 'setup' && <Setup />}
       {screen === 'match' && <MatchScreen />}
+      {screen === 'afterAction' && <AfterAction />}
+      {screen === 'missions' && <Missions />}
+      {screen === 'match' && <Bridge />}
       {screen === 'result' && <Result />}
       {screen === 'reward' && <RewardScreen />}
       {screen === 'deck' && <DeckBuilder />}
@@ -76,6 +86,7 @@ export function App() {
       {screen === 'online' && <Online />}
       {screen === 'onlineResult' && <OnlineResult />}
       {screen === 'onlineDeck' && <OnlineDeck />}
+      {screen === 'onlineMissions' && <OnlineMissions />}
       <InspectLayer />
     </div>
   )

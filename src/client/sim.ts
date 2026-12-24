@@ -1,5 +1,6 @@
 // The match simulation loop: a fixed 10 Hz engine tick driven by an accumulator, decoupled from rendering.
 // The player is side A; the AI drives side B through aiCommands on its own RNG state. Pure TypeScript, no DOM.
+import { eventTap } from './eventTap'
 import { advance, aiCommands, checkCommand, createMatch, tn, view, seedRng } from '../engine'
 import type { Command, Difficulty, GameEvent, InputCommand, Setup, Side, State } from '../engine'
 import type { DriverSnapshot, MatchDriver } from './driver'
@@ -62,6 +63,7 @@ export class MatchSim implements MatchDriver {
     this.state = res.state
     foldStats(this.stats, res.events)
     this.onTick?.(res.state, res.events, prev)
+    eventTap.fn?.(res.state, res.events, prev)
     return res.events
   }
 

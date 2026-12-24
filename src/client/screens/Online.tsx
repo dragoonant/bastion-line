@@ -1,5 +1,6 @@
 // Online play: the account, the first deck of a new online Commander, and the lobby (queues, private room, deck,
 // rank, leaderboard). Everything shown here is the server's profile; a banner says so on every view.
+import { cleanMissions, unclaimed } from '../missions'
 import { useEffect, useRef, useState } from 'react'
 import { cue, music } from '../audio'
 import { CardFace } from '../components/CardFace'
@@ -164,7 +165,8 @@ function WaitPanel({ w }: { w: Waiting }) {
 }
 
 function Lobby({ p }: { p: Profile }) {
-  const { deckId, pickDeck, queue, createRoom, joinRoom, waiting, busy, error, leaders, loadLeaders, sendDeck, clearError, openDecks } = useOnline()
+  const { deckId, pickDeck, queue, createRoom, joinRoom, waiting, busy, error, leaders, loadLeaders, sendDeck, clearError, openDecks, openMissions, canMissions, profile: prof } = useOnline()
+  const ready = canMissions && prof ? unclaimed(cleanMissions((prof as { missions?: unknown }).missions), Date.now()) : 0
   const localDecks = useApp((a) => a.save.decks)
   const [code, setCode] = useState('')
   useEffect(() => { void loadLeaders() }, [loadLeaders])
@@ -191,7 +193,8 @@ function Lobby({ p }: { p: Profile }) {
           {ok.length === 0 && <p className="problems">No legal deck in your online profile.</p>}
         </div>
         {deck && <div className="on-faces" data-testid="online-deck-faces">{deck.deck.sorties.flatMap((s) => [s.rig, s.operator]).map((id) => <Face key={id} id={id} scale={0.44} />)}{[deck.deck.tactics.main, deck.deck.tactics.sub].filter((x): x is string => !!x).map((t) => <Face key={t} id={t} scale={0.44} />)}</div>}
-        <div className="bar"><button className="btn small" disabled={busy} data-testid="online-edit-decks" onClick={() => { cue('ui.click'); openDecks() }}>Edit online decks</button></div>
+        <div className="bar"><button className="btn small" disabled={busy} data-testid="online-edit-decks" onClick={() => { cue('ui.click'); openDecks() }}>Edit online decks</button>
+          {canMissions && <button className="btn small" disabled={busy} data-testid="online-missions" onClick={() => { cue('ui.click'); openMissions() }}>Missions{ready > 0 ? ` (${ready} to collect)` : ''}</button>}</div>
         {sendable.length > 0 && p.decks.length < LIMITS.decksMax && (
           <div className="on-send">
             <p className="muted small">Local decks you could also fly online (every card is in your online collection):</p>

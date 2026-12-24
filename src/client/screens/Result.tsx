@@ -8,6 +8,7 @@ import { levelInfo, RUNGS, comingUnlocks } from '../progress'
 import { outcome, type MatchResult } from '../rewards'
 import type { Moment } from '../stats'
 import { useApp } from '../store'
+import { unclaimed } from '../missions'
 import { cap, clock } from '../text'
 
 interface Line { tick: number; text: string; tone: 'mine' | 'theirs' | 'plain' }
@@ -36,7 +37,7 @@ export function timeline(r: Pick<MatchResult, 'stats'>, max = 9): Line[] {
 }
 
 export function Result() {
-  const { result, gains, granted, go, startMatch, save } = useApp()
+  const { result, gains, granted, go, startMatch, save, missionGains } = useApp()
   music('result')
   const levelled = !!gains && gains.levelAfter > gains.levelBefore, firstParts = gains?.firstClear?.parts ?? 0
   useEffect(() => { if (levelled) cue('progress.levelup'); if (firstParts > 0) cue('progress.parts') }, [levelled, firstParts])
@@ -84,10 +85,21 @@ export function Result() {
             </div>
           )}
           {pending ? <RewardPick scale={0.64} /> : granted ? <Reveal scale={0.7} title={o === 'win' ? 'Your pick' : 'Salvage from the field'} /> : <p className="muted" data-testid="no-card">{gains?.noCard ?? 'No card this time.'}</p>}
+          <div className="rep-missions" data-testid="result-missions">
+            <h3>Missions <small>{unclaimed(save.missions, Date.now()) > 0 ? `${unclaimed(save.missions, Date.now())} ready to collect` : ''}</small></h3>
+            {missionGains.length === 0 && <p className="muted">No mission moved this match.</p>}
+            {missionGains.slice(0, 5).map((m) => (
+              <div key={m.id} className={'rm-line' + (m.done ? ' done' : '')} data-testid={`result-mission-${m.id}`}>
+                <b>{m.title}</b><div className="ms-bar"><i style={{ width: `${(m.after / m.goal) * 100}%` }} /><span>{m.after} / {m.goal}{m.done ? ' · done' : ` (+${m.after - m.before})`}</span></div>
+              </div>
+            ))}
+            {missionGains.length > 5 && <p className="muted">and {missionGains.length - 5} more on the mission board.</p>}
+          </div>
           <p className="muted">Parts in store: <b data-testid="parts">{save.parts}</b>. Cards and Parts come from playing only.</p>
           <div className="rowbtns">
             <button className="btn small stamp" disabled={!!pending} data-testid="rematch" onClick={() => startMatch({ env: result.meta.env, level: result.meta.level, deckId: result.meta.deckId, ...(result.meta.rung ? { rung: result.meta.rung } : {}) })}>Rematch</button>
             <button className="btn small" disabled={!!pending} data-testid="to-ladder" onClick={() => go('setup')}>Launch orders</button>
+            <button className="btn small" disabled={!!pending} data-testid="to-missions" onClick={() => go('missions')}>Missions</button>
             <button className="btn small" disabled={!!pending} data-testid="to-collection" onClick={() => go('collection')}>Collection</button>
             <button className="btn small" disabled={!!pending} data-testid="to-deck" onClick={() => go('deck')}>Deck</button>
             <button className="btn small" disabled={!!pending} data-testid="to-title" onClick={() => { cue('ui.back'); go('title') }}>Title</button>

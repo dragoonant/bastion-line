@@ -2,6 +2,7 @@
 // online profile (collection, Parts, decks, level, rating); nothing of it is written to the local save, and the
 // passphrase is handed straight to the net client and never kept here. The net client is injected (`setNetFactory`)
 // so the store is tested against a fake. Offline play never waits on any of this.
+import type { MissionReward, Progressed } from '../missions'
 import { create } from 'zustand'
 import { deckErrors } from '../../engine'
 import type { Deck, Env } from '../../engine'
@@ -16,7 +17,7 @@ import { OnlineDriver, type NetMatchLike } from './onlineDriver'
 
 /** What the store uses of the net client (`NetClient` satisfies it; tests pass a fake). */
 export interface NetMatchInfo extends NetMatchLike { readonly matchId: string; readonly mode: MatchMode; readonly you: PublicPlayer; readonly opponent: PublicPlayer }
-export interface MatchEndInfo { /** the server can restart this room in place */ rematch?: boolean; /** the server's own fold of the match, when it sends one */ stats?: MatchStats; hz?: number; matchId: string; mode: MatchMode; outcome: 'win' | 'loss' | 'draw'; result: { winner: string; reason: string; seconds: number }; rating: { before: number; after: number; tier: string; step: number } | null; reward: RewardResult; profile: Profile }
+export interface MatchEndInfo { /** the missions this match moved on the account, when the server keeps them */ missions?: Progressed[]; /** the server can restart this room in place */ rematch?: boolean; /** the server's own fold of the match, when it sends one */ stats?: MatchStats; hz?: number; matchId: string; mode: MatchMode; outcome: 'win' | 'loss' | 'draw'; result: { winner: string; reason: string; seconds: number }; rating: { before: number; after: number; tier: string; step: number } | null; reward: RewardResult; profile: Profile }
 export interface OnlineNet {
   status: NetStatus
   profile: Profile | null
@@ -44,7 +45,10 @@ export interface OnlineNet {
   /** optional: older servers have no deck delete or in-room rematch */
   deleteDeck?(id: string): Promise<Profile>
   rematch?(accept: boolean): Promise<void> | void
+  /** optional: servers that keep missions for accounts (PROG-5) */
+  claimMission?(id: string): Promise<MissionPaidInfo>
 }
+export interface MissionPaidInfo { id?: string; title: string; reward: MissionReward; card: string | null; converted: number }
 type NetFactory = (wsUrl: string) => OnlineNet
 let makeNet: NetFactory = (url) => new NetClient({ url, storage: typeof localStorage !== 'undefined' ? localStorage : null }) as unknown as OnlineNet
 export const setNetFactory = (f: NetFactory): void => { makeNet = f }
@@ -105,7 +109,7 @@ export type OnlineView = 'account' | 'starter' | 'lobby'
 /** How a deck being edited stands with the server. */
 export type DraftState = 'saved' | 'saving' | 'unsaved' | 'error'
 export interface Waiting { kind: 'casual' | 'ranked' | 'room'; since: number; fillAi: boolean; code?: string }
-export interface LastMatch { /** the match statistics in the local player's terms (they are side A), for the timeline */ stats: MatchStats | null; hz: number; end: MatchEndInfo; you: PublicPlayer; opponent: PublicPlayer; mode: MatchMode; claimed: string | null }
+export interface LastMatch { /** the Rig ids each side flew, by rail, in the local player's terms (for naming a machine on the after-action sheet) */ rigs?: { A: string[]; B: string[] }; /** the match statistics in the local player's terms (they are side A), for the timeline */ stats: MatchStats | null; hz: number; end: MatchEndInfo; you: PublicPlayer; opponent: PublicPlayer; mode: MatchMode; claimed: string | null }
 export interface OnlineState {
   /** is a server reachable: not yet looked, looking, yes (at `server`), no */
   reach: 'unknown' | 'probing' | 'yes' | 'no'
@@ -136,6 +140,11 @@ export interface OnlineState {
   /** in-room rematch: we asked, the other Commander asked, or it fell through */
   rematchState: { state: 'waiting' | 'offered' | 'declined' | 'expired'; by: string } | null
   answerRematch(accept: boolean): void
+  /** the server keeps missions for this profile and can pay them */
+  canMissions: boolean
+  missionPaid: MissionPaidInfo | null
+  openMissions(): void
+  claimMission(id: string): Promise<void>
   openDecks(): void
   closeDecks(): void
   putDraft(d: SavedDeck): void
@@ -169,7 +178,7 @@ export interface OnlineHost {
   /** show the match screen for this network match */
   enterMatch(meta: MatchMeta): void
   /** show a screen of the online flow */
-  show(screen: 'online' | 'onlineResult' | 'onlineDeck' | 'title'): void
+  show(screen: 'online' | 'onlineResult' | 'onlineDeck' | 'onlineMissions' | 'title'): void
   /** ms a deck edit waits before it is sent (edits come in bursts) */
   saveDelayMs: number
   location(): { protocol: string; hostname: string; port: string; origin: string } | null
@@ -199,7 +208,7 @@ const firstDeck = (p: Profile | null, cur: string | null): string | null => {
 }
 
 export const useOnline = create<OnlineState>((set, get) => {
-  const setProfile = (p: Profile | null): void => set({ profile: p, view: viewFor(p), deckId: firstDeck(p, get().deckId) })
+  const setProfile = (p: Profile | null): void => set({ profile: p, view: viewFor(p), deckId: firstDeck(p, get().deckId), canMissions: !!p && !!(p as { missions?: unknown }).missions && typeof net?.claimMission === 'function' })
   /** Runs one server call with the busy flag and the error line. */
   const call = async (fn: (n: OnlineNet) => Promise<void>): Promise<void> => {
     if (!net) { set({ error: 'Not connected to a server.' }); return }
@@ -245,6 +254,14 @@ export const useOnline = create<OnlineState>((set, get) => {
     view: 'account', busy: false, error: null, waiting: null, deckId: null, leaders: null, last: null, inMatch: false,
     secure: false, drafts: [], draftSel: null, draftState: {}, draftNote: null, canRematch: false, rematchState: null,
 
+    canMissions: false, missionPaid: null,
+    openMissions: () => { set({ missionPaid: null, error: null }); host.show('onlineMissions') },
+    claimMission: (id) => call(async (n) => {
+      if (!n.claimMission) throw new Error('This match server does not keep missions.')
+      const paid = await n.claimMission(id)
+      set({ missionPaid: paid })
+      setProfile(n.profile ?? get().profile)
+    }),
     openDecks: () => {
       const p = get().profile
       if (!p) return
@@ -394,9 +411,11 @@ export const useOnline = create<OnlineState>((set, get) => {
     finishMatch: () => {
       const m = net?.match
       const end = m?.end as MatchEndInfo | null | undefined
+      const shown = driver?.state
+      const rigs = shown ? { A: shown.sides.A.sorties.map((u) => u.def.rigId), B: shown.sides.B.sorties.map((u) => u.def.rigId) } : undefined
       driver = null
       set({ inMatch: false })
-      if (m && end) { set({ rematchState: null, last: { stats: m.side === 'B' ? mirrorStats(end.stats ?? m.stats) : end.stats ?? m.stats, hz: end.hz ?? m.hz, end, you: m.you, opponent: m.opponent, mode: m.mode, claimed: null } }); setProfile(end.profile); host.show('onlineResult') }
+      if (m && end) { set({ rematchState: null, last: { ...(rigs ? { rigs } : {}), stats: m.side === 'B' ? mirrorStats(end.stats ?? m.stats) : end.stats ?? m.stats, hz: end.hz ?? m.hz, end, you: m.you, opponent: m.opponent, mode: m.mode, claimed: null } }); setProfile(end.profile); host.show('onlineResult') }
       else host.show('online')
     },
     toLobby: () => { set({ rematchState: null, last: null, error: null }); setProfile(net?.profile ?? get().profile); host.show('online') },

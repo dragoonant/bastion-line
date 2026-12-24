@@ -5,6 +5,7 @@ import { cue, music } from '../audio'
 import { allCardIds } from '../data'
 import { levelInfo, RUNGS } from '../progress'
 import { useApp } from '../store'
+import { board } from '../missions'
 import { clock } from '../text'
 import { query } from '../../engine'
 import { TitleFilm } from '../components/TitleFilm'
@@ -36,7 +37,8 @@ export function Title() {
         <Item id="new-game" primary={!hasSave} label="New game" note={hasSave ? 'Start over with a new starter deck' : 'Choose a starter deck and fly your first match'} onClick={() => (hasSave ? setConfirmNew(true) : newGame())} />
         <Item id="deck" label="Deck" note="Build, save and share decks" onClick={() => go('deck')} />
         <Item id="collection" label="Collection" note={`${owned.size} of ${allCardIds().length} cards · ${save.parts} Parts · build what you are missing`} onClick={() => go('collection')} />
-<div className="online-row">
+        <Item id="missions-entry" label="Missions" note={(() => { const rows = board(save.missions, Date.now()); const ready = rows.filter((r) => r.done && !r.claimed).length; return ready ? `${ready} reward${ready === 1 ? '' : 's'} ready to collect` : `${rows.filter((r) => r.done).length} of ${rows.length} done · flight school and this week's orders` })()} onClick={() => go('missions')} />
+        <div className="online-row">
           <button className="lswitch" data-testid="online-entry" data-reach={online.reach} disabled={online.reach !== 'yes'} onClick={() => { cue('ui.click'); void online.open() }}><i /><span><b>Online</b>
             <small data-testid="online-note">{online.reach === 'yes' ? `Match server found at ${online.server?.replace(/^https?:\/\//, '')}: queue, ranked play and private rooms` : online.reach === 'no' && online.secure ? 'This page is served over https, and a browser will not let it reach a match server on plain http. Open the game from the server\'s own address instead (for example http://<server>:' + DEFAULT_PORT + '): the server serves the game too.' : online.reach === 'no' ? `No match server found. Start one on this network with "npm run server" (port ${DEFAULT_PORT}), or set its address.` : 'Looking for a match server.'}</small></span></button>
           <button className="btn small" data-testid="online-addr" onClick={() => { cue('ui.click'); setAddrText(online.manual); setAddr(true) }}>Server address</button>

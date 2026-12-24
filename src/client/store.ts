@@ -5,10 +5,11 @@ import type { Deck, Env } from '../engine'
 import { setVolumes } from './audio'
 import { allCardIds, db, starters, deckFaction, FACTION_NAME, starterIds } from './data'
 import { craftCard, scrapSpare, tacticsOpen, grantCard, levelInfo, REWARDS, rollOffer, rungDeck, rungHandicap, RUNGS, rungState, starterCollection, unlocksAt, xpFor, type Gains } from './progress'
+import { applyMatch, claim, emptyMissions, factsOf, type MissionReward, type Progressed } from './missions'
 import { historyEntry, onMatchEnd, outcome, type MatchResult } from './rewards'
 import { browserStorage, deckFromDraft, draftFromDeck, emptyDraft, freshSave, loadSave, writeSave, type AiLevel, type MatchMeta, type MatchSnapshot, type SaveData, type SavedDeck, type Settings } from './save'
 
-export type Screen = 'title' | 'starter' | 'setup' | 'match' | 'result' | 'reward' | 'deck' | 'collection' | 'settings' | 'online' | 'onlineResult' | 'onlineDeck'
+export type Screen = 'title' | 'starter' | 'setup' | 'match' | 'afterAction' | 'result' | 'reward' | 'missions' | 'deck' | 'collection' | 'settings' | 'online' | 'onlineResult' | 'onlineDeck' | 'onlineMissions'
 const params = new URLSearchParams(typeof location !== 'undefined' ? location.search : '')
 export const debug = {
   unlockAll: params.get('unlock') === 'all',
@@ -38,6 +39,10 @@ export interface AppState {
   gains: Gains | null
   /** the card just received (a loss's random card, or the picked or built one), for the reveal */
   granted: { id: string; converted: number } | null
+  /** the missions the last match moved (shown on the debrief) */
+  missionGains: Progressed[]
+  /** the mission reward just claimed, for the Missions screen */
+  missionPaid: { title: string; reward: MissionReward; card: string | null; converted: number } | null
   matchKey: number
   go(s: Screen): void
   /** show the match screen for a network match (nothing is written to the local save) */
@@ -58,6 +63,8 @@ export interface AppState {
   /** Break down one spare copy of a card for Parts. */
   scrap(id: string): void
   clearGranted(): void
+  /** Take a finished mission's reward. */
+  claimMission(id: string): void
   resumeMatch(): void
   snapshot(s: MatchSnapshot | null): void
   finishMatch(r: MatchResult): void
@@ -82,12 +89,12 @@ export const useApp = create<AppState>((set, get) => {
     hasSave: loaded.existed && canContinue(loaded.save),
     notice: loaded.problem,
     owned: ownedOf(loaded.save),
-    meta: null, resume: null, result: null, gains: null, granted: null, matchKey: 0,
+    meta: null, resume: null, result: null, gains: null, granted: null, missionGains: [], missionPaid: null, matchKey: 0,
     go: (screen) => set({ screen }),
     enterOnlineMatch: (meta) => set({ meta, resume: null, result: null, gains: null, granted: null, screen: 'match', matchKey: get().matchKey + 1 }),
     dismissNotice: () => set({ notice: null }),
     setCommander: (name) => commit({ commander: name.trim().slice(0, 24) || 'Commander' }),
-    newGame: () => { const f = freshSave(); commit({ starter: null, decks: [], selectedDeck: null, history: [], match: null, coachSeen: [], coachOff: false, collection: {}, parts: 0, rewardRng: newRewardSeed(), pendingReward: null, ladder: { cleared: 0 }, xp: 0, settings: get().save.settings, commander: get().save.commander || f.commander }, { screen: 'starter', hasSave: false }) },
+    newGame: () => { const f = freshSave(); commit({ starter: null, decks: [], selectedDeck: null, history: [], match: null, coachSeen: [], coachOff: false, collection: {}, parts: 0, rewardRng: newRewardSeed(), pendingReward: null, ladder: { cleared: 0 }, xp: 0, missions: emptyMissions(), settings: get().save.settings, commander: get().save.commander || f.commander }, { screen: 'starter', hasSave: false }) },
     pickStarter: (id) => {
       const deck = starters[id]; if (!deck) return
       const f = deckFaction(deck)
@@ -160,10 +167,13 @@ export const useApp = create<AppState>((set, get) => {
         else if (roll.offer.options[0]) { const g = grantCard(collection, parts, roll.offer.options[0]); collection = g.collection; parts = g.parts; granted = { id: g.id, converted: g.converted } }
       }
       const gains: Gains = { outcome: o, xp, levelBefore, levelAfter, unlocked, firstClear: first ? { commander: r.meta.enemyName, parts: REWARDS.firstClear.parts, xp: REWARDS.firstClear.xp } : null, noCard }
+      // missions count every finished match, except one conceded too early to give a card
+      const now = Date.now()
+      const moved = noCard ? { state: sv.missions, progressed: [] } : applyMatch(sv.missions, factsOf({ outcome: o, rung: ri >= 0, stats: r.stats, deck: r.meta.deckA }), now)
       commit({
-        match: null, history: [...sv.history, historyEntry(r, Date.now())].slice(-50), xp: sv.xp + xp, parts, collection, rewardRng, pendingReward,
-        ladder: { cleared: sv.ladder.cleared + (first ? 1 : 0) },
-      }, { result: r, gains, granted, resume: null, screen: 'result', hasSave: true })
+        match: null, history: [...sv.history, historyEntry(r, now)].slice(-50), xp: sv.xp + xp, parts, collection, rewardRng, pendingReward,
+        ladder: { cleared: sv.ladder.cleared + (first ? 1 : 0) }, missions: moved.state,
+      }, { result: r, gains, granted, missionGains: moved.progressed, missionPaid: null, resume: null, screen: 'afterAction', hasSave: true })
     },
     claimReward: (id) => {
       const sv = get().save
@@ -180,6 +190,22 @@ export const useApp = create<AppState>((set, get) => {
     },
     scrap: (id) => { const sv = get().save; const r = scrapSpare(sv.collection, sv.parts, id); if (r) commit({ collection: r.collection, parts: r.parts }) },
     clearGranted: () => set({ granted: null }),
+    claimMission: (id) => {
+      const sv = get().save
+      const c = claim(sv.missions, id, Date.now())
+      if (!c) return
+      let parts = sv.parts + (c.reward.parts ?? 0), collection = sv.collection, rewardRng = sv.rewardRng
+      let card: string | null = null, converted = 0
+      if (c.reward.card) {
+        // one rolled card, from the same seeded generator as match rewards (a reload cannot reroll it)
+        // (with the win odds, the first of the faces a win would have offered)
+        const roll = rollOffer(rewardRng || newRewardSeed(), c.reward.card)
+        rewardRng = roll.rng
+        const id2 = roll.offer.options[0]
+        if (id2) { const g = grantCard(collection, parts, id2); collection = g.collection; parts = g.parts; card = g.id; converted = g.converted }
+      }
+      commit({ missions: c.state, parts, collection, rewardRng }, { missionPaid: { title: c.def.title, reward: c.reward, card, converted } })
+    },
     coachSeen: (id) => { if (!get().save.coachSeen.includes(id)) commit({ coachSeen: [...get().save.coachSeen, id] }) },
     coachOff: () => commit({ coachOff: true }),
   }

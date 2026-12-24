@@ -1,0 +1,406 @@
+{
+  "_doc": "Bridge announcers (PLAN D29). 'voices' are the speakers: one friendly bridge officer per faction (chosen by the faction of the deck the Commander flies) and the enemy channel heard through an intercept. 'events' map a game moment to its lines: 'who' is 'officer' or 'intercept'; a higher 'priority' takes the channel from a lower one that is still speaking, and a lower one is dropped while the channel is busy; 'cooldownSeconds' is the least match time between two lines of that event; 'once' plays it at most once a match. Each line's voice id is vo.bridge.<faction>.<event>.<n> for an officer and vo.intercept.<event>.<n> for the intercept, n from 1 in the order listed; the same id is the audio manifest key. 'secondsPerWord' and 'minSeconds' estimate how long a line holds the channel until real clip lengths exist. The scripts for the audio pass are in docs/audio-lines-announcers.md (kept in step with this file by tests).",
+  "version": 1,
+  "secondsPerWord": 0.36,
+  "minSeconds": 1.8,
+  "voices": {
+    "concord": {
+      "name": "Flight Controller Odile Marrin",
+      "short": "Marrin",
+      "faction": "concord",
+      "direction": "Aurel Concord launch control. Woman, 30s. Calm, quick and exact; clipped naval-air cadence; warmth shows only when things go well."
+    },
+    "dominion": {
+      "name": "Deck Master Tomas Brenk",
+      "short": "Brenk",
+      "faction": "dominion",
+      "direction": "Karst Dominion deck master. Man, 50s. Low, gravelly, unhurried; a fortress sergeant who has seen every siege; dry approval, never panic."
+    },
+    "league": {
+      "name": "Dispatcher Nym Corso",
+      "short": "Corso",
+      "faction": "league",
+      "direction": "Vesper League dispatcher. Woman, 40s. Wry, brisk, counts everything as profit and loss; amused under pressure."
+    },
+    "intercept": {
+      "name": "Enemy channel (intercepted)",
+      "short": "Intercept",
+      "faction": null,
+      "direction": "The opposing bridge, heard through a decoded intercept. Any adult voice, different from all three officers. Tense and terse; played with radio band-pass and light static. Never names a faction."
+    }
+  },
+  "events": {
+    "matchStart": {
+      "who": "officer",
+      "priority": 3,
+      "cooldownSeconds": 0,
+      "once": true,
+      "when": "The match begins.",
+      "lines": {
+        "concord": [
+          "Board is green, Commander. Rails are yours.",
+          "All stations report ready. Launch when you like."
+        ],
+        "dominion": [
+          "Gates are shut and the rails are warm. Your word, Commander.",
+          "Wall is manned. Send them out."
+        ],
+        "league": [
+          "Meter is running, Commander. Let us make it pay.",
+          "Rails are loaded. Every second costs, so spend them well."
+        ]
+      }
+    },
+    "launch": {
+      "who": "officer",
+      "priority": 1,
+      "cooldownSeconds": 22,
+      "once": false,
+      "when": "The player launches a Sortie (routine, long cooldown).",
+      "lines": {
+        "concord": [
+          "Clean launch. Good hunting.",
+          "Away and climbing."
+        ],
+        "dominion": [
+          "Off the rail. Hold your line out there.",
+          "Machine away. Steady."
+        ],
+        "league": [
+          "Off the books and on the field.",
+          "Launched. Bring something back."
+        ]
+      }
+    },
+    "firstContact": {
+      "who": "officer",
+      "priority": 2,
+      "cooldownSeconds": 0,
+      "once": true,
+      "when": "The first hit of the match lands, on either side.",
+      "lines": {
+        "concord": [
+          "Contact. Weapons free.",
+          "First contact. Stay sharp."
+        ],
+        "dominion": [
+          "They have found us. Good. Hit back.",
+          "Contact on the line. Stand to."
+        ],
+        "league": [
+          "First shots. The bill starts now.",
+          "Contact. Somebody owes us for that paint."
+        ]
+      }
+    },
+    "bastionHit": {
+      "who": "officer",
+      "priority": 2,
+      "cooldownSeconds": 30,
+      "once": false,
+      "when": "One of the player's Bastions takes damage (cooldown).",
+      "lines": {
+        "concord": [
+          "Bastion taking fire. Get a guard on it.",
+          "Our Bastion is under attack."
+        ],
+        "dominion": [
+          "They are at the wall. Put a Warden on it.",
+          "Bastion is taking hits. It will hold a while. Not forever."
+        ],
+        "league": [
+          "Someone is denting our Bastion. That comes out of our share.",
+          "Bastion under fire. Protect the investment."
+        ]
+      }
+    },
+    "bastionFallenOwn": {
+      "who": "officer",
+      "priority": 5,
+      "cooldownSeconds": 0,
+      "once": false,
+      "when": "One of the player's Bastions falls.",
+      "lines": {
+        "concord": [
+          "Bastion down. Our Carrier is open on that lane.",
+          "We have lost a Bastion. Close the gap."
+        ],
+        "dominion": [
+          "The wall is breached. Fall back on the Carrier and hold.",
+          "Bastion lost. They will pay for every stone."
+        ],
+        "league": [
+          "Bastion written off. Guard the Carrier or we lose the lot.",
+          "There goes a Bastion. Cut the losses, hold the lane."
+        ]
+      }
+    },
+    "bastionFallenEnemy": {
+      "who": "officer",
+      "priority": 5,
+      "cooldownSeconds": 0,
+      "once": false,
+      "when": "An enemy Bastion falls.",
+      "lines": {
+        "concord": [
+          "Enemy Bastion down. The lane is open, push through.",
+          "Bastion destroyed. Their Carrier is in reach."
+        ],
+        "dominion": [
+          "Their wall is down. Walk through it.",
+          "Enemy Bastion broken. Forward."
+        ],
+        "league": [
+          "Enemy Bastion scrapped. Collect on that lane.",
+          "That is one Bastion off their ledger. Keep going."
+        ]
+      }
+    },
+    "carrierExposedOwn": {
+      "who": "officer",
+      "priority": 6,
+      "cooldownSeconds": 0,
+      "once": true,
+      "when": "The player's Carrier can be attacked for the first time.",
+      "lines": {
+        "concord": [
+          "They can reach the Carrier. Everything back to that lane.",
+          "Carrier exposed. Defend the deck."
+        ],
+        "dominion": [
+          "They are inside the wall. Defend the Carrier.",
+          "Carrier is open to them. Nobody gets past."
+        ],
+        "league": [
+          "They have a line on the Carrier. That is the whole account, Commander.",
+          "Carrier exposed. Everything we own is on that deck."
+        ]
+      }
+    },
+    "carrierExposedEnemy": {
+      "who": "officer",
+      "priority": 6,
+      "cooldownSeconds": 0,
+      "once": true,
+      "when": "The enemy Carrier can be attacked for the first time.",
+      "lines": {
+        "concord": [
+          "Their Carrier is exposed. Take the shot.",
+          "We have a line on their Carrier. Press it."
+        ],
+        "dominion": [
+          "Their Carrier is open. Finish the siege.",
+          "Nothing between us and their Carrier now."
+        ],
+        "league": [
+          "Their Carrier is open. Time to collect.",
+          "We can reach their Carrier. Close the deal."
+        ]
+      }
+    },
+    "surge": {
+      "who": "officer",
+      "priority": 5,
+      "cooldownSeconds": 0,
+      "once": true,
+      "when": "Surge begins.",
+      "lines": {
+        "concord": [
+          "Surge. All rails hot, Supply is flowing.",
+          "Surge is on. Launch everything."
+        ],
+        "dominion": [
+          "Surge. Empty the hangar.",
+          "The reserves are released. Send them all."
+        ],
+        "league": [
+          "Surge. Supply is cheap, spend it.",
+          "Surge is running. Everything goes on the table."
+        ]
+      }
+    },
+    "strikePerfect": {
+      "who": "officer",
+      "priority": 4,
+      "cooldownSeconds": 0,
+      "once": false,
+      "when": "The player's Strike resolves with perfect timing.",
+      "lines": {
+        "concord": [
+          "Perfect timing. Textbook.",
+          "Dead on the mark."
+        ],
+        "dominion": [
+          "Right on the mark. That is how it is done.",
+          "Perfect. They felt that in the keel."
+        ],
+        "league": [
+          "Perfect. Worth every segment.",
+          "On the mark. Full value."
+        ]
+      }
+    },
+    "overdrive": {
+      "who": "officer",
+      "priority": 5,
+      "cooldownSeconds": 0,
+      "once": false,
+      "when": "The player triggers Overdrive (the once-per-match team rush). Placeholder until the engine event exists.",
+      "lines": {
+        "concord": [
+          "Overdrive. All machines, full burn.",
+          "Limiters off. Go, go, go."
+        ],
+        "dominion": [
+          "Overdrive. Every machine forward, now.",
+          "Break the seals. All of them, at once."
+        ],
+        "league": [
+          "Overdrive. We are all in, Commander.",
+          "Burn the reserve. One push, everything."
+        ]
+      }
+    },
+    "jointStrike": {
+      "who": "officer",
+      "priority": 6,
+      "cooldownSeconds": 0,
+      "once": false,
+      "when": "The player's Joint Strike begins. Placeholder until the engine event exists.",
+      "lines": {
+        "concord": [
+          "Joint Strike. Both machines, together.",
+          "Two on the mark. Fire as one."
+        ],
+        "dominion": [
+          "Joint Strike. Hammer and anvil.",
+          "Both together. Break them."
+        ],
+        "league": [
+          "Joint Strike. Two for the price of one.",
+          "Both machines on one target. Make it count."
+        ]
+      }
+    },
+    "victory": {
+      "who": "officer",
+      "priority": 7,
+      "cooldownSeconds": 0,
+      "once": true,
+      "when": "The match ends in a win.",
+      "lines": {
+        "concord": [
+          "Their Carrier is finished. Well flown, Commander.",
+          "Victory. Bring them home."
+        ],
+        "dominion": [
+          "It is done. The wall stands, Commander.",
+          "Victory. Stand the crews down."
+        ],
+        "league": [
+          "Paid in full. Good work, Commander.",
+          "Victory. That one goes in the black."
+        ]
+      }
+    },
+    "defeat": {
+      "who": "officer",
+      "priority": 7,
+      "cooldownSeconds": 0,
+      "once": true,
+      "when": "The match ends in a loss.",
+      "lines": {
+        "concord": [
+          "We have lost the deck. Get the crews out.",
+          "That is the match. We will fly again."
+        ],
+        "dominion": [
+          "The wall is down. Pull them back.",
+          "Lost. We rebuild. We always rebuild."
+        ],
+        "league": [
+          "That is a loss on the books. Salvage what you can.",
+          "We are out. Write it off and come back."
+        ]
+      }
+    },
+    "enemyStrike": {
+      "who": "intercept",
+      "priority": 4,
+      "cooldownSeconds": 0,
+      "once": false,
+      "when": "The enemy declares a Strike (the brace prompt).",
+      "lines": {
+        "intercept": [
+          "Strike authorised. Fire on my mark.",
+          "All segments to the Strike. Now."
+        ]
+      }
+    },
+    "enemyBastionLost": {
+      "who": "intercept",
+      "priority": 3,
+      "cooldownSeconds": 0,
+      "once": false,
+      "when": "An enemy Bastion falls (their reaction; plays after the officer's line if the channel is free).",
+      "lines": {
+        "intercept": [
+          "We have lost a Bastion. Pull back to the Carrier.",
+          "Bastion is gone. Cover the gap."
+        ]
+      }
+    },
+    "enemyOverdrive": {
+      "who": "intercept",
+      "priority": 5,
+      "cooldownSeconds": 0,
+      "once": false,
+      "when": "The enemy triggers Overdrive. Placeholder until the engine event exists.",
+      "lines": {
+        "intercept": [
+          "All machines, Overdrive. Break their line.",
+          "Everything forward. Now."
+        ]
+      }
+    },
+    "enemyJointStrike": {
+      "who": "intercept",
+      "priority": 6,
+      "cooldownSeconds": 0,
+      "once": false,
+      "when": "The enemy's Joint Strike begins. Placeholder until the engine event exists.",
+      "lines": {
+        "intercept": [
+          "Joint Strike. Both of you, on that target.",
+          "Two machines, one mark. Fire."
+        ]
+      }
+    },
+    "enemyCarrierExposed": {
+      "who": "intercept",
+      "priority": 4,
+      "cooldownSeconds": 0,
+      "once": true,
+      "when": "The enemy Carrier becomes exposed (their reaction).",
+      "lines": {
+        "intercept": [
+          "They can reach the Carrier. All units, fall back.",
+          "Carrier is exposed. Defend it."
+        ]
+      }
+    },
+    "enemyDefeat": {
+      "who": "intercept",
+      "priority": 6,
+      "cooldownSeconds": 0,
+      "once": true,
+      "when": "The match ends in a win (the enemy's last transmission).",
+      "lines": {
+        "intercept": [
+          "Carrier is lost. All hands, abandon.",
+          "We are finished. Break off."
+        ]
+      }
+    }
+  }
+}
