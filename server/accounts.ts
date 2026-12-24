@@ -96,6 +96,26 @@ export class Accounts {
     return { ok: true, account: a, ...this.issue(a) }
   }
 
+  /** A guest takes a Commander name and a passphrase and keeps everything it has (cards, decks, history). Its ranked
+   * record starts fresh: a guest's was never rated. */
+  async upgrade(a: Account, rawName: string, pass: string): Promise<{ ok: true } | { ok: false; code: 'name' | 'pass' | 'auth'; msg: string }> {
+    if (!a.guest) return { ok: false, code: 'auth', msg: 'This Commander already has a passphrase.' }
+    const name = Accounts.cleanName(rawName)
+    if (!name) return { ok: false, code: 'name', msg: `A Commander name is ${LIMITS.nameMin} to ${LIMITS.nameMax} letters, digits or spaces.` }
+    if (pass.length < LIMITS.passMin || pass.length > LIMITS.passMax) return { ok: false, code: 'pass', msg: `A passphrase is ${LIMITS.passMin} to ${LIMITS.passMax} characters.` }
+    const key = name.toLowerCase()
+    const taken = (): boolean => { const o = this.byKey.get(key); return !!o && o !== a }
+    if (taken()) return { ok: false, code: 'name', msg: 'That Commander name is taken.' }
+    const salt = randomBytes(16).toString('hex')
+    const hash = (await derive(pass, salt, this.cfg.scryptN)).toString('hex')
+    if (taken() || !a.guest) return { ok: false, code: 'name', msg: 'That Commander name is taken.' }
+    this.byKey.delete(a.key)
+    a.name = name; a.key = key; a.guest = false; a.pass = { salt, hash, n: this.cfg.scryptN }
+    this.byKey.set(key, a)
+    this.save()
+    return { ok: true }
+  }
+
   async login(rawName: string, pass: string, ip: string): Promise<AuthResult> {
     const key = rawName.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 64)
     if (this.blocked(`ip:${ip}`) || this.blocked(`name:${key}`)) return { ok: false, code: 'locked', msg: 'Too many failed sign-ins. Wait a few minutes and try again.' }

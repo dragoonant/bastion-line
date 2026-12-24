@@ -10,7 +10,7 @@ import { extname, join, normalize, resolve, sep } from 'node:path'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { DEFAULT_TUNING, ENGINE_VERSION, ENVS, replay, hashState } from '../src/engine'
 import type { CardDb, Deck, Difficulty, Setup, Side } from '../src/engine'
-import { levelInfo } from '../src/client/progress'
+import { levelInfo, tacticsOpen } from '../src/client/progress'
 import { LIMITS, PROTOCOL_VERSION, parseClientMsg } from '../src/net/protocol'
 import type { ClientMsg, ErrorCode, MatchMode, PublicPlayer, QueueMode, ServerInfo, ServerMsg } from '../src/net/protocol'
 import { Accounts, type Account, type AuthResult } from './accounts'
@@ -307,6 +307,13 @@ export class GameServer {
         conn.send({ t: 'loggedOut' }); return
       }
       case 'getProfile': profile(); return
+      case 'upgrade': {
+        if (match) { this.err(conn, 'state', 'Finish the match first.', m.t); return }
+        const r = await this.accounts.upgrade(a, m.name, m.pass)
+        if (!r.ok) { this.err(conn, r.code, r.msg, m.t); return }
+        this.log(`${a.name} took a passphrase (was a guest)`)
+        profile(); return
+      }
       case 'chooseStarter': { const why = chooseStarter(a.p, m.id); if (why) this.err(conn, 'state', why, m.t); else profile(); return }
       case 'importSave': { const why = importSave(this.cfg, a.p, m.save); if (why) this.err(conn, 'state', why, m.t); else profile(); return }
       case 'saveDeck': { const why = saveDeck(a.p, m.deck, m.select === true); if (why) this.err(conn, 'deck', why, m.t); else profile(); return }
@@ -318,6 +325,7 @@ export class GameServer {
         if (match) { this.err(conn, 'state', 'A match is already running.', m.t); return }
         if (a.p.starter === null) { this.err(conn, 'state', 'Choose a first deck before playing.', m.t); return }
         if (a.p.pendingReward) { this.err(conn, 'reward', 'Pick the card you won first.', m.t); return }
+        if (m.t === 'queue' && m.mode === 'ranked' && a.guest && !this.cfg.guestRanked) { this.err(conn, 'auth', 'Ranked needs a Commander with a passphrase: a guest could start over whenever a rating dropped. Casual, rooms and the AI are open to guests.', m.t); return }
         const probs = deckProblems(a.p, m.deck)
         if (probs.length) { this.err(conn, 'deck', `That deck cannot be fielded: ${probs.join('; ')}`, m.t); return }
         // queueing again in the same queue (the client does this to turn "fill with AI" on) keeps the wait already served
@@ -457,9 +465,14 @@ export class GameServer {
   private aiLevelFor(a: Account): Difficulty {
     return a.p.ranked.games < 1 || tierIndex(this.cfg, a.p.ranked.rating) <= 0 ? 'easy' : this.cfg.aiDifficulty
   }
+  /** PROG-2 as the local game applies it: while the data flag `tacticsUnlock.enforced` is on, a Commander below the
+   * unlock level launches without Tactics (the deck itself is untouched). The flag is off today, so this changes nothing. */
+  private fielded(a: Account, deck: Deck): Deck {
+    return tacticsOpen(levelInfo(a.p.xp).level) ? deck : { ...deck, tactics: {} }
+  }
   private startMatch(mode: MatchMode, one: { account: Account; deck: Deck }, two: { account: Account; deck: Deck } | null): void {
     const flip = randomInt(2) === 1
-    const human = (e: { account: Account; deck: Deck }): { seat: SeatInit; deck: Deck } => ({ deck: e.deck, seat: { accountId: e.account.id, pub: this.pub(e.account), link: this.byAccount.get(e.account.id) ?? null, ai: null } })
+    const human = (e: { account: Account; deck: Deck }): { seat: SeatInit; deck: Deck } => ({ deck: this.fielded(e.account, e.deck), seat: { accountId: e.account.id, pub: this.pub(e.account), link: this.byAccount.get(e.account.id) ?? null, ai: null } })
     const first = human(one)
     let second: { seat: SeatInit; deck: Deck }
     if (two) second = human(two)
@@ -498,6 +511,16 @@ export class GameServer {
     for (const side of ['A', 'B'] as Side[]) { const id = m.seats[side].accountId; if (id && this.matchOf.get(id) === m) this.matchOf.delete(id) }
   }
 
+  /** Keeps the newest `matchesKeep` stored matches (ids begin with the date, so name order is age order within a day
+   * and close enough across days: the list is kept in the order the files were written). */
+  private stored: string[] | null = null
+  private prune(file: string): void {
+    const keep = this.cfg.matchesKeep
+    if (keep <= 0) return
+    this.stored ??= this.store.list('matches').filter((f) => f.endsWith('.json') && f !== file).sort()
+    this.stored.push(file)
+    while (this.stored.length > keep) this.store.remove(`matches/${this.stored.shift()!}`)
+  }
   private onMatchEnd(m: Match): void {
     const res = m.result!
     const now = this.now()
@@ -513,6 +536,7 @@ export class GameServer {
     try {
       if (!this.cardsStored) { if (!this.store.exists(`cards/${this.cardsHash}.json`)) this.store.write(`cards/${this.cardsHash}.json`, db); this.cardsStored = true }
       this.store.write(`matches/${m.id}.json`, record)
+      this.prune(`${m.id}.json`)
     } catch (e) { this.log(`match ${m.id} could not be stored: ${e instanceof Error ? e.message : 'unknown'}`) }
     // a room match between two people who are both still here can be played again
     const again = m.mode === 'room' && !!a && !!b && this.byAccount.has(a.id) && this.byAccount.has(b.id)

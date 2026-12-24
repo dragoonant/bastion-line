@@ -362,6 +362,8 @@ export class NetClient {
   async register(name: string, pass: string): Promise<Profile> { return (await this.ask({ t: 'register', name, pass }, 'auth')).profile }
   async login(name: string, pass: string): Promise<Profile> { return (await this.ask({ t: 'login', name, pass }, 'auth')).profile }
   async guest(name?: string): Promise<Profile> { return (await this.ask({ t: 'guest', ...(name ? { name } : {}) }, 'auth')).profile }
+  /** A guest takes a Commander name and a passphrase and keeps its cards (ranked needs this). */
+  async upgrade(name: string, pass: string): Promise<Profile> { return (await this.ask({ t: 'upgrade', name, pass }, 'profile')).profile }
   async logout(): Promise<void> { await this.ask({ t: 'logout' }, 'loggedOut') }
   // ---- collection (all decided by the server) ----
   async refreshProfile(): Promise<Profile> { return (await this.ask({ t: 'getProfile' }, 'profile')).profile }

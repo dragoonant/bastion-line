@@ -45,6 +45,10 @@ export interface Config {
   loginWindowMs: number
   /** new accounts (registered or guest) allowed per window from one address */
   signupMax: number
+  /** whether a guest may play ranked. Off: a guest is free to make, so a guest's rating could be reset at will. */
+  guestRanked: boolean
+  /** how many finished matches are kept on disk (the oldest are removed past this; 0 keeps all) */
+  matchesKeep: number
   /** per-connection message rate: burst and refill per second */
   rateBurst: number
   ratePerSec: number
@@ -99,6 +103,8 @@ export const defaultConfig = (): Config => ({
   loginMaxFails: 5,
   loginWindowMs: 5 * 60 * 1000,
   signupMax: 40,
+  guestRanked: false,
+  matchesKeep: 2000,
   rateBurst: 80,
   ratePerSec: 40,
   scryptN: 16384,

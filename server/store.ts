@@ -1,5 +1,5 @@
 // JSON files under the data directory, written atomically (temp file, then rename) so a crash never leaves half a file.
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 export class JsonStore {
@@ -10,6 +10,7 @@ export class JsonStore {
 
   path(name: string): string { return join(this.dir, name) }
   exists(name: string): boolean { return existsSync(this.path(name)) }
+  remove(name: string): void { try { rmSync(this.path(name), { force: true }) } catch { /* already gone */ } }
   list(sub: string): string[] { const d = this.path(sub); return existsSync(d) ? readdirSync(d) : [] }
 
   /** Reads a JSON file. A missing file gives the fallback; an unreadable one is set aside as `<name>.corrupt` and reported. */

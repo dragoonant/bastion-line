@@ -79,6 +79,8 @@ export type ClientMsg =
   | { t: 'register'; name: string; pass: string }
   | { t: 'login'; name: string; pass: string }
   | { t: 'guest'; name?: string }
+  /** a guest takes a name and a passphrase and keeps its cards; answered with `profile` */
+  | { t: 'upgrade'; name: string; pass: string }
   | { t: 'logout' }
   | { t: 'getProfile' }
   | { t: 'chooseStarter'; id: string }
@@ -217,7 +219,7 @@ export function parseClientMsg(v: unknown): ClientMsg | null {
   if (!isObj(v) || typeof v.t !== 'string') return null
   switch (v.t) {
     case 'hello': return isInt(v.v, 0, 1e6) && (v.token === undefined || isStr(v.token, 128, 16)) ? { t: 'hello', v: v.v, ...(v.token !== undefined ? { token: v.token as string } : {}), ...(v.films === true ? { films: true } : {}) } : null
-    case 'register': case 'login': return isStr(v.name, 64) && isStr(v.pass, 256) ? { t: v.t, name: v.name, pass: v.pass } : null
+    case 'register': case 'login': case 'upgrade': return isStr(v.name, 64) && isStr(v.pass, 256) ? { t: v.t, name: v.name, pass: v.pass } : null
     case 'guest': return v.name === undefined || isStr(v.name, 64) ? { t: 'guest', ...(v.name !== undefined ? { name: v.name as string } : {}) } : null
     case 'logout': case 'getProfile': case 'queueCancel': case 'roomLeave': case 'leaderboard': case 'concede': case 'resync': return { t: v.t }
     case 'chooseStarter': case 'deleteDeck': case 'selectDeck': case 'claimReward': case 'craft': return isId(v.id) ? { t: v.t, id: v.id } : null
