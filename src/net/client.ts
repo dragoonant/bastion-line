@@ -10,7 +10,7 @@ import type { Command, Deck, GameEvent, Side, State, Timing } from '../engine'
 import { patch, type Patch } from './delta'
 import { emptyStats, foldStats, type MatchStats } from '../client/stats'
 import { pressAtFor, PROTOCOL_VERSION } from './protocol'
-import type { ClientMsg, DeckEntry, ErrorCode, FilmInfo, LeaderRow, MatchMode, Profile, Prompt, PublicPlayer, QueueMode, ServerInfo, ServerMsg, ServerMsgOf } from './protocol'
+import type { ClientMsg, DeckEntry, ErrorCode, FilmInfo, LeaderRow, MissionPaid, MatchMode, Profile, Prompt, PublicPlayer, QueueMode, ServerInfo, ServerMsg, ServerMsgOf } from './protocol'
 
 export interface SocketLike {
   readyState: number
@@ -46,7 +46,10 @@ export class NetError extends Error {
 /** The WebSocket address for a page: the page's own host when the server serves it, the default server port when the page comes from a dev server. */
 export function defaultServerUrl(loc: { protocol: string; hostname: string; port: string }, serverPort = 5295, devPorts: readonly string[] = ['5290', '5173', '4173']): string {
   const ws = loc.protocol === 'https:' ? 'wss:' : 'ws:'
-  const port = devPorts.includes(loc.port) || loc.port === '' ? String(serverPort) : loc.port
+  // a page on a dev server talks to the match server's own port; a page the match server serves talks to where it came
+  // from, which behind a host's HTTPS front is the default port (no port in the address)
+  if (loc.port === '') return `${ws}//${loc.hostname}/ws`
+  const port = devPorts.includes(loc.port) ? String(serverPort) : loc.port
   return `${ws}//${loc.hostname}:${port}/ws`
 }
 
@@ -128,9 +131,9 @@ export class NetMatch {
    * own ring first, as the local match does) it asks for the Strike and then presses the server's ring at the moment
    * that earns the timing given: it works, but the wind-up is shown twice. Prefer `strike(slot)` then `press()`. */
   submit(c: Command): string | null {
-    if (c.type === 'strike') {
+    if (c.type === 'strike' || c.type === 'jointStrike') {
       if (this.prompts.some((p) => p.kind === 'strike')) return this.press('strike') ? null : 'no target'
-      const why = this.strike(c.slot)
+      const why = c.type === 'strike' ? this.strike(c.slot) : this.strike(c.a, c.b)
       if (why === null) this.auto = c.timing ?? null
       return why
     }
@@ -145,12 +148,13 @@ export class NetMatch {
     return null
   }
   /** Asks to Strike with the Sortie in `slot`. The server answers with a `strike` prompt (`onPrompt`); call `press()` on the mark. */
-  strike(slot: number): string | null {
-    const why = this.check({ type: 'strike', slot })
+  /** With `partner` it is a joint Strike (JOINT-1): `slot` leads, `partner` adds its power; one ring, as for a Strike. */
+  strike(slot: number, partner?: number): string | null {
+    const why = this.check(partner === undefined ? { type: 'strike', slot } : { type: 'jointStrike', a: slot, b: partner })
     if (why !== null) return why
     const seq = this.seq++
     this.remember(seq, null)
-    this.net.send({ t: 'strikeIntent', seq, slot })
+    this.net.send({ t: 'strikeIntent', seq, slot, ...(partner !== undefined ? { partner } : {}) })
     return null
   }
   /** Presses the open timing ring (the newest, or the newest of `kind`). The server judges when the press arrived. */
@@ -374,6 +378,8 @@ export class NetClient {
   async selectDeck(id: string): Promise<Profile> { return (await this.ask({ t: 'selectDeck', id }, 'profile')).profile }
   async deleteDeck(id: string): Promise<Profile> { return (await this.ask({ t: 'deleteDeck', id }, 'profile')).profile }
   async claimReward(id: string): Promise<Profile> { return (await this.ask({ t: 'claimReward', id }, 'profile')).profile }
+  /** Takes a finished mission's reward (the server checks it is finished and unpaid, and rolls any card). */
+  async claimMission(id: string): Promise<MissionPaid> { const { t: _t, ...paid } = await this.ask({ t: 'claimMission', id }, 'missionPaid'); return paid }
   async craft(id: string): Promise<Profile> { return (await this.ask({ t: 'craft', id }, 'profile')).profile }
   async leaderboard(): Promise<LeaderRow[]> { return (await this.ask({ t: 'leaderboard' }, 'leaderboard')).rows }
   // ---- finding a match: each resolves when the server has taken the request; the match itself arrives as `matchStart` ----

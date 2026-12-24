@@ -88,6 +88,8 @@ describe('net: protocol schema', () => {
     expect(defaultServerUrl({ protocol: 'http:', hostname: 'localhost', port: '5290' })).toBe('ws://localhost:5295/ws')
     expect(defaultServerUrl({ protocol: 'http:', hostname: '192.168.1.20', port: '5295' })).toBe('ws://192.168.1.20:5295/ws')
     expect(defaultServerUrl({ protocol: 'http:', hostname: 'localhost', port: '6000' })).toBe('ws://localhost:6000/ws')
+    // a hosted page behind an HTTPS front: the same host, the default port, a secure socket
+    expect(defaultServerUrl({ protocol: 'https:', hostname: 'play.example.test', port: '' })).toBe('wss://play.example.test/ws')
   })
 })
 

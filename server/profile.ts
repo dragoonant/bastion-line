@@ -3,12 +3,14 @@
 // only here the rolls, the grants and the generator state live on the server and a client cannot forge them.
 import { randomInt } from 'node:crypto'
 import { deckErrors } from '../src/engine'
-import type { Deck } from '../src/engine'
+import type { Deck, Side } from '../src/engine'
 import { allCardIds, db, deckFaction, FACTION_NAME, starters } from '../src/client/data'
 import { craftCard, craftProblem, grantCard, levelInfo, PROGRESSION, rarityOf, REWARDS, rollOffer, starterCollection, xpFor } from '../src/client/progress'
 import { deckFromDraft, migrate } from '../src/client/save'
+import { applyMatch, claim as claimMissionRule, cleanMissions, emptyMissions, factsOf, rollWeek, type MissionsState, type Progressed } from '../src/client/missions'
+import type { MatchStats } from '../src/client/stats'
 import { LIMITS } from '../src/net/protocol'
-import type { DeckEntry, HistoryRow, PendingReward, Profile, RewardResult } from '../src/net/protocol'
+import type { DeckEntry, HistoryRow, MissionPaid, PendingReward, Profile, RewardResult } from '../src/net/protocol'
 import type { Config } from './config'
 import { freshRanked, rankInfo, type Ranked } from './rating'
 
@@ -27,18 +29,21 @@ export interface ProfileData {
   ranked: Ranked
   history: HistoryRow[]
   imported: boolean
+  /** beginner and weekly mission progress (PROG-5), counted and paid here only */
+  missions?: MissionsState
 }
 export const freshProfile = (cfg: Config): ProfileData => ({
   starter: null, collection: {}, parts: 0, xp: 0, rewardRng: randomInt(0, 2 ** 32), pendingReward: null, decks: [], selectedDeck: null,
-  ranked: freshRanked(cfg), history: [], imported: false,
+  ranked: freshRanked(cfg), history: [], imported: false, missions: emptyMissions(),
 })
 
-export function publicProfile(cfg: Config, a: { id: string; name: string; guest: boolean; p: ProfileData }): Profile {
+export function publicProfile(cfg: Config, a: { id: string; name: string; guest: boolean; p: ProfileData }, now = Date.now()): Profile {
   const p = a.p
   const lv = levelInfo(p.xp)
   return {
     id: a.id, name: a.name, guest: a.guest, starter: p.starter, collection: p.collection, parts: p.parts, xp: p.xp, level: lv.level, title: lv.title,
     decks: p.decks, selectedDeck: p.selectedDeck, pendingReward: p.pendingReward, ranked: rankInfo(cfg, p.ranked), history: p.history, imported: p.imported,
+    missions: rollWeek(cleanMissions(p.missions), now),
   }
 }
 
@@ -133,6 +138,29 @@ export function craft(p: ProfileData, id: string): string | null {
   if (!made) return 'That card cannot be built right now.'
   p.collection = made.collection; p.parts = made.parts
   return null
+}
+
+/** PROG-5: counts one finished match toward the account's missions with the client's own rules (`src/client/missions.ts`),
+ * from the server's statistics of the match and the deck that was flown. Returns the missions that moved. */
+export function countMissions(p: ProfileData, o: { outcome: 'win' | 'loss' | 'draw'; stats: MatchStats; side: Side; deck: Deck; now: number }): Progressed[] {
+  const r = applyMatch(cleanMissions(p.missions), factsOf({ outcome: o.outcome, rung: false, stats: o.stats, side: o.side, deck: o.deck }), o.now)
+  p.missions = r.state
+  return r.progressed
+}
+/** Pays a finished mission once: Parts, and for a card reward one card rolled from the account's own reward generator. */
+export function claimMission(p: ProfileData, id: string, now: number): MissionPaid | string {
+  const c = claimMissionRule(cleanMissions(p.missions), id, now)
+  if (!c) return 'That mission is not finished, or its reward was already taken.'
+  p.missions = c.state
+  p.parts += c.reward.parts ?? 0
+  let card: string | null = null, converted = 0
+  if (c.reward.card) {
+    const roll = rollOffer(p.rewardRng, c.reward.card)
+    p.rewardRng = roll.rng
+    const pick = roll.offer.options[0]
+    if (pick) { const g = grantCard(p.collection, p.parts, pick); p.collection = g.collection; p.parts = g.parts; card = g.id; converted = g.converted }
+  }
+  return { id, title: c.def.title, reward: c.reward, card, converted }
 }
 
 /** One match's reward, with the client's rules: XP by outcome, one rolled card (a win rolls `winChoices` to pick from),

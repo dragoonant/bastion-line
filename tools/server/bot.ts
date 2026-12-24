@@ -111,11 +111,11 @@ export class Bot {
     const r = aiCommands(state, m.side, this.opts.difficulty ?? 'normal', this.rng)
     this.rng = r.rngState
     for (const c of r.commands) {
-      if (c.type === 'strike') {
+      if (c.type === 'strike' || c.type === 'jointStrike') {
         // the AI's chosen timing becomes a press at the matching moment of the server's ring
         if (this.strikeAsked) continue
         if (this.opts.legacyStrike) { if (m.submit(c) === null) this.strikeAsked = true }
-        else if (m.strike(c.slot) === null) { this.strikeAsked = true; this.wantStrike = c.timing ?? null }
+        else if ((c.type === 'strike' ? m.strike(c.slot) : m.strike(c.a, c.b)) === null) { this.strikeAsked = true; this.wantStrike = c.timing ?? null }
       } else if (c.type === 'strikeTiming') {
         // two-phase (STRIKE-10): the AI names its timing once the hold is open; press the server's ring at that moment
         if (this.wantStrike === null && !this.opts.legacyStrike) { this.wantStrike = c.timing; const p = m.prompts.find((x) => x.kind === 'strike'); if (p) this.schedule(m, p, c.timing, p.at) }
@@ -145,6 +145,8 @@ async function main(argv: string[]): Promise<void> {
     url: arg('--url') ?? 'ws://localhost:5295/ws', mode, fillAi: argv.includes('--fill-ai'), log: (l) => console.log(l),
     ...(arg('--name') ? { name: arg('--name')! } : {}), ...(arg('--room') ? { room: arg('--room')! } : {}),
     ...(d === 'easy' || d === 'normal' || d === 'hard' ? { difficulty: d } : {}),
+    // --films watch|skip: ask the server for Strike films and answer them (a film is 'watched' for --film-ms, default 300)
+    ...(arg('--films') === 'watch' || arg('--films') === 'skip' ? { films: arg('--films') as 'watch' | 'skip' } : {}), ...(Number(arg('--film-ms')) > 0 ? { filmMs: Number(arg('--film-ms')) } : {}),
   })
   await bot.signIn()
   const n = Math.max(1, Number(arg('--matches') ?? 1) || 1)

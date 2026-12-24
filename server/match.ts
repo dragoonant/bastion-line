@@ -17,13 +17,13 @@ import type { Command, Difficulty, GameEvent, InputCommand, LoggedCommand, Setup
 import { emptyStats, foldStats, type MatchStats } from '../src/client/stats'
 import { diff } from '../src/net/delta'
 import { judgeTiming } from '../src/net/protocol'
-import type { ClientMsg, MatchMode, MatchResult, NetView, Prompt, PublicPlayer, ServerMsg } from '../src/net/protocol'
+import type { ClientMsg, FilmInfo, MatchMode, MatchResult, NetView, Prompt, PublicPlayer, ServerMsg } from '../src/net/protocol'
 import type { Config } from './config'
 
 /** What a match needs from a connection. */
 /** `films`: this client plays Strike films and reports when it is done (`hello { films: true }`). */
 export interface Link { send(m: ServerMsg): void; rttMs: number; films?: boolean }
-interface Film { id: number; side: Side; slot: number; startedAt: number; done: { A: boolean; B: boolean }; skipBy: Side | null; deferred: GameEvent[] }
+interface Film { id: number; side: Side; slot: number; partner?: number; startedAt: number; done: { A: boolean; B: boolean }; skipBy: Side | null; deferred: GameEvent[] }
 export interface SeatInit { accountId: string | null; pub: PublicPlayer; link: Link | null; ai: { difficulty: Difficulty; seed: number } | null }
 interface OpenPrompt { id: number; kind: 'strike' | 'brace'; slot: number; holdId: number; sentAt: number; durationMs: number }
 interface Seat {
@@ -152,8 +152,10 @@ export class Match {
         return
       }
       case 'strikeIntent': {
-        const c: Command = { type: 'strike', slot: m.slot }
-        const why = seat.pending.some((p) => p.type === 'strike' && p.slot === m.slot) ? 'strike already pending' : seat.pending.length >= 16 ? 'too many commands' : checkCommand(this.state, side, c)
+        // a Strike, or with `partner` a joint Strike (JOINT-1); either way the timing comes later, from the server's ring
+        const c: Command = m.partner === undefined ? { type: 'strike', slot: m.slot } : { type: 'jointStrike', a: m.slot, b: m.partner }
+        const uses = (p: Command, slot: number): boolean => (p.type === 'strike' && p.slot === slot) || (p.type === 'jointStrike' && (p.a === slot || p.b === slot))
+        const why = seat.pending.some((p) => uses(p, m.slot) || (m.partner !== undefined && uses(p, m.partner))) ? 'strike already pending' : seat.pending.length >= 16 ? 'too many commands' : checkCommand(this.state, side, c)
         if (why !== null) this.send(side, { t: 'reject', seq: m.seq, reason: why })
         else seat.pending.push(c)
         return
@@ -227,9 +229,9 @@ export class Match {
     if (this.nextTickAt < now - this.tickMs * 2) this.nextTickAt = now + this.tickMs
   }
   // ---- Strike films (D31) ----
-  private filmMsg(f: Film): { id: number; side: Side; slot: number; maxMs: number; skipAfterMs: number } {
+  private filmMsg(f: Film): FilmInfo {
     const gone = this.now() - f.startedAt
-    return { id: f.id, side: f.side, slot: f.slot, maxMs: Math.max(0, this.cfg.filmMaxMs - gone), skipAfterMs: Math.max(0, this.cfg.filmSkipAfterMs - gone) }
+    return { id: f.id, side: f.side, slot: f.slot, ...(f.partner !== undefined ? { partner: f.partner } : {}), maxMs: Math.max(0, this.cfg.filmMaxMs - gone), skipAfterMs: Math.max(0, this.cfg.filmSkipAfterMs - gone) }
   }
   /** The film ends when every player still here has reported its end, when either skipped (not before
    * `filmSkipAfterMs`), or at the hard cap: a client that stalls or lies can hold the match for `filmMaxMs` at most.
@@ -308,7 +310,7 @@ export class Match {
     }
     const watchers = (['A', 'B'] as Side[]).some((side) => { const seat = this.seats[side]; return !seat.ai && !!seat.link && seat.link.films === true })
     const film: Film | null = landed && watchers && !this.state.ended && this.cfg.filmMaxMs > 0
-      ? { id: typeof landed.id === 'number' ? landed.id : this.state.tick, side: landed.side as Side, slot: typeof landed.slot === 'number' ? landed.slot : 0, startedAt: sentAt, done: { A: false, B: false }, skipBy: null, deferred: holds }
+      ? { id: typeof landed.id === 'number' ? landed.id : this.state.tick, side: landed.side as Side, slot: typeof landed.slot === 'number' ? landed.slot : 0, ...(typeof landed.partner === 'number' ? { partner: landed.partner } : {}), startedAt: sentAt, done: { A: false, B: false }, skipBy: null, deferred: holds }
       : null
     if (!film) for (const e of holds) this.openRings(e, sentAt)
     const withHash = this.state.tick % this.cfg.hashEveryTicks === 0 || this.state.ended !== null

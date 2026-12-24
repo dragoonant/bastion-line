@@ -6,7 +6,7 @@ import { eventsFor, netView } from '../../server/match'
 import { advance, checkCommand, createMatch } from '../../src/engine'
 import type { InputCommand, State } from '../../src/engine'
 import { patch, type Patch } from '../../src/net/delta'
-import { LIMITS } from '../../src/net/protocol'
+import { LIMITS, parseClientMsg } from '../../src/net/protocol'
 import type { ServerMsgOf } from '../../src/net/protocol'
 import { db, starters } from '../../server/profile'
 import { raw, sleep, startTestServer, type Harness, type Raw } from './helpers'
@@ -384,5 +384,37 @@ describe('M4 server: hostile input and accounts', () => {
     expect(await page.text()).toContain('npm run build')
     expect((await fetch(`${h.http}/api/nope`)).status).toBe(404)
     expect((await fetch(`${h.http}/health`, { method: 'POST' })).status).toBe(405)
+  })
+})
+
+describe('M4 server: Joint Strike and Overdrive commands', () => {
+  let h: Harness
+  beforeAll(async () => { h = await startTestServer({ tickMs: 2, maxCatchUp: 4 }) })
+  afterAll(async () => { await h.stop() })
+
+  it('JOINT-1 / OVERDRIVE-1 reach the engine through the seat only: the engine names why each is refused at the start of a match', async () => {
+    const a = await raw(h), b = await raw(h)
+    const ra = await a.ready('concord'), rb = await b.ready('dominion')
+    a.send({ t: 'roomCreate', deck: ra.deck })
+    b.send({ t: 'roomJoin', code: (await a.next('room')).code, deck: rb.deck })
+    const start = await a.next('matchStart')
+    await b.next('matchStart')
+    const st = start.state as unknown as State
+    // nothing is on the field yet: a joint Strike is refused with the engine's own reason, as is Overdrive before Surge
+    const wantJoint = checkCommand(st, start.side, { type: 'jointStrike', a: 0, b: 1 })
+    const wantOd = checkCommand(st, start.side, { type: 'overdrive' })
+    expect(wantJoint).not.toBeNull()
+    expect(wantOd).not.toBeNull()
+    a.send({ t: 'strikeIntent', seq: 1, slot: 0, partner: 1 })
+    expect((await a.next('reject', (m) => m.seq === 1)).reason).toBe(wantJoint)
+    a.send({ t: 'cmd', seq: 2, c: { type: 'overdrive' } })
+    expect((await a.next('reject', (m) => m.seq === 2)).reason).toBe(wantOd)
+    // a joint Strike cannot be sent as a plain command (its timing would then be the client's word), nor with a side
+    expect(parseClientMsg({ t: 'cmd', seq: 3, c: { type: 'jointStrike', a: 0, b: 1, timing: 'perfect' } })).toBeNull()
+    expect(parseClientMsg({ t: 'cmd', seq: 3, c: { type: 'overdrive', side: 'B' } })).toBeNull()
+    expect(parseClientMsg({ t: 'strikeIntent', seq: 3, slot: 0, partner: 99 })).toBeNull()
+    expect(parseClientMsg({ t: 'strikeIntent', seq: 3, slot: 0, partner: 1, timing: 'perfect' })).toEqual({ t: 'strikeIntent', seq: 3, slot: 0, partner: 1 })
+    a.send({ t: 'concede' })
+    await a.next('matchEnd')
   })
 })

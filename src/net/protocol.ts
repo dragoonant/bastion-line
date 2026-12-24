@@ -4,6 +4,7 @@
 // string tag `t`. No React, no DOM, no Node imports here.
 import type { Command, Deck, Ended, Env, GameEvent, Lane, Side, State, Timing } from '../engine'
 import type { MatchStats } from '../client/stats'
+import type { MissionReward, MissionsState, Progressed } from '../client/missions'
 
 export const PROTOCOL_VERSION = 1
 
@@ -54,7 +55,11 @@ export interface Profile {
   ranked: RankInfo
   history: HistoryRow[]
   imported: boolean
+  /** mission progress (PROG-5), already rolled to the server's current week: show it with `board(missions, serverNow)` */
+  missions: MissionsState
 }
+/** What a claimed mission paid: Parts from `reward.parts`, and `card` when the reward rolled one (`converted` Parts if it was over the copy cap). */
+export interface MissionPaid { id: string; title: string; reward: MissionReward; card: string | null; converted: number }
 export interface PublicPlayer { name: string; tier: string; step: number; rating: number | null; level: number; ai: boolean }
 export interface LeaderRow { rank: number; name: string; rating: number; tier: string; step: number; games: number; wins: number }
 
@@ -90,6 +95,8 @@ export type ClientMsg =
   /** makes a stored deck the one the lobby offers first */
   | { t: 'selectDeck'; id: string }
   | { t: 'claimReward'; id: string }
+  /** take a finished mission's reward; answered with `missionPaid`, then `profile` */
+  | { t: 'claimMission'; id: string }
   | { t: 'craft'; id: string }
   | { t: 'queue'; mode: QueueMode; deck: Deck; fillAi?: boolean }
   | { t: 'queueCancel' }
@@ -101,9 +108,10 @@ export type ClientMsg =
   /** after a room match: ask for (or agree to) another with the same decks, or decline */
   | { t: 'rematch'; accept: boolean }
   | { t: 'leaderboard' }
-  /** any command except `strike` and `brace`, which go through `strikeIntent` and `promptAnswer` */
+  /** any command except `strike`, `jointStrike` and `brace`, which go through `strikeIntent` and `promptAnswer` */
   | { t: 'cmd'; seq: number; c: Command }
-  | { t: 'strikeIntent'; seq: number; slot: number }
+  /** `partner`: the second Sortie of a joint Strike (JOINT-1); `slot` leads */
+  | { t: 'strikeIntent'; seq: number; slot: number; partner?: number }
   /** "I pressed now": the server judges the timing on its own clock */
   | { t: 'promptAnswer'; id: number }
   /** the film `id` has finished on this screen, or (`skip`) the player tapped past it after the hit */
@@ -127,12 +135,13 @@ export interface Prompt {
   ring: Ring
 }
 /** `maxMs`: the server resumes by then whatever the clients say. `skipAfterMs`: a skip sent earlier takes effect then. */
-export interface FilmInfo { id: number; side: Side; slot: number; maxMs: number; skipAfterMs: number }
+export interface FilmInfo { id: number; side: Side; slot: number; /** the second Sortie of a joint Strike */ partner?: number; maxMs: number; skipAfterMs: number }
 export type ServerMsg =
   | { t: 'welcome'; v: number; now: number; info: ServerInfo; profile: Profile | null; inMatch: boolean }
   | { t: 'auth'; token: string; expires: number; profile: Profile }
   | { t: 'loggedOut' }
   | { t: 'profile'; profile: Profile }
+  | ({ t: 'missionPaid' } & MissionPaid)
   | { t: 'error'; code: ErrorCode; msg: string; re?: string }
   | { t: 'queued'; mode: QueueMode; fillAi: boolean }
   | { t: 'queueLeft' }
@@ -159,7 +168,7 @@ export type ServerMsg =
   /** the clock runs again: every screen was done, a player skipped (`by`), the cap was reached, or the match ended */
   | { t: 'filmEnd'; id: number; why: 'done' | 'skip' | 'cap' | 'ended'; by?: Side }
   | { t: 'opp'; connected: boolean; graceMs: number }
-  | { t: 'matchEnd'; matchId: string; mode: MatchMode; result: MatchResult; outcome: 'win' | 'loss' | 'draw'; hash: string; rating: { before: number; after: number; tier: string; step: number } | null; reward: RewardResult; profile: Profile; stats: MatchStats; rematch: boolean }
+  | { t: 'matchEnd'; matchId: string; mode: MatchMode; result: MatchResult; outcome: 'win' | 'loss' | 'draw'; hash: string; rating: { before: number; after: number; tier: string; step: number } | null; reward: RewardResult; profile: Profile; stats: MatchStats; rematch: boolean; missions: Progressed[] }
   | { t: 'pong'; c: number; now: number; n: number }
   | { t: 'kicked'; msg: string }
 
@@ -210,6 +219,7 @@ export function cleanCommand(v: unknown): Command | null {
       return { type: 'tactic', slot: v.slot, ...(v.lane !== undefined ? { lane: v.lane as Lane } : {}), ...(v.point !== undefined ? { point: v.point as number } : {}) }
     }
     case 'relocate': return isInt(v.slot, 0, 15) ? { type: 'relocate', slot: v.slot } : null
+    case 'overdrive': return onlyKeys(v, ['type']) ? { type: 'overdrive' } : null
     default: return null
   }
 }
@@ -222,7 +232,7 @@ export function parseClientMsg(v: unknown): ClientMsg | null {
     case 'register': case 'login': case 'upgrade': return isStr(v.name, 64) && isStr(v.pass, 256) ? { t: v.t, name: v.name, pass: v.pass } : null
     case 'guest': return v.name === undefined || isStr(v.name, 64) ? { t: 'guest', ...(v.name !== undefined ? { name: v.name as string } : {}) } : null
     case 'logout': case 'getProfile': case 'queueCancel': case 'roomLeave': case 'leaderboard': case 'concede': case 'resync': return { t: v.t }
-    case 'chooseStarter': case 'deleteDeck': case 'selectDeck': case 'claimReward': case 'craft': return isId(v.id) ? { t: v.t, id: v.id } : null
+    case 'chooseStarter': case 'deleteDeck': case 'selectDeck': case 'claimReward': case 'claimMission': case 'craft': return isId(v.id) ? { t: v.t, id: v.id } : null
     case 'importSave': return isObj(v.save) ? { t: 'importSave', save: v.save } : null
     case 'saveDeck': {
       const d = v.deck
@@ -234,7 +244,7 @@ export function parseClientMsg(v: unknown): ClientMsg | null {
     case 'roomCreate': return isDeckShape(v.deck) ? { t: 'roomCreate', deck: v.deck } : null
     case 'roomJoin': return isStr(v.code, 12, 1) && isDeckShape(v.deck) ? { t: 'roomJoin', code: v.code, deck: v.deck } : null
     case 'cmd': { const c = cleanCommand(v.c); return isInt(v.seq, 0, 2 ** 31) && c ? { t: 'cmd', seq: v.seq, c } : null }
-    case 'strikeIntent': return isInt(v.seq, 0, 2 ** 31) && isInt(v.slot, 0, 15) ? { t: 'strikeIntent', seq: v.seq, slot: v.slot } : null
+    case 'strikeIntent': return isInt(v.seq, 0, 2 ** 31) && isInt(v.slot, 0, 15) && (v.partner === undefined || isInt(v.partner, 0, 15)) ? { t: 'strikeIntent', seq: v.seq, slot: v.slot, ...(v.partner !== undefined ? { partner: v.partner as number } : {}) } : null
     case 'filmDone': return isInt(v.id, 0, 2 ** 31) && typeof v.skip === 'boolean' ? { t: 'filmDone', id: v.id, skip: v.skip } : null
     case 'promptAnswer': return isInt(v.id, 0, 2 ** 31) ? { t: 'promptAnswer', id: v.id } : null
     case 'ping': return isNum(v.c, 0, 1e16) ? { t: 'ping', c: v.c } : null

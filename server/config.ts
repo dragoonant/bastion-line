@@ -14,6 +14,8 @@ export interface Config {
   devPorts: number[]
   /** extra page origins (scheme://host[:port]) allowed to open a socket and read `/health` (`--allow-origin`) */
   allowOrigins: string[]
+  /** behind a reverse proxy that sets `X-Forwarded-For` (a host's HTTPS front): use its last entry as the client address for the sign-in throttles. Never on without such a proxy. */
+  trustProxy: boolean
   /** a dropped player may rejoin for this long, then forfeits */
   reconnectMs: number
   /** a queued player who asked for it gets an AI opponent after this long */
@@ -84,6 +86,7 @@ export const defaultConfig = (): Config => ({
   distDir: 'dist',
   devPorts: [5290, 5173, 4173],
   allowOrigins: [],
+  trustProxy: false,
   reconnectMs: 30000,
   aiFillMs: 20000,
   aiDifficulty: 'normal',
@@ -124,11 +127,18 @@ export const defaultConfig = (): Config => ({
   importMaxLevel: 5,
 })
 
-/** Settings from the command line and environment: `--port N`, `--lan`, `--data DIR`, `--dist DIR`, `--reconnect MS`, `--ai-fill MS`, `--tick-ms MS`, `--allow-origin ORIGIN`, `--quiet`; `BL_PORT`, `BL_DATA`. */
+/** Settings from the command line and environment: `--port N`, `--lan`, `--data DIR`, `--dist DIR`, `--reconnect MS`, `--ai-fill MS`, `--tick-ms MS`, `--allow-origin ORIGIN`, `--quiet`; `BL_PORT` (or `PORT`), `BL_HOST`, `BL_DATA`, `BL_DIST`, `BL_ALLOW_ORIGINS` (comma-separated), `BL_TRUST_PROXY=1`, `BL_QUIET=1`. */
 export function configFromArgs(argv: string[], env: Record<string, string | undefined> = {}): Config {
   const c = defaultConfig()
-  if (env.BL_PORT && Number.isInteger(Number(env.BL_PORT))) c.port = Number(env.BL_PORT)
+  // environment (a container or a host sets these; the command line wins). PORT is what most hosts hand a container.
+  const port = env.BL_PORT ?? env.PORT
+  if (port && Number.isInteger(Number(port)) && Number(port) >= 0 && Number(port) < 65536) c.port = Number(port)
   if (env.BL_DATA) c.dataDir = env.BL_DATA
+  if (env.BL_DIST) c.distDir = env.BL_DIST
+  if (env.BL_HOST) { c.host = env.BL_HOST; c.lan = env.BL_HOST !== '127.0.0.1' && env.BL_HOST !== 'localhost' && env.BL_HOST !== '::1' }
+  for (const o of (env.BL_ALLOW_ORIGINS ?? '').split(',')) { const t = o.trim(); if (t) { try { c.allowOrigins.push(new URL(t).origin) } catch { /* not an origin: ignored */ } } }
+  if (env.BL_TRUST_PROXY === '1' || env.BL_TRUST_PROXY === 'true') c.trustProxy = true
+  if (env.BL_QUIET === '1') c.log = false
   const num = (i: number): number | null => { const n = Number(argv[i]); return Number.isFinite(n) && n >= 0 ? n : null }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]

@@ -16,7 +16,7 @@ import type { ClientMsg, ErrorCode, MatchMode, PublicPlayer, QueueMode, ServerIn
 import { Accounts, type Account, type AuthResult } from './accounts'
 import type { Config } from './config'
 import { Match, type MatchRecord, type SeatInit } from './match'
-import { chooseStarter, claimReward, craft, db, deckProblems, deleteDeck, grantMatchReward, importSave, publicProfile, saveDeck, starters } from './profile'
+import { chooseStarter, claimMission, claimReward, countMissions, craft, db, deckProblems, deleteDeck, grantMatchReward, importSave, publicProfile, saveDeck, starters } from './profile'
 import { applyResult, rankInfo, tierIndex } from './rating'
 import { JsonStore } from './store'
 
@@ -212,9 +212,18 @@ export class GameServer {
   }
 
   // ------------------------------------------------------------------------------------------------ sockets
+  /** The address the throttles count against. Behind a trusted proxy it is the last `X-Forwarded-For` entry (the one
+   * the proxy itself appended; earlier entries are whatever the client claimed). */
+  private clientIp(req: IncomingMessage): string {
+    const direct = req.socket.remoteAddress ?? 'unknown'
+    if (!this.cfg.trustProxy) return direct
+    const xf = req.headers['x-forwarded-for']
+    const last = (Array.isArray(xf) ? xf.join(',') : xf ?? '').split(',').map((x) => x.trim()).filter(Boolean).pop()
+    return last && last.length <= 64 ? last : direct
+  }
   private onSocket(ws: WebSocket, req: IncomingMessage): void {
     const conn: Conn = {
-      id: this.nextConn++, ws, ip: req.socket.remoteAddress ?? 'unknown', hello: false, films: false, account: null, rttMs: 0, pings: new Map(), nextPing: 1,
+      id: this.nextConn++, ws, ip: this.clientIp(req), hello: false, films: false, account: null, rttMs: 0, pings: new Map(), nextPing: 1,
       tokens: this.cfg.rateBurst, refilledAt: this.now(), strikes: 0, busy: Promise.resolve(),
       send: (m) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)) },
     }
@@ -320,6 +329,7 @@ export class GameServer {
       case 'deleteDeck': deleteDeck(a.p, m.id); profile(); return
       case 'selectDeck': { if (!a.p.decks.some((d) => d.id === m.id)) this.err(conn, 'deck', 'No stored deck has that id.', m.t); else { a.p.selectedDeck = m.id; profile() } return }
       case 'claimReward': { const r = claimReward(a.p, m.id); if (typeof r === 'string') this.err(conn, 'reward', r, m.t); else profile(); return }
+      case 'claimMission': { const r = claimMission(a.p, m.id, this.now()); if (typeof r === 'string') this.err(conn, 'reward', r, m.t); else { conn.send({ t: 'missionPaid', ...r }); profile() } return }
       case 'craft': { const why = craft(a.p, m.id); if (why) this.err(conn, 'reward', why, m.t); else profile(); return }
       case 'queue': case 'roomCreate': case 'roomJoin': {
         if (match) { this.err(conn, 'state', 'A match is already running.', m.t); return }
@@ -548,10 +558,12 @@ export class GameServer {
       const outcome: 'win' | 'loss' | 'draw' = res.winner === 'draw' ? 'draw' : res.winner === side ? 'win' : 'loss'
       const enemy = m.seats[side === 'A' ? 'B' : 'A'].pub.name
       const reward = grantMatchReward(me.p, outcome, { cutShort, seconds: res.seconds, enemy, now })
+      // missions count every finished match, except one cut short too early to give a card (as in the local game)
+      const moved = reward.noCard && cutShort ? [] : countMissions(me.p, { outcome, stats: m.stats, side, deck: m.setup.decks[side], now })
       const delta = rated ? me.p.ranked.rating - before[side] : 0
       me.p.history = [...me.p.history, { at: now, mode: m.mode, result: outcome, reason: res.reason, enemy, matchId: m.id, ratingDelta: delta }].slice(-50)
       const tier = rankInfo(this.cfg, me.p.ranked)
-      m.seats[side].link?.send({ t: 'matchEnd', matchId: m.id, mode: m.mode, result: res, outcome, hash: record.hash, rating: rated ? { before: before[side], after: me.p.ranked.rating, tier: tier.tier, step: tier.step } : null, reward, profile: publicProfile(this.cfg, me), stats: m.stats, rematch: again })
+      m.seats[side].link?.send({ t: 'matchEnd', matchId: m.id, mode: m.mode, result: res, outcome, hash: record.hash, rating: rated ? { before: before[side], after: me.p.ranked.rating, tier: tier.tier, step: tier.step } : null, reward, profile: publicProfile(this.cfg, me), stats: m.stats, rematch: again, missions: moved })
     }
     this.accounts.save()
     this.dropMatch(m)

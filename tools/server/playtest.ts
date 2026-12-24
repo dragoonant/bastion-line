@@ -54,7 +54,8 @@ async function play(): Promise<void> {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
   const errors: string[] = []
   const pass = randomBytes(12).toString('base64url')
-  const nameA = `Tester${randomBytes(2).toString('hex')}`, nameB = `Guest${randomBytes(2).toString('hex')}`
+  const nameA = `Tester${randomBytes(2).toString('hex')}`, nameB = `Second${randomBytes(2).toString('hex')}`
+  const passB = randomBytes(12).toString('base64url')
   writeFileSync(join(WORK, 'account.json'), JSON.stringify({ name: nameA, pass, guest: nameB }))
   say(`server before: ${JSON.stringify(await health())}`)
   const ca = await context(browser, ''), cb = await context(browser, '')
@@ -69,15 +70,16 @@ async function play(): Promise<void> {
   await a.getByTestId('acct-go').click()
   await starter(a, 'concord')
   say(`window 1 signed up with a passphrase as ${nameA}: ${JSON.stringify(await summary(a))}`)
-  // window 2: a guest
+  // window 2: a second passphrase account (ranked is closed to guests: a new guest would reset the rating)
   let b = await title(cb, errors)
   await b.getByTestId('online-entry').click()
   await b.getByTestId('account').waitFor(T)
-  await b.getByTestId('acct-guest').click()
+  await b.getByTestId('acct-new').click()
   await b.getByTestId('acct-name').fill(nameB)
+  await b.getByTestId('acct-pass').fill(passB)
   await b.getByTestId('acct-go').click()
   await starter(b, 'dominion')
-  say(`window 2 entered as guest ${nameB}: ${JSON.stringify(await summary(b))}`)
+  say(`window 2 signed up with a passphrase as ${nameB}: ${JSON.stringify(await summary(b))}`)
   await shot(a, '01-lobby-a')
 
   // both queue ranked: with two players online they are paired
@@ -104,7 +106,17 @@ async function play(): Promise<void> {
   await shot(b, '05-rejoined-b')
 
   // to the end, in real time
-  for (const p of [a, b]) await p.getByTestId('online-result').waitFor({ timeout: 420_000 })
+  for (const [k, p] of [['1', a], ['2', b]] as const) {
+    // the after-action report comes first; its button leads to the server's result
+    await p.getByTestId('online-after-action').waitFor({ timeout: 420_000 }).then(() => p.getByTestId('aa-continue').click(), () => {})
+    await p.getByTestId('online-result').waitFor({ timeout: 30_000 }).catch(async (e: unknown) => {
+      // say what the window shows instead, so a hang is not a bare timeout
+      await shot(p, `xx-no-result-${k}`).catch(() => {})
+      const ids = await p.evaluate(() => [...document.querySelectorAll('[data-testid]')].slice(0, 40).map((x) => x.getAttribute('data-testid')).join(' ')).catch(() => '?')
+      say(`window ${k} never showed the result. On screen: ${ids}. Page errors: ${errors.join(' | ') || 'none'}`)
+      throw e
+    })
+  }
   const out: Record<string, string> = {}
   for (const [k, p] of [['1', a], ['2', b]] as const) {
     const outcome = (await p.getByTestId('online-result').getAttribute('data-outcome')) ?? '?'
