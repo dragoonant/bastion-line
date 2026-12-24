@@ -28,8 +28,6 @@ const MANIFEST_HEIGHT = new Map<string, number>()
 const CLOSEUP_SIDE = new Map<string, number>()
 /** the three legend machines read about 10% taller on the field */
 const LEGEND_SCALE = new Map<string, number>([['kestrel-zero', 1.1], ['tarn-wall', 1.1], ['deepbore', 1.1]])
-/** per-chassis albedo ceiling (linear) for textures with baked white scuffs */
-const ALBEDO_CAP = new Map<string, number>([['rampart', 0.26]])
 export const closeupSide = (chassis: string): number => CLOSEUP_SIDE.get(chassis) ?? 1
 export async function loadManifest(base = '/models/'): Promise<Record<string, string>> {
   try {
@@ -107,12 +105,6 @@ function buildGlbModel(src: Loaded, chassis: string, faction: Faction, seed?: st
       const c = x.clone() as THREE.MeshStandardMaterial
       if (c.color && c.isMeshStandardMaterial && !(c.emissiveIntensity > 0 && c.emissive.getHex() !== 0)) {
         const o2 = { h: 0, s: 0, l: 0 }; c.color.getHSL(o2); c.color.setHSL((o2.h + dh + 1) % 1, o2.s, Math.min(0.92, Math.max(0.05, o2.l + dl)))
-      }
-      if (c.isMeshStandardMaterial && ALBEDO_CAP.has(chassis) && c.map) {
-        // baked scuff highlights in the texture blow out under bloom: cap the albedo so the paint reads
-        const cap = ALBEDO_CAP.get(chassis)!
-        c.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n diffuseColor.rgb = min(diffuseColor.rgb, vec3(${cap.toFixed(3)}));`) }
-        c.customProgramCacheKey = () => `cap${cap}`
       }
       if (c.isMeshStandardMaterial) mats.push(c)
       return c
