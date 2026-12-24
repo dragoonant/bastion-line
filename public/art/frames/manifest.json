@@ -1,0 +1,118 @@
+{
+ "cardSize": [
+  240,
+  336
+ ],
+ "image": [
+  480,
+  672
+ ],
+ "note": "Rects are [left, top, width, height] in card px (240x336). 'art' bbox of the illustration window (top-right corner clipped 24 px on the card), 'data' the text window, 'bar' the faction colour bar.",
+ "frames": {
+  "line": {
+   "file": "line.png",
+   "art": [
+    45,
+    26,
+    176,
+    137
+   ],
+   "data": [
+    45,
+    178,
+    176,
+    131
+   ],
+   "bar": [
+    16,
+    26,
+    16,
+    283
+   ]
+  },
+  "veteran": {
+   "file": "veteran.png",
+   "art": [
+    44,
+    26,
+    177,
+    137
+   ],
+   "data": [
+    44,
+    177,
+    177,
+    131
+   ],
+   "bar": [
+    16,
+    25,
+    16,
+    283
+   ]
+  },
+  "elite": {
+   "file": "elite.png",
+   "art": [
+    45,
+    26,
+    176,
+    137
+   ],
+   "data": [
+    45,
+    178,
+    176,
+    131
+   ],
+   "bar": [
+    16,
+    26,
+    16,
+    283
+   ]
+  },
+  "ace": {
+   "file": "ace.png",
+   "art": [
+    45,
+    26,
+    176,
+    137
+   ],
+   "data": [
+    45,
+    178,
+    176,
+    131
+   ],
+   "bar": [
+    16,
+    26,
+    16,
+    283
+   ]
+  },
+  "legend": {
+   "file": "legend.png",
+   "art": [
+    45,
+    26,
+    176,
+    137
+   ],
+   "data": [
+    45,
+    178,
+    176,
+    131
+   ],
+   "bar": [
+    16,
+    26,
+    16,
+    283
+   ]
+  }
+ }
+}
