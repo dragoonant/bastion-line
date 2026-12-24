@@ -1,0 +1,21 @@
+# Local run of the container: `docker compose up --build`, then open http://localhost:5295/
+# The published port is bound to this machine only. To let the home network in, change the left side of the
+# port mapping to "5295:5295" (Windows will ask to allow it on private networks).
+services:
+  bastion-line:
+    build: .
+    image: bastion-line:local
+    ports:
+      - "127.0.0.1:5295:5295"
+    environment:
+      BL_PORT: "5295"
+      # extra page origins allowed to connect, comma-separated (the page this server serves is always allowed)
+      BL_ALLOW_ORIGINS: ""
+      # set to "1" only behind a proxy that sets X-Forwarded-For
+      BL_TRUST_PROXY: "0"
+    volumes:
+      - bastion-data:/data
+    restart: unless-stopped
+    init: true
+volumes:
+  bastion-data:

@@ -1,6 +1,7 @@
 // A headless player: signs in, picks a starter, queues and plays with the engine's own AI on the view the server
 // sends. It goes through the same network client and the same timing prompts as a person, so it cannot do anything
 // a browser cannot.  npx tsx tools/server/bot.ts --url ws://localhost:5295/ws --mode casual --matches 1 [--fill-ai]
+import { randomBytes } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import WebSocket from 'ws'
 import { aiCommands, seedRng } from '../../src/engine'
@@ -143,7 +144,8 @@ async function main(argv: string[]): Promise<void> {
   const d = arg('--difficulty')
   const bot = new Bot({
     url: arg('--url') ?? 'ws://localhost:5295/ws', mode, fillAi: argv.includes('--fill-ai'), log: (l) => console.log(l),
-    ...(arg('--name') ? { name: arg('--name')! } : {}), ...(arg('--room') ? { room: arg('--room')! } : {}),
+    // ranked is closed to guests: a ranked bot signs up under a throwaway name with a random passphrase (never shown)
+    ...(mode === 'ranked' ? { name: arg('--name') ?? `Bot ${randomBytes(3).toString('hex')}`, pass: randomBytes(18).toString('base64url') } : arg('--name') ? { name: arg('--name')! } : {}), ...(arg('--room') ? { room: arg('--room')! } : {}),
     ...(d === 'easy' || d === 'normal' || d === 'hard' ? { difficulty: d } : {}),
     // --films watch|skip: ask the server for Strike films and answer them (a film is 'watched' for --film-ms, default 300)
     ...(arg('--films') === 'watch' || arg('--films') === 'skip' ? { films: arg('--films') as 'watch' | 'skip' } : {}), ...(Number(arg('--film-ms')) > 0 ? { filmMs: Number(arg('--film-ms')) } : {}),

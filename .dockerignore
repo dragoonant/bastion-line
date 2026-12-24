@@ -1,0 +1,17 @@
+# keep the build context small and free of local data
+node_modules
+dist
+server/build
+server/data
+data
+.git
+.claude
+.env
+.env*
+*.token*
+art
+docs
+test-results
+playwright-report
+tools/out
+tests

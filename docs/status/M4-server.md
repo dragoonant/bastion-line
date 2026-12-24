@@ -9,7 +9,7 @@
 ### Two windows on this PC
 1. `npm run build` (the server serves `dist/`), then `npm run server`.
 2. Open the address it prints (`http://localhost:5295/`) in two browser windows. Use two different browsers, or one normal and one private window: the session token lives in `localStorage` under `bl-net`, so two tabs of one profile are the same Commander, and a second sign-in closes the first.
-3. In each window: sign in (a name and a passphrase of 8+ characters, or guest), pick a first deck, then either both press Ranked or Casual, or one makes a room and the other types its six-character code.
+3. In each window: sign in (a name and a passphrase of 8+ characters, or guest; Ranked needs the passphrase kind), pick a first deck, then either both press Ranked or Casual, or one makes a room and the other types its six-character code.
 4. Stop the server with Ctrl+C in its terminal.
 
 For development, `npm run dev:all` runs Vite (5290) and the server (5295) together; the page at `http://localhost:5290/` connects to `ws://localhost:5295/ws`. Extra arguments go to the server: `npm run dev:all -- --lan`.
@@ -26,7 +26,7 @@ For development, `npm run dev:all` runs Vite (5290) and the server (5295) togeth
 `GET /health` answers `{ ok, protocol, engine, uptimeSeconds, matches, finished, online, queued, accounts }`. `GET /api/leaderboard` answers `{ rows }`. Both carry `Access-Control-Allow-Origin` for the allowed origins (the served page, the localhost dev ports, `--allow-origin` values) and answer an `OPTIONS` preflight; other origins get no header.
 
 ### Without a browser
-`npx tsx tools/server/bot.ts --url ws://localhost:5295/ws --mode ranked` is a headless player (guest, random starter, the engine's AI on its own view). Two of them play each other; one of them is an opponent for a browser window. `--fill-ai` asks for an AI opponent after the wait; `--room CODE` joins a room.
+`npx tsx tools/server/bot.ts --url ws://localhost:5295/ws --mode ranked` is a headless player (a throwaway passphrase account for ranked, a guest otherwise; random starter, the engine's AI on its own view). `--films watch` or `--films skip` makes it ask for Strike films and answer them. Two of them play each other; one of them is an opponent for a browser window. `--fill-ai` asks for an AI opponent after the wait; `--room CODE` joins a room.
 
 ## 2. What the server does
 - **Authority.** `server/match.ts` owns each match: `createMatch`, then `advance(state, commands)` once per tick (10 Hz from `tick.hz`). A client message can only add a command for its own seat's side; the side is never read from the message. Every command passes `checkCommand` on arrival (the reason goes back as `reject`) and again inside `advance`. Clients send no state.
@@ -47,12 +47,33 @@ The engine's two-phase Strike (STRIKE-10) carries both rings inside one hold, so
 
 Latency compensation, stated honestly: it only ever subtracts the server-measured round trip, never a number the client names, and never more than 200 ms. A modified client can delay its `ack` to look slower and gain up to that cap on each press; it cannot gain more, and it cannot name a timing. `freeze` is no longer sent.
 
+### Joint Strike and Overdrive
+- **Joint Strike (JOINT-1/2):** `strikeIntent { seq, slot, partner }` (`match.strike(slot, partner)`, or `match.submit({ type: 'jointStrike', a, b })`). The server builds `jointStrike { a: slot, b: partner }` with no timing, so it is two-phase like a Strike: one attacker ring, one defender ring, the same judging. A `jointStrike` inside a plain `cmd` is refused as malformed, since its timing would then be the client's word. A Sortie already named in a pending Strike or joint Strike cannot be asked again. `film.partner` names the second Sortie.
+- **Overdrive (OVERDRIVE-1):** an ordinary command, `cmd { c: { type: 'overdrive' } }` (`match.submit({ type: 'overdrive' })`), checked by the engine for the seat's side.
+- The bot plays both when its AI asks for them.
+
+### Strike films (D31)
+When a Strike lands, the players' screens play that chassis's film, and the server holds the match for both while it runs:
+1. A client that plays films says so once: `hello { films: true }` (`new NetClient({ films: true })`).
+2. On the tick in which a `strike` event lands, the server sends that tick as usual, then `film { id, side, slot, maxMs, skipAfterMs }` to both players, and **stops calling `advance`**. No tick is sent, no timer of the match runs, and a Strike queued behind this one gets its timing rings only when the film is over. Commands sent meanwhile are checked and wait for the next tick.
+3. Each client answers `filmDone { id, skip }`: `skip: false` when the film has finished on its screen (at once, if it shows none: reduced motion), `skip: true` when its player tapped past it after the hit.
+4. The server resumes, with `filmEnd { id, why, by? }` to both, at the first of:
+   - `done`: every seat that is waited for has answered. A seat is not waited for when it is the AI, has dropped, came back mid-film, or never sent `films: true`.
+   - `skip`: either player skipped (`by` is their side). A skip sent in the first `filmSkipAfterMs` (1 s) takes effect then, so nobody can deny the other the hit.
+   - `cap`: `filmMaxMs` (12 s) after it began, whatever the clients say. A stalled or silent client costs the other player at most that per Strike.
+   - `ended`: a concession or a forfeit ended the match. The reconnect and forfeit clock keeps running during a film.
+5. If no player in the match plays films, nothing is paused and no `film` is sent (bots, an old client). If one does and the other does not, both are still paused (D31 says both) and only the first is waited for.
+
+Determinism: the pause is the server not stepping. `state.tick` counts `advance` calls and the stored log holds commands by tick, so a match with films stores and replays exactly like one without (`tests/server/films.test.ts` checks the hash). The server does not know the films' lengths (they live in `src/scene`); the client's own "after the hit" rule decides when a skip is offered, and the server's 1 s floor and 12 s cap bound it. The server's log line per match: `Strike films: N played, N skipped, N ended by the cap`.
+
 ## 4. Accounts, collection, rewards
+- **Guests and ranked.** A guest cannot queue ranked (`error { code: 'auth' }`): a guest costs nothing to make, so a rating could be reset at will. Casual, rooms and the AI stay open to guests. `upgrade { name, pass }` turns the signed-in guest into a Commander with that name and passphrase and keeps its cards, decks, Parts, XP and history (`guestRanked` in `server/config.ts` turns the rule off; the tests that use guests in ranked set it).
 - **Accounts.** A Commander name (3-24 letters, digits, spaces) and a passphrase (8-128 characters) hashed with scrypt (N 16384, per-account 16-byte salt), or a guest (no passphrase; it lives as long as its token). Session tokens are 32 random bytes, stored only as SHA-256 hashes, valid 7 days, at most 8 per account. Passphrases and tokens are never logged or echoed. Five failed sign-ins per name or per address lock sign-in for five minutes; new accounts are limited to 40 per address per five minutes. One live connection per account: a new sign-in closes the old one (`kicked`).
 - **Collection on the server.** The account owns its collection, Parts, decks, XP and level, pending reward, rating and match history. The reward generator's state never leaves the server.
 - **First deck.** A new Commander picks a starter (`chooseStarter`): its cards are the whole collection, as in the local game.
 - **Import rule** (`importSave`, once, only into a Commander with no first deck and no matches). The browser's `bl-save` is a claim, so the server grants: the cards of the save's starter deck; at most 10 other claimed cards, one copy each, only of rarity `line` or `veteran`; Parts up to 200; XP up to Commander level 5; saved decks that are legal with the granted cards. Pending rewards, campaign ladder progress and the save's generator state are not taken.
 - **Decks.** A deck submitted for a queue or a room is checked with `deckErrors` and against owned cards; so is `saveDeck`. For a deck editor: `saveDeck { deck: { id, name, deck }, select? }` creates a deck or replaces the one with that id (an edit or a rename), `selectDeck { id }` makes it the lobby's deck, `deleteDeck { id }` removes it; at most 12 decks; a refused save changes nothing and answers `error { code: 'deck' }` with the reasons.
+- **Missions (PROG-5).** The client's own module (`src/client/missions.ts` with `data/missions.json`, imported read-only) runs on the server for online accounts. After every finished match the server counts it for both players from **its own** statistics of the match (`Match.stats`), the outcome and the deck that was flown; a match cut short before `concedeMinSeconds` counts for nothing, as in the local game. `matchEnd.missions` lists the missions that moved (`Progressed[]`), `Profile.missions` is the stored `MissionsState` already rolled to the server's week (show it with `board(profile.missions, serverNow)`), and `claimMission { id }` pays a finished mission once: `missionPaid { id, title, reward, card, converted }`, then `profile`. A card reward is rolled from the account's reward generator on the server. No client message carries progress. Mission progress in an imported local save is not taken. Ladder missions (`ladderWins`) cannot move online: there is no ladder there.
 - **Rewards.** The server uses the client's own rules by importing `src/client/progress.ts` and its data files read-only (`rollOffer`, `grantCard`, `xpFor`, `levelInfo`, `craftCard`), so a PvP match pays what a local one does: XP by outcome and one card per match; a win rolls `winChoices` faces and the winner picks one with `claimReward`; a copy over `copyCap` becomes Parts. A match that ends by concession, forfeit or abandonment before `concedeMinSeconds` gives neither player a card (so quick concessions cannot be farmed). A Commander with an unpicked card cannot queue. Matches against the fill-in AI pay rewards and never change rating.
 
 ## 5. Matchmaking and ranked
@@ -61,6 +82,7 @@ Latency compensation, stated honestly: it only ever subtracts the server-measure
 - **Private room:** `roomCreate` gives a six-character code; `roomJoin` starts an unrated match. A room closes after ten minutes or when its host leaves.
 - **Rematch:** after a room match both players stay paired (`matchEnd.rematch` is true). `rematch { accept: true }` asks: the asker gets `rematch { state: 'waiting' }`, the other `rematch { state: 'offered', by }`. When the other also sends `accept: true` a new room match starts with the same decks and a fresh coin flip. `accept: false` from either ends it for both (`declined`). Queueing, making or joining a room, signing out, disconnecting, or ten minutes end it too (`expired`). A won card must be picked before asking.
 - **Fill with AI:** `queue { fillAi: true }` starts a match against the engine's AI on a starter deck after `aiFillMs`. A player who queued without it is sent `fillOffer { mode, waitedMs }` after the same wait and answers `fillAnswer { accept }`: true starts the AI match at once, false keeps waiting and the offer comes again after another `aiFillMs`. AI matches never change rating. Queueing again in the same queue keeps the time already waited, and `queue { fillAi: true }` sent once the wait is over (the offer was made) starts the AI match at once: the client accepts the offer this way. Before this fix that second `queue` counted as a new wait, so the match began `aiFillMs` after the click.
+- **Tactics gate (PROG-2):** the server does what the local game does and reads the same flag. While `tacticsUnlock.enforced` in `src/client/data/progression.json` is true, a Commander below the unlock level launches with the Tactics taken out of the deck for that match. The flag is false today (the starter decks ship with Tactics and the client owns that file), so nothing changes until it is turned on there; the test flips it in memory both ways.
 - **PROG-4 in fill matches:** a Commander who is unplaced or in the lowest ladder tier (Deckhand) meets only the lowest AI level (`easy`); above that the AI is `aiDifficulty` (`normal`). The Tactics level gate stays off, as the client's `tacticsUnlock.enforced` flag is false.
 - **Leaderboard:** the message `leaderboard` or `GET /api/leaderboard`; top 50 by rating among Commanders with at least one ranked match.
 - Sides are assigned by coin flip.
@@ -70,8 +92,11 @@ One JSON object per WebSocket text message at `/ws`, tagged by `t`. The first me
 
 | Client sends | Server answers |
 |---|---|
-| `hello { v, token? }` | `welcome { v, now, info, profile or null, inMatch }`, then `matchStart` if a match is running |
+| `hello { v, token?, films? }` | `welcome { v, now, info, profile or null, inMatch }`, then `matchStart` if a match is running |
 | `register { name, pass }`, `login { name, pass }`, `guest { name? }` | `auth { token, expires, profile }` |
+| `upgrade { name, pass }` (a guest) | `profile { profile }` |
+| `claimMission { id }` | `missionPaid { ... }`, then `profile` |
+| `filmDone { id, skip }` | nothing; `filmEnd` when the film is over for both |
 | `logout` | `loggedOut` |
 | `getProfile`, `chooseStarter { id }`, `importSave { save }`, `saveDeck { deck, select? }`, `selectDeck { id }`, `deleteDeck { id }`, `claimReward { id }`, `craft { id }` | `profile { profile }` |
 | `queue { mode, deck, fillAi? }`, `queueCancel` | `queued`, `queueLeft`, later `fillOffer { mode, waitedMs }` or `matchStart` |
@@ -85,7 +110,7 @@ One JSON object per WebSocket text message at `/ws`, tagged by `t`. The first me
 | `concede`, `resync` | `matchEnd`, `snap` |
 | `ping { c }`, `ack { n }` | `pong { c, now, n }` |
 
-Server pushes during a match: `tick { tick, d, ev, h? }`, `prompt`, `promptResult`, `opp { connected, graceMs }`, `matchEnd { result, outcome, hash, rating, reward, profile, stats, rematch }`. `stats` is the client's own `MatchStats` (`src/client/stats.ts`: per-side counts, `moments` as the timeline, `bigHit`), folded by the server from every event of the match, so the online result screen can show what the offline one does even after a reconnect. The protocol version is still 1: every change here adds messages or fields (`freeze` and `matchStart.frozen` remain in the types and are never sent or true). Any failure is `error { code, msg, re }` with `re` naming the message it answers.
+Server pushes during a match: `tick { tick, d, ev, h? }`, `prompt`, `promptResult`, `opp { connected, graceMs }`, `film`, `filmEnd`, `matchEnd { result, outcome, hash, rating, reward, profile, stats, rematch, missions }`. `stats` is the client's own `MatchStats` (`src/client/stats.ts`: per-side counts, `moments` as the timeline, `bigHit`), folded by the server from every event of the match, so the online result screen can show what the offline one does even after a reconnect. The protocol version is still 1: every change here adds messages or fields (`freeze` and `matchStart.frozen` remain in the types and are never sent or true). Any failure is `error { code, msg, re }` with `re` naming the message it answers.
 
 ## 7. The browser network client (`src/net/client.ts`), for the client owner
 No React. `new NetClient({ url: defaultServerUrl(location), storage: localStorage })`, then:
@@ -100,7 +125,7 @@ No React. `new NetClient({ url: defaultServerUrl(location), storage: localStorag
 - `--lan` accepts connections from the whole local network; without it the server listens on 127.0.0.1 and ::1 only.
 - Browser origin check: the WebSocket upgrade is refused unless `Origin` is the page this server serves, a localhost dev port (5290, 5173, 4173) or an origin given with `--allow-origin`. The same list decides the CORS header on `/health` and `/api/*`. A missing `Origin` (the bot, any non-browser program) is accepted; the origin check stops other websites, it is not authentication.
 - Input: 256 KiB frame cap at the transport (larger closes that socket), 16 KiB for every message except `importSave`, a schema check that rebuilds each message from known fields, 40 messages a second per connection with a burst of 80 (a client that keeps flooding is closed).
-- Guests are free to create, so a rating can be reset by making a new guest, and sign-up throttling is per address only.
+- Ranked is closed to guests, but a passphrase account is also free to make (40 per address per five minutes), so a rating can still be restarted by making a new account. Sign-up throttling is per address only.
 - Timing judgement subtracts the server-measured round trip, up to 200 ms (section 3); a client that delays its `ack` gains at most that. A bot can press on the mark every time; the server cannot tell a bot from a person.
 - All match information except the pending Strike inputs (the brace, and the attacker's timing) is open by rule (ARCH-5, VIEW-1), so there is no fog to leak; the opponent's deck is visible from the first view.
 - Accounts are one JSON file with no encryption at rest. scrypt hashes resist offline guessing only as far as the passphrase is strong.
@@ -113,6 +138,9 @@ No React. `new NetClient({ url: defaultServerUrl(location), storage: localStorag
 - `tests/server/security.test.ts`: `a private room pairs two players by code ...`; `an illegal command and a command for the other side are rejected`; `... the brace stays hidden until the Strike lands`; `a two-phase Strike keeps the attacker timing from the defender until it lands (VIEW-1 through the server pieces)`; `reconnect mid-match works ...`; `concede ends the match for both; pause does not exist`; `forfeit on timeout ...`; `a deck with unowned cards is refused, and so is an illegal deck`; `fill with AI ...`; `casual queue pairs two players ...`; `malformed and oversized messages do not crash the server`; `a browser page from another site cannot open the socket ...`; `accounts: passphrases are hashed, sessions resume by token, failed sign-ins are throttled`; `import of a local save grants the starter and a capped part of the rest, once`; `health and the page ...`.
 - `tests/server/lobby.test.ts`: `/health carries the CORS header for an allowed origin only, and answers a preflight`; `fill offer: a lone player who did not ask is offered the AI, may decline and is asked again, and accepts with fillAnswer`; `PROG-4: a placed Commander above the lowest tier meets the configured AI level`; `rematch: both stay paired after a room match, one asks, the other agrees, and a new match starts with the same decks`; `rematch: a player who leaves or queues elsewhere ends the offer for the other`; `deck edits: save, rename by saving the same id, select and delete are checked against deckErrors and ownership`; `--tick-ms and --allow-origin are read from the command line`.
 - also in `tests/server/lobby.test.ts`: `fillAnswer accept: matchStart arrives within about one tick, not after another wait`; `queueing again with fillAi after the offer (what the client sends on "accept") starts at once and does not restart the wait`; `queueing again with fillAi before the wait is over keeps the time already waited`.
+- `tests/server/films.test.ts`: `a landed Strike holds the clock for both until both screens report the film done; no tick is skipped and the replay still verifies`; `either player can skip: the film ends for both, not before filmSkipAfterMs, and names who skipped`; `a client that never answers cannot freeze the match: the hard cap resumes it`; `a player who drops during a film is not waited for, and the forfeit clock still runs`; `clients that do not play films are never paused, and one that does is not held by one that does not`.
+- `tests/server/accounts.test.ts`: `a guest cannot queue ranked ...`; `a guest takes a name and a passphrase, keeps its cards and decks, and may then play ranked; the passphrase signs in`; `PROG-2 Tactics gate follows the data flag ...`; `stored matches are pruned to matchesKeep, oldest first`; `matchStart after a reconnect carries the open ring with the time left and its mark where it was`.
+- `tests/server/missions.test.ts`: `a match conceded too early to give a card moves no mission`; `a finished match counts for both players; a finished mission is paid once, by the server`; `no client message can set mission progress ...`.
 - `tests/net/net.test.ts`: delta round trips, a whole AI match streamed as deltas with equal hashes, the message schema, timing judgement, and the browser client against a real server (sign-in, token, latency, reconnect with backoff back into its match).
 
 Soak: `npx tsx tools/server/soak.ts --matches 20` (20 concurrent bot-versus-bot matches at the real 10 Hz, 40 bots in the same process as the server). Result of the last run:
@@ -132,26 +160,30 @@ Soak: `npx tsx tools/server/soak.ts --matches 20` (20 concurrent bot-versus-bot 
 At 0.27 ms a step, 20 matches use about 5% of one core's 100 ms tick budget. The real-time table above is from before the two-phase Strike. After it, the same soak at a 5 ms tick (`--tick-ms 5`) finished 20 matches in 16.3 s: 49,839 ticks, mean step 0.16 ms (worst 75.7 ms), 716 bytes per player per tick, RSS peak 260 MB, 0 view hash mismatches, 20 of 20 stored matches replay to their hash. The real-time soak was not run again.
 
 ## 10. Known gaps
-- The client does not yet use `fillOffer` / `fillAnswer`, `rematch`, `selectDeck` or `matchEnd.stats`; they are there for it (section 11).
+- **The client does not play Strike films online yet.** The server side is done and tested with bots; the pause only happens for a client that sends `hello { films: true }` and answers `filmDone` (section 11, request 1). Until then an online match in two windows runs with the standard cut and no pause.
+- The client does not yet show that ranked is closed to guests (the server's refusal appears as the lobby's error line) and has no screen for `upgrade` or for online missions.
+- Docker is not installed on the development PC: the `Dockerfile` and compose file were not built or run (section 13 and `docs/deploy.md`).
 - The attacker's ring is 1300 ms inside a 2000 ms hold, and the Strike resolves as soon as both inputs are in, so a defender who waits for their own mark is never cut short, but one who has not pressed when the window ends is unbraced.
 - PROG-4 is applied to fill matches only (lowest tier meets the `easy` AI). Its "the lowest tier plays AI only" is not applied to the queues: with two people on a home network it would stop them meeting. Seasons, spectating, missions and card mastery (PROG-3, PROG-5) are not on the server.
 - The Tactics level gate (TAC-3) is off on purpose, matching the client's data flag; ownership is enforced.
-- A ring re-sent after a reconnect (`matchStart.prompt`) is implemented but has no test of its own.
 - Fill-in AI opponents use a random starter deck. HANDI-1 (per-side handicap) is not used.
 - One process, one core: no horizontal scaling, and all account data is held in memory.
-- Stored matches are never pruned.
+- Only the newest 2000 stored matches are kept (`matchesKeep`); older files are deleted as new ones are written.
 
 ## 11. Requests to other owners
-**Engine:** none open. The two-phase Strike, the concede command, the view stripping and the handicap all landed (rules v0.4) and the server uses the first three.
+**Engine:** none open. Joint Strike and Overdrive are carried (section 3, "Joint Strike and Overdrive"). Any further command type needs one line in `cleanCommand` (`src/net/protocol.ts`), which rebuilds every command from known fields and drops the rest. The two-phase Strike, the concede command, the view stripping and the handicap all landed (rules v0.4) and the server uses the first three.
 
 **Client**
-1. `fillOffer` is the server's word that the wait is over: show the AI offer from `client.fillOffer` and answer with `client.answerFill(true | false)` instead of queueing again with `fillAi`.
-2. Rematch: when `matchEnd.rematch` is true show the button; `client.rematch(true)` asks or agrees, `client.rematch(false)` declines, `client.rematchState` / `on('rematch')` gives `waiting`, `offered` (with `by`), `declined`, `expired`; the new match arrives as `matchStart`.
-3. Result screen: `matchEnd.stats` (and `NetMatch.stats` after the end) is the full `MatchStats` with the timeline in `moments`.
-4. Deck editor: `saveDeck`, `selectDeck`, `deleteDeck` (section 4); every answer is the new `Profile`.
-5. `held` is now the engine's hold (`state.hold !== null`); both rings arrive as `prompt` inside it. `onFreeze` never fires.
-6. `server/config.ts` repeats the ring numbers of `src/client/match/controller.ts` (`RING`: sweet 0.78, perfect 0.07, good 0.17, 1300 ms). If the ring's feel changes, change both, or move `RING` to a shared file.
-7. The server imports `src/client/progress.ts`, `src/client/data.ts`, `src/client/save.ts` (for `migrate`) and `src/client/stats.ts` read-only. Keep them free of DOM and React imports.
+1. **Strike films online (D31).** Three hooks, all in `src/net`:
+   - make the client with `new NetClient({ ..., films: true })`;
+   - `match.onFilm = (f) => ...` (`f.side`, `f.slot`: whose Strike; `f.maxMs`, `f.skipAfterMs`): turn the scene's signatures on for network play, play that Strike's film, and treat the match as held (`match.film` is non-null, `alpha()` is 0);
+   - call `match.filmDone()` when the film hands back (at once when no film is shown) and `match.filmDone(true)` when the player skips after the hit. `match.onFilmEnd` (`why`: `done`, `skip`, `cap`, `ended`; `by`) is the moment to cut a film short because the other player skipped or the cap passed. After a reconnect `matchStart.film` says a film is still holding the clock.
+   `OnlineDriver` needs to pass these through (`NetMatchLike` has no film members yet).
+2. Ranked for guests: disable Ranked when `profile.guest` and offer `client.upgrade(name, pass)` (it answers the new `Profile`; errors are `name`, `pass`, `auth`).
+3. Online missions: `client.profile.missions` with `board()`, `matchEnd.missions` for the debrief, `client.claimMission(id)` (answers what was paid). Keep `src/client/missions.ts` free of DOM and React imports: the server imports it.
+4. `fillOffer` / `answerFill`, `rematch`, `selectDeck`, `matchEnd.stats`: as before (sections 4 and 5), where not already used.
+5. `server/config.ts` repeats the ring numbers of `src/client/match/controller.ts` (`RING`: sweet 0.78, perfect 0.07, good 0.17, 1300 ms). If the ring's feel changes, change both, or move `RING` to a shared file.
+6. The server imports `src/client/progress.ts`, `data.ts`, `save.ts` (for `migrate`), `stats.ts` and `missions.ts` read-only.
 
 ## 12. Playtest run log (two windows, real browsers)
 Run on the build of this commit with `tools/server/playtest.ts`, which clicks through the client's own screens in two separate Chromium contexts (two windows that share nothing) against `npm run server` serving `dist/`. Both seats were flown by the client's debug autopilot (`?autoplay=1`), in real time at 10 Hz. The server's data went to a scratch folder with `--data`, not `server/data/`. To repeat it: `npm run build`, `npm run server -- --data <scratch>/data`, then `npx tsx tools/server/playtest.ts play --url http://localhost:5295 --work <scratch>`, restart the server, then the same with `verify`.
@@ -176,3 +208,16 @@ Strikes without a timing, explained: in that run 4 of the 11 Strikes got no timi
 Nothing was changed in the timing rules. The server now writes that `timing rings` line for every match, so a hand playtest shows at once whether a person's presses land. If they do not on a real GPU, the first thing to try is a longer attacker ring (`strikeMs` in `server/config.ts`, up to the 2000 ms hold).
 
 Not exercised in this run: the two-machine `--lan` path (it needs the Windows firewall prompt answered by the owner), rooms, rematch and the AI fill offer (covered by `tests/server/lobby.test.ts` only, since the client does not use the new messages yet).
+
+## 13. Deploy-ready (D35)
+`Dockerfile`, `docker-compose.yml`, `.dockerignore` and `docs/deploy.md` (settings, a local container run, three kinds of host, what to know before it faces the internet). New for it:
+- `npm run build:server` bundles the server into one file (`server/build/server.mjs`, gitignored) that plain Node runs without `node_modules`.
+- Environment settings: `BL_PORT` or `PORT`, `BL_HOST`, `BL_DATA`, `BL_DIST`, `BL_ALLOW_ORIGINS`, `BL_TRUST_PROXY`, `BL_QUIET` (`server/config.ts`; the command line wins).
+- A page served on a default port (behind a host's HTTPS) now opens its socket on the same address (`wss://host/ws`), not on port 5295.
+
+**Docker is not installed on the development PC, so the image was not built and the container was not run.** What its runtime stage holds was run in its place: a folder outside the repo with only `server.mjs` and the built `dist/`, started with `node server.mjs` and the image's environment variables. Against that process:
+- `/health` answered, `/` served the game, and an origin named in `BL_ALLOW_ORIGINS` got its CORS header;
+- two bots that play films flew a full real-time casual match: 180 s of match time, 14 Strike films played and ended by both reporting done, 28 timing rings sent and 28 pressed in time, replay stored;
+- the two-window browser run of section 12 (`tools/server/playtest.ts play`, two passphrase accounts, ranked, real time) passed against it: the tab of window 2 closed and came back into the same match, time ran out at 48.1% to 35.1% hull, the winner went 1000 to 1024 and picked one of three cards (12 to 13 copies), the loser stayed at 1000 and got a card, no page errors. The browsers did not pause for films: the client does not ask for them yet (section 11, request 1).
+
+A fast soak after these changes (`tools/server/soak.ts --matches 20 --tick-ms 5`): 20 of 20 matches finished, step time mean 0.14 ms, 0 view-hash mismatches, 0 replays that fail to reproduce their hash, with the AI's joint Strikes and Overdrive in play.
