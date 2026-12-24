@@ -111,7 +111,7 @@ test('Overdrive: locked until Surge, then ready with its cost, running with a co
   const surged = await page.evaluate(() => { const b = (window as unknown as W).__blc; b.autopilot(true); for (let i = 0; i < 400 && !b.state()!.ended; i++) { b.advance(0.5); if (b.state()!.surge) { b.autopilot(false); return true } } return false })
   expect(surged).toBe(true)
   // Supply comes back by itself while the hand is left alone
-  const ok = await page.evaluate(() => { const b = (window as unknown as W).__blc; for (let i = 0; i < 200 && !b.state()!.ended; i++) { if (!b.state()!.hold && b.orders()!.overdrive.available) { b.freeze(true); return true } b.advance(0.2) } return false })
+  const ok = await page.evaluate(() => { const b = (window as unknown as W).__blc; for (let i = 0; i < 200 && !b.state()!.ended; i++) { if (!b.state()!.hold && b.orders()!.overdrive.available) { b.freeze(true); return true } b.advance(0.2) } return JSON.stringify({ ended: b.state()!.ended, od: b.orders()!.overdrive }) })
   expect(ok).toBe(true)
   const od = (await orders(page)).overdrive
   await expect(plate).toHaveAttribute('data-phase', 'ready')

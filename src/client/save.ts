@@ -15,7 +15,7 @@ export const SAVE_VERSION = 4
 
 export type Quality = 'high' | 'medium' | 'low'
 export type AiLevel = 'easy' | 'normal' | 'hard'
-export interface Settings { quality: Quality; master: number; music: number; effects: number; reducedMotion: boolean; colourSafe: boolean }
+export interface Settings { quality: Quality; master: number; music: number; effects: number; reducedMotion: boolean; colourSafe: boolean; /** automatic close-ups: the camera goes to a machine as it is destroyed and to a Bastion as it falls */ closeUps: boolean }
 export interface DraftSortie { rig?: string; operator?: string }
 export interface DeckDraft { sorties: DraftSortie[]; tactics: { main?: string; sub?: string } }
 export interface SavedDeck { id: string; name: string; draft: DeckDraft }
@@ -61,7 +61,7 @@ export const deckFromDraft = (d: DeckDraft): Deck => ({
   tactics: { ...(d.tactics.main ? { main: d.tactics.main } : {}), ...(d.tactics.sub ? { sub: d.tactics.sub } : {}) },
 })
 
-export const defaultSettings = (): Settings => ({ quality: 'high', master: 0.8, music: 0.6, effects: 0.8, reducedMotion: false, colourSafe: false })
+export const defaultSettings = (): Settings => ({ quality: 'high', master: 0.8, music: 0.6, effects: 0.8, reducedMotion: false, colourSafe: false, closeUps: true })
 export const freshSave = (): SaveData => ({
   v: SAVE_VERSION, commander: '', starter: null, decks: [], selectedDeck: null, settings: defaultSettings(), history: [], coachSeen: [], coachOff: false, match: null,
   collection: {}, parts: 0, rewardRng: 0, pendingReward: null, ladder: { cleared: 0 }, xp: 0, missions: emptyMissions(),
@@ -148,7 +148,7 @@ export function migrate(raw: unknown): SaveData {
     settings: {
       quality: q === 'high' || q === 'medium' || q === 'low' ? q : base.settings.quality,
       master: num01(st.master, base.settings.master), music: num01(st.music, base.settings.music), effects: num01(st.effects, base.settings.effects),
-      reducedMotion: st.reducedMotion === true, colourSafe: st.colourSafe === true,
+      reducedMotion: st.reducedMotion === true, colourSafe: st.colourSafe === true, closeUps: st.closeUps !== false,
     },
     history: (Array.isArray(o.history) ? o.history : []).filter(isObj).slice(-50) as unknown as HistoryEntry[],
     coachSeen: (Array.isArray(o.coachSeen) ? o.coachSeen : []).filter((x): x is string => typeof x === 'string'),

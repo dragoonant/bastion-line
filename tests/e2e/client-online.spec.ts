@@ -123,6 +123,30 @@ test('two guests meet in a private room, fly the match to the end, and both get 
   await b.page.getByTestId('room-join').click()
   await expect(a.page.getByTestId('hand')).toBeVisible({ timeout: 90_000 })
   await expect(a.page.getByTestId('match-loading')).toHaveCount(0, { timeout: 90_000 })
+  // The room's owner plays by hand: every brace ring the server opens on that screen is watched from inside the page
+  // (is it drawn, is it the thing under the pointer) and answered with Space, as a player would.
+  await a.page.evaluate(() => {
+    interface Seen { n: number; drawn: number; onTop: number; title: string; pressedAt: number; sent: boolean; result: string | null; killCam: number }
+    const w = window as unknown as { __braces: Seen[]; __blc: { ui(): { aim: { kind: string; startedAt: number; duration: number; pressed?: boolean; result?: string | null } | null; killCam: boolean } } }
+    w.__braces = []
+    let cur: Seen | null = null
+    setInterval(() => {
+      const ui = w.__blc.ui(), aim = ui.aim
+      if (!aim || aim.kind !== 'brace') { if (cur) { w.__braces.push(cur); cur = null } return }
+      const r = document.querySelector<HTMLElement>('[data-testid=timing-ring]')
+      const bx = r?.getBoundingClientRect()
+      const top = bx ? document.elementFromPoint(bx.x + bx.width / 2, bx.y + bx.height / 2) : null
+      cur ??= { n: 0, drawn: 0, onTop: 0, title: r?.querySelector('.ring-title')?.textContent ?? '', pressedAt: -1, sent: false, result: null, killCam: 0 }
+      cur.n++
+      if (r && bx && bx.width > 100 && getComputedStyle(r).opacity === '1' && bx.x >= 0 && bx.y >= 0 && bx.right <= innerWidth && bx.bottom <= innerHeight) cur.drawn++
+      if (top?.closest('.ringwrap, .presscatch')) cur.onTop++
+      if (ui.killCam) cur.killCam++
+      const p = (performance.now() - aim.startedAt) / aim.duration
+      if (cur.pressedAt < 0 && !aim.result && p >= 0.3) { cur.pressedAt = p; window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true })) }
+      if (aim.pressed) cur.sent = true
+      if (aim.result) cur.result = aim.result
+    }, 40)
+  })
 
   // the room's owner launches one unit by click-to-arm on their own side of the field (the server's clock is already running)
   // While a Strike's cut-in or film has the camera the lit stretch is not where a click can reach it: the launch is
@@ -176,6 +200,12 @@ test('two guests meet in a private room, fly the match to the end, and both get 
   // the launched unit is an enemy unit on the other player's screen
   await expect.poll(() => b.page.evaluate((s) => (window as unknown as { __blc: { state(): { sides: { B: { sorties: { status: string }[] } } } } }).__blc.state().sides.B.sorties[s]!.status, slot)).not.toBe('ready')
 
+  // a stray Esc with nothing armed opens the match menu (never over an open ring, so it may take a moment); the
+  // field is live behind it, so the next play key closes the menu instead of being lost in it
+  for (let i = 0; i < 40 && !(await a.page.getByTestId('pause-menu').count()); i++) { await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(250) }
+  await expect(a.page.getByTestId('pause-menu')).toBeVisible()
+  await a.page.keyboard.press('q')
+  await expect(a.page.getByTestId('pause-menu')).toHaveCount(0)
   // no pause online: the menu says so and the clock keeps running behind it
   await a.page.getByTestId('pause').click()
   await expect(a.page.getByTestId('pause-note')).toContainText('cannot be paused')
@@ -226,6 +256,13 @@ test('two guests meet in a private room, fly the match to the end, and both get 
   // to the end: the autopilot wins against a side that launched once
   // the after-action sheet first (the server's statistics, in each reader's own terms), then the verdict
   for (const p of [a.page, b.page]) await expect(p.getByTestId('online-after-action')).toBeVisible({ timeout: 300_000 })
+  // the defender's rings: each one the server opened was drawn inside the window and on top, no kill-cam ever had the
+  // field of this network match, and a Space press on a ring reached the server
+  const braces = await a.page.evaluate(() => (window as unknown as { __braces: { n: number; drawn: number; onTop: number; title: string; pressedAt: number; sent: boolean; killCam: number }[] }).__braces)
+  expect(braces.length, 'the hand-played seat was sent at least one brace ring').toBeGreaterThan(0)
+  for (const r of braces) { expect(r.drawn, JSON.stringify(r)).toBeGreaterThan(0); expect(r.onTop, JSON.stringify(r)).toBeGreaterThan(0); expect(r.killCam).toBe(0); expect(r.title).toContain('Brace!') }
+  expect(braces.some((r) => r.sent), JSON.stringify(braces)).toBe(true)
+  expect(await a.page.evaluate(() => (window as unknown as { __blc: { ui(): { killCam: boolean } } }).__blc.ui().killCam)).toBe(false)
   const held = await Promise.all([a.page, b.page].map((p) => p.evaluate(() => (window as unknown as { __films: { ms: number; ticks: number }[] }).__films)))
   // both screens were shown films, and the match stood still for each one that ran a second or more (10 ticks otherwise)
   for (const h of held) {
@@ -262,7 +299,14 @@ test('two guests meet in a private room, fly the match to the end, and both get 
     await expect(win.getByTestId('online-lobby')).toBeDisabled()
     await expect(win.locator('[data-testid^="oreward-"][data-card]')).toHaveCount(3)
     const cards0 = await win.evaluate(() => Object.keys((window as unknown as { __blc: { online(): { profile: { collection: Record<string, number> } } } }).__blc.online().profile.collection).length)
+    await expect(win.getByTestId('online-lobby')).toHaveText('Choose a card above first')
     await win.getByTestId('oreward-1').click()
+    // the pick registers: the face is marked, its own button names it, and the sheet's main button can keep it too
+    await expect(win.getByTestId('oreward-1')).toHaveAttribute('aria-pressed', 'true')
+    await expect(win.getByTestId('oreward-confirm')).toBeEnabled()
+    await expect(win.getByTestId('oreward-confirm')).toContainText('Keep ')
+    await expect(win.getByTestId('online-lobby')).toBeEnabled()
+    await expect(win.getByTestId('online-lobby')).toContainText('and go to the lobby')
     await shot(win, '17-reward-pick-winner')
     await win.getByTestId('oreward-confirm').click()
     await expect(win.getByTestId('claimed-card')).toBeVisible()

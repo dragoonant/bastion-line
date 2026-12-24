@@ -18,9 +18,11 @@ function Face({ id, scale }: { id: string; scale: number }) {
 }
 
 /** The three faces the server put on offer for a win. The pick goes to the server; the profile it answers with is the truth. */
-export function OnlineRewardPick({ scale = 0.56 }: { scale?: number }) {
+export function OnlineRewardPick({ scale = 0.56, picked, onPick }: { scale?: number; /** the chosen face, when the screen around this keeps it (its own buttons then know a card is chosen) */ picked?: string | null; onPick?: (id: string) => void }) {
   const { profile, claim, busy, error } = useOnline()
-  const [sel, setSel] = useState<string | null>(null)
+  const [own, setOwn] = useState<string | null>(null)
+  const sel = picked !== undefined ? picked : own
+  const setSel = (id: string): void => { setOwn(id); onPick?.(id) }
   const pending = profile?.pendingReward
   if (!profile || !pending) return null
   return (
@@ -32,7 +34,7 @@ export function OnlineRewardPick({ scale = 0.56 }: { scale?: number }) {
           const have = profile.collection[id] ?? 0
           const r = cardOf(id)?.rarity ?? 'line'
           return (
-            <div key={id} role="button" tabIndex={0} className={`rw r-${r}` + (sel === id ? ' on' : '')} data-testid={`oreward-${i}`} data-card={id}
+            <div key={id} role="button" tabIndex={0} className={`rw r-${r}` + (sel === id ? ' on' : '')} aria-pressed={sel === id} data-testid={`oreward-${i}`} data-card={id}
               onClick={() => { cue('ui.arm'); setSel(id) }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSel(id) } }}>
               <Face id={id} scale={scale} />
               <span className={'rw-tag' + (have > 0 ? ' dup' : '')}>{have > 0 ? `Own ${have}` : 'New card'}</span>
@@ -58,9 +60,10 @@ function cause(reason: string, o: 'win' | 'loss' | 'draw', foe: string, mine: nu
 }
 
 export function OnlineResult({ start = 'numbers' }: { /** which sheet is up first: the after-action numbers, or the verdict with the reward */ start?: 'numbers' | 'verdict' }) {
-  const { last, profile, toLobby, rematch, canRematch, rematchState, answerRematch, leave } = useOnline()
+  const { last, profile, toLobby, rematch, canRematch, rematchState, answerRematch, leave, claim, busy } = useOnline()
   music('result')
   const [debrief, setDebrief] = useState(start === 'verdict')
+  const [pick, setPick] = useState<string | null>(null)
   const myDeck = useApp((a) => a.meta?.deckA ?? null)
   const o = last?.end.outcome
   useEffect(() => { if (last && last.end.reward.levelAfter > last.end.reward.levelBefore) cue('progress.levelup') }, [last])
@@ -135,10 +138,12 @@ export function OnlineResult({ start = 'numbers' }: { /** which sheet is up firs
           <div className="bar foot">
             <button className="btn" data-testid="online-title" onClick={() => { cue('ui.back'); leave() }}>Title</button>
             {mode === 'room' && !pending && <button className="btn" disabled={!!pending} data-testid="online-rematch" onClick={() => { cue('ui.confirm'); void rematch() }}>{canRematch && end.rematch !== false ? 'Rematch in this room' : 'Rematch: open a new room'}</button>}
-            <button className="btn stamp" disabled={!!pending} data-testid="online-lobby" onClick={() => { cue('ui.confirm'); toLobby() }}>{pending ? 'Pick your card first' : 'Back to the lobby'}</button>
+            <button className="btn stamp" disabled={!!pending && (!pick || busy)} data-testid="online-lobby" data-step={pending ? (pick ? 'keep' : 'choose') : 'go'}
+              onClick={() => { cue('ui.confirm'); if (pending && pick) void claim(pick).then(() => { if (!useOnline.getState().profile?.pendingReward) toLobby() }); else toLobby() }}>
+              {pending ? (pick ? `Keep ${nameOf(pick)} and go to the lobby` : 'Choose a card above first') : 'Back to the lobby'}</button>
           </div>
         </div>
-        {pending && <OnlineRewardPick />}
+        {pending && <OnlineRewardPick picked={pick} onPick={setPick} />}
       </div>
     </div>
   )

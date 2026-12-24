@@ -15,21 +15,22 @@ import { createMatch, query, tn, type GameEvent, type Setup } from '../../src/en
 
 const setup = (seed: number, a = 0, b = 1): Setup => ({ seed, env: 'orbit', decks: { A: starters[starterIds[a]!]!, B: starters[starterIds[b]!]! }, cards: db })
 
-/** Flies both sides on the AI until side A has a legal Joint Strike, then hands side A to the test. */
+/** A match staged for a Joint Strike: every machine stands in lane 1 at mid-field with a full gauge on side A, so the
+ *  first starter with a linked pair has a legal one. (Staged, not flown: a balance pass must not decide whether a
+ *  client test finds its pair.) Side A is then the test's to command. */
 function untilJoint(): { sim: MatchSim; a: number; b: number; seen: GameEvent[] } {
-  for (let d = 0; d < starterIds.length; d++) for (let seed = 1; seed < 10; seed++) {
-    const sim = MatchSim.start(setup(seed, d, (d + 1) % starterIds.length), 'normal', 3)
-    sim.autopilot = true
+  for (let d = 0; d < starterIds.length; d++) {
+    const sim = MatchSim.start(setup(1, d, (d + 1) % starterIds.length), 'normal', 3)
+    const s = sim.state, mid = tn(s, 'field.length') / 2
+    for (const side of ['A', 'B'] as const) for (const u of s.sides[side].sorties) Object.assign(u, { status: 'field', lane: 0, x: side === 'A' ? mid - 2 : mid + 2, transit: 0, recover: 0, landed: -100000, hp: u.def.maxHp })
+    s.sides.A.strike = tn(s, 'strike.maxSegments') * 1000
     const seen: GameEvent[] = []
-    for (let i = 0; i < 3000 && !sim.ended; i++) {
-      if (!sim.state.hold) {
-        const j = query.jointStrikes(sim.state, 'A')[0]
-        if (j) { sim.autopilot = false; return { sim, a: j.a, b: j.b, seen } }
-      }
-      seen.push(...sim.tick())
-    }
+    for (let i = 0; i < 3 && !sim.ended; i++) seen.push(...sim.tick())
+    if (sim.state.hold) continue
+    const j = query.jointStrikes(sim.state, 'A')[0]
+    if (j) return { sim, a: j.a, b: j.b, seen }
   }
-  throw new Error('no starter match reached a legal Joint Strike')
+  throw new Error('no starter deck has a pair for a Joint Strike')
 }
 function untilSurge(): MatchSim {
   const sim = MatchSim.start(setup(3), 'easy', 3)
@@ -76,7 +77,10 @@ describe('Joint Strike in the client (JOINT-1)', () => {
     const s = JSON.parse(JSON.stringify(sim.state)) as typeof sim.state
     s.sides.A.strike = 0
     expect(query.jointStrikes(s, 'A')).toHaveLength(0)
-    const row = jointRows(s).find((r) => r.a === a && r.b === b)!
+    // the panel keeps its rows short: with several pairs near enough, this one is among them or others stand for it
+    const rows = jointRows(s)
+    expect(rows.length).toBeGreaterThan(0)
+    const row = rows.find((r) => r.a === a && r.b === b) ?? rows[0]!
     expect(row.legal).toBe(false); expect(row.reason).toBe('not enough segments')
     expect(whyNot(row.reason!)).toBe('Not enough Strike segments.')
     for (const r of ['different lanes', 'not linked', 'too far apart', 'already used', 'not unlocked']) expect(whyNot(r), r).not.toBe(r.charAt(0).toUpperCase() + r.slice(1) + '.')

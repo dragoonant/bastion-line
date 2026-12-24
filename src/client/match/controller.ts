@@ -14,6 +14,7 @@ import { localDriver, resumeLocalDriver, type DriverEnd, type MatchDriver } from
 import { debug, useApp } from '../store'
 import { callout, whyNot } from '../text'
 import { setFieldLength } from './field'
+import { closeUpAllowed } from './closeups'
 import { initialUi, useMatch, type Aim, type FeedItem, type InboundMark } from './store'
 
 /** Timing-ring feel (input skill, not rules): where the ring meets the mark and how wide each band is, as a share of the ring's run. */
@@ -74,6 +75,10 @@ export class MatchController {
   private cineTimer = 0
   /** a ring for a Strike that opened while a signature played: it opens when the signature hands back */
   private pendingAim: Aim | null = null
+  /** when the last close-up or Strike film gave the camera back (ms, page clock) */
+  private closeUpAt = -1e9
+  /** automatic close-ups of this match: taken, and turned down by `allowCloseUp` (debug and tests) */
+  readonly closeUps = { shown: 0, passed: 0 }
   /** D31, network play: the server is holding the clock for a Strike film until this screen reports it over */
   private filmOpen = false
   /** debug and tests: films the server announced, and how each was reported back */
@@ -110,9 +115,11 @@ export class MatchController {
     r.onPrompt = (p) => {
       window.clearTimeout(this.aimTimer)
       cue(p.kind === 'brace' ? 'brace.prompt' : 'strike.windup')
-      // the prompt names only the lead: a ring that follows this screen's own Joint Strike request says so
+      // the server names the second Sortie of a Joint Strike on both rings; an older server names only the lead, and
+      // then a ring that follows this screen's own Joint Strike request still says so
       const j = this.jointAsked
-      const joint = p.kind === 'strike' && j && j.a === p.slot && performance.now() - j.at < 4000 ? { joint: true, partner: j.b } : {}
+      const joint = p.partner !== undefined ? { joint: true, partner: p.partner }
+        : p.kind === 'strike' && j && j.a === p.slot && performance.now() - j.at < 4000 ? { joint: true, partner: j.b } : {}
       if (p.kind === 'strike') this.jointAsked = null
       useMatch.setState({ aim: { kind: p.kind, slot: p.slot, name: p.name, startedAt: performance.now(), duration: p.durationMs, result: null, ...joint }, targeting: null })
       if (p.kind === 'brace') this.markCoach('brace')
@@ -159,6 +166,7 @@ export class MatchController {
     // signature attacks hold the clock while they play: only a local match can wait for them
     h.rt.signatures = (this.driver.canHold && !this.driver.remote) || !!this.driver.remote?.films // online: the server holds the clock (D31)
     h.rt.sigSkip = true
+    h.rt.closeUpGate = (kind) => this.allowCloseUp(kind)
     h.rt.onFollowChange = () => useMatch.setState({ following: null })
     h.rt.pushFrame(this.adapter.frame(this.driver.state))
     useMatch.setState({ ready: true })
@@ -212,6 +220,7 @@ export class MatchController {
     window.clearTimeout(this.cineTimer)
     if (!this.cineHold) return
     this.cineHold = false
+    this.closeUpAt = performance.now()
     this.last = performance.now()
     this.syncFrozen()
     this.filmOver()
@@ -598,11 +607,25 @@ export class MatchController {
     useMatch.setState({ paused: on, targeting: null })
     if (on) this.saveSnapshot()
   }
+  /** a Strike cut-in gave the camera back: the next automatic close-up waits its gap from here */
+  shotOver(): void { this.closeUpAt = performance.now() }
+  /** The scene asks before each automatic close-up (a kill-cam, a Bastion's fall): see `closeUpAllowed` for the rule. */
+  allowCloseUp(kind: 'kill' | 'bastion'): boolean {
+    const ui = useMatch.getState()
+    const ok = closeUpAllowed({
+      kind, enabled: useApp.getState().save.settings.closeUps, remote: !!this.driver.remote, finished: this.finished,
+      busy: !!ui.aim || !!ui.anchors || !!this.pendingAim || !!this.driver.state.hold || this.cineHold || this.filmOpen || this.deathHold,
+      aiming: !!ui.targeting, sinceLastMs: performance.now() - this.closeUpAt,
+    })
+    if (ok) { this.closeUps.shown++; this.closeUpAt = performance.now() } else this.closeUps.passed++
+    return ok
+  }
   /** The scene's kill-cam holds the field: the match clock stops until the dying machine is gone. A network
    *  match cannot stop the server's clock, so there the scene only hides the field. */
   setDeathHold(on: boolean): void {
     if (on === this.deathHold) return
     this.deathHold = on
+    if (!on) this.closeUpAt = performance.now()
     useMatch.setState({ killCam: on })
     if (this.finished) return
     // a debug fast-forward (?speed above 1) runs through kills: the hold is for play at the real pace

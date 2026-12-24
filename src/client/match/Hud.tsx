@@ -248,7 +248,7 @@ export function PauseMenu({ onSettings }: { onSettings: () => void }) {
           <span><kbd>1</kbd>-<kbd>5</kbd> arm or select a card</span><span><kbd>Q</kbd> <kbd>E</kbd> or <kbd>←</kbd> <kbd>→</kbd> lane</span>
           <span><kbd>←</kbd> <kbd>→</kbd> move the launch point</span><span><kbd>Space</kbd> confirm, press the ring, brace</span>
           <span><kbd>S</kbd> Strike</span><span><kbd>A</kbd> ability, <kbd>R</kbd> relocate (selected card)</span>
-          <span><kbd>Z</kbd> <kbd>X</kbd> main and sub Tactic</span><span><kbd>Esc</kbd> cancel or pause</span>
+          <span><kbd>Z</kbd> <kbd>X</kbd> main and sub Tactic</span><span><kbd>Esc</kbd> cancel what is armed; with nothing armed, this menu</span>
           <span>Right-click or hold: inspect a card or unit</span>
           <span>Drag the field (left or right button): move the camera</span><span>Middle- or Shift+drag, <kbd>[</kbd> <kbd>]</kbd>: turn it</span>
           <span>Wheel, pinch or <kbd>-</kbd> <kbd>=</kbd>: zoom; <kbd>C</kbd> resets</span><span>Tap a machine: follow it</span>

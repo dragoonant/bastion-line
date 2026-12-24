@@ -27,6 +27,11 @@ test('plays a match from the title to the result, and Continue appears after a r
   await page.setViewportSize({ width: 1280, height: 720 })
   await toMatch(page, 'quality=low&coach=0&seed=7')
   void blc
+  // the loading veil lifts on the finished field: every Carrier and Bastion already wears its model, none a block stand-in
+  expect(await page.evaluate(() => {
+    const rt = (window as unknown as { __blc: { ctl(): { handle: { rt: { structs: Map<string, { mdl: unknown }> } } } } }).__blc.ctl().handle.rt
+    return [...rt.structs.values()].map((s) => s.mdl !== null)
+  })).toEqual([true, true, true, true, true, true])
 
   // give the Supply meter time to cover the first card, then launch it by click-to-arm
   await page.evaluate(() => (window as unknown as { __blc: Blc }).__blc.advance(12))
@@ -39,6 +44,34 @@ test('plays a match from the title to the result, and Continue appears after a r
   const box = (await page.locator('[data-testid^="zone-"]:not(.no) polygon').first().boundingBox())!
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await expect(page.getByTestId('placement-ghost')).toContainText(/Lands in|Launch here/)
+  // Esc takes back the armed card and does not open the menu; with nothing armed it opens the menu, and closes it again
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('field-overlay')).toHaveCount(0)
+  await expect(page.getByTestId('pause-menu')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('pause-menu')).toBeVisible()
+  // Settings from the menu: automatic close-ups are on by default, the switch is saved, and Esc steps back one sheet at a time
+  await page.getByTestId('pause-menu').getByRole('button', { name: 'Settings' }).click()
+  const closeUps = page.getByTestId('set-closeUps')
+  await expect(closeUps).toHaveClass(/\bon\b/)
+  await closeUps.click()
+  await expect(closeUps).not.toHaveClass(/\bon\b/)
+  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('bl-save')!) as { settings: { closeUps: boolean } }).settings.closeUps)).toBe(false)
+  await closeUps.click()
+  await expect(closeUps).toHaveClass(/\bon\b/)
+  if (process.env.SHOTS === '1') {
+    await page.setViewportSize({ width: 1600, height: 900 })
+    await page.screenshot({ path: 'docs/status/client/33-settings-close-ups.png' })
+    await page.setViewportSize({ width: 1280, height: 720 })
+  }
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('settings')).toHaveCount(0)
+  await expect(page.getByTestId('pause-menu')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('pause-menu')).toHaveCount(0)
+  await card.click()
+  await expect(page.getByTestId('field-overlay')).toBeVisible()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
   await expect.poll(() => page.evaluate((s) => (window as unknown as { __blc: Blc }).__blc.state()!.sides.A.sorties[s]!.status, slot)).not.toBe('ready')
   await expect(page.getByTestId(`hand-${slot}`)).not.toHaveAttribute('data-status', 'ready')

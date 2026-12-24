@@ -50,7 +50,7 @@ export const sceneCallbacks: SceneCallbacks = {
   // the staged cut-in says where its clear space is: the timing rings are drawn there
   onCutAnchors: (a) => {
     const cur = useMatch.getState().anchors
-    if (!a) { if (cur) useMatch.setState({ anchors: null }); return }
+    if (!a) { if (cur) { useMatch.setState({ anchors: null }); ctl()?.shotOver() } return }
     const near = (p: { x: number; y: number; r: number }, q: { x: number; y: number; r: number }): boolean => Math.abs(p.x - q.x) < 2 && Math.abs(p.y - q.y) < 2 && Math.abs(p.r - q.r) < 2
     if (!cur || cur.stage !== a.stage || !near(cur.strike, a.strike) || !near(cur.brace, a.brace)) useMatch.setState({ anchors: { stage: a.stage, strike: { ...a.strike }, brace: { ...a.brace } } })
   },

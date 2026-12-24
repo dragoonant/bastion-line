@@ -18,7 +18,7 @@ import { runTagLayout } from './tagLayout'
 import { DragGhost, Hand } from './Hand'
 import { JointPanel } from './Orders'
 import { Coach, EndBanner, Feed, PauseMenu, StrikeGauge, SupplyGauge, Tactics, TimingRing, Toasts, TopBar, VIEWS } from './Hud'
-import { loadModels } from './models'
+import { loadModels, loadStructures } from './models'
 import { useMatch } from './store'
 import { onlineDriver, useOnline } from '../online/store'
 import { NetBanners } from './NetBanners'
@@ -50,7 +50,6 @@ export function MatchScreen() {
   const placing = useMatch((m) => m.targeting !== null)
   const paused = useMatch((m) => m.paused)
 
-  useEffect(() => { let live = true; void loadModels().then((p) => { if (live) setProvider(p) }); return () => { live = false } }, [])
   // one controller per match; the scene handle may arrive before or after it
   useEffect(() => {
     if (!meta) return
@@ -60,6 +59,15 @@ export function MatchScreen() {
     const c = od ? new MatchController(meta, null, od, { onFinish: () => useOnline.getState().finishMatch() }) : new MatchController(meta, useApp.getState().resume)
     if (od && new URLSearchParams(location.search).get('autoplay') === '1') od.autopilot = true
     return () => c.dispose()
+  }, [meta, matchKey])
+  // the loading veil stays until the machines and both sides' Carrier and Bastion models are in memory: the field is
+  // never shown with block stand-ins that pop into models a second later
+  useEffect(() => {
+    let live = true
+    const c = ctl()
+    const f = c?.adapter.frame(c.driver.state).factions
+    void Promise.all([loadModels(), loadStructures(f ? [f.A, f.B] : [])]).then(([p]) => { if (live) setProvider(p) })
+    return () => { live = false }
   }, [meta, matchKey])
   useEffect(() => { const c = ctl(); if (c && handle && c.handle !== handle) c.attach(handle) }, [handle, meta, matchKey])
   // the player's camera: wheel / pinch zoom, left- or right-drag / two-finger / arrow-key pan, middle- or Shift+drag, a twist
@@ -194,20 +202,32 @@ export function MatchScreen() {
     const key = (e: KeyboardEvent) => {
       const c = ctl()
       if (!c || e.repeat && e.code === 'Space') return
-      if (e.target instanceof HTMLElement && e.target.matches('input, textarea, select')) return
+      // a focused slider keeps its own keys, but Esc still closes the sheet it is on
+      if (e.target instanceof HTMLElement && e.target.matches('input, textarea, select') && e.key !== 'Escape') return
       const ui = useMatch.getState()
       const k = e.key.toLowerCase()
       if (e.key === 'Escape') {
+        // Esc takes back one thing at a time: the settings sheet, the menu, an armed card or order, a followed machine,
+        // a selected card. Only with nothing armed does it open the menu, and never while a timing ring is open (a
+        // slip there would cover the ring; the Menu button still works).
         if (showSettings) { setShowSettings(false); return }
+        if (ui.paused) { c.setPaused(false); return }
+        if (ui.targeting) { c.cancel(); return }
         if (ui.following !== null) { c.unfollow(true); return }
-        if (ui.aim?.kind === 'strike' && !ui.aim.result) c.cancelAim()
-        else if (ui.targeting) c.cancel()
-        else if (ui.selected !== null) useMatch.setState({ selected: null })
-        else c.setPaused(!ui.paused)
+        if (ui.selected !== null) { useMatch.setState({ selected: null }); return }
+        if (ui.aim && !ui.aim.result) return
+        c.setPaused(true)
         return
       }
-      if (!ui.paused && (e.code === 'Space' || e.key === 'Enter') && c.skipSignature()) { e.preventDefault(); return }
-      if (ui.paused || ui.over) return
+      if (showSettings) return
+      // a network match runs on behind its menu: a play key closes the menu and does its job
+      const playKey = (k >= '1' && k <= '5') || e.code === 'Space' || 'sazxjoqe'.includes(k) && k.length === 1
+      let paused = ui.paused
+      if (paused && c.driver.remote && playKey && !ui.over) { c.setPaused(false); paused = false }
+      // an open ring takes the press first: a brace must never be spent on skipping a film
+      if (!paused && !ui.over && (e.code === 'Space' || e.key === 'Enter') && c.press()) { e.preventDefault(); return }
+      if (!paused && (e.code === 'Space' || e.key === 'Enter') && c.skipSignature()) { e.preventDefault(); return }
+      if (paused || ui.over) return
       if (e.code === 'Space' || e.key === 'Enter') {
         e.preventDefault()
         if (c.press()) return

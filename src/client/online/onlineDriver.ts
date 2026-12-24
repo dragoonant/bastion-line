@@ -9,7 +9,7 @@ import type { DriverEnd, DriverPrompt, MatchDriver, RemoteHooks, TickListener } 
 import type { MatchStats } from '../stats'
 import { mirrorCommand, mirrorEvents, mirrorState } from './mirror'
 
-export interface NetPrompt { id: number; kind: 'strike' | 'brace'; slot: number; name: string; durationMs: number; ring: { sweet: number; perfect: number; good: number } }
+export interface NetPrompt { id: number; kind: 'strike' | 'brace'; slot: number; name: string; partner?: number; durationMs: number; ring: { sweet: number; perfect: number; good: number } }
 export interface NetEnd { outcome: 'win' | 'loss' | 'draw'; result: { reason: string } }
 export interface NetMatchLike {
   state: State
@@ -84,7 +84,7 @@ export class OnlineDriver implements MatchDriver {
       if (this.autopilot) this.autoplay()
     }
     net.onPrompt = (p) => {
-      const d: DriverPrompt = { id: p.id, kind: p.kind, slot: p.slot, name: p.name, durationMs: p.durationMs }
+      const d: DriverPrompt = { id: p.id, kind: p.kind, slot: p.slot, name: p.name, ...(p.partner !== undefined ? { partner: p.partner } : {}), durationMs: p.durationMs }
       remote.onPrompt?.(d)
       // the autopilot presses on the mark
       if (this.autopilot) { const t = setTimeout(() => { this.timers.delete(t); net.press(p.kind) }, Math.max(0, p.durationMs * p.ring.sweet)); this.timers.add(t) }

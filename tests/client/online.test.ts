@@ -156,6 +156,15 @@ describe('network driver', () => {
     // the plate reads the same query on the mirrored view as the seat's own
     expect(query.overdrive(d.state, 'A')).toEqual(query.overdrive(net.state, 'B'))
   })
+  it('JOINT-1 online: a ring the server marks with a partner reaches the match screen as a Joint Strike ring, a plain ring without', () => {
+    const net = fakeMatch('B')
+    const d = new OnlineDriver(net)
+    const got: (number | undefined)[] = []
+    d.remote.onPrompt = (p) => got.push(p.partner)
+    net.fire.prompt({ id: 1, kind: 'brace', slot: 2, name: 'Lance', partner: 4, durationMs: 1300, ring: { sweet: 0.78, perfect: 0.07, good: 0.17 } })
+    net.fire.prompt({ id: 2, kind: 'brace', slot: 2, name: 'Lance', durationMs: 1300, ring: { sweet: 0.78, perfect: 0.07, good: 0.17 } })
+    expect(got).toEqual([4, undefined])
+  })
   it('passes the server\'s rings, the opponent status and the end through the remote hooks', () => {
     const net = fakeMatch('B')
     const d = new OnlineDriver(net)

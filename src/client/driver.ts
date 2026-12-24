@@ -14,7 +14,7 @@ export type TickListener = (state: State, events: GameEvent[], prev: State) => v
 export interface DriverSnapshot { state: State; aiRng: number[]; stats: MatchStats }
 
 /** One timing ring opened by whoever runs the clock (a server): the press is judged there, not here. */
-export interface DriverPrompt { id: number; kind: 'strike' | 'brace'; slot: number; name: string; durationMs: number }
+export interface DriverPrompt { id: number; kind: 'strike' | 'brace'; slot: number; name: string; /** the second Sortie when the Strike is a Joint Strike */ partner?: number; durationMs: number }
 /** How a network match ended, in the local player's terms. */
 export interface DriverEnd { outcome: 'win' | 'loss' | 'draw'; reason: string }
 /** What a driver adds when the clock runs somewhere else (network play). The match screen uses these when present:
