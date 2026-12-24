@@ -2,7 +2,7 @@
 
 **Rewrite this file at the end of every milestone; do not append.** `ls` every path before claiming it exists.
 
-**As of:** 2026-12-24 | **Milestone:** M4 (local playtest grade), D27-D35 done | **Last commit:** see `git log -1`
+**As of:** 2026-12-24 | **Milestone:** M4 (local playtest grade), D27-D35 done, teaching, ladder smoothing, anime motion pass and display checks | **Last commit:** see `git log -1`
 
 Live site (GitHub Pages, every push to `main`): https://dragoonant.github.io/bastion-line/ . It serves the offline game (vs AI), plus `/battlefield.html` (a scripted scene demo) and `/sounds.html` (an audio audition). Online play needs the local match server.
 
@@ -21,6 +21,9 @@ Live site (GitHub Pages, every push to `main`): https://dragoonant.github.io/bas
 | Online | Authoritative match server: accounts with a passphrase (required for ranked), guests, casual, ranked, private rooms, AI fill, reconnect, rematch. Strike films pause both players. Joint Strike partner on prompts. Server-side missions and rewards. A container and deploy notes are ready | `server/`, `src/net/`, `docs/deploy.md`, `docs/status/M4-server.md` |
 | Audio | Final ElevenLabs pass: 9 music tracks, 80 effects and 186 voice lines (pilots, launch officers, bridge announcers), all checked against their scripts by speech-to-text | `public/audio/`, `docs/status/audio.md` |
 | Hand playtest | One full ranked match over the local server, played by Claude in two tabs, with findings fixed | `docs/status/M4-playtest.md` |
+| Teaching | Guided first match (six steps on the real engine, awards nothing), coach hints during matches (Settings switch, never online), a "How to beat it" briefing per ladder rung, and a How to Play page | `docs/status/client/M5-features.md` |
+| Animation | Leg-splay bug fixed (each frame starts from the clip pose instead of re-rotating the last frame); joint limits; anime layer: lean cap measured on the upper-body mass (24 deg run, 36 deg dash), dash, jump, land and downed poses, thruster flares, afterimage ribbons, Strike hit-stop and punch-in camera | `src/scene/rigs/`, `docs/status/scene/animation/` |
+| Display checks | `tests/e2e/layout.spec.ts` visits 23 screens and states at 1920x1080, 1366x768, 1280x720, 1180x820, 1024x768, 768x1024 and a 1000x700 touch tablet, and fails on overflow, clipped or covered main buttons, text spilling or overlapping controls. Title menu redesigned: Continue first, five rows plus a strip of small buttons | `docs/status/client/layout/` |
 
 ## Playtest
 1. `npm run build`
@@ -39,7 +42,7 @@ Live site (GitHub Pages, every push to `main`): https://dragoonant.github.io/bas
 
 ## Known gaps
 - **Two humans have not played each other yet.** The hand playtest ran in a hidden browser pane, so Strike and brace timing at full frame rate is unchecked.
-- **The ladder curve is bumpy.** Rung 3 is easy at about 92%. Rungs 4-8 sit flat at 59-71%. Rungs 9-12 vary by starter: Dominion is at 10% on rung 9 and 3% on rung 11. Rungs 3 and 5 are capped at the 200/150 handicap limit, which makes them easier than measured.
+- **Ladder:** the enemy bonus now only rises rung to rung (rungs 1-4 easy AI with less Supply, 5-8 normal, 9-12 hard). Measured with the normal AI standing in for the player (40 games a cell): 100, 89, 100, 62, 95, 73, 66, 53, 44, 32, 18, 13%. Rungs 3 and 5 stay easy because their League decks are weak; a new player will find every rung harder than these numbers.
 - **The AI-4 gate is relaxed:** normal must beat random 90% of the time (measured 91-93%), and hard must beat normal more than 60%.
 - **Random-deck Carrier kills run at about 57-60%,** above the 30-50% band. Starter decks are inside it.
 - **Kill-cams and films time their length in drawn frames,** so on a very slow renderer a shot can last 25-60 s.
@@ -48,5 +51,5 @@ Live site (GitHub Pages, every push to `main`): https://dragoonant.github.io/bas
 
 ## Next
 1. A two-person match on two PCs (`npm run server -- --lan`).
-2. Ladder rungs 3-12 smoothing with more games per cell.
+2. Animation follow-ups: rebake rampart's shield in its fly clip (`tools/rig`); retune the guided match camera to follow the Breachers.
 3. M5: seasons and new sets, spectating, public hosting.
