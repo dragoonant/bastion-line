@@ -15,6 +15,7 @@ import { debug, useApp } from '../store'
 import { callout, whyNot } from '../text'
 import { setFieldLength } from './field'
 import { closeUpAllowed } from './closeups'
+import { HINT_RULES, newHintMemory, stepHints, type HintId } from './hints'
 import { initialUi, useMatch, type Aim, type FeedItem, type InboundMark } from './store'
 
 /** Timing-ring feel (input skill, not rules): where the ring meets the mark and how wide each band is, as a share of the ring's run. */
@@ -75,6 +76,9 @@ export class MatchController {
   private cineTimer = 0
   /** a ring for a Strike that opened while a signature played: it opens when the signature hands back */
   private pendingAim: Aim | null = null
+  private hintMem = newHintMemory()
+  /** the tips shown this match, in order (debug and tests) */
+  readonly hintLog: HintId[] = []
   /** when the last close-up or Strike film gave the camera back (ms, page clock) */
   private closeUpAt = -1e9
   /** automatic close-ups of this match: taken, and turned down by `allowCloseUp` (debug and tests) */
@@ -329,6 +333,7 @@ export class MatchController {
     const fs = useMatch.getState().following
     if (fs !== null && state.sides[useMatch.getState().followSide].sorties[fs]?.status !== 'field') this.unfollow(true) // downed, recalled or sent to repair
     this.inbound = inbound
+    this.stepCoachHints(state, events, aim !== null)
     // fast-forward: the store is refreshed every few ticks, but never at the cost of a ring opening or closing
     if (fast && state.tick % 5 !== 0 && !state.ended && aim === useMatch.getState().aim) return
     useMatch.setState({ state, inbound, feed: this.feed.slice(), held: state.hold !== null, aim, toast, flash, coach: this.pickCoach(state) })
@@ -409,6 +414,17 @@ export class MatchController {
     }
     return null
   }
+  /** Live coach tips (hints.ts): matches against the AI only, with the setting on. A tip leaves after `HINT_RULES.show`
+   *  seconds of match time or when it is dismissed. `?coach=0` silences them too, unless `?hints=1` asks for them. */
+  get hintsOn(): boolean { return !this.driver.remote && useApp.getState().save.settings.coachHints && (!debug.nocoach || debug.hints) }
+  private stepCoachHints(state: State, events: GameEvent[], ringOpen: boolean): void {
+    if (!this.hintsOn || state.ended) { if (useMatch.getState().hint) useMatch.setState({ hint: null }); return }
+    const up = useMatch.getState().hint
+    const next = stepHints(this.hintMem, state, events, !ringOpen && !this.cineHold && !this.deathHold)
+    if (next) { this.hintLog.push(next.id); useMatch.setState({ hint: next }); return }
+    if (up && state.tick / this.driver.hz - up.at >= HINT_RULES.show) useMatch.setState({ hint: null })
+  }
+  dismissHint(): void { useMatch.setState({ hint: null }) }
   dismissCoach(id: string): void { useApp.getState().coachSeen(id); useMatch.setState({ coach: this.pickCoach(this.driver.state) }) }
 
   // ---- player input -----------------------------------------------------------------

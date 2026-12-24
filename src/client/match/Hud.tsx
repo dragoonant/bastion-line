@@ -5,12 +5,14 @@ import { useEffect, useRef, useState } from 'react'
 import { query, tn } from '../../engine'
 import type { Side, State } from '../../engine'
 import type { CameraPreset } from '../../scene/types'
-import { Bolt, Clip, Drop, Pause, Shield } from '../components/Icons'
+import { Bolt, Clip, Cross, Drop, Pause, Shield } from '../components/Icons'
 import { bind, inspectHandlers } from '../components/Inspect'
 import { db } from '../data'
 import { useApp } from '../store'
 import { cap, clock } from '../text'
 import { ctl, RING } from './controller'
+import { hintText } from './hints'
+import { cue } from '../audio'
 import { OverdrivePlate } from './Orders'
 import { useMatch } from './store'
 
@@ -183,6 +185,21 @@ export function Coach() {
         <button className="btn small" onClick={() => ctl()?.dismissCoach(id)}>Got it</button>
         <button className="btn small ghostbtn" onClick={() => { useApp.getState().coachOff(); ctl()?.dismissCoach(id) }}>No more tips</button>
       </div>
+    </div>
+  )
+}
+
+/** A live coach tip: one line of advice on a strip under the clock, dismissible, gone by itself after a few seconds. */
+export function HintStrip() {
+  const h = useMatch((m) => m.hint)
+  const coach = useMatch((m) => m.coach)
+  if (!h || coach) return null
+  const t = hintText(h.id, h.lane)
+  return (
+    <div className="hintstrip" data-testid="hint" data-hint={h.id} key={`${h.id}-${h.at}`} role="status">
+      <span className="hint-tag">Coach</span>
+      <p><b>{t.title}.</b> {t.body}</p>
+      <button className="hint-x" data-testid="hint-dismiss" aria-label="Dismiss this tip" onClick={() => { cue('ui.click'); ctl()?.dismissHint() }}><Cross size={18} /></button>
     </div>
   )
 }

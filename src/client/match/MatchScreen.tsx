@@ -17,7 +17,7 @@ import { UnitTags } from './UnitTags'
 import { runTagLayout } from './tagLayout'
 import { DragGhost, Hand } from './Hand'
 import { JointPanel } from './Orders'
-import { Coach, EndBanner, Feed, PauseMenu, StrikeGauge, SupplyGauge, Tactics, TimingRing, Toasts, TopBar, VIEWS } from './Hud'
+import { Coach, HintStrip, EndBanner, Feed, PauseMenu, StrikeGauge, SupplyGauge, Tactics, TimingRing, Toasts, TopBar, VIEWS } from './Hud'
 import { loadModels, loadStructures } from './models'
 import { useMatch } from './store'
 import { onlineDriver, useOnline } from '../online/store'
@@ -282,6 +282,7 @@ export function MatchScreen() {
         <Tactics />
         <Feed />
         <Coach />
+        <HintStrip />
         <Toasts />
         <JointPanel />
         <div className="deckrow">

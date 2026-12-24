@@ -129,6 +129,37 @@ test('plays a match from the title to the result, and Continue appears after a r
   expect(errors).toEqual([])
 })
 
+test('coach hints: an idle hand under full Supply gets a tip, the tip can be dismissed, and the setting switches them off', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await toMatch(page, 'quality=low&coach=0&hints=1&seed=7')
+  type H = { __blc: { advance(sec: number): number; hints(): { log: string[]; up: string | null } } }
+  // the hand is left alone: Supply climbs to its cap and the coach says so
+  await expect.poll(() => page.evaluate(() => { const b = (window as unknown as H).__blc; if (!b.hints().up) b.advance(2); return b.hints().up }), { timeout: 60_000 }).not.toBeNull()
+  const strip = page.getByTestId('hint')
+  await expect(strip).toBeVisible()
+  await expect(strip).toHaveAttribute('data-hint', 'supplyFull')
+  await expect(strip).toContainText('Supply is nearly full')
+  const box = (await strip.boundingBox())!
+  // just above the hand, clear of the bridge caption under the clock, the orders on the left and the callouts on the right
+  const hand = (await page.getByTestId('hand').boundingBox())!
+  expect(box.y).toBeGreaterThan(300); expect(box.y + box.height).toBeLessThanOrEqual(hand.y + 60); expect(box.x).toBeGreaterThan(330); expect(box.x + box.width).toBeLessThan(1600 - 330)
+  expect((await page.getByTestId('hint-dismiss').boundingBox())!.width).toBeGreaterThanOrEqual(40)
+  expect(await strip.evaluate((e) => getComputedStyle(e).opacity)).toBe('1')
+  if (process.env.SHOTS === '1') await page.screenshot({ path: 'docs/status/client/34-coach-hint.png' })
+  await page.getByTestId('hint-dismiss').click()
+  await expect(strip).toHaveCount(0)
+  // Settings: Coach hints off, and no further tip comes however long the hand idles
+  await page.keyboard.press('Escape')
+  await page.getByTestId('pause-menu').getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByTestId('set-coachHints')).toHaveClass(/\bon\b/)
+  await page.getByTestId('set-coachHints').click()
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape')
+  const n = await page.evaluate(() => (window as unknown as H).__blc.hints().log.length)
+  await page.evaluate(() => (window as unknown as H).__blc.advance(90))
+  expect(await page.evaluate(() => (window as unknown as H).__blc.hints().log.length)).toBe(n)
+  await expect(strip).toHaveCount(0)
+})
+
 test('?autoplay=1&speed=20 reaches the result without input', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await toMatch(page, 'quality=low&coach=0&autoplay=1&speed=20&seed=3')

@@ -12,7 +12,7 @@ export function SettingsPanel() {
       <b>{Math.round(st[key] * 100)}</b>
     </label>
   )
-  const toggle = (key: 'reducedMotion' | 'colourSafe' | 'closeUps', label: string, note: string) => (
+  const toggle = (key: 'reducedMotion' | 'colourSafe' | 'closeUps' | 'coachHints', label: string, note: string) => (
     <button className={'switch' + (st[key] ? ' on' : '')} data-testid={`set-${key}`} onClick={() => { cue('ui.click'); update({ [key]: !st[key] }) }}>
       <i /><span><b>{label}</b><small>{note}</small></span>
     </button>
@@ -27,6 +27,7 @@ export function SettingsPanel() {
       <p className="muted" data-testid="sound-note">The sliders change the sound as you move them; let go to hear a test tone. Launch-officer and Operator lines follow the Effects level. Sound starts after your first click or key press.</p>
       {toggle('reducedMotion', 'Reduced motion', 'Calmer interface: no slides, pulses or shaking panels, shorter end sequence.')}
       {toggle('closeUps', 'Automatic close-ups', `The camera goes to a Bastion as it falls and, against the AI, to a machine as it is destroyed: at most once every ${CLOSEUP_GAP_MS / 1000} s, never while you aim or a ring is open. Off: your view is never taken for these.`)}
+      {toggle('coachHints', 'Coach hints', 'Short tips during matches against the AI when something is going wrong: one at a time, never more than one in 20 seconds. Never shown online.')}
       {toggle('colourSafe', 'Colour-safe markers', 'Adds shapes and hatching to faction and side colours.')}
     </div>
   )

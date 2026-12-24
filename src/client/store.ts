@@ -18,6 +18,8 @@ export const debug = {
   quality: params.get('quality'),
   seed: params.get('seed') ? Number(params.get('seed')) : null,
   nocoach: params.get('coach') === '0',
+  /** `?hints=1`: live coach tips even with `?coach=0` (the first-match notes stay off) */
+  hints: params.get('hints') === '1',
   /** try-out tuning for local matches: `?tune=move.scale:0.1,carrier.dps:240` (never sent online: the server owns its numbers) */
   tune: Object.fromEntries((params.get('tune') ?? '').split(',').map((kv) => kv.split(':')).filter((p) => p.length === 2 && p[0] && Number.isFinite(Number(p[1]))).map(([k, v]) => [k!, Number(v)])) as Record<string, number>,
 }
