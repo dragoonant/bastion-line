@@ -267,6 +267,8 @@ export class SceneRuntime implements Director {
   private cutRoll = 0
   /** signature attacks play for chassis that have one (a host turns them off where the clock cannot wait, e.g. network play) */
   signatures = true
+  /** asked before each automatic close-up (a kill-cam, a Bastion's fall): `false` and the moment plays under the player's own camera */
+  closeUpGate: ((kind: 'kill' | 'bastion') => boolean) | null = null
   private surge = false
   private slowT = 0
   private worldScale = 1
@@ -654,7 +656,7 @@ export class SceneRuntime implements Director {
       case 'overdrive': this.startOverdrive(e.side, e.seconds); break
       case 'bastionFallen': {
         const s = this.structs.get(e.id); if (!s) break
-        s.beginCollapse(); this.setInterest(s.pos.x, s.pos.z, 5); this.startBeat('bastion', s.pos, dirOf(s.side), 4.5)
+        s.beginCollapse(); this.setInterest(s.pos.x, s.pos.z, 5); if (this.closeUpGate?.('bastion') !== false) this.startBeat('bastion', s.pos, dirOf(s.side), 4.5)
         this.overlay.callout(`Bastion ${(s.lane ?? 0) + 1} breached`, s.side, true)
         break
       }
@@ -961,6 +963,8 @@ export class SceneRuntime implements Director {
   }
   private startKillCam(u: UnitView, style: DeathStyle, by: string | undefined): void {
     if (this.endT >= 0 || this.beat?.kind === 'carrier') return
+    // the game may turn an automatic close-up down (too soon after the last one, a ring is open, the player switched them off)
+    if (this.closeUpGate?.('kill') === false) return
     // a Strike cut-in has its own finishing shot: the kill-cam picks up once it hands back
     if (this.cut.phase !== 'none') { this.pendingKill = { id: u.id, style, by }; return }
     // one kill-cam at a time: a machine downed while another dies waits, frozen and out of sight, for its own
