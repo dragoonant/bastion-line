@@ -31,6 +31,15 @@
 | D25 | Rules depth | Match the source game's mechanics, skills and sub-skills as closely as possible with original names, characters, art and numbers; research in `docs/research/` | owner, 2026-12-18 | "you make the rules way too vanilla ... replicate those as close as possible without infringing on the game properties" |
 | D26 | Client rules from tabletop-kb 28-35 | Fill the window; hand at the bottom; drag to play plus click-to-arm; inspect enlarges in place; every pick is a grid of card faces with a named confirm; effects driven by the event log; several takes per frequent sound | standing rules | `docs/kb-digest.md` section 1 |
 | D22 | Models per card | Cards of the same Rig at different rarities share one chassis model with a colour or loadout variant: about 24 chassis for 50 Rig cards | default (cost, D16) | |
+| D27 | Tuning to the arcade (2026-12-23) | Match 180 s, Surge at the last third, about 9 Strikes a match; Hunter vs Breacher 0.6 with stronger Bastion guns; score share Bastions about 30% each and Carrier about 40%, Carrier takes 20% damage before a Bastion falls; Strikes about 2x vs structures and about 1.3x vs units. Supersedes D5 | owner, 2026-12-23 | "Arcade pacing, Stronger counters, Carrier matters more, Bigger Strikes" |
+| D28 | Field scale in the rules | All distances x1.3, speed x1.15, re-balanced to the new match length | owner, 2026-12-23 | "Yes, scale the rules" |
+| D29 | New features | Missions and post-match stats; lock-on lines and follow ring; Joint Strike and a once-per-match team rush; voiced bridge announcers | owner, 2026-12-23 | multiple-choice |
+| D30 | Strikes | One unique Strike per Rig (as the arcade); show its name, shape and power on the card and button | owner, 2026-12-23 | "Name them only" |
+| D31 | Online Strike films | The server pauses the match for both players during a film; either player can skip after the hit | owner, 2026-12-23 | "Play films, pause both" |
+| D32 | Art budget | Up to 140 Gemini runs in total (sharper card re-renders, look-alike redraws, frame art). Supersedes D16 | owner, 2026-12-23 | "Up to 140 total" |
+| D33 | Audio final pass | ElevenLabs via CLI onboarding, run by the owner | owner, 2026-12-23 | "I'll set it up now" |
+| D34 | M4 sign-off | Claude plays a full ranked match in two visible windows on the owner's GPU; a real two-person game follows later. No LAN test now | owner, 2026-12-23 | "I drive two windows"; "Skip the LAN test" |
+| D35 | Presentation, trading, hosting | Presentation concept approved as written; no trading; LAN only, but deploy-ready (tested container and notes) | owner, 2026-12-23 | multiple-choice |
 
 ## 2. Open questions (each with a default; never blocks work)
 | # | Question | Recommended default (in use) | Asked | Answer |
