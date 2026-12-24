@@ -122,7 +122,7 @@ describe('Overdrive in the client (OVERDRIVE-1)', () => {
     expect(o2.active).toBe(true); expect(o2.used).toBe(true); expect(o2.secondsLeft).toBeGreaterThan(0); expect(o2.secondsLeft).toBeLessThanOrEqual(o2.seconds)
     expect(sim.check({ type: 'overdrive' })).toBe('already used')
     expect(toFrame(db, sim.state).fieldLength).toBe(query.fieldLayout(sim.state).length)
-    for (let i = 0; i < (o2.seconds + 1) * sim.hz && !sim.ended; i++) sim.tick()
+    for (let i = 0; i < (o2.seconds + 1) * sim.hz * 4 && !sim.ended && query.overdrive(sim.state, 'A').active; i++) sim.tick() // a Strike hold pauses the clock, so count live ticks, not wall ticks
     if (!sim.ended) { const o3 = query.overdrive(sim.state, 'A'); expect(o3.active).toBe(false); expect(o3.used).toBe(true); expect(o3.reason).toBe('already used') }
     const st = foldStats(emptyStats(), ev)
     expect(st.A.overdrives).toBe(1)

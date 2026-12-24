@@ -3,7 +3,7 @@
     "sorties": [
       {
         "rig": "R1-006",
-        "operator": "O1-027"
+        "operator": "O1-004"
       },
       {
         "rig": "R1-005",
@@ -15,7 +15,7 @@
       },
       {
         "rig": "R1-002",
-        "operator": "O1-017"
+        "operator": "O1-005"
       },
       {
         "rig": "R1-001",
@@ -31,39 +31,39 @@
     "sorties": [
       {
         "rig": "R1-018",
-        "operator": "O1-015"
+        "operator": "O1-016"
       },
       {
         "rig": "R1-019",
-        "operator": "O1-029"
+        "operator": "O1-017"
       },
       {
         "rig": "R1-020",
-        "operator": "O1-001"
+        "operator": "O1-021"
       },
       {
         "rig": "R1-021",
-        "operator": "O1-014"
+        "operator": "O1-015"
       },
       {
         "rig": "R1-022",
-        "operator": "O1-016"
+        "operator": "O1-014"
       }
     ],
     "tactics": {
       "main": "T1-001",
-      "sub": "T1-003"
+      "sub": "T1-004"
     }
   },
   "league": {
     "sorties": [
       {
         "rig": "R1-036",
-        "operator": "O1-005"
+        "operator": "O1-032"
       },
       {
         "rig": "R1-039",
-        "operator": "O1-003"
+        "operator": "O1-029"
       },
       {
         "rig": "R1-035",
@@ -79,8 +79,8 @@
       }
     ],
     "tactics": {
-      "main": "T1-002",
-      "sub": "T1-004"
+      "main": "T1-001",
+      "sub": "T1-003"
     }
   }
 }

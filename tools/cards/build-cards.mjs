@@ -305,7 +305,7 @@ const OPS = [
   ['Wenzel Hroch, Line Sergeant', 'wenzel-hroch', 'D', 'V', 'warden', 2, (r, t) => SK('Dig In', 'guarding', [boon('damageTaken', t, 2)]), ['tarn-garrison', 'veterans']],
   ['Odalys Brandt, Warden of Tarn', 'odalys-brandt', 'D', 'V', 'warden', 3, (r, t) => SK('Wall of Tarn Deep', 'lockedByMany', [boon('damageTaken', t, 2)], { min: 2 }), ['tarn-garrison', 'rivals-contract']],
   ['Bohdan Krall, Gun Sergeant', 'bohdan-krall', 'D', 'V', 'hunter', 2, (r, t) => SK('Suppressing Fire', 'onLockSortie', [hex('damageTaken', t, 20)]), ['northern-guns', 'rivals-foundry']],
-  ['Gerda Lindt', 'gerda-lindt', 'D', 'V', 'breacher', 1, () => SK('Timed Fuse', 'surge', [boon('structureDamage', 'medium', 30), gauge(0.5)]), ['sapper-companies', 'iron-trio']],
+  ['Gerda Lindt', 'gerda-lindt', 'D', 'L', 'hunter', 1, () => SK('Timed Fuse', 'surge', [boon('structureDamage', 'medium', 30), gauge(0.5)]), ['sapper-companies', 'iron-trio']],
   ['Dagmar Ostrow', 'dagmar-ostrow', 'D', 'V', 'breacher', 3, () => SK('Rebuild', 'bastionLost', [boon('melee', 'medium', 30, 'allAllies'), repair(10)]), ['quarry-corps', 'iron-trio']],
   ['Bohdan Krall, Gun Captain', 'bohdan-krall', 'D', 'E', 'hunter', 2, () => SK('Suppressing Fire', 'onLockSortie', [hex('damageTaken', 'large', 20), wbreak(10)]), ['northern-guns', 'iron-trio']],
   ['Katarina Voss, Tunnel Chief', 'katarina-voss', 'D', 'E', 'breacher', 2, () => SK('Cutting Torch', 'hullAbove', [boon('structureDamage', 'large', 2)], { value: 50 }), ['sapper-companies', 'rivals-rail']],
@@ -317,7 +317,7 @@ const OPS = [
   ['"Cinder" Vey Marrick', 'vey-marrick', 'L', 'L', 'hunter', 2, (r, t) => SK('Ambush Fire', 'oneSidedLock', [boon('ranged', t, 2)]), ['deepcut-clan', 'veterans']],
   ['"Tinker" Hask Brennan', 'hask-brennan', 'L', 'L', 'warden', 2, (r, t) => SK('Jury Rig', 'sharedTarget', [boon('melee', t, 2)]), ['scrap-guild', 'salvagers']],
   ['"Sprat" Joss Harrow, Runner', 'joss-harrow', 'L', 'V', 'hunter', 1, () => SK("Runner's Edge", 'every', [fix('speed', 'medium')], { seconds: 30, maxStacks: 3 }), ['pack-company', 'lantern-trio']],
-  ['"Fuse" Dura Quill', 'dura-quill', 'L', 'V', 'breacher', 2, (r, t) => SK('Short Fuse', 'onStrike', [boon('melee', t, 20), boon('speed', t, 20)]), ['deepcut-clan', 'salvagers']],
+  ['"Fuse" Dura Quill', 'dura-quill', 'L', 'L', 'warden', 2, (r, t) => SK('Short Fuse', 'onStrike', [boon('melee', t, 20), boon('speed', t, 20)]), ['deepcut-clan', 'salvagers']],
   ['"Rook" Pim Ottoway', 'pim-ottoway', 'L', 'V', 'warden', 2, (r, t, s) => SK("Rook's Gambit", 'allyDowned', [boon('ranged', t, s), gauge(0.3)]), ['outer-lights', 'lantern-trio']],
   ['"Lantern" Nan Sable', 'nan-sable', 'L', 'V', 'hunter', 3, (r, t) => SK('Flare Marker', 'onAbility', [hex('damageTaken', t, 20, 'laneEnemies')]), ['outer-lights', 'lantern-trio']],
   ['"Cinder" Vey Marrick, Burnout', 'vey-marrick', 'L', 'E', 'breacher', 3, () => SK('Ambush Fire', 'oneSidedLock', [boon('ranged', 'large', 2), boon('melee', 'medium', 2)]), ['deepcut-clan', 'veterans']],
@@ -475,9 +475,9 @@ const mkDeck = (pairs, main, sub) => ({
 });
 const STARTER_NAMES = { concord: 'Clear Skies', dominion: 'Stone Wall', league: 'Rust and Ruin' };
 const starters = {
-  concord: mkDeck([['Zephyr', '"Magpie" Renko Tal'], ['Tern', 'Ilya Varen, Test Operator'], ['Gannet', 'Maren Solvik'], ['Mistral', 'Mirek Stahl'], ['Kestrel', 'Livia Corvane']], 'Rapid Refit', 'Cache Drop'),
-  dominion: mkDeck([['Rampart', 'Katarina Voss'], ['Basalt', '"Cinder" Vey Marrick'], ['Barbican', 'Ilya Varen, Test Operator'], ['Flint', 'Bohdan Krall'], ['Redoubt', 'Wenzel Hroch']], 'Rapid Refit', 'Cache Drop'),
-  league: mkDeck([['Jackal', 'Caius Merrow'], ['Weasel', 'Livia Corvane'], ['Auger', '"Sprat" Joss Harrow'], ['Gimlet', '"Magpie" Renko Tal'], ['Mattock', '"Tinker" Hask Brennan']], 'Field Triage', 'Rally Cry'),
+  concord: mkDeck([['Zephyr', 'Thora Ekdal'], ['Tern', 'Ilya Varen, Test Operator'], ['Gannet', 'Maren Solvik'], ['Mistral', 'Caius Merrow'], ['Kestrel', 'Livia Corvane']], 'Rapid Refit', 'Cache Drop'),
+  dominion: mkDeck([['Rampart', 'Wenzel Hroch'], ['Basalt', 'Mirek Stahl'], ['Barbican', 'Gerda Lindt'], ['Flint', 'Katarina Voss'], ['Redoubt', 'Bohdan Krall']], 'Rapid Refit', 'Rally Cry'),
+  league: mkDeck([['Jackal', '"Fuse" Dura Quill'], ['Weasel', '"Cinder" Vey Marrick'], ['Auger', '"Sprat" Joss Harrow'], ['Gimlet', '"Magpie" Renko Tal'], ['Mattock', '"Tinker" Hask Brennan']], 'Rapid Refit', 'Cache Drop'),
 };
 const EXAMPLES = [
   ['Gun Line', [['Mistral', 'Thora Ekdal'], ['Tern', 'Bohdan Krall, Gun Sergeant'], ['Barbican', 'Mirek Stahl'], ['Gimlet', '"Rook" Pim Ottoway, Checkmate'], ['Redoubt Guard', 'Selene Arkos']], 'Orbital Lance', 'Cleansing Flare'],
@@ -538,6 +538,6 @@ md.push('', '## Starter decks', '');
 for (const f of Object.keys(starters)) md.push(deckLine(`${STARTER_NAMES[f]} (${f})`, starters[f]));
 md.push('', '## Example decks that mix factions through trait tags (not shipped as starters)', '');
 for (const [name, pairs, main, sub] of EXAMPLES) md.push(deckLine(name, mkDeck(pairs, main, sub)));
-md.push('', 'Notes: the Dominion starter borrows the Concord Warden Livia Corvane, and the League starter borrows the Dominion Breacher Katarina Voss and the Concord Breacher Caius Merrow, because each power has only four or five line Operators and a deck needs five distinct characters. Strike effects are listed inside each Strike line.', '');
+md.push('', 'Notes: every starter uses only its own faction\'s line Operators, and no pilot appears in two starters (five line Operators per power; Gerda Lindt and "Fuse" Dura Quill are line cards for that reason). Strike effects are listed inside each Strike line.', '');
 writeFileSync(resolve(ROOT, 'docs/cards.md'), md.join('\n'));
 console.log(`wrote ${rigs.length} rigs, ${operators.length} operators, ${tactics.length} tactics, ${Object.keys(links.tags).length} tags, ${links.counts.length} counts`);

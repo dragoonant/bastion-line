@@ -79,7 +79,7 @@ The seam between the engine and the card set. Frozen once a card author starts: 
 | | line | veteran | elite | ace | legend | total |
 |---|---|---|---|---|---|---|
 | Rigs | 17 | 17 | 8 | 5 | 3 | 50 |
-| Operators | 13 | 13 | 6 | 4 | 3 | 39 |
+| Operators | 15 | 11 | 6 | 4 | 3 | 39 |
 - About 24 chassis across the 50 Rig cards (PLAN D22) and about 22 characters across the 39 Operator cards. Factions as near to thirds as possible; within each faction all three classes and all three doctrines appear at `line` rarity. One legend Rig and one legend Operator per faction.
 - 8 Tactics, faction-neutral: 3 line, 3 veteran, 2 elite; both slots represented (TAC-4).
 

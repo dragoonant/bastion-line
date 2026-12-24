@@ -128,7 +128,7 @@ export function validateData(): { errors: string[]; warnings: string[] } {
     errors.push(...r.errors); warnings.push(...r.warnings)
     const count = (l: { rarity: string }[]): string => ['line', 'veteran', 'elite', 'ace', 'legend'].map((x) => l.filter((c) => c.rarity === x).length).join('/')
     if (count(rigs) !== '17/17/8/5/3') warnings.push(`rig rarity counts ${count(rigs)}, set 1 expects 17/17/8/5/3`)
-    if (count(ops) !== '13/13/6/4/3') warnings.push(`operator rarity counts ${count(ops)}, set 1 expects 13/13/6/4/3`)
+    if (count(ops) !== '15/11/6/4/3') warnings.push(`operator rarity counts ${count(ops)}, set 1 expects 15/11/6/4/3`)
     if (existsSync(join(root, 'src/data/cards/starters.json'))) {
       const db = buildCardDb(rigs, ops, tacs, links)
       const starters = readJson('src/data/cards/starters.json') as Record<string, Deck>

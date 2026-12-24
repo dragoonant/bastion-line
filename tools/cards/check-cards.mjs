@@ -36,11 +36,11 @@ const TOOLBOX = ['strikeHit', 'blast', 'cone', 'line', 'shell', 'barrage', 'leap
 
 // ---- composition ----
 const COMP_RIG = { concord: [6, 5, 3, 2, 1], dominion: [6, 6, 2, 2, 1], league: [5, 6, 3, 1, 1] };
-const COMP_OP = { concord: [5, 4, 2, 1, 1], dominion: [4, 5, 2, 1, 1], league: [4, 4, 2, 2, 1] };
+const COMP_OP = { concord: [5, 4, 2, 1, 1], dominion: [5, 4, 2, 1, 1], league: [5, 3, 2, 2, 1] };
 const countBy = (cards, f) => RAR.map((r) => cards.filter((c) => c.rarity === r && (!f || c.faction === f)).length);
 const eq = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 if (!eq(countBy(rigs), [17, 17, 8, 5, 3]) || rigs.length !== 50) err(`rig counts ${countBy(rigs)} (${rigs.length})`);
-if (!eq(countBy(ops), [13, 13, 6, 4, 3]) || ops.length !== 39) err(`operator counts ${countBy(ops)} (${ops.length})`);
+if (!eq(countBy(ops), [15, 11, 6, 4, 3]) || ops.length !== 39) err(`operator counts ${countBy(ops)} (${ops.length})`);
 if (tacs.length !== 12 || tacs.filter((t) => t.slot === 'main').length !== 6 || tacs.filter((t) => t.slot === 'sub').length !== 6) err('tactics must be 6 main and 6 sub');
 for (const f of FAC) {
   if (!eq(countBy(rigs, f), COMP_RIG[f])) err(`${f} rigs ${countBy(rigs, f)} != ${COMP_RIG[f]}`);
