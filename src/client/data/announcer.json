@@ -245,7 +245,7 @@
       "priority": 5,
       "cooldownSeconds": 0,
       "once": false,
-      "when": "The player triggers Overdrive (the once-per-match team rush). Placeholder until the engine event exists.",
+      "when": "The player triggers Overdrive (the once-per-match team rush): the engine's `overdrive` event.",
       "lines": {
         "concord": [
           "Overdrive. All machines, full burn.",
@@ -266,7 +266,7 @@
       "priority": 6,
       "cooldownSeconds": 0,
       "once": false,
-      "when": "The player's Joint Strike begins. Placeholder until the engine event exists.",
+      "when": "The player's Joint Strike begins: the engine's `hold` event with `joint`.",
       "lines": {
         "concord": [
           "Joint Strike. Both machines, together.",
@@ -355,7 +355,7 @@
       "priority": 5,
       "cooldownSeconds": 0,
       "once": false,
-      "when": "The enemy triggers Overdrive. Placeholder until the engine event exists.",
+      "when": "The enemy triggers Overdrive: the engine's `overdrive` event.",
       "lines": {
         "intercept": [
           "All machines, Overdrive. Break their line.",
@@ -368,7 +368,7 @@
       "priority": 6,
       "cooldownSeconds": 0,
       "once": false,
-      "when": "The enemy's Joint Strike begins. Placeholder until the engine event exists.",
+      "when": "The enemy's Joint Strike begins: the engine's `hold` event with `joint`.",
       "lines": {
         "intercept": [
           "Joint Strike. Both of you, on that target.",

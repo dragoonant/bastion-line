@@ -31,14 +31,14 @@ For the audio pass. Source of truth: `src/client/data/announcer.json` (a test fa
 | `carrierExposedEnemy` | officer | 6 | 0 s | yes | The enemy Carrier can be attacked for the first time. |
 | `surge` | officer | 5 | 0 s | yes | Surge begins. |
 | `strikePerfect` | officer | 4 | 0 s | no | The player's Strike resolves with perfect timing. |
-| `overdrive` | officer | 5 | 0 s | no | The player triggers Overdrive (the once-per-match team rush). Placeholder until the engine event exists. |
-| `jointStrike` | officer | 6 | 0 s | no | The player's Joint Strike begins. Placeholder until the engine event exists. |
+| `overdrive` | officer | 5 | 0 s | no | The player triggers Overdrive (the once-per-match team rush): the engine's `overdrive` event. |
+| `jointStrike` | officer | 6 | 0 s | no | The player's Joint Strike begins: the engine's `hold` event with `joint`. |
 | `victory` | officer | 7 | 0 s | yes | The match ends in a win. |
 | `defeat` | officer | 7 | 0 s | yes | The match ends in a loss. |
 | `enemyStrike` | intercept | 4 | 0 s | no | The enemy declares a Strike (the brace prompt). |
 | `enemyBastionLost` | intercept | 3 | 0 s | no | An enemy Bastion falls (their reaction; plays after the officer's line if the channel is free). |
-| `enemyOverdrive` | intercept | 5 | 0 s | no | The enemy triggers Overdrive. Placeholder until the engine event exists. |
-| `enemyJointStrike` | intercept | 6 | 0 s | no | The enemy's Joint Strike begins. Placeholder until the engine event exists. |
+| `enemyOverdrive` | intercept | 5 | 0 s | no | The enemy triggers Overdrive: the engine's `overdrive` event. |
+| `enemyJointStrike` | intercept | 6 | 0 s | no | The enemy's Joint Strike begins: the engine's `hold` event with `joint`. |
 | `enemyCarrierExposed` | intercept | 4 | 0 s | yes | The enemy Carrier becomes exposed (their reaction). |
 | `enemyDefeat` | intercept | 6 | 0 s | yes | The match ends in a win (the enemy's last transmission). |
 

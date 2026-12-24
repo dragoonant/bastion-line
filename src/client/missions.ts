@@ -10,6 +10,7 @@ import type { MatchStats } from './stats'
 export type Metric =
   | 'matches' | 'wins' | 'ladderWins' | 'launches' | 'downs' | 'strikes' | 'timedStrikes' | 'perfectStrikes' | 'braces' | 'perfectBraces'
   | 'abilities' | 'tactics' | 'bastions' | 'structureDamage' | 'unitDamage' | 'wardens' | 'hunters' | 'breachers' | 'doctrines' | 'links' | 'bastionsKept'
+  | 'jointStrikes' | 'overdrives'
 export interface MissionReward { parts?: number; /** roll one card with this outcome's reward odds */ card?: 'win' | 'draw' | 'loss' }
 export interface MissionDef { id: string; title: string; text: string; metric: Metric; goal: number; min?: number; teaches?: string; reward: MissionReward }
 export interface MissionTables { weeklyCount: number; beginner: MissionDef[]; weekly: MissionDef[] }
@@ -36,6 +37,7 @@ export function factsOf(r: FactsInput): MatchFacts {
     wardens, hunters, breachers, doctrines: [wardens, hunters, breachers].filter((n) => n > 0).length,
     links: query.links(db, r.deck).active.length,
     bastionsKept: r.outcome === 'win' ? Math.max(0, start - me.bastionsLost) : 0,
+    jointStrikes: me.jointStrikes ?? 0, overdrives: me.overdrives ?? 0,
   }
 }
 

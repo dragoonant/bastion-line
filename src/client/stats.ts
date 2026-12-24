@@ -9,6 +9,8 @@ export interface SideStats {
   /** Supply this side paid for launches (the `cost` of its `launch` events) */
   launchSupply?: number
   goodStrikes?: number; missedStrikes?: number
+  /** Joint Strikes fired (JOINT-1: `strike` events with `joint`) and Overdrives called (OVERDRIVE-1) */
+  jointStrikes?: number; overdrives?: number
   /** per Sortie slot: what that machine did, for the MVP line */
   machines?: Record<string, MachineStats>
 }
@@ -23,7 +25,7 @@ export interface BigHit { tick: number; side: Side; amount: number; weapon: stri
 export interface MatchStats { A: SideStats; B: SideStats; moments?: Moment[]; bigHit?: BigHit | null }
 const MAX_MOMENTS = 40
 
-const side0 = (): SideStats => ({ launches: 0, lost: 0, downs: 0, strikes: 0, perfectStrikes: 0, braces: 0, perfectBraces: 0, abilities: 0, tactics: 0, structureDamage: 0, strikeDamage: 0, bastionsLost: 0, unitDamage: 0, launchSupply: 0, goodStrikes: 0, missedStrikes: 0, machines: {} })
+const side0 = (): SideStats => ({ launches: 0, lost: 0, downs: 0, strikes: 0, perfectStrikes: 0, braces: 0, perfectBraces: 0, abilities: 0, tactics: 0, structureDamage: 0, strikeDamage: 0, bastionsLost: 0, unitDamage: 0, launchSupply: 0, goodStrikes: 0, missedStrikes: 0, jointStrikes: 0, overdrives: 0, machines: {} })
 export const emptyStats = (): MatchStats => ({ A: side0(), B: side0(), moments: [], bigHit: null })
 const isSide = (v: unknown): v is Side => v === 'A' || v === 'B'
 const foe = (s: Side): Side => (s === 'A' ? 'B' : 'A')
@@ -56,8 +58,9 @@ export function foldStats(st: MatchStats, events: readonly GameEvent[]): MatchSt
       } break
       case 'ability': if (isSide(side)) st[side].abilities++; break
       case 'tactic': if (isSide(side)) st[side].tactics++; break
+      case 'overdrive': if (isSide(side)) st[side].overdrives = (st[side].overdrives ?? 0) + 1; break
       case 'brace': if (isSide(side)) { st[side].braces++; if (e.timing === 'perfect') st[side].perfectBraces++ } break
-      case 'strike': if (isSide(side)) { note({ kind: 'strike', tick: n(e.tick), side, name: typeof e.name === 'string' ? e.name : 'Strike', timing: typeof e.timing === 'string' ? e.timing : '', brace: typeof e.brace === 'string' ? e.brace : 'none', amount: n(e.amount) }); st[side].strikes++; st[side].strikeDamage += n(e.amount); if (e.timing === 'perfect') st[side].perfectStrikes++; else if (e.timing === 'good') st[side].goodStrikes = (st[side].goodStrikes ?? 0) + 1; else st[side].missedStrikes = (st[side].missedStrikes ?? 0) + 1 } break
+      case 'strike': if (isSide(side)) { note({ kind: 'strike', tick: n(e.tick), side, name: typeof e.name === 'string' ? e.name : 'Strike', timing: typeof e.timing === 'string' ? e.timing : '', brace: typeof e.brace === 'string' ? e.brace : 'none', amount: n(e.amount) }); st[side].strikes++; if (e.joint === true) st[side].jointStrikes = (st[side].jointStrikes ?? 0) + 1; st[side].strikeDamage += n(e.amount); if (e.timing === 'perfect') st[side].perfectStrikes++; else if (e.timing === 'good') st[side].goodStrikes = (st[side].goodStrikes ?? 0) + 1; else st[side].missedStrikes = (st[side].missedStrikes ?? 0) + 1 } break
       case 'bastionFallen': if (isSide(side)) { st[side].bastionsLost++; note({ kind: 'bastion', tick: n(e.tick), side, lane: n(e.lane) }) } break
       case 'carrierExposed': if (isSide(side)) note({ kind: 'exposed', tick: n(e.tick), side }); break
       case 'surge': note({ kind: 'surge', tick: n(e.tick) }); break
