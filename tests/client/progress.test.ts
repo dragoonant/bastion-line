@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deckErrors, query, RARITIES } from '../../src/engine'
+import { createMatch, deckErrors, query, RARITIES } from '../../src/engine'
 import { allCardIds, cardOf, db, starterIds, starters } from '../../src/client/data'
 import {
   completion, scrapSpare, spareValue, tacticsOpen, craftCard, craftCost, craftProblem, deckSlots, grantCard, levelInfo, nextRandom, PROGRESSION, rarityOf, REWARDS, rollOffer,
@@ -133,6 +133,20 @@ describe('Commander level (PROG-1, PROG-2)', () => {
 })
 
 describe('the ladder', () => {
+  it('every rung has a briefing: two or three lines on how to beat it, true to the deck it describes', () => {
+    for (const r of RUNGS) {
+      expect(r.counter.length, r.id).toBeGreaterThanOrEqual(2); expect(r.counter.length, r.id).toBeLessThanOrEqual(3)
+      for (const line of r.counter) { expect(line.length, `${r.id}: ${line}`).toBeGreaterThan(40); expect(line.length, `${r.id}: ${line}`).toBeLessThan(200); expect(line, r.id).not.toMatch(/\d/) }
+      // what the lines say about Wardens and Breachers matches the doctrines the engine gives that deck
+      const s = createMatch({ seed: 1, env: r.env, decks: { A: r.deck, B: r.deck }, cards: db })
+      const of = (d: string): string[] => s.sides.A.sorties.filter((u) => u.def.doctrine === d).map((u) => u.def.rigName)
+      const text = r.counter.join(' ')
+      expect(/fields no Warden/.test(text), `${r.id} Wardens: ${of('warden').join(', ')}`).toBe(of('warden').length === 0)
+      for (const m of text.matchAll(/([A-Z][a-z]+(?: [A-Z][a-z]+)?) (?:is|are) (?:his|her) (?:only |two )?Breachers?/g)) expect(of('breacher').some((n) => m[1]!.endsWith(n)), `${r.id}: ${m[0]}`).toBe(true)
+      if (/only Breacher/.test(text)) expect(of('breacher').length, r.id).toBe(1)
+      if (/only Warden/.test(text)) expect(of('warden').length, r.id).toBe(1)
+    }
+  })
   it('every ladder deck is legal against the real card files', () => {
     expect(RUNGS.length).toBeGreaterThanOrEqual(10)
     for (const r of RUNGS) {

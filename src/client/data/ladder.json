@@ -1,5 +1,5 @@
 {
-  "_doc": "The campaign ladder: twelve opposing Commanders in three tiers, beaten in order. Each rung has a stated plan and a hand-checked deck of real cards that fits it: same faction, at least two links switched on, rarer by tier. Every deck must pass deckErrors (tests/client/progress.test.ts). handicap is the difficulty dial: level is the AI level; supplyPct and hullPct are that Commander's Supply income and Bastion/Carrier hull as a percentage of normal (null = 100), passed to the engine as setup.handicap.B (HANDI-1). They were set with src/client/tools/ladder_tune.mts so that the win rate of the three starter decks on the autopilot steps down the ladder, and are measured with src/client/tools/ladder_climb.mts; measure again after a balance pass. env is the battlefield, line what the Commander says on the board. tiers[].needLevel is the Commander level that opens the tier.",
+  "_doc": "The campaign ladder: twelve opposing Commanders in three tiers, beaten in order. Each rung has a stated plan and a hand-checked deck of real cards that fits it: same faction, at least two links switched on, rarer by tier. Every deck must pass deckErrors (tests/client/progress.test.ts). handicap is the difficulty dial: level is the AI level; supplyPct and hullPct are that Commander's Supply income and Bastion/Carrier hull as a percentage of normal (null = 100), passed to the engine as setup.handicap.B (HANDI-1). They were set with src/client/tools/ladder_tune.mts so that the win rate of the three starter decks on the autopilot steps down the ladder, and are measured with src/client/tools/ladder_climb.mts; measure again after a balance pass. env is the battlefield, line what the Commander says on the board. tiers[].needLevel is the Commander level that opens the tier. counter is the pre-match briefing's 'How to beat it': two or three lines written from that rung's deck and plan (tests/client/progress.test.ts checks them against the deck's doctrines); rewrite it when a rung's deck changes.",
   "tiers": [
     {
       "id": "picket",
@@ -27,6 +27,11 @@
       "line": "First patrol, Commander? Mine too. Let us both try not to scratch the deck.",
       "plan": "rush",
       "planText": "Scout rush: fast raiders go in early on both lanes with light guns behind them.",
+      "counter": [
+        "Two fast Breachers come for your Bastions early. Put a Warden at the post of the lane they take: Wardens are what stops Breachers.",
+        "She fields no Warden, so her Bastions are never guarded. Once the opening shield is down, land two Breachers together on one of them.",
+        "Her three Hunters only scratch Breachers. They cannot stop your push; do not waste Supply chasing them."
+      ],
       "env": "orbit",
       "handicap": {
         "level": "easy",
@@ -71,6 +76,11 @@
       "line": "You may look at the wall. You may not walk through it.",
       "plan": "guard-and-grind",
       "planText": "Guard and grind: two Wardens hold the Bastions while heavy frames wear you down.",
+      "counter": [
+        "Two Wardens guard both of his Bastions. A Breacher sent at a guarded Bastion is wasted: lead with a Hunter to kill the Warden or pull it off its post.",
+        "Basalt is his only Breacher. One Warden of yours in its lane answers it; keep the rest of your Supply for the push.",
+        "Pick one lane and stay on it. When its Warden is gone, two Breachers and a Strike finish the Bastion."
+      ],
       "env": "ground",
       "handicap": {
         "level": "easy",
@@ -115,6 +125,11 @@
       "line": "Everything on this field has a price. I am here to collect yours.",
       "plan": "rush",
       "planText": "Pack raid: cheap raiders on both lanes, with a drill and a long gun to finish the Bastion.",
+      "counter": [
+        "Jackal and Weasel are Hunters: they kill machines, not Bastions. The Bastion-breaker is the Auger, so keep one Warden in the lane where it lands.",
+        "She launches often. Do not answer every raider with another Warden: one per lane, then Hunters to win the fights.",
+        "Her Gimlet and Weasel Cutpurse guard her Bastions. Send a Hunter at one of them, and when it falls or walks out, land two Breachers there."
+      ],
       "env": "storm",
       "handicap": {
         "level": "easy",
@@ -159,6 +174,11 @@
       "line": "Patience wins sieges. I have brought a great deal of it.",
       "plan": "gun line",
       "planText": "Gun line: four long guns shelling from behind one ram.",
+      "counter": [
+        "Her long guns win a walk across the open field. Land your Hunters next to the guns instead of marching in under fire.",
+        "Barbican and Redoubt Guard are Wardens at her Bastions; the Barbican Heavy is her only Breacher, and one Warden in its lane is enough.",
+        "Kill one Warden with two Hunters, then put two Breachers on that Bastion and Strike it."
+      ],
       "env": "deep",
       "handicap": {
         "level": "easy",
@@ -203,6 +223,11 @@
       "line": "I get paid by the Bastion. Hold still, this will not take long.",
       "plan": "rush",
       "planText": "Bastion rush: stealth raiders slip past the fight and a breaker follows them in.",
+      "counter": [
+        "His two Weasels are Breachers and run straight at your Bastions. A Warden at each threatened post stops them; Hunters will not.",
+        "Three of his five machines are Wardens, so he kills slowly. Your Hunters are safe here: use two of them to clear the Warden of one lane.",
+        "Then two Breachers together and a Strike on that Bastion, before the Warden is repaired."
+      ],
       "env": "orbit",
       "handicap": {
         "level": "normal",
@@ -247,6 +272,11 @@
       "line": "Fast in, fast out. You will hear us after we have gone.",
       "plan": "summons",
       "planText": "Stand-off gunnery: drones and slow fields hold you in the open while the long guns work.",
+      "counter": [
+        "She fields no Warden: her Bastions are never guarded. Race her with two Breachers on one Bastion as soon as the opening shield drops.",
+        "Tern and Harrier Talon are her Breachers. Guard the lane they take with one Warden and leave the other lane to your push.",
+        "Her drones and slow fields punish a long walk. Land close to what you want to hit."
+      ],
       "env": "storm",
       "handicap": {
         "level": "normal",
@@ -291,6 +321,11 @@
       "line": "Every lane is a corridor, and every corridor has a door. I am the door.",
       "plan": "guard-and-grind",
       "planText": "The door: taunting heavy frames that will not fall, a healer and a siege gun behind.",
+      "counter": [
+        "His taunts drag your machines onto frames that barely take damage. Do not feed them one at a time: launch in pairs.",
+        "Basalt Ram and Redoubt Guard are Wardens at his Bastions. Pick one lane, put two Hunters on its Warden, then send the Breachers.",
+        "Granite is his only Breacher. One Warden in its lane, and brace the siege gun's Strike."
+      ],
       "env": "ground",
       "handicap": {
         "level": "normal",
@@ -335,6 +370,11 @@
       "line": "Your Supply ledger is a mess, Commander. Allow me to close the account.",
       "plan": "summons",
       "planText": "Scrap swarm: summoned crawlers and field repairs, paid for with your Supply.",
+      "counter": [
+        "Her crawlers are bait: a Hunter locks whatever is nearest. Land Hunters beside the Warden you want dead, not behind the swarm.",
+        "Three Wardens and one Hunter: she kills slowly. Keep your machines alive, spend Supply before she drains it, and trade up.",
+        "Auger Hardrock is her only Breacher. Keep one Warden in its lane and push the other lane with paired Breachers."
+      ],
       "env": "deep",
       "handicap": {
         "level": "normal",
@@ -379,6 +419,11 @@
       "line": "The Concord does not hold a line. It moves one. Try to keep up.",
       "plan": "rush",
       "planText": "Vane strike wing: the fastest raiders in the fleet, covered by one very long gun.",
+      "counter": [
+        "Three fast Hunters kill a lone machine in seconds. Never launch alone: pair every launch.",
+        "He fields no Warden, so his Bastions are never guarded. Two Breachers landed while his Hunters are busy elsewhere will take one.",
+        "Harrier Talon and Albatross Mantle are his Breachers. Put a Warden at the post of each lane they choose."
+      ],
       "env": "orbit",
       "handicap": {
         "level": "hard",
@@ -423,6 +468,11 @@
       "line": "Forty years of wall behind me. Show me what you brought to knock on it.",
       "plan": "guard-and-grind",
       "planText": "The Karst wall: frames that come back from the dead, Wardens on both Bastions, and no hurry at all.",
+      "counter": [
+        "Her frames come back after they fall, so a slow fight favours her. Commit to one lane and finish it.",
+        "Rampart Sentinel and Granite Bulwark are Wardens at her Bastions. Two Hunters on one of them; the moment it is down, two Breachers and a Strike before it returns.",
+        "Brace every Strike. She is in no hurry and wins on hull if you bleed."
+      ],
       "env": "ground",
       "handicap": {
         "level": "hard",
@@ -467,6 +517,11 @@
       "line": "I have read your record. The League has decided you are a bad investment.",
       "plan": "Strike-heavy",
       "planText": "Strike ledger: every hit feeds the Strike gauge, and the Strikes are cheap. Brace well.",
+      "counter": [
+        "Her Strikes are cheap and come often. Brace every one, and do not bunch your machines for her area Strikes.",
+        "She fields no Warden: her Bastions are open. Out-race her with paired Breachers on one lane.",
+        "Auger Hardrock and Deepbore are her Breachers. A Warden at each post they threaten, and Strike back whenever your gauge allows."
+      ],
       "env": "storm",
       "handicap": {
         "level": "hard",
@@ -511,6 +566,11 @@
       "line": "You have come a long way up the line. This is where the line ends.",
       "plan": "Strike-heavy",
       "planText": "The flagship wing: the prototype leads, a shielded Aegis holds, and a four-segment Strike ends it.",
+      "counter": [
+        "The Aegis is her only Warden, so one of her Bastions is always unguarded. Push the lane the Aegis is not in; if it changes lane, switch.",
+        "Kestrel Zero hunts your machines. Launch in pairs and fight it near your own Bastion, where your guns help.",
+        "Watch her Strike gauge: when it shows four segments the big one is coming. Be ready to brace it."
+      ],
       "env": "deep",
       "handicap": {
         "level": "hard",

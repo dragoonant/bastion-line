@@ -201,3 +201,33 @@
 /* slides in; never starts invisible (a tip must be readable on its first frame, however slow the frames are) */
 @keyframes hintin { from { transform: translate(-50%, 10px); } to { transform: translate(-50%, 0); } }
 @media (max-width: 1150px) { .hintstrip { width: 54vw; font-size: 14px; } }
+
+/* ---- How to Play: the field manual ---- */
+.clipboard.howsheet { width: min(1280px, 97vw); max-height: 95vh; padding: 34px 26px 18px; gap: 12px; display: flex; flex-direction: column; overflow: hidden; }
+.clipboard.howsheet > .btn { flex: none; align-self: flex-start; min-width: 260px; }
+.howto { flex: 1; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; padding-right: 8px; }
+.how-head h2 { margin: 0; } .how-head p { margin: 4px 0 0; font-size: 17px; color: #3a4350; }
+.how-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.how-sec { background: #d6cfb9; box-shadow: inset 0 0 0 2px rgba(20,26,34,.2); padding: 12px 14px 12px; display: flex; flex-direction: column; gap: 8px; }
+.how-sec.wide { grid-column: 1 / 3; }
+.how-sec h3 { margin: 0; display: flex; align-items: center; gap: 10px; font: 400 21px var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--ink); }
+.how-n { display: inline-grid; place-items: center; width: 30px; height: 30px; background: var(--ink); color: var(--signal); font-size: 18px; }
+.how-body { display: flex; flex-direction: column; gap: 10px; }
+.how-figs { flex: none; width: 100%; }
+.how-sec[data-testid="how-roles"] .how-body { flex-direction: row; align-items: flex-start; gap: 14px; }
+.how-sec[data-testid="how-roles"] .how-figs { width: 52%; }
+.how-fig { display: block; width: 100%; height: auto; background: var(--deck); box-shadow: 0 0 0 2px var(--ink); }
+.how-fig text { font-family: inherit; letter-spacing: .02em; }
+.how-text { flex: 1; display: flex; flex-direction: column; gap: 6px; font-size: 16px; line-height: 1.32; }
+.how-text p { margin: 0; } .how-text b { font-weight: 700; }
+.how-note { font-size: 14.5px; color: #3a4350; border-left: 4px solid var(--signal); padding-left: 8px; }
+.how-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.how-steps > div { display: flex; flex-direction: column; gap: 4px; font-size: 15px; line-height: 1.25; }
+.how-steps b { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 4px; background: var(--ink); color: var(--signal); font: 400 14px var(--display); }
+@media (max-width: 1100px) { .how-grid { grid-template-columns: 1fr; } .how-sec.wide { grid-column: auto; } .how-text { font-size: 15px; } }
+@media (max-width: 760px) { .how-sec[data-testid="how-roles"] .how-body { flex-direction: column; } .how-sec[data-testid="how-roles"] .how-figs { width: 100%; } .how-steps { grid-template-columns: 1fr; } }
+
+/* ---- rung briefing: how to beat it ---- */
+.brief { background: rgba(0,0,0,.22); box-shadow: inset 4px 0 0 var(--go); padding: 8px 10px 8px 14px; font-size: 15px; line-height: 1.3; }
+.brief > b { font: 400 15px var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--go); }
+.brief ol { margin: 4px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }

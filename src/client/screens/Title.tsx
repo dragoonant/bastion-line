@@ -43,6 +43,7 @@ export function Title() {
             <small data-testid="online-note">{online.reach === 'yes' ? `Match server found at ${online.server?.replace(/^https?:\/\//, '')}: queue, ranked play and private rooms` : online.reach === 'no' && online.secure ? 'This page is served over https, and a browser will not let it reach a match server on plain http. Open the game from the server\'s own address instead (for example http://<server>:' + DEFAULT_PORT + '): the server serves the game too.' : online.reach === 'no' ? `No match server found. Start one on this network with "npm run server" (port ${DEFAULT_PORT}), or set its address.` : 'Looking for a match server.'}</small></span></button>
           <button className="btn small" data-testid="online-addr" onClick={() => { cue('ui.click'); setAddrText(online.manual); setAddr(true) }}>Server address</button>
         </div>
+        <Item id="howto-entry" label="How to play" note="The three jobs, how to take a Bastion, Strikes and Surge" onClick={() => go('howto')} />
         <Item id="settings" label="Settings" onClick={() => go('settings')} />
       </nav>
       <p className="credit">An original game by evilgouki</p>

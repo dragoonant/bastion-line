@@ -243,7 +243,7 @@ export function TimingRing() {
 const R_OUT = 122, R_MARK = 52
 const radius = (p: number): number => Math.max(6, R_OUT + (R_MARK - R_OUT) * (p / RING.sweet))
 
-export function PauseMenu({ onSettings }: { onSettings: () => void }) {
+export function PauseMenu({ onSettings, onHowTo }: { onSettings: () => void; onHowTo: () => void }) {
   const paused = useMatch((m) => m.paused)
   const [sure, setSure] = useState(false)
   const remote = useMatch((m) => m.remote)
@@ -257,6 +257,7 @@ export function PauseMenu({ onSettings }: { onSettings: () => void }) {
         <p className="muted" data-testid="pause-note">{remote ? 'An online match cannot be paused: the field is still live behind this menu.' : 'The field waits. Your match is saved and can be continued from the title screen.'}</p>
         <div className="col">
           <button className="btn" data-testid="resume" onClick={() => ctl()?.setPaused(false)}>{remote ? 'Back to the match' : 'Resume'}</button>
+          <button className="btn" data-testid="menu-howto" onClick={onHowTo}>How to play</button>
           <button className="btn" onClick={onSettings}>Settings</button>
           {!sure ? <button className="btn danger" onClick={() => setSure(true)}>Concede</button>
             : <button className="btn danger" data-testid="concede" onClick={() => ctl()?.concede()}>{remote ? 'Concede: this counts as a loss' : 'Concede the match: confirm'}</button>}

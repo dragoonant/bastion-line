@@ -97,6 +97,7 @@ export function Setup() {
               {rungHandicap(rung) && <span className="muted" data-testid="rung-handicap">{handicapText(rung)}</span>}
               <p className="quote">{rung.line}</p>
               <p className="plan" data-testid="rung-plan"><b>Their plan:</b> {rung.planText}</p>
+              <div className="brief" data-testid="rung-counter"><b>How to beat it</b><ol>{rung.counter.map((line, i) => <li key={i}>{line}</li>)}</ol></div>
               <div className="pairs small">{rungDeck(rung).sorties.map((so, i) => <Mini key={i} id={so.rig} scale={0.3} />)}</div>
               <p className="muted" data-testid="rung-links">Their links: {rungLinks(rung).join(', ') || 'none'}</p>
               {rs.why && <p className="problems" data-testid="rung-locked">{rs.why}</p>}

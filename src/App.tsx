@@ -1,3 +1,4 @@
+import { HowToScreen } from './client/screens/HowTo'
 import { useEffect } from 'react'
 import { cue } from './client/audio'
 import { InspectLayer } from './client/components/Inspect'
@@ -93,6 +94,7 @@ export function App() {
       {screen === 'deck' && <DeckBuilder />}
       {screen === 'collection' && <Collection />}
       {screen === 'settings' && <SettingsScreen />}
+      {screen === 'howto' && <HowToScreen />}
       {screen === 'online' && <Online />}
       {screen === 'onlineResult' && <OnlineResult />}
       {screen === 'onlineDeck' && <OnlineDeck />}

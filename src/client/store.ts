@@ -9,7 +9,7 @@ import { applyMatch, claim, emptyMissions, factsOf, type MissionReward, type Pro
 import { historyEntry, onMatchEnd, outcome, type MatchResult } from './rewards'
 import { browserStorage, deckFromDraft, draftFromDeck, emptyDraft, freshSave, loadSave, writeSave, type AiLevel, type MatchMeta, type MatchSnapshot, type SaveData, type SavedDeck, type Settings } from './save'
 
-export type Screen = 'title' | 'starter' | 'setup' | 'match' | 'afterAction' | 'result' | 'reward' | 'missions' | 'deck' | 'collection' | 'settings' | 'online' | 'onlineResult' | 'onlineDeck' | 'onlineMissions'
+export type Screen = 'howto' | 'title' | 'starter' | 'setup' | 'match' | 'afterAction' | 'result' | 'reward' | 'missions' | 'deck' | 'collection' | 'settings' | 'online' | 'onlineResult' | 'onlineDeck' | 'onlineMissions'
 const params = new URLSearchParams(typeof location !== 'undefined' ? location.search : '')
 export const debug = {
   unlockAll: params.get('unlock') === 'all',

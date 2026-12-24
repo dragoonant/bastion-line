@@ -7,6 +7,7 @@ import { attachCameraInput } from '../../scene/camInput'
 import type { ModelProvider } from '../../scene/rigs/modelProvider'
 import { useInspect } from '../components/Inspect'
 import { SettingsPanel } from '../screens/Settings'
+import { HowToPanel } from '../screens/HowTo'
 import { useApp } from '../store'
 import { launchRange } from '../launchApi'
 import { ctl, MatchController } from './controller'
@@ -40,6 +41,7 @@ export function MatchScreen() {
   const [provider, setProvider] = useState<ModelProvider | undefined | null>(null)
   const [handle, setHandle] = useState<BattlefieldHandle | null>(null)
   const [showSettings, setShowSettings] = useState(false)
+  const [showHow, setShowHow] = useState(false)
   // `?view=b` looks from side B's Carrier (a mirror-view check; the engine's own side stays A)
   const viewSide = useMemo(() => (new URLSearchParams(location.search).get('view') === 'b' ? 'B' : 'A') as 'A' | 'B', [])
   const hostRef = useRef<HTMLDivElement>(null)
@@ -211,6 +213,7 @@ export function MatchScreen() {
         // a selected card. Only with nothing armed does it open the menu, and never while a timing ring is open (a
         // slip there would cover the ring; the Menu button still works).
         if (showSettings) { setShowSettings(false); return }
+        if (showHow) { setShowHow(false); return }
         if (ui.paused) { c.setPaused(false); return }
         if (ui.targeting) { c.cancel(); return }
         if (ui.following !== null) { c.unfollow(true); return }
@@ -219,7 +222,7 @@ export function MatchScreen() {
         c.setPaused(true)
         return
       }
-      if (showSettings) return
+      if (showSettings || showHow) return
       // a network match runs on behind its menu: a play key closes the menu and does its job
       const playKey = (k >= '1' && k <= '5') || e.code === 'Space' || 'sazxjoqe'.includes(k) && k.length === 1
       let paused = ui.paused
@@ -265,7 +268,7 @@ export function MatchScreen() {
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [showSettings])
+  }, [showSettings, showHow])
 
   // (a Strike cut-in is on screen: the scene reports its anchors while it plays)
   if (!meta) return null
@@ -297,7 +300,8 @@ export function MatchScreen() {
       <EndBanner />
       <NetBanners />
       {!ready && <div className="loadveil" data-testid="match-loading"><b>Loading deck</b><span>{provider === null ? 'Rolling the machines out of the hangar' : 'Clearing the rails'}</span></div>}
-      {paused && !showSettings && <PauseMenu onSettings={() => setShowSettings(true)} />}
+      {paused && !showSettings && !showHow && <PauseMenu onSettings={() => setShowSettings(true)} onHowTo={() => setShowHow(true)} />}
+      {paused && showHow && <div className="veil"><div className="clipboard howsheet"><span className="clip" /><HowToPanel /><button className="btn" data-testid="how-back" onClick={() => setShowHow(false)}>Back</button></div></div>}
       {paused && showSettings && <div className="veil"><div className="clipboard wide"><span className="clip" /><SettingsPanel /><button className="btn" onClick={() => setShowSettings(false)}>Back</button></div></div>}
     </div>
   )

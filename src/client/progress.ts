@@ -21,7 +21,7 @@ export interface ProgressionTables { xp: Record<Outcome, number>; level: { base:
 export interface Tier { id: string; name: string; needLevel: number }
 /** The difficulty dial of a rung: the AI level, plus per-side modifiers reserved for when the engine's match setup takes them (null = none). */
 export interface Handicap { level: AiLevel; supplyPct: number | null; hullPct: number | null }
-export interface Rung { id: string; tier: string; faction: Faction; env: Env; commander: string; title: string; line: string; /** the Commander's plan in a word, and in a sentence */ plan: string; planText: string; handicap: Handicap; deck: Deck }
+export interface Rung { id: string; tier: string; faction: Faction; env: Env; commander: string; title: string; line: string; /** the Commander's plan in a word, and in a sentence */ plan: string; /** the briefing's "How to beat it": two or three lines written from this rung's deck and plan */ counter: string[]; planText: string; handicap: Handicap; deck: Deck }
 
 export const REWARDS = rewardsJson as unknown as RewardTables
 export const PROGRESSION = progressionJson as unknown as ProgressionTables
