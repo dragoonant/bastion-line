@@ -37,7 +37,6 @@
 - **Audio:** the announcer ids are `vo.bridge.<faction>.<event>.<n>` and `vo.intercept.<event>.<n>`; they overlap the generic `vo.officer.*` lines on launch, Bastion lost, Carrier exposed, Surge, win and loss.
 - **Server:** `ServerInfo` does not say whether guests may fly Ranked (`guestRanked` in `server/config.ts`); the client closes Ranked to every guest unless `info.guestRanked` is true, so send that field if the setting is ever switched on.
 - **Server (Joint Strike):** the `prompt` message names only the lead machine. The client titles its own ring "Joint Strike" from the request it just sent; a `partner` on `Prompt` would let the defender's brace ring and a reconnecting attacker say so too.
-- **Engine:** the untracked `tools/_lab.ts` fails `npm run typecheck` (TS1117, a repeated property name); nothing in `src/client` does.
 - **Scene:** none. The Joint Strike and Overdrive lines in `src/client/sceneAdapter.ts` came with the scene commit `81dc04d`.
 - **Scene / match view:** none. Files under `src/client/match/` changed here: `Hand.tsx` (Strike button, Strike line, frame edge), `matchAudio.ts` (three cues), `controller.ts` (online films: about twenty lines, one in `attach`, the film hooks beside the other remote hooks, one line each in `onSignature` and `skipSignature`).
 
