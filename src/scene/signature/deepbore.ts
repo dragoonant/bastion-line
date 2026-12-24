@@ -7,7 +7,7 @@
 import * as THREE from 'three'
 import { R } from '../util'
 import { at, comms, dust, eIn, eIO, eOut, eOut3, glint, kick, lerp, motes, orbit, win } from './kit'
-import { afterMixer, aimArm, clods, groundCrack, rootPos, spinNode } from './auger'
+import { afterMixer, aimArm, clods, gash, gashEnd, gashFrame, groundCrack, rootPos, spinNode } from './rig'
 import type { CommContext, SigCtx, SignatureDef } from './types'
 
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), W = new THREE.Vector3(), V = new THREE.Vector3()
@@ -67,6 +67,7 @@ export const deepbore: SignatureDef = {
     c.pose.on = true; c.pose.roll = 0; c.pose.pitch = 0; c.pose.yaw = c.yaw
     c.look.dim = 0.2; c.look.desat = 0; c.look.tint = null; c.look.letterbox = 1; c.look.lines = 0; c.look.invert = 0; c.look.world = 1
     c.push.set(0, 0, 0)
+    gashFrame(c)
 
     c.title.text = c.name || NAME; c.title.sub = 'DEEPBORE'; c.title.style = 'forge'; c.title.color = '#ff5aa8'
     c.title.k = eOut3(win(t, 0.12, 0.42)); c.title.a = 1 - win(t, 1.6, 1.8)
@@ -99,8 +100,8 @@ export const deepbore: SignatureDef = {
     p.addScaledVector(S, Math.sin(t * 83) * shudder * c.k).y += Math.sin(t * 71) * shudder * 0.6 * c.k
 
     // the trench: how far the split has run (0..1 along B0..B1), how open it is, how bright the deep is
-    const run = t < SPLIT ? 0.12 * eIO(win(t, STAGE2, STAGE3)) + 0.1 * eIO(win(t, STAGE3, SPLIT)) : 0.22 + 0.78 * eIn(win(t, SPLIT, SPLIT + 0.75)) ** 0.7
-    const open = t < SPLIT ? 0.25 * win(t, STAGE2, SPLIT) : t < SLAM ? 0.25 + 0.75 * eOut(win(t, SPLIT, CRUMBLE)) : 1 - eIn(win(t, SLAM, SLAM + 0.12))
+    const run = t < SPLIT ? 0.2 * eIO(win(t, STAGE2, STAGE3)) + 0.08 * eIO(win(t, STAGE3, SPLIT)) : 0.28 + 0.72 * eIn(win(t, SPLIT, SPLIT + 0.75)) ** 0.7
+    const open = t < SPLIT ? 0.1 * win(t, STAGE2, STAGE3) + 0.12 * win(t, STAGE3, SPLIT) : t < SLAM ? 0.22 + 0.78 * eOut(win(t, SPLIT, CRUMBLE)) : 1 - eIn(win(t, SLAM, SLAM + 0.12))
     const deep = t < STAGE2 ? 0.15 * win(t, STAGE1, STAGE2) : t < SPLIT ? 0.15 + 0.35 * win(t, STAGE2, SPLIT) : t < SLAM ? (t < HIT ? 0.7 + 0.3 * win(t, CRUMBLE, HIT) : 1.3) : 0
     const along = (u: number, lat: number, out: THREE.Vector3): THREE.Vector3 => out.lerpVectors(B0, B1, u).addScaledVector(S, lat).setY(G)
 
@@ -147,12 +148,11 @@ export const deepbore: SignatureDef = {
     } else if (t < STAGE3) {
       // 4 STAGE TWO, THE CRACK: low beside the bore looking down the line; a crack runs out ahead, light leaking up
       const k = win(t, STAGE2, STAGE3)
-      at(c.cam.pos, c, B0, -5, 8, 5.5); c.cam.target.copy(B0).addScaledVector(F, 9 * c.k).setY(G)
+      at(c.cam.pos, c, B0, -5, 8, 5.5); c.cam.target.copy(B0).addScaledVector(F, lerp(3, 6, eIO(k)) * c.k).setY(G)
       c.cam.fov = lerp(44, 40, eIO(k)); c.cam.roll = -0.06 + Math.sin(t * 70) * 0.005
       c.look.tint = [1.08, 0.94, 1.02]; c.look.lines = 0.25 + 0.2 * k
       c.fx.shake = Math.max(c.fx.shake, 0.2 + 0.1 * k)
       c.once('stage2', STAGE2 + 0.03, () => {
-        groundCrack(c, B0, along(0.16, 0, P), 7, 0.6 * c.k, 1.0, MR, MG, MB, 2.4, G + 0.22)
         c.fx.ring(P.copy(B0).setY(G + 0.25), 0xff5aa8, 2, 22, 0.5, 0.9); dust(c, B0, 16, 1.0)
         c.fx.flash = Math.max(c.fx.flash, 0.08); c.fx.shake = Math.max(c.fx.shake, 0.5); c.fx.chroma = 0.4
         c.sound('strike.segment'); c.sound('weapon.drill')
@@ -188,17 +188,6 @@ export const deepbore: SignatureDef = {
         c.fx.glow(P.copy(fr).setY(G + 1), 8 * c.k, MR, MG, MB, 0.08, 0.9)
         c.fx.sparks(P, 4, 2.0, 0.9, 1.2, 14, 0.5, 0.22)
       }
-      const last = c.v('lastSplit')
-      if (last.lengthSq() === 0) last.copy(along(0.2, 0, Q))
-      if (fr.distanceTo(last) > 2.4 * c.k) {
-        // the gash: dark scorch down the middle, the two broken edges lit from below
-        c.fx.scorch(P.copy(last).lerp(fr, 0.5), halfW * 1.25)
-        for (const sg of [1, -1]) {
-          groundCrack(c, Q.copy(last).addScaledVector(S, sg * halfW), V.copy(fr).addScaledVector(S, sg * halfW), 2, 0.5 * c.k, 1.6, MR, MG, MB, 1.1, G + 0.24)
-          groundCrack(c, Q.copy(last).addScaledVector(S, sg * halfW * 0.92), V.copy(fr).addScaledVector(S, sg * halfW * 0.92), 2, 0.2 * c.k, 0.5, 2.2, 1.6, 2.0, 1.0, G + 0.26)
-        }
-        last.copy(fr)
-      }
       c.once('split', SPLIT, () => { c.fx.flash = Math.max(c.fx.flash, 0.22); c.fx.shake = Math.max(c.fx.shake, 1.2); c.fx.chroma = 1; c.sound('weapon.howitzer'); c.sound('launch.whoosh') })
       c.once('split-past', SPLIT + 0.5, () => { c.fx.ring(P.copy(Tg).setY(G + 0.3), 0xff5aa8, 2, 20 * c.k, 0.6, 0.9); dust(c, Tg, 20, 1.2); c.sound('launch.land') })
     } else if (t < SLOW) {
@@ -224,7 +213,6 @@ export const deepbore: SignatureDef = {
       c.once('lip', SLOW + 0.04, () => {
         // slabs of the lip break off round its feet and hang there, falling into the light
         for (let i = 0; i < 2; i++) clods(c, P.copy(Tg).addScaledVector(S, (i ? 1 : -1) * halfW).setY(G + 0.4), 26, 4, 3, 1.8)
-        for (const sg of [1, -1]) groundCrack(c, Q.copy(Tg).addScaledVector(F, -4 * c.k).addScaledVector(S, sg * halfW * 1.5), V.copy(Tg).addScaledVector(F, 4 * c.k).addScaledVector(S, sg * halfW * 1.5), 5, 0.5 * c.k, 0.7, 2.0, 1.4, 1.8, 3.0, G + 0.25)
         c.fx.sparks(P.copy(Tg).setY(G + 0.6), 40, MR, MG + 0.5, MB, 8, 1.5, 0.22)
         c.sound('strike.windup')
       })
@@ -251,8 +239,14 @@ export const deepbore: SignatureDef = {
       const sink = (c.braced ? 3 : 9) * c.power + 1.3
       c.push.set(0, (-sink * (1 - eOut3(win(t, SLAM + 0.04, SLAM + 0.2))) + 1.2 * Math.sin(Math.PI * win(t, SLAM + 0.2, SLAM + 0.38))) * c.k, 0)
       c.once('slam', SLAM + 0.03, () => {
-        for (let i = 0; i <= 8; i++) { const u = i / 8; along(u, 0, P); dust(c, P, 14 * c.k, 1.4); c.fx.ring(W.copy(P).setY(G + 0.25), 0xd8ccb0, 2, 10 * c.k, 0.6, 0.8) }
-        if (c.fx.q.smoke) for (let i = 0; i < c.fx.n(40); i++) { along(R.next(), R.sym(halfW), P); c.fx.smoke.emit({ x: P.x, y: G + 0.5, z: P.z, vx: R.sym(3), vy: R.range(6, 14), vz: R.sym(3), life: R.range(1.4, 2.2), size0: 3, size1: 9, r0: 0.46, g0: 0.41, b0: 0.38, a0: 0.6, drag: 1.8, spin: R.sym(1) }) }
+        // the dust wall is short-lived (under 1.2 s) so it has thinned off the target by the closing shot; the shared
+        // dust() puffs live up to 1.8 s and hung round the target to the end, so they are drawn here instead
+        for (let i = 0; i <= 8; i++) { const u = i / 8; along(u, 0, P); c.fx.ring(W.copy(P).setY(G + 0.25), 0xd8ccb0, 2, 10 * c.k, 0.6, 0.8) }
+        if (c.fx.q.smoke) for (let i = 0; i < c.fx.n(70); i++) {
+          along(R.next(), R.sym(halfW), P)
+          const out = R.sym(1)
+          c.fx.smoke.emit({ x: P.x, y: G + 0.5, z: P.z, vx: S.x * out * 8 * c.k + R.sym(2), vy: R.range(5, 12), vz: S.z * out * 8 * c.k + R.sym(2), life: R.range(0.7, 1.15), size0: 3, size1: 8, r0: 0.46, g0: 0.41, b0: 0.38, a0: 0.6, drag: 2.4, spin: R.sym(1) })
+        }
         c.fx.debrisSpray(P.copy(Tg).setY(G + 0.6), 30, 1.1)
         c.fx.flash = Math.max(c.fx.flash, 0.18); c.fx.shake = Math.max(c.fx.shake, 1.4); c.fx.chroma = 0.8
         c.sound('weapon.howitzer'); c.sound('launch.land')
@@ -278,33 +272,25 @@ export const deepbore: SignatureDef = {
       }
       c.fx.pulse(P.copy(B0).setY(G + 2), 0xff5aa8, 6 + 18 * deep, 0.08)
     }
+    if (run > 0.01) {
+      // the chasm itself: one mesh with depth (./auger gash): dark walls, light from the deep, a hot lip. Until the edge
+      // goes, a bridge of deck holds under the target's feet; in the crawl it gives way and the chasm widens under it
+      const cool = t < SLAM ? 1 : 1 - eOut(win(t, SLAM + 0.05, END - 0.1))
+      const bridge = t < SLOW ? -0.8 : t < HIT ? lerp(-0.8, 0.45, eIn(win(t, SLOW + 0.1, SNAP))) : 0.45
+      gash(c, 'chasm', 48, (u, o) => along(u, 0, o), {
+        run, open, halfW, depth: 20 * c.k, glow: deep * (t < SLAM ? 1 : 0), rim: (t < SPLIT ? 0.45 + 0.55 * win(t, STAGE2, SPLIT) : 1) * cool,
+        trail: 3.5 * c.k, fall: 1.8, halo: 0.8, bump: bridge, bumpAt: tgtU, glowCol: [1.0, 0.2, 0.62], rimCol: [1.9, 0.62, 1.05],
+      })
+    }
     if (open > 0.01 && run > 0.01 && t < SLAM + 0.1) {
-      // light from the deep along the opened length: a band down the middle, shafts rising, motes floating up
+      // motes of light rising out of the opened length (the gash itself is the mesh above)
       if (every(c, 'trench', 0.1)) {
-        // seen from low down the ribbons stand up into a wall of light, so the low shots get a dimmer, narrower band
-        const bandK = t < CRUMBLE ? 1 : t < HIT ? 0.22 : 0.3
-        // from the crumble on the band is also dimmer in colour: in the crawl and the hit its overlapping copies washed the frame pink
-        const dk = t < CRUMBLE ? 1 : 0.42
-        // the glowing gash: overlapping ribbons along the opened length, a wide magenta band and a hot core
-        const n = Math.max(1, Math.round((run * len) / (4 * c.k)))
-        for (let i = 0; i < n; i++) {
-          const u0 = (i / n) * run, u1 = ((i + 1) / n) * run
-          for (const lat of [-0.45, 0, 0.45]) {
-            const a0 = along(u0, lat * halfW * open, new THREE.Vector3()).setY(G + 0.15), b0 = along(u1, lat * halfW * open, new THREE.Vector3()).setY(G + 0.15)
-            c.fx.streaks.add({ a0, b0, width: halfW * 0.75 * open * (0.4 + 0.6 * bandK), life: 0.24, r: 1.7 * deep * dk, g: 0.32 * deep * dk, b: 1.15 * deep * dk, alpha: 0.9 * bandK, hold: 0.6 })
-          }
-          const a0 = along(u0, 0, new THREE.Vector3()).setY(G + 0.2), b0 = along(u1, 0, new THREE.Vector3()).setY(G + 0.2)
-          c.fx.streaks.add({ a0, b0, width: halfW * 0.35 * open * (0.4 + 0.6 * bandK), life: 0.24, r: 2.6 * deep * dk, g: 1.6 * deep * dk, b: 2.4 * deep * dk, alpha: Math.min(1, 1.6 * bandK), hold: 0.6 })
-        }
-        for (let i = 0; i < (t < CRUMBLE ? 6 : 3); i++) {
-          const q0 = along(R.next() * run, R.sym(halfW * 0.8 * open), new THREE.Vector3()).setY(G + 0.2)
-          c.fx.streaks.add({ a0: q0, b0: q0.clone().setY(G + (2 + R.next() * 7 * deep) * c.k), width: 0.9 + 1.2 * deep, width1: 0.2, life: 0.35, r: MR * dk, g: (MG + 0.2) * dk, b: MB * dk, fadeEnds: true, alpha: 0.7 * Math.min(1, deep) * (0.4 + 0.6 * bandK) })
-        }
-        motes(c, along(R.next() * run, R.sym(halfW), P).setY(G + 0.5), 2, 1.5, MR * 0.8, MG, MB * 0.8, { vy: 4 + 4 * deep, life: 1.4, size: 0.5, drift: 0.8 })
-        // the sides crumble in: grit sliding off both lips into the light
+        // (no light shafts: from the high shots they smear into a glowing band down the middle of the dark)
+        motes(c, along(R.next() * run, R.sym(halfW * 0.4 * open), P).setY(G + 0.5), 1, 1.0, MR * 0.8, MG, MB * 0.8, { vy: 4 + 4 * deep, life: 1.2, size: 0.4, drift: 0.6 })
+        // the sides crumble in: grit sliding off both lips into the dark
         if (t > CRUMBLE - 0.3) for (const sg of [1, -1]) {
           if (!c.fx.q.smoke) break
-          along(R.next() * run, sg * halfW * 1.1, P)
+          along(R.next() * run, sg * halfW * 1.0, P)
           c.fx.smoke.emit({ x: P.x, y: G + 0.6, z: P.z, vx: -S.x * sg * R.range(1.5, 4), vy: R.range(0, 2), vz: -S.z * sg * R.range(1.5, 4), life: 0.9, size0: 1.0, size1: 0.5, r0: 0.15, g0: 0.13, b0: 0.12, a0: 0.95, drag: 0.4, gravity: 22, spin: R.sym(4) })
         }
       }
@@ -321,7 +307,7 @@ export const deepbore: SignatureDef = {
       for (let i = 0; i < 9; i++) {
         const u = i / 8, q0 = along(u, R.sym(halfW * 0.5), new THREE.Vector3()).setY(G)
         const hgt = (5 + 16 * Math.exp(-((u - tgtU) ** 2) * 60)) * c.k * s
-        c.fx.streaks.add({ a0: q0, b0: q0.clone().setY(G + hgt), width: 1.1, width1: 0.3, life: 0.9, r: MR, g: MG + 0.3, b: MB, alpha: 0.75, fadeEnds: true, hold: 0.3 })
+        c.fx.streaks.add({ a0: q0, b0: q0.clone().setY(G + hgt), width: 0.8, width1: 0.25, life: 0.9, r: MR, g: MG + 0.3, b: MB, alpha: 0.55, fadeEnds: true, hold: 0.3 })
       }
       c.fx.glow(P.copy(Tg).setY(G + 1 * c.k), 6 * c.k * s, MR, MG + 0.4, MB, 0.3, 0.5)
       c.fx.sparks(P.copy(Tg).setY(G + 1), 90, MR, MG + 0.6, MB, 24, 1.0, 0.26)
@@ -333,4 +319,5 @@ export const deepbore: SignatureDef = {
     })
     c.badge.k = win(t, HIT + 0.08, HIT + 0.2) * (1 - win(t, SLAM - 0.2, SLAM - 0.05))
   },
+  end(c) { gashEnd(c) },
 }

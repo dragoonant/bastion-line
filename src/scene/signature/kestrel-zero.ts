@@ -20,6 +20,8 @@ const STAGE = [0.7, 1.55, 2.4] as const, FREEZE = 3.3, BLINK = [3.75, 4.2, 4.6, 
 const CHARGE = 5.0, FIRE = 6.0, SLOW = 6.1, SNAP = 6.9, HIT = 7.0, AFTER = 8.3, BACK = 8.85, END = 9.6
 /** world speed while time is stopped (never quite 0: new particles would never fade in) */
 const STOP = 0.02
+/** how far into the shoot clip the aim is held (the rifle level at the chest, not still rising) */
+const AIM_HOLD = 0.55
 
 /** what the pilot says after the shot, from how it went */
 function verdict(o: CommContext): string {
@@ -64,6 +66,17 @@ function circle(c: SigCtx, p: THREE.Vector3, n: THREE.Vector3, rad: number, w: n
     hB.copy(hC).addScaledVector(hU, Math.cos(a1) * rad).addScaledVector(hW, Math.sin(a1) * rad)
     seg(c, hA, hB, w, r, g, b, a)
   }
+}
+/** the target's own hit flash (its white-out) also counts down on world time and would hang milky through the
+ * hit-stop: take it down in real time as well, so the machine is back within about 0.15 s */
+function unflash(c: SigCtx): void { if (c.tgt) c.tgt.flashV = Math.max(0, c.tgt.flashV - c.dt * 7) }
+/** the field keeps the target moving through the film (strafing, on world time), which walks it off the hit point
+ * the film aims at: hold it where the film began, by taking its drift on the ground back out through the push */
+function pin(c: SigCtx): void {
+  const tu = c.tgt; if (!tu) return
+  const p0 = c.v('pin0'), on = c.v('pinOn')
+  if (on.x === 0) { p0.copy(tu.pos); on.x = 1 }
+  c.push.x += p0.x - tu.pos.x; c.push.z += p0.z - tu.pos.z
 }
 /** shake, flash and chroma decay in real time even while the world is stopped (fx decays them in world time) */
 function realDecay(c: SigCtx): void {
@@ -141,14 +154,15 @@ function capture(c: SigCtx): Ghost | null {
   live.ghosts.push(g)
   return g
 }
-/** every afterimage: hanging (flickering a little) until it bursts, then the shards fly and fade */
-function ghosts(c: SigCtx): void {
+/** every afterimage: hanging (flickering a little) until it bursts, then the shards fly and fade; `dim` scales the
+ * hanging ones (they recede behind the point-blank shot) */
+function ghosts(c: SigCtx, dim = 1): void {
   live.seen = now()
   for (let i = live.ghosts.length - 1; i >= 0; i--) {
     const g = live.ghosts[i]!
     if (g.burst < 0) {
       const fresh = kick(c.t, g.born, 0.3)
-      g.mat.uniforms.uA!.value = (0.85 + 1.1 * fresh) * (0.92 + 0.08 * Math.sin(c.t * 23 + i * 2)); g.mat.uniforms.uT!.value = 0
+      g.mat.uniforms.uA!.value = dim * (0.85 + 1.1 * fresh) * (0.92 + 0.08 * Math.sin(c.t * 23 + i * 2)); g.mat.uniforms.uT!.value = 0
     } else {
       const k = (c.t - g.burst) / 0.75
       if (k >= 1) { g.mesh.removeFromParent(); g.mesh.geometry.dispose(); g.mat.dispose(); live.ghosts.splice(i, 1); continue }
@@ -156,19 +170,33 @@ function ghosts(c: SigCtx): void {
     }
   }
 }
+/** a burst without smoke: fireballs, sparks, a glow, a ring and a light (fx.explosion's smoke would hang over the
+ * target through the ending) */
+function pop(c: SigCtx, p: THREE.Vector3, s: number): void {
+  const fx = c.fx
+  for (let i = 0; i < fx.n(Math.round(10 + 10 * s)); i++) {
+    const th = R.next() * 6.283, ph = R.next() * 3.1416, sp = s * (3 + R.next() * 8)
+    fx.add.emit({ x: p.x + R.sym(0.4 * s), y: p.y + R.sym(0.3 * s), z: p.z + R.sym(0.4 * s), vx: Math.sin(ph) * Math.cos(th) * sp, vy: Math.cos(ph) * sp * 0.7 + s * 2, vz: Math.sin(ph) * Math.sin(th) * sp, life: 0.35 + R.next() * 0.4, size0: s * (0.8 + R.next() * 0.8), size1: s * (1.8 + R.next()), r0: 0.7, g0: 0.75, b0: 0.95, r1: 0.12, g1: 0.16, b1: 0.3, a0: 0.5, drag: 2.4, spin: R.sym(2) })
+  }
+  fx.sparks(p, 14 + 8 * s, 1.0, 1.3, 1.8, 8 + 8 * s, 0.8, 0.2)
+  fx.glow(p, s * 2.6, 0.9, 1.2, 1.7, 0.12, 0.9)
+  fx.pulse(p, 0xcfe8ff, 12 * s * s + 6, 0.35)
+  fx.ring(p, 0xdff8ff, s * 0.8, s * 8, 0.5, 0.8)
+  fx.shake = Math.max(fx.shake, Math.min(1.2, 0.12 * s))
+}
 function burst(c: SigCtx, g: Ghost | undefined): void {
   if (!g || g.burst >= 0) return
   g.burst = c.t
   _v.set(0, 0, 0)
   const ps = g.mesh.geometry.getAttribute('position')
-  for (let n = 0; n < c.fx.n(36); n++) {
+  for (let n = 0; n < c.fx.n(20); n++) {
     const i = (R.next() * ps.count) | 0
     c.fx.add.emit({ x: ps.getX(i), y: ps.getY(i), z: ps.getZ(i), vx: R.sym(10), vy: R.range(-2, 9), vz: R.sym(10), life: R.range(0.5, 1.1), size0: R.range(0.4, 0.9), size1: 0.1, r0: 0.9, g0: 1.4, b0: 2.0, r1: 0.3, g1: 0.6, b1: 1.0, a0: 1, drag: 1.4, gravity: 6, spin: R.sym(6) })
   }
 }
 
 /** the wings of light on the machine itself: `n` blades a side, `len` long (machine units), `a` bright */
-function wings(c: SigCtx, n: number, len: number, a: number): void {
+function wings(c: SigCtx, n: number, len: number, a: number, rootGlow = 1): void {
   if (n <= 0 || len <= 0.05 || a <= 0.01) return
   const k = c.k
   const root = c.v('wroot')
@@ -181,7 +209,7 @@ function wings(c: SigCtx, n: number, len: number, a: number): void {
     seg(c, hA, hB, 1.25 * k, 0.4, 0.9, 1.6, a * 0.7, 0.12 * k)
     seg(c, hA, hB, 0.3 * k, 1.7, 2.0, 2.3, a, 0.04 * k)
   }
-  dot(c, root, 3.6 * k, 0.6, 1.1, 1.7, a * 0.7)
+  dot(c, root, 3.6 * k * rootGlow, 0.6, 1.1, 1.7, a * 0.7 * rootGlow)
 }
 
 export const kestrelZero: SignatureDef = {
@@ -234,10 +262,10 @@ export const kestrelZero: SignatureDef = {
     // Zero alone keeps its own time: its clips run at real speed while the world stands still
     if (stopped && t < FIRE + 0.2) {
       const hold = c.v('clip')
-      if (t >= CHARGE && hold.x >= 0.3) { /* the aim is held: the rifle stays levelled at the chest */ }
+      if (t >= CHARGE && hold.x >= AIM_HOLD) { /* the aim is held: the rifle stays levelled at the chest */ }
       else { c.src.model.update?.(c.dt * (1 - c.look.world)); if (t >= CHARGE) hold.x += c.dt }
     }
-    if (t >= FIRE && t < FIRE + 0.2) c.src.model.update?.(c.dt * 0.8)
+    if (t >= FIRE && t < FIRE + 0.12) c.src.model.update?.(c.dt * 0.8)
 
     // ---- where Zero is ----
     const lift = t < FREEZE ? 0.5 * eOut(win(t, STAGE[0], STAGE[0] + 0.3)) + 0.5 * eOut(win(t, STAGE[1], STAGE[1] + 0.3)) + 0.6 * eOut(win(t, STAGE[2], STAGE[2] + 0.3)) : 1.6 * (1 - eIO(win(t, FREEZE, BLINK[0])))
@@ -257,15 +285,17 @@ export const kestrelZero: SignatureDef = {
       if (i === 3) c.play('shoot')
     }))
     c.once('blink-home', BACK, () => { c.fx.flash = Math.max(c.fx.flash, 0.12); c.fx.chroma = 0.5; c.sound('launch.whoosh') })
-    ghosts(c)
+    // at point-blank the shot is the subject: the afterimages recede and the wings fold down to a glow on the binders
+    const fold = eIO(win(t, CHARGE, CHARGE + 0.35))
+    ghosts(c, 1 - 0.6 * fold)
     if (t >= END - c.dt * 1.5) dropGhosts()
 
-    // the wings: three stages of unfolding, held wide through the stopped world, gone in shards on the hit
+    // the wings: three stages of unfolding, held wide through the blinks, folded at point-blank, gone in shards on the hit
     const st = (i: number): number => eOut3(win(t, STAGE[i]! + 0.05, STAGE[i]! + 0.35))
     const wn = st(0) > 0 ? (st(2) > 0 ? 6 : st(1) > 0 ? 4 : 2) : 0
-    const wl = 5 * st(0) + 4 * st(1) + 4.5 * st(2)
+    const wl = (5 * st(0) + 4 * st(1) + 4.5 * st(2)) * (1 - 0.82 * fold)
     const lastStage = wn === 6 ? 2 : wn === 4 ? 1 : 0
-    if (t < HIT && !homeBack) wings(c, wn, wl, (0.75 + 0.35 * kick(t, STAGE[lastStage]! + 0.05, 0.4)) * (t > FREEZE ? 0.8 : 1))
+    if (t < HIT && !homeBack) wings(c, wn, wl, (0.75 + 0.35 * kick(t, STAGE[lastStage]! + 0.05, 0.4)) * (t > FREEZE ? 0.8 : 1) * (1 - 0.7 * fold), 1 - 0.75 * fold)
 
     if (t < STAGE[0]) {
       // 1 OPENING: low on the front flank, a slow push in; a cold ring at its feet under the title
@@ -306,8 +336,9 @@ export const kestrelZero: SignatureDef = {
       motes(c, P.copy(c.v('wroot')).setY(c.v('wroot').y + 3 * k), 1 + si, 4 + si * 3, 0.8, 1.3, 1.8, { vy: -0.8, life: 1.4, size: 0.5, drift: 2 })
     } else if (bi < 0) {
       // 5 THE FREEZE: wide from the flank over both machines; colour drains, a shock ring stops mid-air, dust hangs
-      const mid = Q.copy(H).lerp(Tg, 0.4)
-      orbit(c.cam.pos, c, mid, lerp(0.02, 0.12, win(t, FREEZE, BLINK[0])), 0.75 * D + 6, 5); c.cam.target.copy(mid).setY(H.y + 4 * k)
+      // centred between the two and far enough out that the target stands in frame too
+      const mid = Q.copy(H).lerp(Tg, 0.5)
+      orbit(c.cam.pos, c, mid, lerp(0.02, 0.12, win(t, FREEZE, BLINK[0])), 0.82 * D + 8, 5); c.cam.target.copy(mid).setY(H.y + 4 * k)
       c.cam.fov = 42; c.cam.roll = 0.02
       c.once('freeze', FREEZE, () => {
         c.fx.ring(P.set(H.x, 0.4, H.z), 0xdff8ff, 2, 60 * k, 0.7, 0.95)
@@ -346,20 +377,21 @@ export const kestrelZero: SignatureDef = {
         star(c, P.copy(p).setY(p.y + 4.6 * k), 7 * k, 0.8, 1.2, 1.6, 1 - win(t, CHARGE, CHARGE + 0.2))
         const ck = win(t, CHARGE + 0.15, FIRE)
         dot(c, M, (1.2 + 3.2 * eIn(ck)) * k, 0.8, 1.3, 2.0, 1)
-        // rings closing on the muzzle and threads of light pulled in from the stopped air
+        // small rings closing on the muzzle and threads of light pulled in from the stopped air: kept tight round the
+        // muzzle, so the rifle and the chest it is levelled at stay the subject
         for (let i = 0; i < 3; i++) {
           const ph = (t * 1.6 + i / 3) % 1
-          circle(c, P.copy(M).addScaledVector(aim, (0.4 + 2.4 * (1 - ph)) * k), aim, (0.5 + 4.5 * (1 - ph)) * k, 0.22 * k, 0.6, 1.1, 1.8, ph * (0.5 + 0.8 * ck), 20)
+          circle(c, P.copy(M).addScaledVector(aim, (0.3 + 1.1 * (1 - ph)) * k), aim, (0.35 + 1.9 * (1 - ph)) * k, 0.11 * k, 0.6, 1.1, 1.8, ph * (0.35 + 0.6 * ck), 32)
         }
         for (let i = 0; i < 6; i++) {
           const th = i * 1.047 + t * 0.7, ph = (t * 2.2 + i * 0.37) % 1
-          P.copy(M).addScaledVector(S, Math.cos(th) * 6 * k * (1 - ph)).addScaledVector(UP, Math.sin(th) * 6 * k * (1 - ph)).addScaledVector(aim, -2 * k * (1 - ph))
+          P.copy(M).addScaledVector(S, Math.cos(th) * 4 * k * (1 - ph)).addScaledVector(UP, Math.sin(th) * 4 * k * (1 - ph)).addScaledVector(aim, -1.2 * k * (1 - ph))
           Q.copy(P).lerp(M, 0.35)
-          seg(c, P, Q, 0.18 * k, 0.7, 1.2, 1.9, ph * (0.4 + 0.8 * ck))
+          seg(c, P, Q, 0.12 * k, 0.7, 1.2, 1.9, ph * (0.35 + 0.6 * ck))
         }
         for (const [i, a] of [5.3, 5.58, 5.82].entries()) {
           const kk = kick(t, a, 0.25)
-          if (kk > 0) { dot(c, M, (4 + i * 2.2) * k * kk, 1.4, 1.8, 2.2, kk); circle(c, M, aim, (1 + i) * k * (1 + (1 - kk) * 2), 0.14 * k, 0.9, 1.4, 2.0, kk, 22) }
+          if (kk > 0) { dot(c, M, (2.6 + i * 1.3) * k * kk, 1.4, 1.8, 2.2, kk); circle(c, M, aim, (0.7 + 0.4 * i) * k * (1 + (1 - kk) * 1.4), 0.09 * k, 0.9, 1.4, 2.0, kk, 32) }
           c.once(`pulse${i}`, a, () => { c.fx.shake = Math.max(c.fx.shake, 0.18 + i * 0.1); c.fx.flash = Math.max(c.fx.flash, 0.04 + i * 0.03); c.sound('strike.segment') })
         }
       } else {
@@ -385,21 +417,27 @@ export const kestrelZero: SignatureDef = {
       })
       if (t >= FIRE) {
         const M0 = c.v('M0')
+        const bd = U.copy(T).sub(M0).normalize()
         const bk = t < SLOW ? 0.55 * eOut(win(t, FIRE, SLOW)) : t < SNAP ? 0.55 + 0.4 * win(t, SLOW, SNAP) : 0.95 + 0.05 * eIn(win(t, SNAP, HIT))
         const head = P.copy(M0).lerp(T, bk)
         const kf = kick(t, FIRE, 0.3)
-        dot(c, M0, (5 + 6 * kf) * k, 1.0, 1.5, 2.2, 0.5 + 0.5 * kf)
-        circle(c, M0, aim, (1.2 + 3 * (1 - kf)) * k, 0.16 * k, 0.9, 1.4, 2.0, kf, 22)
-        seg(c, M0, head, 0.55 * k, 0.6, 1.2, 2.0, 0.9, 0.9 * k)
-        seg(c, M0, head, 0.16 * k, 2.0, 2.2, 2.4, 1, 0.26 * k)
-        dot(c, head, 3.4 * k, 1.2, 1.7, 2.2, 1)
+        // the muzzle flash dies off; only a faint glow stays on the muzzle through the crawl
+        dot(c, M0, (1.6 + 5 * kf) * k, 1.0, 1.5, 2.2, 0.2 + 0.8 * kf)
+        circle(c, M0, bd, (0.8 + 2.2 * (1 - kf)) * k, 0.1 * k, 0.9, 1.4, 2.0, kf, 32)
+        // the bolt: a short, hard dart of light, its tail a few lengths long and tapering to nothing (a bolt in flight,
+        // not a beam tied to the muzzle)
+        const tl = Math.min(M0.distanceTo(head), (t < SLOW ? 2.6 : 2.0) * k)
+        V.copy(head).addScaledVector(bd, -tl)
+        seg(c, V, head, 0.04 * k, 0.5, 1.0, 1.9, 0.75, 0.75 * k)
+        seg(c, V, head, 0.015 * k, 1.9, 2.1, 2.4, 1, 0.24 * k)
+        dot(c, head, 1.4 * k, 1.0, 1.5, 2.2, 0.9); dot(c, head, 0.5 * k, 2.0, 2.2, 2.4, 1)
         if (t >= SLOW) {
           // ripples in the air ahead of the bolt, and the last glint
           for (const a of [SLOW + 0.15, SLOW + 0.5]) {
             const rk = win(t, a, a + 0.45)
-            if (rk > 0 && rk < 1) circle(c, Q.copy(head).addScaledVector(aim, 0.8 * k), aim, (0.5 + 3 * rk) * k, 0.1 * k, 0.7, 1.2, 1.8, 1 - rk, 20)
+            if (rk > 0 && rk < 1) circle(c, Q.copy(head).addScaledVector(bd, 0.6 * k), bd, (0.4 + 2.2 * rk) * k, 0.07 * k, 0.7, 1.2, 1.8, 1 - rk, 32)
           }
-          star(c, head, 6 * k, 1, 1, 1, kick(t, SNAP - 0.1, 0.12))
+          star(c, head, 5 * k, 1, 1, 1, kick(t, SNAP - 0.1, 0.12))
         }
       }
     }
@@ -420,14 +458,16 @@ export const kestrelZero: SignatureDef = {
       }
       c.look.world = t < HIT + 0.07 ? STOP : t < HIT + 0.55 ? 0.35 : 1
       c.look.invert = t < HIT + 0.05 ? 1 : 0
-      c.look.desat = 0.78 * (1 - win(t, HIT + 0.04, HIT + 0.2)); c.look.tint = t < HIT + 0.6 ? [1.08, 1.02, 0.96] : null
+      // colour floods back at once (no warm cast: with the flash on top it read beige)
+      c.look.desat = 0.78 * (1 - win(t, HIT + 0.03, HIT + 0.1)); c.look.tint = null
     } else if (t >= BACK) {
       // 11 HOME: one last blink back to its spot; the afterimage at the target breaks a beat later
       const k2 = win(t, BACK, END)
       at(c.cam.pos, c, H, 14, 9, 1.6); at(c.cam.target, c, H, 0, 0, 4.4)
       c.cam.fov = lerp(40, 37, eIO(k2)); c.cam.roll = 0.04
       c.look.letterbox = 1 - 0.4 * win(t, END - 0.3, END)
-      star(c, P.copy(H).setY(H.y + 4.6 * k), 7 * k, 0.8, 1.2, 1.6, 1 - win(t, BACK + 0.05, BACK + 0.3))
+      // the arrival star, smaller and quicker than mid-film: this camera is close, and a full one would cover the machine
+      star(c, P.copy(H).setY(H.y + 4.6 * k), 4 * k, 0.8, 1.2, 1.6, 0.7 * (1 - win(t, BACK + 0.03, BACK + 0.22)))
       motes(c, P.copy(H).setY(H.y + 6 * k), 1, 5, 0.8, 1.2, 1.7, { vy: -1, life: 1.2, size: 0.4 })
     }
     c.once('hit', HIT, () => {
@@ -437,25 +477,31 @@ export const kestrelZero: SignatureDef = {
       for (const g of live.ghosts) burst(c, g)
       // the wings and the stopped air go in one burst
       const wr = c.v('wroot')
-      for (let i = 0; i < c.fx.n(40); i++) c.fx.add.emit({ x: wr.x + R.sym(10 * k), y: wr.y + R.range(0, 10 * k), z: wr.z + R.sym(3 * k), vx: R.sym(12), vy: R.range(-3, 9), vz: R.sym(12), life: R.range(0.7, 1.4), size0: 0.7, size1: 0.1, r0: 0.8, g0: 1.3, b0: 2.0, a0: 1, drag: 1.2, gravity: 5, spin: R.sym(5) })
+      for (let i = 0; i < c.fx.n(24); i++) c.fx.add.emit({ x: wr.x + R.sym(10 * k), y: wr.y + R.range(0, 10 * k), z: wr.z + R.sym(3 * k), vx: R.sym(12), vy: R.range(-3, 9), vz: R.sym(12), life: R.range(0.7, 1.4), size0: 0.7, size1: 0.1, r0: 0.8, g0: 1.3, b0: 2.0, a0: 1, drag: 1.2, gravity: 5, spin: R.sym(5) })
       // the bolt goes through and out the back
-      c.fx.beam(M0, P.copy(T).addScaledVector(F, 60 * k).setY(T.y + 1.5 * k), 0.7, 1.3, 2.0, 3.2 * s, 0.55)
-      c.fx.explosion(T, 2.2 * s)
+      c.fx.beam(M0, P.copy(T).addScaledVector(F, 60 * k).setY(T.y + 1.5 * k), 0.7, 1.3, 2.0, 1.2 * s, 0.12)
+      pop(c, T, 1.5 * s)
       c.fx.ring(P.set(T.x, 0.3, T.z), 0xdff8ff, 2, 40 * s, 0.7, 1)
       c.fx.ring(P.set(T.x, 0.3, T.z), 0x9fe8ff, 1, 24 * s, 0.5, 0.9)
       c.fx.ring(P.set(H.x, 0.3, H.z).lerp(Tg, 0.5), 0xdff8ff, 4, 70 * k, 0.8, 0.6)
       c.fx.sparks(T, 50, 0.9, 1.4, 2.0, 18, 0.9, 0.26)
-      if (c.timing === 'perfect') c.fx.after(0.12, () => { c.fx.ring(P.set(T.x, T.y, T.z), 0xffe6a0, 2, 18 * s, 0.4, 1, T.y); c.fx.glow(T, 14, 1.6, 1.4, 0.8, 0.25, 1) })
-      c.fx.flash = Math.max(c.fx.flash, 0.3); c.fx.shake = Math.max(c.fx.shake, 1.4 * s); c.fx.chroma = 1
+      if (c.timing === 'perfect') c.fx.after(0.12, () => { c.fx.ring(P.set(T.x, T.y, T.z), 0xffe6a0, 2, 18 * s, 0.4, 1, T.y); c.fx.glow(T, 7, 1.6, 1.4, 0.8, 0.14, 1) })
+      c.fx.flash = Math.max(c.fx.flash, 0.2); c.fx.shake = Math.max(c.fx.shake, 1.4 * s); c.fx.chroma = 1
       c.playTarget(c.braced ? 'guard' : 'hit')
     })
     c.once('late', HIT + 0.45, () => {
-      c.fx.explosion(T, c.kill ? 3.8 : 1.5 * c.power); c.fx.debrisSpray(T, c.kill ? 40 : 18, 1.1)
+      // a kill still blows up with smoke; otherwise a clean burst, so the target is clear for the ending shot
+      if (c.kill) c.fx.explosion(T, 3.2); else pop(c, T, 1.1 * c.power)
+      c.fx.debrisSpray(T, c.kill ? 40 : 18, 1.1)
       c.fx.shake = Math.max(c.fx.shake, c.kill ? 1.1 : 0.5); c.fx.flash = Math.max(c.fx.flash, c.kill ? 0.2 : 0.06)
     })
-    if (t >= HIT) motes(c, Q.copy(H).lerp(Tg, 0.6).setY(H.y + 14 * k), 1, 14, 0.8, 1.2, 1.8, { vy: -2, life: 2, size: 0.5, drift: 1.4 })
+    // shards of light settle over both (paced to the world speed, so the slow motion does not pile them up)
+    if (t >= HIT && R.next() < c.look.world) motes(c, Q.copy(H).lerp(Tg, 0.6).setY(H.y + 14 * k), 1, 14, 0.8, 1.2, 1.8, { vy: -2, life: 2, size: 0.5, drift: 1.4 })
     c.badge.k = win(t, HIT + 0.07, HIT + 0.17) * (1 - win(t, AFTER + 0.1, AFTER + 0.25))
     c.push.copy(F).multiplyScalar(3.4 * c.power * (t >= HIT ? 1 : 0) * (1 - kick(t, HIT, 0.5)) * (1 - win(t, HIT + 0.8, HIT + 1.2)))
-    if (t < HIT) realDecay(c)
+    realDecay(c)
+    // after the impact frame the flash dies in real time: the picture is back within about 0.15 s
+    if (t - HIT >= c.dt && t < AFTER) { c.fx.flash *= Math.exp(-c.dt * 14); c.fx.chroma *= Math.exp(-c.dt * 6); unflash(c) }
+    pin(c)
   },
 }

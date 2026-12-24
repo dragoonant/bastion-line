@@ -42,9 +42,10 @@ const litAt = (i: number): number => LIT + (Math.min(i, 6 - i) / 3) * HALF
 function spokeK(t: number, i: number): number {
   const l = litAt(i)
   if (t < l) return 0
-  if (t < SLOW) return 0.62 * eIO(win(t, l, SLOW)) * 0.6 + 0.62 * win(t, l, SLOW) * 0.4
-  if (t < SNAP) return 0.62 + 0.33 * win(t, SLOW, SNAP)
-  return 0.95 + 0.05 * eIn(win(t, SNAP, HIT))
+  // the fronts are still well apart when the crawl starts (six fires closing in, not one blaze at its feet)
+  if (t < SLOW) return 0.38 * eIO(win(t, l, SLOW)) * 0.6 + 0.38 * win(t, l, SLOW) * 0.4
+  if (t < SNAP) return 0.38 + 0.34 * win(t, SLOW, SNAP)
+  return 0.72 + 0.28 * eIn(win(t, SNAP, HIT))
 }
 /** when the dart j's round lands */
 const markAt = (j: number): number => MARK + j * DART + 0.28
@@ -58,6 +59,49 @@ function burst(c: SigCtx, p: THREE.Vector3, s: number): void {
   }
   c.fx.sparks(p, 10 + 8 * s, 2.0, 0.95, 0.3, 7 + 4 * s, 0.5, 0.18)
   c.fx.glow(p, 3 * s, 2.0, 1.0, 0.35, 0.18, 1)
+}
+
+/** a blast of fire with no smoke: fireballs, sparks, a soft glow, a light and a ground ring (fx.explosion leaves a
+ * smoke cloud that hangs over the target into the ending) */
+function blast(c: SigCtx, p: THREE.Vector3, s: number): void {
+  const n = c.fx.n(Math.round(12 + 14 * s))
+  for (let i = 0; i < n; i++) {
+    const th = R.next() * 6.283, ph = R.next() * 3.1416, sp = s * R.range(3, 10)
+    c.fx.add.emit({ x: p.x + R.sym(0.4 * s), y: p.y + R.sym(0.3 * s), z: p.z + R.sym(0.4 * s), vx: Math.sin(ph) * Math.cos(th) * sp, vy: Math.cos(ph) * sp * 0.7 + s * 2, vz: Math.sin(ph) * Math.sin(th) * sp, life: R.range(0.4, 0.85), size0: s * R.range(0.8, 1.6), size1: s * R.range(1.8, 2.8), r0: 0.9, g0: 0.4, b0: 0.1, r1: 0.3, g1: 0.04, b1: 0.02, a0: 0.5, drag: 2.4, spin: R.sym(2) })
+  }
+  c.fx.sparks(p, 14 + 8 * s, 1.6, 0.8, 0.25, 8 + 7 * s, 0.8, 0.2)
+  c.fx.glow(p, s * 2.6, 1.0, 0.55, 0.22, 0.12, 0.8)
+  c.fx.pulse(p, 0xffa050, 10 * s * s + 6, 0.3)
+  c.fx.ring(p, 0xffb060, s * 0.8, s * 8, 0.5, 0.85)
+}
+
+const UP = new THREE.Vector3(0, 1, 0), _x = new THREE.Vector3(), _b = new THREE.Vector3(), _e = new THREE.Vector3()
+/** a flame front, redrawn every frame: a short wall of fire standing across the spoke, three tongues of stacked soft
+ * puffs (wide and yellow-white at the root, narrow and deep orange at the tip) leaning in to the target, a soft orange
+ * bloom round it and a white-hot core where it eats the fuse. `s` sizes it, `ph` is its flicker clock. */
+function front(c: SigCtx, w: THREE.Vector3, tg: THREE.Vector3, s: number, ph: number): void {
+  const k = c.k * s
+  // (billboards fade in and out over their life, so a two-frame puff barely shows: each lives six frames of world
+  // time at half strength, the copies overlapping into a steady flame that trails a little as the front moves)
+  const life = Math.max(0.004, c.dt * 6 * c.look.world)
+  _e.copy(tg).sub(w).setY(0); const d = _e.length(); _e.divideScalar(Math.max(1e-4, d))
+  _x.crossVectors(_e, UP)
+  for (let m = -1; m <= 1; m++) {
+    const fl = Math.sin(ph * 1.7 + m * 2.1) * 0.5 + Math.sin(ph * 3.1 + m) * 0.25
+    const h = (m === 0 ? 4.8 : 3.4) * k * (1 + 0.2 * fl)
+    for (let j = 0; j < 5; j++) {
+      const u = j / 4
+      _b.copy(w).addScaledVector(_x, m * 1.4 * k * (1 - 0.4 * u)).addScaledVector(_e, 0.35 * h * u * u).addScaledVector(_x, 0.35 * k * fl * u)
+      _b.y = w.y + h * u
+      c.fx.glow(_b, (3.6 - 2.5 * u) * k, lerp(1.9, 1.0, u), lerp(1.25, 0.3, u), lerp(0.5, 0.05, u), life, lerp(0.75, 0.5, u))
+    }
+    // the hot core of the tongue: a short tapered streak up its lower half (redrawn every frame)
+    _b.copy(w).addScaledVector(_x, m * 1.4 * k).setY(w.y)
+    const tip = _b.clone().addScaledVector(UP, h * 0.6).addScaledVector(_e, 0.12 * h).addScaledVector(_x, 0.2 * k * fl)
+    c.fx.streaks.add({ a0: _b.clone(), b0: tip, width: 0.8 * k, width1: 0.12 * k, life: Math.max(0.003, c.dt * 1.7 * c.look.world), r: 1.9, g: 1.2, b: 0.45, alpha: 0.8, hold: 0.9 })
+  }
+  c.fx.glow(_b.copy(w).setY(w.y + 1.8 * k), 9 * k, 0.7, 0.26, 0.06, life, 0.3)
+  c.fx.glow(_b.copy(w).setY(w.y + 0.35 * k), 1.8 * k, 2.4, 2.0, 1.5, life, 0.45)
 }
 
 function verdict(o: CommContext): string {
@@ -278,14 +322,14 @@ export const flint: SignatureDef = {
         vertex(c, i, P); P.y = H.y + 0.4
         W.lerpVectors(P, Q.copy(Tg).setY(H.y + 0.4), s)
         c.fx.streaks.add({ a0: P.clone(), b0: W.clone(), width: 0.6, width1: 0.4, life: L, r: 2.0 * bl, g: 0.8 * bl, b: 0.2 * bl, hold: 0.9 })
-        // the flame front: a hot head of fire
+        // the flame front: a wall of fire eating along the spoke, big enough to read from the orbit in the slow
+        // motion (the flicker runs on world time there, so the flames crawl with everything else)
         const slow = t > SLOW && t < SNAP
-        c.fx.glow(W, (slow ? 2.8 : 2.6) * k, 2.2, 0.9, 0.25, L, 1)
-        c.fx.glow(W, (slow ? 1.7 : 1.0) * k, 2.6, 2.3, 1.8, L, 1)
-        // a tongue of flame stands on the front (in the slow motion it hangs, a wall of fire behind the crawl)
-        c.fx.add.emit({ x: W.x + R.sym(0.3), y: W.y, z: W.z + R.sym(0.3), vx: R.sym(0.5), vy: R.range(5, 9), vz: R.sym(0.5), life: R.range(0.22, 0.34), size0: 1.6 * k * 0.6, size1: 0.4, r0: 1.1, g0: 0.55, b0: 0.15, r1: 0.45, g1: 0.08, b1: 0.02, a0: 0.6 })
-        if (!slow || R.next() < 0.2) c.fx.sparks(W, 1, 2.0, 1.0, 0.3, slow ? 1.5 : 6, slow ? 1.0 : 0.3, 0.18)
-        if (R.next() < 0.3 * c.look.world * fireK(c)) c.fx.fireTrail(W.clone().add(V.set(R.sym(0.4), 0.3, R.sym(0.4))), 0.9)
+        front(c, W, Tg, slow ? 1.1 : 0.8, (slow ? SLOW * 22 + (t - SLOW) * 22 * 0.12 : t * 22) + i * 1.9)
+        // sparks and embers off the front, paced to world speed so the crawl does not fill with them
+        const pace = R.next() < Math.min(1, c.look.world * 1.2)
+        if (pace) c.fx.sparks(W, 1, 2.0, 1.0, 0.3, 6, 0.3, 0.18)
+        if (pace && R.next() < 0.3 * fireK(c)) c.fx.fireTrail(W.clone().add(V.set(R.sym(0.4), 0.3, R.sym(0.4))), 0.9)
         if (R.next() < 0.2 * c.look.world * fireK(c)) c.fx.fireTrail(Q.lerpVectors(P, W, R.next()), 0.7)
       }
     }
@@ -294,7 +338,7 @@ export const flint: SignatureDef = {
     c.once('clip-fire', FIRE - 0.16, () => c.play('shoot'))
     c.once('fire', FIRE, () => {
       vertex(c, 0, P)
-      c.fx.explosion(Q.copy(M).addScaledVector(F, 1.2 * k), 1.4)
+      blast(c, Q.copy(M).addScaledVector(F, 1.2 * k), 1.4)
       c.fx.beam(M, P.clone().setY(H.y + 0.6), 2.0, 0.9, 0.3, 1.8, 0.3)
       c.fx.tracer(M, P.clone().setY(H.y + 0.6), 2.2, 1.0, 0.3, 200, 5, 0.5)
       c.fx.ring(Q.set(H.x, H.y + 0.25, H.z), 0xffc070, 2, 18, 0.5, 0.8); dust(c, H, 16, 0.9)
@@ -314,7 +358,7 @@ export const flint: SignatureDef = {
     c.once('hit', HIT, () => {
       c.land(vertex(c, 0, Q).clone())
       const s = c.power
-      c.fx.explosion(P.copy(Tg).setY(H.y + 1.5), 3.2 * s, 1.15)
+      blast(c, P.copy(Tg).setY(H.y + 1.5), 2.4 * s)
       c.fx.ring(P.copy(Tg).setY(H.y + 0.3), 0xffffff, 1, 34 * s, 0.6, 1)
       c.fx.ring(P.copy(Tg).setY(H.y + 0.3), 0xffa040, 1, 26 * s, 0.8, 0.9)
       c.fx.sparks(P.copy(Tg).setY(H.y + 2), 50, 2.0, 1.0, 0.35, 18, 0.8, 0.24)
@@ -328,10 +372,10 @@ export const flint: SignatureDef = {
         const vp = vertex(c, i, new THREE.Vector3()).setY(H.y + 1)
         const em = vertex(c, i, new THREE.Vector3()).lerp(vertex(c, (i + 1) % 6, P), 0.5).setY(H.y + 1)
         c.fx.after(0.08 + 0.015 * i, () => { burst(c, sm, 1.6 * s); c.fx.scorch(sm, 3) })
-        c.fx.after(0.16 + 0.04 * i, () => { burst(c, vp, 2.2 * s); c.fx.explosion(vp, 0.9 * s); c.fx.scorch(vp, 4.5); c.fx.debrisSpray(vp, 12, 0.8); c.fx.ring(vp.clone().setY(H.y + 0.2), 0xffb060, 1, 9 * k, 0.5, 0.8); c.fx.shake = Math.max(c.fx.shake, 0.7) })
+        c.fx.after(0.16 + 0.04 * i, () => { burst(c, vp, 2.0 * s); blast(c, vp, 0.8 * s); c.fx.scorch(vp, 4.5); c.fx.debrisSpray(vp, 12, 0.8); c.fx.ring(vp.clone().setY(H.y + 0.2), 0xffb060, 1, 9 * k, 0.5, 0.8); c.fx.shake = Math.max(c.fx.shake, 0.7) })
         c.fx.after(0.3 + 0.03 * i, () => { burst(c, em, 1.5 * s); c.fx.scorch(em, 3) })
       }
-      if (c.timing === 'perfect' || c.kill) c.fx.after(0.5, () => { c.fx.explosion(P.copy(Tg).setY(H.y + 3), 3.4 * s); c.fx.ring(P.copy(Tg).setY(H.y + 0.3), 0xffd8a0, 2, 40 * s, 0.7, 1); c.fx.shake = Math.max(c.fx.shake, 1.0); c.fx.flash = Math.max(c.fx.flash, 0.12) })
+      if (c.timing === 'perfect' || c.kill) c.fx.after(0.5, () => { blast(c, P.copy(Tg).setY(H.y + 3), 2.4 * s); c.fx.ring(P.copy(Tg).setY(H.y + 0.3), 0xffd8a0, 2, 40 * s, 0.7, 1); c.fx.shake = Math.max(c.fx.shake, 1.0); c.fx.flash = Math.max(c.fx.flash, 0.12) })
     })
     if (t > HIT && t < END - 0.2) {
       // fire climbing the target, then the ring burning down
@@ -339,7 +383,8 @@ export const flint: SignatureDef = {
       if (kk < 1) for (let i = 0; i < c.fx.n(3); i++) c.fx.add.emit({ x: Tg.x + R.sym(2.5), y: H.y + 1 + R.next() * 3, z: Tg.z + R.sym(2.5), vx: R.sym(2), vy: R.range(10, 18) * (1 - 0.6 * kk), vz: R.sym(2), life: R.range(0.6, 1.1), size0: 2.6, size1: 5.5, r0: 1.0, g0: 0.45, b0: 0.12, r1: 0.35, g1: 0.06, b1: 0.02, a0: 0.55, drag: 1.4, spin: R.sym(2) })
       const burn = 1 - win(t, HIT + 0.8, END - 0.3)
       for (let i = 0; i < 2; i++) if (R.next() < 0.9 * burn) { const a = Math.floor(R.next() * 6); vertex(c, a, P).lerp(vertex(c, (a + 1) % 6, Q), R.next()); c.fx.add.emit({ x: P.x, y: H.y + 0.5, z: P.z, vx: R.sym(0.8), vy: R.range(4, 8), vz: R.sym(0.8), life: R.range(0.4, 0.8), size0: 2.2, size1: 0.6, r0: 1.0, g0: 0.48, b0: 0.12, r1: 0.4, g1: 0.07, b1: 0.02, a0: 0.6 }) }
-      if (c.fx.q.smoke && R.next() < 0.18 * burn) c.fx.smoke.emit({ x: Tg.x + R.sym(RING * k), y: H.y + 2, z: Tg.z + R.sym(RING * k), vx: R.sym(1), vy: R.range(2, 4), vz: R.sym(1), life: 2.0, size0: 2.5, size1: 7, r0: 0.12, g0: 0.1, b0: 0.1, a0: 0.3, drag: 0.8, spin: R.sym(0.6) })
+      // thin dark smoke off the ring only while the chain burns, short-lived so it has cleared before the embers shot
+      if (c.fx.q.smoke && t < HIT + 0.6 && R.next() < 0.18) c.fx.smoke.emit({ x: Tg.x + R.sym(RING * k), y: H.y + 2, z: Tg.z + R.sym(RING * k), vx: R.sym(1), vy: R.range(2, 4), vz: R.sym(1), life: 0.9, size0: 2.5, size1: 7, r0: 0.12, g0: 0.1, b0: 0.1, a0: 0.3, drag: 0.8, spin: R.sym(0.6) })
       motes(c, P.copy(Tg).setY(H.y + 4), 1, RING * k, 1.8, 0.8, 0.25, { vy: 4, life: 1.6, size: 0.3, drift: 2 })
     }
     c.badge.k = win(t, HIT + 0.08, HIT + 0.2) * (1 - win(t, WIDE - 0.25, WIDE - 0.1))

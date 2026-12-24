@@ -146,9 +146,15 @@ export const scarp: SignatureDef = {
         land = HIT; spot.copy(Tg).addScaledVector(F, 0.6 * k); ly = H.y + topK * k * 0.62 + rad * 0.25
       } else {
         land = PILE[i - KEY - 1]!
-        const pa = (i - KEY) * 2.1 + 0.4
-        spot.copy(Tg).addScaledVector(S, Math.cos(pa) * 2.3 * k).addScaledVector(F, Math.sin(pa) * 1.9 * k)
-        ly = H.y + rad * (0.7 + 0.3 * (i - KEY - 1))
+        const pa = (i - KEY) * 2.1 + 0.4, j = i - KEY - 1
+        if (c.kill) {
+          // a kill: the last stones come down on top of it, a mound over where it stood
+          spot.copy(Tg).addScaledVector(S, Math.cos(pa) * 1.3 * k).addScaledVector(F, Math.sin(pa) * 1.1 * k)
+          ly = H.y + rad * (0.75 + 0.55 * j) + (j === 2 ? 1.2 * k : 0)
+        } else {
+          spot.copy(Tg).addScaledVector(S, Math.cos(pa) * 2.3 * k).addScaledVector(F, Math.sin(pa) * 1.9 * k)
+          ly = H.y + rad * (0.7 + 0.3 * j)
+        }
       }
       const crumble = win(t, HOME + 0.05 * (i % 4), HOME + 0.45 + 0.05 * (i % 4))
       if (crumble >= 1 || t >= END - 0.02) { m.visible = false; continue }
@@ -163,7 +169,7 @@ export const scarp: SignatureDef = {
       } else { m.position.copy(spot); m.position.y = ly - rad * 0.4 * eIn(crumble) }
       const spin = t < release ? t * 0.3 : t < land ? release * 0.3 + (t - release) * (i === KEY && t > SLOW && t < SNAP ? 0.15 : 2.2) : land * 0.6
       m.rotation.set(hash(i + 3) * 6 + spin * (hash(i + 5) - 0.5) * 2, hash(i + 4) * 6 + spin, hash(i + 6) * 6)
-      const sh = 1 - 0.35 * crumble
+      const sh = (1 - 0.35 * crumble) * (c.kill && i > KEY ? 1.3 : 1)
       m.scale.set(rad * (0.9 + 0.3 * hash(i + 7)) * sh, rad * (0.75 + 0.3 * hash(i + 8)) * sh, rad * (0.9 + 0.3 * hash(i + 9)) * sh)
       // falling: a trail of dust and grit
       if (t > release && t < land && R.next() < (i === KEY && t > SLOW ? 0.05 : 0.35)) { if (c.fx.q.smoke) c.fx.smoke.emit({ x: m.position.x + R.sym(rad), y: m.position.y + rad * 0.5, z: m.position.z + R.sym(rad), vx: R.sym(0.5), vy: R.range(0.5, 2), vz: R.sym(0.5), life: 1.2, size0: rad * 0.7, size1: rad * 1.8, r0: 0.4, g0: 0.36, b0: 0.32, a0: 0.3, drag: 1.2 }) }
@@ -290,10 +296,12 @@ export const scarp: SignatureDef = {
       c.look.invert = t < HIT + 0.06 ? 1 : 0
       c.look.tint = [1.08, 0.98, 0.88]
     } else if (t < HOME) {
-      // 10 THE PILE: low behind it, the rock pile and the settling dust beyond
+      // 10 THE PILE: low and side-on, well out on the flank: Scarp steadying at one edge of the frame, the rock pile
+      // and the settling dust the subject
       const kk = win(t, BURY, HOME)
-      at(c.cam.pos, c, back, -11, 13, 3.6); c.cam.target.lerpVectors(back, Tg, 0.62); c.cam.target.y = H.y + 3.5 * k
-      c.cam.fov = lerp(40, 36, eIO(kk)); c.cam.roll = -0.03
+      const mid = W.copy(back).lerp(Tg, 0.62)
+      at(c.cam.pos, c, mid, lerp(-5, -3, eIO(kk)), 30, 3.2); c.cam.target.copy(mid).setY(H.y + 3.4 * k)
+      c.cam.fov = lerp(40, 37, eIO(kk)); c.cam.roll = -0.02
       c.look.tint = [1.05, 0.98, 0.92]
     } else {
       // 11 HOME: the stones crumble to dust, it dashes back to its spot
@@ -382,8 +390,18 @@ export const scarp: SignatureDef = {
       c.fx.smoke.emit({ x: Tg.x + Math.cos(a) * 3, y: H.y + 1 + R.next() * 4, z: Tg.z + Math.sin(a) * 3, vx: Math.cos(a) * R.range(3, 9), vy: R.range(1, 3), vz: Math.sin(a) * R.range(3, 9), life: 2.4, size0: 4, size1: 11, r0: 0.46, g0: 0.41, b0: 0.36, a0: 0.45 * (1 - kk), drag: 1.4, spin: R.sym(0.8) })
     }
     c.badge.k = win(t, HIT + 0.08, HIT + 0.2) * (1 - win(t, BURY - 0.15, BURY))
-    // the target is driven down under the stone (not on a kill: its fall plays from the ground)
+    // the target is driven down under the stone; on a kill it goes under for good: the last stone lands on it in a
+    // burst of dust and it is gone (its wreck stays under the pile; the death plays on out of sight)
     if (t >= HIT && !c.kill) c.push.set(0, -2.4 * k * eOut(win(t, HIT, HIT + 0.25)) * (1 - eIO(win(t, HOME, HOME + 0.45))), 0)
+    if (t >= HIT && c.kill) c.push.set(0, -3.2 * k * eOut(win(t, HIT, HIT + 0.3)), 0)
+    const GONE = PILE[2] + 0.03
+    if (c.kill && c.tgt) {
+      c.once('buried', GONE, () => {
+        cloud(c, Tg, 26, 12, 5); dust(c, Tg, 30, 1.6); grit(c, P.copy(Tg).setY(H.y + 2 * k), 30, 10, 14, 1.1)
+        c.fx.shake = Math.max(c.fx.shake, 1.0); c.sound('launch.land')
+      })
+      if (t >= GONE) { c.tgt.root.visible = false; c.tgt.blob.visible = false; c.killShown = true }
+    }
     if (t > HIT && t < HIT + 0.4) motes(c, P.copy(Tg).setY(H.y + 3), 1, 6, 1.6, 1.3, 0.8, { vy: 6, life: 1.0, size: 0.3, drift: 5, gravity: 8 })
   },
 }

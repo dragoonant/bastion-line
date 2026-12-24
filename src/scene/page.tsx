@@ -242,7 +242,7 @@ function App() {
           {(['orbit', 'ground', 'storm', 'deep'] as Env[]).map((e) => <Btn key={e} on={env === e} label={e} onClick={() => chooseEnv(e)} />)}
         </div>
         <div className="grp">
-          {(['commander', 'overview', 'lane0', 'lane1', 'follow', 'horizon'] as CameraPreset[]).map((c) => <Btn key={c} on={cam === c} label={c === 'commander' ? 'Commander' : c === 'overview' ? 'Overview' : c === 'follow' ? 'Follow' : c === 'horizon' ? 'Horizon' : `Lane ${Number(c.slice(4)) + 1}`} onClick={() => chooseCam(c)} />)}
+          {(['commander', 'overview', 'lane0', 'lane1', 'carrierOwn', 'carrierEnemy', 'follow', 'horizon'] as CameraPreset[]).map((c) => <Btn key={c} on={cam === c} label={c === 'commander' ? 'Commander' : c === 'overview' ? 'Overview' : c === 'follow' ? 'Follow' : c === 'horizon' ? 'Horizon' : c === 'carrierOwn' ? 'Carrier' : c === 'carrierEnemy' ? 'Enemy' : `Lane ${Number(c.slice(4)) + 1}`} onClick={() => chooseCam(c)} />)}
         </div>
         <div className="grp">
           <Btn label={map ? 'Map on' : 'Map off'} on={map} onClick={() => setMap(!map)} />

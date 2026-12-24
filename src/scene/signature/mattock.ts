@@ -6,7 +6,7 @@
 import * as THREE from 'three'
 import { R } from '../util'
 import { at, comms, dust, eIn, eIO, eOut, eOut3, glint, kick, lerp, motes, win } from './kit'
-import { afterMixer, aimArm, clods, rootPos } from './auger'
+import { afterMixer, aimArm, clods, rootPos } from './rig'
 import type { CommContext, SigCtx, SignatureDef } from './types'
 
 const P = new THREE.Vector3(), W = new THREE.Vector3()
@@ -32,7 +32,7 @@ function verdict(o: CommContext): string {
   return 'Missed the seam.'
 }
 
-const WANT = new THREE.Vector3(), TIPAX = new THREE.Vector3(), RH = new THREE.Vector3()
+const WANT = new THREE.Vector3(), TIPAX = new THREE.Vector3(), RH = new THREE.Vector3(), HG = new THREE.Vector3()
 
 /** world direction angle in the yaw convention (model +X = (cos yaw, 0, -sin yaw)) */
 function angOf(x: number, z: number): number { return Math.atan2(-z, x) }
@@ -72,6 +72,9 @@ export const mattock: SignatureDef = {
     // the hammer (the right hand, the block sits on it) and the arm held straight out to the side from the plant
     const hand = c.src.model.root.getObjectByName('hand_R')
     const Hm = c.v('Hm'); if (hand) hand.getWorldPosition(Hm); else c.src.muzzleWorld(Hm)
+    // the hammer head itself sits out past the hand (the block runs on beyond the wrist): the glow, the trail, the sparks
+    // and the steam come from there (measured from the frames: its middle is about one shoulder-to-hand length further out)
+    const Hh = c.v('Hh').copy(Hm).sub(c.node('upperarm_R', W)).multiplyScalar(1.0).add(Hm)
     const armK = eIO(win(t, 0.2, PLANT + 0.1)) * (1 - eIO(win(t, FOLLOW, BACK + 0.2)))
     const rs = c.v('rs')
     afterMixer(c, () => {
@@ -114,7 +117,7 @@ export const mattock: SignatureDef = {
     c.pose.pitch = t >= BACK ? -0.15 * Math.sin(Math.PI * win(t, BACK, HOME)) : 0
 
     // heat: orange to white over the three turns, white through the whirl
-    const heat = t < TURN1 ? 0 : t < WHIRL ? 0.15 + 0.85 * win(t, TURN1, WHIRL) : t < FOLLOW ? 1 : 1 - win(t, FOLLOW, END)
+    const heat = t < TURN1 ? 0 : t < WHIRL ? 0.3 + 0.7 * win(t, TURN1, WHIRL) : t < FOLLOW ? 1 : 1 - win(t, FOLLOW, END)
     const hc = heatCol(heat)
 
     if (t < TURN1) {
@@ -160,7 +163,7 @@ export const mattock: SignatureDef = {
       const beat = kick(t, SLOW, 0.22) + 0.8 * kick(t, SLOW + 0.45, 0.22) + 0.9 * kick(t, SLOW + 0.88, 0.18)
       c.look.lines = 0.15 + 0.6 * beat; c.look.dim = 0.3 + 0.12 * beat
       if (c.braced) c.once('guard', SLOW + 0.25, () => c.playTarget('guard'))
-      c.once('last-glint', SNAP - 0.12, () => { glint(c, Hm, 8, 2.1, 1.9, 1.6, 0.3); c.fx.flash = Math.max(c.fx.flash, 0.05) })
+      c.once('last-glint', SNAP - 0.12, () => { glint(c, Hh, 8, 2.1, 1.9, 1.6, 0.3); c.fx.flash = Math.max(c.fx.flash, 0.05) })
       if (t >= SNAP) { c.look.lines = 1; c.look.desat = 0.2 }
       c.push.set(R.sym(0.03), 0, R.sym(0.03))
     } else if (t < HOME) {
@@ -178,33 +181,52 @@ export const mattock: SignatureDef = {
     } else {
       // 8 BACK ON THE LINE: in front of it, the target far behind the lens; it lands home, the hammer cooling
       const k = win(t, HOME, END)
-      at(c.cam.pos, c, H, 10, 7, 3.2); at(c.cam.target, c, H, 0, 0, 3.6)
+      at(c.cam.pos, c, H, 12, 8, 3.4); at(c.cam.target, c, H, 0, 0, 3.9)
       c.cam.fov = lerp(40, 36, eIO(k)); c.cam.roll = -0.03
       c.look.letterbox = 1 - 0.4 * win(t, END - 0.3, END)
       c.once('home', HOME, () => { dust(c, H, 12 * c.k, 1.1); c.fx.shake = Math.max(c.fx.shake, 0.5); c.sound('launch.land') })
-      if (c.fx.q.smoke && every(c, 'steam', 0.07) && t < END - 0.3) c.fx.smoke.emit({ x: Hm.x, y: Hm.y, z: Hm.z, vx: R.sym(0.5), vy: R.range(1.5, 3), vz: R.sym(0.5), life: 1.1, size0: 0.5, size1: 1.6, r0: 0.7, g0: 0.68, b0: 0.66, a0: 0.4, drag: 1.2 })
+      if (c.fx.q.smoke && every(c, 'steam', 0.07) && t < END - 0.3) c.fx.smoke.emit({ x: Hh.x, y: Hh.y, z: Hh.z, vx: R.sym(0.5), vy: R.range(1.5, 3), vz: R.sym(0.5), life: 1.1, size0: 0.5, size1: 1.6, r0: 0.7, g0: 0.68, b0: 0.66, a0: 0.4, drag: 1.2 })
     }
 
     // ---- the hammer: its glow and its trail while it is out ----
-    const last = c.v('lastHm')
+    const last = c.v('lastHh')
     if (armK > 0.3 && t > TURN1 - 0.1 && t < FOLLOW + 0.3) {
       const slowK = Math.min(1, c.look.world * 3 + 0.08)
-      c.fx.glow(Hm, (1.2 + 1.6 * heat) * c.k, hc[0], hc[1], hc[2], 0.12, (0.35 + 0.45 * heat) * slowK)
-      if (last.lengthSq() > 0 && last.distanceTo(Hm) > 0.05) {
-        const w = (0.5 + 0.9 * heat) * c.k
-        c.fx.streaks.add({ a0: last.clone(), b0: Hm.clone(), width: w, width1: w * 0.3, life: 0.18 + 0.2 * heat, r: hc[0] * 0.9, g: hc[1] * 0.9, b: hc[2] * 0.9, alpha: 0.85, hold: 0.2 })
-        if (heat > 0.6) c.fx.streaks.add({ a0: last.clone(), b0: Hm.clone(), width: w * 0.35, life: 0.12, r: 2.2, g: 2.1, b: 2.0, alpha: 0.9 })
+      // the head of the hammer glows like a forge: a wide soft halo round a hot core (paced, so it does not stack);
+      // big enough to read from the overhead camera 30 units up
+      // (drawn a little out along the arm and towards the lens: at the hand itself the block hides most of it)
+      const turning = t < WHIRL ? 1 : 0.7
+      // the bone positions are a frame old, so the glow is led on by the hammer's last step to sit on the block
+      HG.copy(Hh).addScaledVector(P.copy(c.cam.pos).sub(Hh).normalize(), 3.2 * c.k)
+      if (last.lengthSq() > 0 && last.distanceTo(Hh) < 4 * c.k) HG.add(P.copy(Hh).sub(last))
+      if (every(c, 'hglow', 0.03)) {
+        // the core kept below white so the block reads forge orange (bloom turns anything hotter to white)
+        c.fx.glow(HG, (5 + 3 * heat) * turning * c.k, hc[0] * 0.6, hc[1] * 0.55, hc[2] * 0.5, 0.1, (0.4 + 0.2 * heat) * slowK)
+        c.fx.glow(HG, (3.2 + 1.0 * heat) * c.k, hc[0] * 0.75, hc[1] * 0.7, hc[2] * 0.7, 0.09, 1.0 * slowK)
       }
-      if (heat > 0.3 && every(c, 'spit', 0.05)) c.fx.sparks(Hm, 2 + Math.round(4 * heat), hc[0], hc[1], hc[2], 6, 0.35, 0.14)
-      c.fx.pulse(Hm, heat < 0.5 ? 0xff8a1f : 0xffe0c0, (6 + 14 * heat) * slowK, 0.06)
+      if (last.lengthSq() > 0 && last.distanceTo(Hh) > 0.05) {
+        // the trail: a ring of light drawn round the circle, wider and longer-lived each turn, a white core once it is hot
+        const w = (0.8 + 1.1 * heat) * c.k
+        c.fx.streaks.add({ a0: last.clone(), b0: Hh.clone(), width: w, width1: w * 0.3, life: 0.24 + 0.3 * heat, r: hc[0] * 0.9, g: hc[1] * 0.9, b: hc[2] * 0.9, alpha: 0.85, hold: 0.25 })
+        if (heat > 0.35) c.fx.streaks.add({ a0: last.clone(), b0: Hh.clone(), width: w * 0.3, life: 0.14, r: 2.2, g: 2.0, b: 1.7, alpha: 0.9 * Math.min(1, (heat - 0.35) * 3) })
+      }
+      // embers flung off the head along its path
+      if (t < WHIRL && heat > 0.2 && every(c, 'ember', 0.04)) {
+        W.copy(Hh).sub(last)
+        const sp = W.length() / Math.max(1e-3, c.dt)
+        if (sp > 1) for (let i = 0; i < c.fx.n(2 + Math.round(3 * heat)); i++) c.fx.add.emit({ x: Hh.x, y: Hh.y, z: Hh.z, vx: W.x / c.dt * 0.35 + R.sym(3), vy: R.range(1, 4), vz: W.z / c.dt * 0.35 + R.sym(3), life: 0.5 + R.next() * 0.3, size0: 0.32, size1: 0.08, r0: hc[0], g0: hc[1], b0: hc[2], r1: hc[0] * 0.6, g1: hc[1] * 0.3, b1: hc[2] * 0.2, a0: 0.9, drag: 1.4, gravity: 6 })
+      }
+      if (heat > 0.3 && every(c, 'spit', 0.05)) c.fx.sparks(Hh, 2 + Math.round(4 * heat), hc[0], hc[1], hc[2], 6, 0.35, 0.14)
+      // a light just in front of the block: its faces towards the lens light up forge orange, then white
+      c.fx.pulse(HG, heat < 0.5 ? 0xff7a18 : 0xffd0a0, (22 + 40 * heat) * slowK, 0.06)
     }
-    last.copy(Hm)
+    last.copy(Hh)
     // each turn passes over the planted foot: a stage beat (flash, shake, sound) and a dust ring that grows with the speed
     for (const [i, s0] of [TURN1, TURN2, TURN3].entries()) {
       c.once(`turn${i}`, s0 + 0.02, () => {
         const col = heatCol(0.15 + 0.4 * i)
-        c.fx.glow(Hm, (3 + 1.5 * i) * c.k, col[0], col[1], col[2], 0.25, 1)
-        c.fx.sparks(Hm, 20 + 15 * i, col[0], col[1], col[2], 10 + 4 * i, 0.45, 0.16)
+        c.fx.glow(Hh, (3 + 1.5 * i) * c.k, col[0], col[1], col[2], 0.25, 1)
+        c.fx.sparks(Hh, 20 + 15 * i, col[0], col[1], col[2], 10 + 4 * i, 0.45, 0.16)
         c.fx.ring(P.copy(H).setY(G + 0.2), i === 2 ? 0xffffff : 0xff8a1f, 2, (10 + 5 * i) * c.k, 0.45, 0.8)
         dust(c, H, (8 + 3 * i) * c.k, 0.6 + 0.3 * i)
         c.fx.flash = Math.max(c.fx.flash, 0.05 + 0.04 * i); c.fx.shake = Math.max(c.fx.shake, 0.3 + 0.2 * i); c.fx.chroma = 0.3 * i
@@ -222,7 +244,7 @@ export const mattock: SignatureDef = {
       c.land(P.copy(p))
       const s = c.power
       W.copy(Hm).lerp(P.copy(Tg).setY(Hm.y), 0.5)
-      c.fx.glow(W, 10 * c.k * s, 2.1, 1.8, 1.4, 0.3, 1)
+      c.fx.glow(W, 7 * c.k * s, 2.1, 1.8, 1.4, 0.22, 1)
       c.fx.sparks(W, 90, 2.0, 1.2, 0.4, 24, 0.8, 0.22)
       c.fx.debrisSpray(W, 40, 1.3)
       c.fx.explosion(W, 1.2 * s)

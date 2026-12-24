@@ -19,7 +19,7 @@ if (args.includes('--help') || args.includes('-h')) {
 const arg = (k, d) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : d }
 const url = arg('url', 'http://localhost:5297/battlefield.html')
 // every chassis with a signature file, unless --only names some
-const SHARED = new Set(['index', 'kit', 'comms', 'types'])
+const SHARED = new Set(['index', 'kit', 'comms', 'types', 'rig'])
 const all = readdirSync(resolve(import.meta.dirname, '../../src/scene/signature')).filter((f) => f.endsWith('.ts')).map((f) => f.slice(0, -3)).filter((f) => !SHARED.has(f))
 const only = arg('only', all.join(',')).split(',').filter(Boolean)
 const timing = arg('timing', 'perfect')

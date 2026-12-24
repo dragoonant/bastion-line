@@ -1,9 +1,9 @@
 // Runs one match: owns the sim loop timer, feeds the 3D scene, turns player input into engine commands
 // (every one checked by the engine first) and keeps the HUD store current. No rules maths here.
 import { ENGINE_VERSION, query, tn } from '../../engine'
-import type { Command, GameEvent, Lane, Setup, State, Timing } from '../../engine'
+import type { Command, GameEvent, Lane, Setup, Side, State, Timing } from '../../engine'
 import type { BattlefieldHandle } from '../../scene/Battlefield'
-import type { SceneEvent } from '../../scene/types'
+import type { CameraPreset, SceneEvent } from '../../scene/types'
 import { cue, duck, loop, music, say as sayLine, type Cue } from '../audio'
 import { db } from '../data'
 import { inboundOf, launchBlock, launchCommand, launchRange } from '../launchApi'
@@ -90,7 +90,7 @@ export class MatchController {
 
   /** `onFinish` replaces the local result flow (network play: the server decides rewards and rating). */
   constructor(readonly meta: MatchMeta, resume: MatchSnapshot | null, driver?: MatchDriver, private opts: { onFinish?: () => void } = {}) {
-    const setup: Setup = { seed: meta.seed, env: meta.env, decks: { A: meta.deckA, B: meta.deckB }, cards: db, ...(meta.handicap ? { handicap: meta.handicap } : {}) }
+    const setup: Setup = { seed: meta.seed, env: meta.env, decks: { A: meta.deckA, B: meta.deckB }, cards: db, ...(meta.handicap ? { handicap: meta.handicap } : {}), ...(Object.keys(debug.tune).length ? { tuning: debug.tune } : {}) }
     this.driver = driver ?? (resume ? resumeLocalDriver(resume, meta.level) : localDriver(setup, meta.level, (meta.seed ^ 0x9e3779b9) >>> 0))
     setFieldLength(tn(this.driver.state, 'field.length'))
     this.driver.speed = debug.speed
@@ -195,6 +195,8 @@ export class MatchController {
   /** the scene began (true) or finished (false) a signature attack */
   /** a signature attack's own sound beat (its hit sounds are the Strike's, timed to its hit) */
   onSigSound(name: string): void { if (!this.quiet && this.cineHold) cue(name as Cue) }
+  /** a signature film, Strike cut-in or kill-cam has the screen: a tap there skips or does nothing, it never picks a machine */
+  get cinematic(): boolean { return this.cineHold || !!this.handle?.rt.cinematic }
   onSignature(on: boolean): void {
     if (on) return
     window.clearTimeout(this.cineTimer)
@@ -293,7 +295,7 @@ export class MatchController {
       }
     }
     const fs = useMatch.getState().following
-    if (fs !== null && state.sides.A.sorties[fs]?.status !== 'field') this.unfollow(true) // downed, recalled or sent to repair
+    if (fs !== null && state.sides[useMatch.getState().followSide].sorties[fs]?.status !== 'field') this.unfollow(true) // downed, recalled or sent to repair
     this.inbound = inbound
     // fast-forward: the store is refreshed every few ticks, but never at the cost of a ring opening or closing
     if (fast && state.tick % 5 !== 0 && !state.ended && aim === useMatch.getState().aim) return
@@ -388,17 +390,21 @@ export class MatchController {
   cancel(): void { useMatch.setState({ targeting: null }) }
   // ---- camera follow (tap a deployed card) ----------------------------------------------------
   /** Follow this machine: a smooth move to centre it, then tracking. The same slot again returns to the previous view; another slot switches. */
-  follow(slot: number): boolean {
-    const u = this.driver.state.sides.A.sorties[slot]
+  follow(slot: number, side: Side = 'A'): boolean {
+    const u = this.driver.state.sides[side].sorties[slot]
     const h = this.handle
     if (!u || !h || u.status !== 'field') return false
-    const cur = useMatch.getState().following
-    if (cur === slot) { this.unfollow(true); return true }
-    h.rt.followUnit(sortieId('A', slot))
-    useMatch.setState({ following: slot, selected: slot, targeting: null })
+    const ui = useMatch.getState()
+    if (ui.following === slot && ui.followSide === side) { this.unfollow(true); return true }
+    h.rt.followUnit(sortieId(side, slot))
+    if (h.rt.following !== sortieId(side, slot)) return false
+    // following one of your own also selects it, as its card does; an enemy leaves your selection alone
+    useMatch.setState(side === 'A' ? { following: slot, followSide: side, selected: slot, targeting: null } : { following: slot, followSide: side, targeting: null })
     cue('ui.arm')
     return true
   }
+  /** A View button: a fixed shot, or 'commander' for the player's own camera as they left it. */
+  camera(p: CameraPreset): void { this.handle?.rt.setCamera(p) }
   /** Leave follow mode; `restore` returns to exactly the view the player had before. */
   unfollow(restore = true): boolean {
     if (useMatch.getState().following === null) return false

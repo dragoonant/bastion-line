@@ -22,7 +22,7 @@ function HandCard({ s, slot, onDrop }: { s: State; slot: number; onDrop: (slot: 
   const hz = tn(s, 'tick.hz')
   const targeting = useMatch((m) => m.targeting)
   const selected = useMatch((m) => m.selected === slot)
-  const following = useMatch((m) => m.following === slot)
+  const following = useMatch((m) => m.following === slot && m.followSide === 'A')
   const armed = targeting?.kind === 'launch' && targeting.slot === slot
   const rig = db.rigs[u.def.rigId]
   const press = useRef({ x: 0, y: 0, id: -1, moved: false, touch: false })

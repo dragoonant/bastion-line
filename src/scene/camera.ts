@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { CameraPreset, Side } from './types'
-import { WORLD_PER_UNIT, BASTION_K, BASTION_X, CARRIER_K, clamp, damp, LANE_W, LANE_Z, lerp, wx } from './util'
+import { WORLD_PER_UNIT, BASTION_K, BASTION_X, CARRIER_HALF_X, CARRIER_K, clamp, damp, LANE_W, LANE_Z, lerp, US, wx } from './util'
 
 /** The points the default camera must keep on screen: both Carriers, all four Bastions and both launch rails. */
 function keyPoints(): THREE.Vector3[] {
@@ -131,6 +131,18 @@ function angledFit(aspect: number): Pose {
   angledCache.set(key, r)
   return r
 }
+/** world-space box around one lane's machines (x along the field, z across it); the lane shots fit it */
+export interface LaneBox { x0: number; x1: number; z0: number; z1: number }
+/** an empty lane: Bastion to Bastion */
+export const emptyLaneBox = (lane: 0 | 1): LaneBox => {
+  const z = lane === 0 ? -LANE_Z : LANE_Z
+  return { x0: wx(BASTION_X) - 10, x1: wx(100 - BASTION_X) + 10, z0: z - 13, z1: z + 13 }
+}
+/** the narrowest a lane shot gets (world units along the field): one machine alone is still seen with its ground around it */
+export const LANE_MIN_SPAN = 30 * WORLD_PER_UNIT
+/** the fixed shots a player can pick (the commander view is the player's own camera) */
+export const FIXED_SHOTS = ['overview', 'lane0', 'lane1', 'carrierOwn', 'carrierEnemy', 'follow'] as const
+
 export class CameraRig {
   preset: CameraPreset = 'overview'
   readonly pos = new THREE.Vector3(-58, 38, 74)
@@ -149,8 +161,14 @@ export class CameraRig {
   /** reduced motion: no automatic drift */
   still = false
   /** commander view: the player's Carrier at the bottom of the screen, looking up the field (mirrored for side B). x is the field x under the screen centre, z the world z */
-  readonly cmd = { side: 'A' as Side, x: 32, z: 0, zoom: 1 } // x = distance from the player's own Carrier line in field units
-  private cmdGoal = { x: 32, z: 0, zoom: 1 }
+  readonly cmd = { side: 'A' as Side, x: 32, z: 0, zoom: 1, yaw: 0 } // x = distance from the player's own Carrier line in field units; yaw turns the view (0 = straight up the field)
+  private cmdGoal = { x: 32, z: 0, zoom: 1, yaw: 0 }
+  /** 'lane0' / 'lane1': the box around that lane's machines, kept up to date (and smoothed) by the runtime */
+  readonly laneBox: [LaneBox, LaneBox] = [emptyLaneBox(0), emptyLaneBox(1)]
+  /** 0 right after a change of preset, rising to 1: the commander view glides in from a fixed shot, then answers input at once */
+  private ease = 1
+  /** change preset with a glide from where the camera is */
+  setPreset(p: CameraPreset): void { if (p !== this.preset) { this.preset = p; this.ease = 0 } }
   private userMoved = false
   private def: Pose = { dist: 70, pitch: 32, fov: 58, x: 28 }
   private whole: Pose = { dist: 300, pitch: FIT_PITCH, fov: CMD_FOV, x: 50 }
@@ -181,8 +199,8 @@ export class CameraRig {
   resetView(snap = false): void {
     this.fol.on = false; this.fol.saved = null; if (snap) this.fol.k = 0
     const fz = this.fitZoom(); this.userMoved = false
-    this.cmdGoal.x = this.def.x; this.cmdGoal.z = 0; this.cmdGoal.zoom = fz
-    if (snap) { this.cmd.x = this.def.x; this.cmd.z = 0; this.cmd.zoom = fz; this.first = true }
+    this.cmdGoal.x = this.def.x; this.cmdGoal.z = 0; this.cmdGoal.zoom = fz; this.cmdGoal.yaw = 0
+    if (snap) { this.cmd.x = this.def.x; this.cmd.z = 0; this.cmd.zoom = fz; this.cmd.yaw = 0; this.first = true }
   }
   /** start following (or keep following another machine): the player's current view is remembered once */
   beginFollow(): void {
@@ -217,14 +235,18 @@ export class CameraRig {
     this.clampView()
   }
   setZoom(z: number): void { this.dropFollow(); this.userMoved = true; this.cmdGoal.zoom = clamp(z, this.zmin, 1); this.clampView() }
-  /** move the view centre: dx across the field (screen right), dy up the field (screen up), in world units */
+  /** move the view centre: dRight to the screen's right, dForward into the screen, in world units (the view may be turned) */
   panWorld(dRight: number, dForward: number): void {
     this.dropFollow(); this.userMoved = true
-    const d = this.cmd.side === 'A' ? 1 : -1
-    this.cmdGoal.x += dForward / WORLD_PER_UNIT
-    this.cmdGoal.z += dRight * d
+    const d = this.cmd.side === 'A' ? 1 : -1, cy = Math.cos(this.cmd.yaw), sy = Math.sin(this.cmd.yaw)
+    // forward on the deck is d*(cos yaw, sin yaw), screen right d*(-sin yaw, cos yaw); cmd.x runs from the player's own Carrier line
+    const dx = d * (cy * dForward - sy * dRight), dz = d * (sy * dForward + cy * dRight)
+    this.cmdGoal.x += (d * dx) / WORLD_PER_UNIT
+    this.cmdGoal.z += dz
     this.clampView()
   }
+  /** turn the view around its centre (radians; positive turns the view to the left). Keeps a follow going. */
+  turnBy(a: number): void { this.userMoved = true; this.cmdGoal.yaw = Math.atan2(Math.sin(this.cmdGoal.yaw + a), Math.cos(this.cmdGoal.yaw + a)); this.cmd.yaw = this.cmdGoal.yaw - Math.atan2(Math.sin(this.cmdGoal.yaw - this.cmd.yaw), Math.cos(this.cmdGoal.yaw - this.cmd.yaw)) }
   /** jump the view centre to a field x / world z */
   panTo(fieldX: number, z: number): void { this.dropFollow(); this.userMoved = true; this.cmdGoal.x = this.cmd.side === 'A' ? fieldX : 100 - fieldX; this.cmdGoal.z = z; this.clampView() }
   private clampView(): void {
@@ -241,7 +263,7 @@ export class CameraRig {
     // eased view state: pan and zoom glide, the camera itself follows without extra lag
     const fk = this.fol.on || this.fol.k > 0.02
     const k = this.still ? 1 : 1 - Math.exp(-(fk ? 9 : 14) * this.lastDt)
-    c.x += (g.x - c.x) * k; c.z += (g.z - c.z) * k; c.zoom += (g.zoom - c.zoom) * k
+    c.x += (g.x - c.x) * k; c.z += (g.z - c.z) * k; c.zoom += (g.zoom - c.zoom) * k; c.yaw += (g.yaw - c.yaw) * k
     this.fol.k = this.still ? (this.fol.on ? 1 : 0) : this.fol.k + ((this.fol.on ? 1 : 0) - this.fol.k) * (1 - Math.exp(-5 * this.lastDt))
     if (!this.fol.on && this.fol.k < 0.001) this.fol.k = 0
     const d = c.side === 'A' ? 1 : -1
@@ -256,7 +278,8 @@ export class CameraRig {
     const fx = wx(d > 0 ? c.x : 100 - c.x)
     const ty = 3.5 * smooth(this.fol.k)
     target.set(fx, ty, c.z)
-    pos.set(fx - d * Math.cos(pitch) * dist, ty + Math.sin(pitch) * dist, c.z)
+    const hz = Math.cos(pitch) * dist
+    pos.set(fx - d * Math.cos(c.yaw) * hz, ty + Math.sin(pitch) * dist, c.z - d * Math.sin(c.yaw) * hz)
   }
   private lastDt = 0.016
   setAspect(a: number): void {
@@ -276,8 +299,27 @@ export class CameraRig {
       }
       case 'commander': { this.commander(this.dp, this.dt); this.dfov = this.cmdFov; break }
       case 'lane0': case 'lane1': {
-        const f = laneFocus[this.preset === 'lane0' ? 0 : 1]
-        this.dp.set(f.x - 66 + dr(5, 0.11), 82 + dr(1.6, 0.13), f.z + 120); this.dt.set(f.x + 6, 3, f.z + 3); this.dfov = 40; break
+        // fit the box around the lane's machines, three-quarter from the near flank of the player's side, steeper for the far lane
+        // so the near one does not cover it; a long lens from well up keeps the machines at both ends about the same size
+        const lane = this.preset === 'lane0' ? 0 : 1, d = this.cmd.side === 'A' ? 1 : -1
+        const far = d > 0 ? lane === 0 : lane === 1
+        const b = this.laneBox[lane], fov = 28
+        const span = Math.max(LANE_MIN_SPAN, b.x1 - b.x0 + 14 * US), depth = Math.max(26, b.z1 - b.z0 + 8 * US)
+        const pitch = far ? 0.95 : 0.82, yaw = -0.2
+        const th = Math.tan((fov * Math.PI) / 360), tw = th * this.aspect
+        // across: the span (a little foreshortened by the yaw) fills about 0.82 of the width; up: the depth, foreshortened by the pitch, plus a machine's height
+        const dist = Math.max((span * Math.cos(yaw) * 0.5) / (tw * 0.76), ((depth * Math.sin(pitch) + 6 * US) * 0.5) / (th * 0.8))
+        const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, cp = Math.cos(pitch)
+        this.dt.set(cx + dr(1, 0.09), 1.5 * US, cz)
+        this.dp.set(cx + d * Math.sin(yaw) * cp * dist + dr(1.6, 0.11), this.dt.y + Math.sin(pitch) * dist + dr(0.6, 0.13), cz + d * Math.cos(yaw) * cp * dist)
+        this.dfov = fov; break
+      }
+      case 'carrierOwn': case 'carrierEnemy': { // the player's Carrier from above and behind, down both lanes; or the enemy Carrier and its Bastions, three-quarter
+        const d = this.cmd.side === 'A' ? 1 : -1, k = WORLD_PER_UNIT / 1.2
+        if (this.preset === 'carrierOwn') { this.dp.set(wx(0) - CARRIER_HALF_X * 2.2 + dr(2, 0.07), 70 + dr(1, 0.09), 22 + dr(2, 0.05)); this.dt.set(wx(36), 0, 3); this.dfov = 50 }
+        else { this.dp.set(wx(54) + dr(2.5, 0.07), 52 * k + dr(1.3, 0.09), 92 * k + dr(2.5, 0.05)); this.dt.set(wx(90), 4 * k, 0); this.dfov = 40 }
+        if (d < 0) { this.dp.set(-this.dp.x, this.dp.y, -this.dp.z); this.dt.set(-this.dt.x, this.dt.y, -this.dt.z) } // side B: the whole shot turned round
+        break
       }
       case 'horizon': // low and wide, looking across the field at the sky: the showcase for the environments
         this.dp.set(-105 + dr(5, 0.07), 20 + dr(1.3, 0.09), 120 + dr(3, 0.05)); this.dt.set(30 + dr(3, 0.04), 44, -130); this.dfov = 54; break
@@ -290,7 +332,9 @@ export class CameraRig {
   }
   step(dt: number): void {
     this.lastDt = dt
-    const r = this.preset === 'commander' ? 18 : 2.3
+    this.ease = Math.min(1, this.ease + dt * 1.4)
+    // the commander view answers input at once, but glides in (and out) when the player picks another shot
+    const r = this.preset === 'commander' ? lerp(2.6, 18, this.ease * this.ease) : 2.3
     this.pos.set(damp(this.pos.x, this.dp.x, r, dt), damp(this.pos.y, this.dp.y, r, dt), damp(this.pos.z, this.dp.z, r, dt))
     this.target.set(damp(this.target.x, this.dt.x, r * 1.3, dt), damp(this.target.y, this.dt.y, r, dt), damp(this.target.z, this.dt.z, r * 1.3, dt))
     this.fov = damp(this.fov, this.dfov, r, dt)

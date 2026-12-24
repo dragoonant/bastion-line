@@ -38,6 +38,9 @@ export interface SigCtx {
   /** the defender braced (good or perfect); `perfectBrace` for a perfect one */
   braced: boolean; perfectBrace: boolean
   amount: number; kill: boolean
+  /** set by a film that shows the target's end itself (buried, vaporised): the target is removed when the film ends,
+   *  and no kill-cam picks it up afterwards */
+  killShown: boolean
   /** 0 small, 1 medium, 2 large, from the damage */
   size: 0 | 1 | 2
   /** how hard the hit should read, from timing, brace and size (about 0.5 to 1.9) */

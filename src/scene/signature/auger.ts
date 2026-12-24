@@ -8,101 +8,15 @@ import * as THREE from 'three'
 import { R } from '../util'
 import { at, comms, converge, dust, eIn, eIO, eOut, eOut3, glint, kick, lerp, motes, orbit, ribbon, win } from './kit'
 import type { CommContext, SigCtx, SignatureDef } from './types'
+import { afterMixer, rootPos, aimBone, aimArm, spinNode, groundCrack, clods, gashFrame, gashEnd, gash } from './rig'
 
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), W = new THREE.Vector3(), V = new THREE.Vector3()
+const UP = new THREE.Vector3(0, 1, 0)
 const NAME = 'Drill Bite'
 
 // the beats (seconds)
 const STAGE1 = 0.75, STAGE2 = 1.7, STAGE3 = 2.65, CROUCH = 3.55, LEAP = 3.95, PLUNGE = 4.15, RUN = 4.5, BULGE = 5.9
 const SLOW = 6.3, SNAP = 7.0, HIT = 7.1, DROP = 8.2, BACK = 8.62, POP = 9.0, END = 9.75
-
-// ---------------------------------------------------------------------------------------------------------------
-// Pose helpers shared by the League films (auger, deepbore, mattock): the GLB mixer poses the bones every frame
-// after the sequence has run, so a bone the film wants to hold (an arm overhead, a spinning drill) is set in a
-// hook that runs right after the mixer. The hook removes itself the first frame the sequence stops asking for it.
-interface Hook { orig: (dt: number) => void; fn: ((dt: number) => void) | null; live: boolean }
-const HOOKS = new WeakMap<object, Hook>()
-/** run `fn` after the attacker's mixer this frame (call it every frame the film needs it) */
-export function afterMixer(c: SigCtx, fn: (dt: number) => void): void {
-  const m = c.src.model
-  let h = HOOKS.get(m)
-  if (!h) {
-    const orig = m.update
-    if (!orig) return
-    const hk: Hook = { orig, fn: null, live: false }
-    m.update = (dt: number): void => {
-      hk.orig.call(m, dt)
-      if (!hk.live) { m.update = hk.orig; HOOKS.delete(m); return }
-      hk.live = false
-      hk.fn?.(dt)
-    }
-    HOOKS.set(m, hk); h = hk
-  }
-  h.fn = fn; h.live = true
-}
-const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _qi = new THREE.Quaternion()
-const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3()
-/** orientation of `o` in the model root's frame (+X forward, +Y up) */
-function rootQ(o: THREE.Object3D, root: THREE.Object3D, out: THREE.Quaternion): THREE.Quaternion {
-  out.identity()
-  for (let n: THREE.Object3D | null = o; n && n !== root; n = n.parent) out.premultiply(n.quaternion)
-  return out
-}
-/** position of `o` in the model root's frame */
-export function rootPos(o: THREE.Object3D, root: THREE.Object3D, out: THREE.Vector3): THREE.Vector3 {
-  out.set(0, 0, 0)
-  for (let n: THREE.Object3D | null = o; n && n !== root; n = n.parent) out.multiply(n.scale).applyQuaternion(n.quaternion).add(n.position)
-  return out
-}
-/** turn `bone` so its local `axis` points along `want` (model frame, unit), blended by k */
-export function aimBone(root: THREE.Object3D, bone: THREE.Object3D | undefined, axis: THREE.Vector3, want: THREE.Vector3, k: number): void {
-  if (!bone || !bone.parent || k <= 0.001) return
-  rootQ(bone, root, _q1)
-  _v1.copy(axis).applyQuaternion(_q1).normalize()
-  _q2.setFromUnitVectors(_v1, _v2.copy(want).normalize())
-  if (k < 1) _q2.copy(_qi.identity().slerp(_q2, k))
-  rootQ(bone.parent, root, _q3).invert()
-  bone.quaternion.copy(_q3.multiply(_q2).multiply(_q1))
-}
-/** a two-bone arm (upper, fore) laid along `want`; `tipAxis` is the forearm-frame axis that must point there */
-export function aimArm(c: SigCtx, upper: string, fore: string, tipAxis: THREE.Vector3, want: THREE.Vector3, k: number): void {
-  const root = c.src.model.root
-  const u = root.getObjectByName(upper), f = root.getObjectByName(fore)
-  if (!u || !f) return
-  aimBone(root, u, _a0.copy(f.position).normalize(), want, k)
-  aimBone(root, f, tipAxis, want, k)
-}
-const _a0 = new THREE.Vector3()
-/** spin a node about its own local axis by `ang` (after the mixer) */
-export function spinNode(o: THREE.Object3D | null | undefined, axis: THREE.Vector3, ang: number): void {
-  if (!o) return
-  o.quaternion.multiply(_q1.setFromAxisAngle(axis, ang))
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// ground effects
-const UP = new THREE.Vector3(0, 1, 0)
-/** a jagged glowing crack lying on the ground from a to b */
-export function groundCrack(c: SigCtx, a: THREE.Vector3, b: THREE.Vector3, segs: number, jag: number, width: number, r: number, g: number, bl: number, life: number, y = 0.22): void {
-  const nx = -(b.z - a.z), nz = b.x - a.x, nl = Math.hypot(nx, nz) || 1
-  let px = a.x, pz = a.z
-  for (let i = 1; i <= segs; i++) {
-    const k = i / segs, j = i < segs ? R.sym(jag) : 0
-    const qx = a.x + (b.x - a.x) * k + (nx / nl) * j, qz = a.z + (b.z - a.z) * k + (nz / nl) * j
-    c.fx.streaks.add({ a0: new THREE.Vector3(px, y, pz), b0: new THREE.Vector3(qx, y, qz), width: width * (0.6 + R.next() * 0.6), width1: width * 0.3, life: life * (0.7 + R.next() * 0.5), r: r * 1.6, g: g * 1.6, b: bl * 1.6, hold: 0.35 })
-    px = qx; pz = qz
-  }
-}
-/** clods of earth and deck plating thrown up (dark, normal blending) */
-export function clods(c: SigCtx, p: THREE.Vector3, count: number, spread: number, up: number, size = 1.1): void {
-  if (!c.fx.q.smoke) return
-  const n = c.fx.n(count)
-  for (let i = 0; i < n; i++) {
-    const th = R.next() * 6.283, sp = spread * (0.3 + R.next())
-    const d = 0.12 + R.next() * 0.1
-    c.fx.smoke.emit({ x: p.x + R.sym(1), y: p.y + R.next(), z: p.z + R.sym(1), vx: Math.cos(th) * sp, vy: up * (0.6 + R.next() * 0.7), vz: Math.sin(th) * sp, life: 0.9 + R.next() * 0.6, size0: size * (0.6 + R.next() * 0.8), size1: size * 0.5, r0: d * 1.1, g0: d, b0: d * 0.95, r1: d, g1: d, b1: d, a0: 0.95, drag: 0.4, gravity: 26, spin: R.sym(5) })
-  }
-}
 
 function verdict(o: CommContext): string {
   if (o.kill) return "Leave it. It's done."
@@ -121,6 +35,31 @@ function path(c: SigCtx, u: number, out: THREE.Vector3): THREE.Vector3 {
 }
 /** the ripple's progress: it gathers speed out of the hole and races the last stretch */
 const runK = (t: number): number => { const k = win(t, RUN, BULGE); return 0.35 * k + 0.65 * eIn(k) }
+
+/** a fireball burst like fx.explosion without its smoke (fire, sparks, a glow, a light, a ring, a shake) */
+function fireBurst(c: SigCtx, p: THREE.Vector3, s: number, hot = 1): void {
+  const fx = c.fx, n = fx.n(Math.round(16 + 20 * s))
+  for (let i = 0; i < n; i++) {
+    const th = R.next() * 6.283, ph = R.next() * 3.1416, sp = s * (3 + R.next() * 9)
+    fx.add.emit({ x: p.x + R.sym(0.4 * s), y: p.y + R.sym(0.3 * s), z: p.z + R.sym(0.4 * s), vx: Math.sin(ph) * Math.cos(th) * sp, vy: Math.cos(ph) * sp * 0.7 + s * 2, vz: Math.sin(ph) * Math.sin(th) * sp, life: 0.5 + R.next() * 0.6, size0: s * (0.9 + R.next()), size1: s * (2 + R.next() * 1.2), r0: 0.95 * hot, g0: 0.42 * hot, b0: 0.1 * hot, r1: 0.35, g1: 0.05, b1: 0.02, a0: 0.55, drag: 2.2, spin: R.sym(2) })
+  }
+  fx.sparks(p, 14 + 10 * s, 1.4, 0.7, 0.25, 8 + 8 * s, 0.9, 0.2)
+  fx.glow(p, s * 3.1, 1.0, 0.6, 0.25, 0.14, 0.9)
+  fx.pulse(p, 0xffa050, 14 * s * s + 6, 0.35)
+  fx.ring(p, 0xffb060, s * 0.8, s * 9, 0.55, 0.9)
+  fx.shake = Math.max(fx.shake, Math.min(1.2, 0.12 * s))
+}
+
+/** world-time pacing for repeated emitters (so slow motion does not pile them up) */
+function every(c: SigCtx, key: string, period: number): boolean {
+  const a = c.v(`ev-${key}`)
+  a.x += c.dt * Math.max(0.02, c.look.world)
+  if (a.x < period) return false
+  a.x = 0
+  return true
+}
+/** the crack the drill tears under the deck: molten orange from below, a white-hot lip */
+const CRACK_GLOW = [1.5, 0.42, 0.08] as const, CRACK_RIM = [2.1, 0.95, 0.35] as const
 
 /** how high the eruption heaves the machine and the target on its drill */
 const hoist = (c: SigCtx, t: number): number => (c.braced ? 2.2 : 4.5 + 1.2 * (c.power - 1)) * c.k * eOut3(win(t, HIT, HIT + 0.7))
@@ -161,6 +100,7 @@ export const auger: SignatureDef = {
     c.pose.on = true; c.pose.roll = 0; c.pose.pitch = 0; c.pose.yaw = c.yaw
     c.look.dim = 0.2; c.look.desat = 0; c.look.tint = null; c.look.letterbox = 1; c.look.lines = 0; c.look.invert = 0; c.look.world = 1
     c.push.set(0, 0, 0)
+    gashFrame(c)
 
     c.title.text = c.name || NAME; c.title.sub = 'AUGER'; c.title.style = 'forge'; c.title.color = '#ff8a1f'
     c.title.k = eOut3(win(t, 0.12, 0.42)); c.title.a = 1 - win(t, 1.45, 1.65)
@@ -309,34 +249,33 @@ export const auger: SignatureDef = {
       const u = runK(t)
       const head = path(c, u, W), lead = path(c, Math.min(1, u + 0.15), V)
       p.copy(head); p.y = G - 24 * c.k
-      c.cam.pos.copy(head).addScaledVector(S, 10 * c.k).addScaledVector(F, -7 * c.k); c.cam.pos.y = G + 6.5 * c.k
-      c.cam.target.copy(head).lerp(lead, 0.5).lerp(Tg, 0.15); c.cam.target.y = G + 1.5 * c.k
-      c.cam.fov = lerp(50, 44, win(t, RUN, BULGE)); c.cam.roll = -0.05 + Math.sin(t * 40) * 0.005
+      // wide and high on the flank (the path bows away from the lens): the crack draws itself across the frame to the target
+      const mid = Q.copy(D).lerp(A, 0.5)
+      c.cam.pos.copy(mid).addScaledVector(S, 18 * c.k).addScaledVector(F, lerp(-3, 0, u) * c.k); c.cam.pos.y = G + 10 * c.k
+      c.cam.target.copy(mid).lerp(head, 0.35).lerp(Tg, 0.12); c.cam.target.y = G + 1.5 * c.k
+      c.cam.fov = lerp(48, 44, win(t, RUN, BULGE)); c.cam.roll = -0.05 + Math.sin(t * 40) * 0.005
       c.look.lines = 0.6 + 0.4 * u; c.look.tint = [1.08, 0.96, 0.88]
       c.fx.shake = Math.max(c.fx.shake, 0.2 + 0.15 * u)
-      // the crack opens behind the head, glowing from the heat below
+      // the crack opens behind the head, glowing from the heat below (the gash, drawn below for every beat it shows)
       const last = c.v('lastCrack')
       if (last.lengthSq() === 0) last.copy(D)
-      if (head.distanceTo(last) > 2.0 * c.k) {
-        groundCrack(c, last, head, 3, 0.8 * c.k, 1.3, 1.8, 0.55, 0.15, 2.2, G + 0.22)
-        groundCrack(c, last, head, 2, 0.3 * c.k, 0.5, 2.0, 1.4, 0.8, 1.2, G + 0.25)
-        c.fx.scorch(P.copy(last).lerp(head, 0.5), 2.4 * c.k + R.next() * 1.5)
-        last.copy(head)
-      }
+      if (head.distanceTo(last) > 2.0 * c.k) { c.fx.scorch(P.copy(last).lerp(head, 0.5), 2.4 * c.k + R.next() * 1.5); last.copy(head) }
       // the bow wave over the head: plating heaves, earth thrown out to both sides, heat leaking through
       P.copy(head).setY(G + 0.6)
       clods(c, P, 5, 6, 13, 1.4)
       for (const sg of [1, -1]) {
         if (!c.fx.q.smoke) break
         V.copy(S).multiplyScalar(sg)
-        for (let i = 0; i < c.fx.n(2); i++) c.fx.smoke.emit({ x: P.x, y: G + 0.6, z: P.z, vx: V.x * R.range(6, 12) + F.x * 3, vy: R.range(6, 11), vz: V.z * R.range(6, 12) + F.z * 3, life: 1.0, size0: 1.2, size1: 0.6, r0: 0.14, g0: 0.12, b0: 0.11, a0: 0.95, drag: 0.3, gravity: 24, spin: R.sym(5) })
+        for (let i = 0; i < c.fx.n(1); i++) c.fx.smoke.emit({ x: P.x, y: G + 0.6, z: P.z, vx: V.x * R.range(6, 12) + F.x * 3, vy: R.range(6, 11), vz: V.z * R.range(6, 12) + F.z * 3, life: 1.0, size0: 1.2, size1: 0.6, r0: 0.14, g0: 0.12, b0: 0.11, a0: 0.95, drag: 0.3, gravity: 24, spin: R.sym(5) })
       }
       c.fx.debrisSpray(P, 3, 0.7)
-      c.fx.glow(P, 7 * c.k, 1.8, 0.55, 0.15, 0.08, 0.9)
-      for (let i = 0; i < 2; i++) { const q0 = Q.copy(head).addScaledVector(S, R.sym(2.5 * c.k)).addScaledVector(F, R.sym(2.5 * c.k)).setY(G + 0.2); c.fx.streaks.add({ a0: q0.clone(), b0: q0.clone().setY(G + (2 + R.next() * 4) * c.k), width: 0.9, width1: 0.2, life: 0.22, r: 2.0, g: 0.9, b: 0.3, fadeEnds: true }) }
+      if (every(c, 'bow', 0.03)) c.fx.glow(P, 6 * c.k, 1.8, 0.55, 0.15, 0.08, 0.8)
+      // heat jets up through the plating at the head: one thin shaft at a time, so the crack stays the subject
+      if (every(c, 'shaft', 0.06)) { const q0 = Q.copy(head).addScaledVector(S, R.sym(1.6 * c.k)).addScaledVector(F, R.sym(1.6 * c.k)).setY(G + 0.2); c.fx.streaks.add({ a0: q0.clone(), b0: q0.clone().setY(G + (1.5 + R.next() * 3) * c.k), width: 0.55, width1: 0.12, life: 0.2, r: 2.0, g: 0.9, b: 0.3, fadeEnds: true }) }
       c.fx.pulse(P.setY(G + 1.5), 0xff6a20, 40, 0.08)
-      if (c.fx.q.smoke) for (let i = 0; i < 2; i++) c.fx.smoke.emit({ x: P.x + R.sym(2), y: G + 0.5, z: P.z + R.sym(2), vx: R.sym(2), vy: R.range(2, 5), vz: R.sym(2), life: 1.4, size0: 2.8, size1: 8, r0: 0.42, g0: 0.37, b0: 0.32, a0: 0.5, drag: 2, spin: R.sym(1) })
-      for (let i = 0; i < 6; i++) c.once(`heave${i}`, RUN + 0.1 + i * 0.22, () => { c.fx.ring(P.copy(head).setY(G + 0.2), 0xd8ccb0, 1, 9 * c.k, 0.5, 0.8); c.sound(i % 2 ? 'weapon.drill' : 'launch.land') })
+      // a low wake of grit (dark and short-lived: pale dust here hung over the break as a haze)
+      if (c.fx.q.smoke && t < BULGE - 0.45 && every(c, 'wake', 0.05)) c.fx.smoke.emit({ x: P.x + R.sym(2), y: G + 0.5, z: P.z + R.sym(2), vx: R.sym(2), vy: R.range(1.5, 3.5), vz: R.sym(2), life: 0.7, size0: 2.2, size1: 5, r0: 0.24, g0: 0.21, b0: 0.19, a0: 0.45, drag: 2.4, spin: R.sym(1) })
+      for (let i = 0; i < 6; i++) c.once(`heave${i}`, RUN + 0.1 + i * 0.22, () => { c.fx.ring(P.copy(head).setY(G + 0.2), 0xd8ccb0, 1, 6 * c.k, 0.45, 0.45); c.sound(i % 2 ? 'weapon.drill' : 'launch.land') })
       c.once('run', RUN + 0.02, () => c.sound('launch.whoosh'))
     } else if (t < SLOW) {
       // 8 THE BULGE: under the target the deck lifts; cracks run out from under its feet, heat leaks through
@@ -347,11 +286,12 @@ export const auger: SignatureDef = {
       c.look.tint = [1.08, 0.95, 0.88]; c.look.lines = 0.4
       c.fx.shake = Math.max(c.fx.shake, 0.35)
       c.push.set(R.sym(0.12), 0.25 * c.k * eIO(k), R.sym(0.12))
-      c.fx.glow(P.copy(A).setY(G + 0.4), (4 + 3 * k) * c.k, 1.8, 0.55, 0.15, 0.08, 0.6)
-      c.fx.pulse(P.setY(G + 1.2), 0xff6a20, 20 + 25 * k, 0.08)
+      // paced: the last of these would otherwise hang through the crawl as an orange haze
+      if (every(c, 'bulge', 0.04)) c.fx.glow(P.copy(A).setY(G + 0.4), (3 + 2 * k) * c.k, 1.8, 0.55, 0.15, 0.06, 0.5)
+      c.fx.pulse(P.copy(A).setY(G + 1.2), 0xff6a20, 20 + 25 * k, 0.08)
       clods(c, P.copy(A).setY(G + 0.4), 3, 5, 8, 1.1)
       c.once('bulge', BULGE + 0.02, () => {
-        for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283 + R.sym(0.3); groundCrack(c, A, P.copy(A).addScaledVector(S, Math.cos(a) * 11 * c.k).addScaledVector(F, Math.sin(a) * 11 * c.k), 4, 0.8, 0.45, 1.8, 0.55, 0.15, 2.0, G + 0.22) }
+        for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283 + R.sym(0.3); groundCrack(c, A, P.copy(A).addScaledVector(S, Math.cos(a) * 11 * c.k).addScaledVector(F, Math.sin(a) * 11 * c.k), 4, 0.8, 0.28, 1.6, 0.5, 0.12, 0.8, G + 0.22) }
         c.fx.ring(P.copy(Tg).setY(G + 0.2), 0xd8ccb0, 2, 18 * c.k, 0.6, 0.8); c.fx.debrisSpray(P.copy(Tg).setY(G + 0.5), 12, 0.6)
         c.sound('launch.land')
       })
@@ -374,7 +314,7 @@ export const auger: SignatureDef = {
       c.look.lines = 0.15 + 0.6 * beat; c.look.dim = 0.3 + 0.12 * beat
       c.push.set(0, 0.25 * c.k, 0)
       // the tip, white hot, breaking the plating
-      const wa = t < SNAP ? 0.2 : 1
+      const wa = t < SNAP ? 0.5 : 1
       // effects live in world time: at world 0.05 a glow drawn every frame lives 20 frames and they stack into an orange
       // wash, so in the crawl they are drawn on about one frame in twenty (world-rate pacing)
       const pace = R.next() < Math.min(1, c.look.world * 1.2)
@@ -388,8 +328,9 @@ export const auger: SignatureDef = {
       c.once('break', SLOW + 0.05, () => {
         P.copy(A).setY(G + 0.5)
         clods(c, P, 34, 6, 9, 1.6); c.fx.debrisSpray(P, 36, 0.8); c.fx.sparks(P, 50, 2.0, 1.4, 0.7, 10, 1.4, 0.22)
-        c.fx.ring(P.setY(G + 0.25), 0xffe0b0, 1, 10 * c.k, 1.2, 0.9); c.fx.scorch(A, 6)
-        for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283 + R.sym(0.4); groundCrack(c, A, Q.copy(A).addScaledVector(S, Math.cos(a) * 5 * c.k).addScaledVector(F, Math.sin(a) * 5 * c.k), 3, 0.5, 0.4, 2.0, 1.6, 1.0, 1.5, G + 0.25) }
+        c.fx.ring(P.setY(G + 0.25), 0xffb070, 1, 8 * c.k, 1.2, 0.5); c.fx.scorch(A, 6)
+        // the plating splits round the tip (orange, thin: in the crawl these hang for the whole shot)
+        for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283 + R.sym(0.4); groundCrack(c, A, Q.copy(A).addScaledVector(S, Math.cos(a) * 5 * c.k).addScaledVector(F, Math.sin(a) * 5 * c.k), 3, 0.5, 0.25, 1.6, 0.55, 0.15, 1.5, G + 0.25) }
         c.sound('strike.windup')
       })
       for (const a of [SLOW + 0.3, SLOW + 0.62]) c.once(`ripple${a}`, a, () => c.fx.ring(P.copy(A).setY(G + 0.3), 0xffd8a0, 0.5, 8 * c.k, 0.6, 0.6))
@@ -433,22 +374,31 @@ export const auger: SignatureDef = {
         const re = c.v('re')
         if (tip.y < G + 1.5 && re.lengthSq() === 0) {
           re.copy(tip).setY(G)
-          dust(c, re, 22, 1.3); clods(c, P.copy(re).setY(G + 0.5), 30, 8, 14, 1.4); c.fx.ring(P.copy(re).setY(G + 0.3), 0xd8ccb0, 2, 22, 0.6, 0.8)
+          // dark clods, sparks and a ring where the drill goes back in (pale dust here hid the machine going under)
+          dust(c, re, 14, 0.45); clods(c, P.copy(re).setY(G + 0.5), 30, 8, 14, 1.4); c.fx.ring(P.copy(re).setY(G + 0.3), 0xffb070, 2, 18, 0.5, 0.8)
+          c.fx.sparks(P.copy(re).setY(G + 0.8), 40, 2.0, 1.2, 0.5, 18, 0.5, 0.22); c.fx.glow(P, 6 * c.k, 1.8, 0.6, 0.2, 0.18, 0.8)
           c.fx.shake = Math.max(c.fx.shake, 0.5); c.sound('launch.land')
         }
+        // close on the turn-over and the plunge, from the near side (the eruption's smoke is behind it, not in front)
+        const fol = c.v('fol')
+        if (fol.lengthSq() === 0) fol.copy(top)
+        fol.lerp(P.copy(p).setY(Math.max(G + 2.5 * c.k, p.y + 0.5 * c.k)), 0.35)
+        at(c.cam.pos, c, top, -18, 11, 0); c.cam.pos.y = G + 5.5 * c.k
+        // (aimed a little above it while it hangs at the top, where its upturned legs would leave the frame)
+        c.cam.target.copy(fol); c.cam.target.y += 1.5 * c.k * (1 - eIO(k))
+        c.cam.fov = 48; c.cam.roll = 0.05
       } else {
         const k = win(t, BACK, POP)
         const re = c.v('re'); if (re.lengthSq() === 0) re.copy(A)
         p.lerpVectors(re, H, eIO(k)); p.y = G - 24 * c.k
         const head = W.lerpVectors(re, H, eIO(k)).setY(G)
-        const last = c.v('lastBack')
-        if (last.lengthSq() === 0) last.copy(re)
-        if (head.distanceTo(last) > 2.2 * c.k) { groundCrack(c, last, head, 3, 0.7 * c.k, 1.1, 1.8, 0.55, 0.15, 1.6, G + 0.22); last.copy(head) }
-        clods(c, P.copy(head).setY(G + 0.5), 4, 5, 11, 1.2); c.fx.glow(P, 5 * c.k, 1.7, 0.5, 0.15, 0.08, 0.9)
+        clods(c, P.copy(head).setY(G + 0.5), 4, 5, 11, 1.2); if (every(c, 'back', 0.03)) c.fx.glow(P, 5 * c.k, 1.7, 0.5, 0.15, 0.08, 0.9)
         c.fx.shake = Math.max(c.fx.shake, 0.22)
+        // behind and above its home spot looking down the field: the return crack races back at the lens (a low lens
+        // here saw the deck edge-on, so the crack in it did not show)
+        at(c.cam.pos, c, H, -12, 9, 9.5); c.cam.target.copy(head).lerp(H, 0.45).setY(G + 0.8 * c.k)
+        c.cam.fov = 40; c.cam.roll = -0.03
       }
-      at(c.cam.pos, c, H, -13, 10, 3.0); c.cam.target.copy(H).lerp(Tg, 0.6).setY(G + 4.8 * c.k)
-      c.cam.fov = 40; c.cam.roll = -0.03
       c.look.tint = [1.06, 0.97, 0.92]
     } else {
       // 12 HOME: it bursts up out of the deck on its own spot and settles, the drill winding down
@@ -467,6 +417,23 @@ export const auger: SignatureDef = {
       if (k >= 1 && c.fx.q.smoke && R.next() < 0.4) c.fx.smoke.emit({ x: tip.x, y: tip.y, z: tip.z, vx: R.sym(0.5), vy: R.range(1.5, 3), vz: R.sym(0.5), life: 1.2, size0: 0.6, size1: 2.6, r0: 0.6, g0: 0.6, b0: 0.6, a0: 0.35, drag: 1.2 })
     }
 
+    // ---- the cracks it tears under the deck: out to the target, then back home; they cool once the drill has gone ----
+    if (t >= RUN) {
+      const cool = t < HIT ? 1 : 1 - 0.75 * win(t, HIT, END)
+      gash(c, 'run', 40, (u, o) => path(c, u, o).setY(G), {
+        run: t < BULGE ? runK(t) : 1, open: 1, halfW: 0.65 * c.k, depth: 2.6 * c.k, glow: 1.1 * cool, rim: cool, trail: 5 * c.k,
+        fall: 1.2, halo: 1.0, jag: 2.4, glowCol: CRACK_GLOW, rimCol: CRACK_RIM,
+      })
+    }
+    if (t >= BACK) {
+      const re = c.v('re'); if (re.lengthSq() === 0) re.copy(A)
+      const cool = 1 - 0.5 * win(t, POP, END)
+      gash(c, 'back', 24, (u, o) => o.lerpVectors(re, H, u).setY(G), {
+        run: eIO(win(t, BACK, POP)), open: 0.85, halfW: 0.6 * c.k, depth: 2.4 * c.k, glow: 1.1 * cool, rim: cool, trail: 4 * c.k,
+        fall: 1.2, halo: 1.0, jag: 2.4, glowCol: CRACK_GLOW, rimCol: CRACK_RIM,
+      })
+    }
+
     // the drill tip's offset from the feet, overhead and leaning in, measured under the deck before the break
     if (t > SLOW - 0.22 && t < SLOW) rel.lerp(Q.copy(tip).sub(c.v('lastPose')), 0.6)
     c.v('lastPose').copy(p)
@@ -475,8 +442,9 @@ export const auger: SignatureDef = {
     c.once('hit', HIT, () => {
       c.land(P.copy(A).setY(G))
       const s = c.power
-      c.fx.explosion(T, 1.5 * s, 1.1)
-      c.fx.explosion(P.copy(A).setY(G + 1), 1.1 * s)
+      // fire without the smoke of fx.explosion: its smoke hid the machine diving back in
+      fireBurst(c, T, 1.5 * s, 1.1)
+      fireBurst(c, P.copy(A).setY(G + 1), 1.1 * s, 1)
       c.fx.ring(P.copy(Tg).setY(G + 0.3), 0xffffff, 2, 40 * s, 0.6, 1)
       c.fx.after(0.08, () => c.fx.ring(P.copy(Tg).setY(G + 0.3), 0xff8a1f, 2, 32 * s, 0.8, 1))
       c.fx.after(0.2, () => c.fx.ring(P.copy(Tg).setY(G + 0.3), 0xff5aa8, 1, 22 * s, 0.8, 0.8))
@@ -501,4 +469,5 @@ export const auger: SignatureDef = {
     c.badge.k = win(t, HIT + 0.08, HIT + 0.2) * (1 - win(t, DROP - 0.2, DROP - 0.05))
     prevTip.copy(tip)
   },
+  end(c) { gashEnd(c) },
 }
