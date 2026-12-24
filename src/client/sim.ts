@@ -21,8 +21,12 @@ export class MatchSim implements MatchDriver {
   /** debug autopilot: side A is played by the normal AI */
   autopilot = false
   onTick: TickListener | null = null
+  /** when set, side B is played by this instead of the AI (the guided first match's scripted opponent) */
+  opponent: ((prev: State) => Command[]) | null = null
+  /** when set and true, the clock waits for the player: only a tick that carries a player command runs */
+  gate: (() => boolean) | null = null
   private autoRng: number[]
-  private pending: Command[] = []
+  protected pending: Command[] = []
   private acc = 0
 
   constructor(state: State, public level: Difficulty, aiRng: number[], stats: MatchStats = emptyStats()) {
@@ -56,9 +60,12 @@ export class MatchSim implements MatchDriver {
       this.autoRng = a.rngState
       for (const c of a.commands) cmds.push({ ...c, side: 'A' })
     }
-    const b = aiCommands(view(prev, 'B'), 'B', this.level, this.aiRng)
-    this.aiRng = b.rngState
-    for (const c of b.commands) cmds.push({ ...c, side: 'B' })
+    if (this.opponent) for (const c of this.opponent(prev)) cmds.push({ ...c, side: 'B' })
+    else {
+      const b = aiCommands(view(prev, 'B'), 'B', this.level, this.aiRng)
+      this.aiRng = b.rngState
+      for (const c of b.commands) cmds.push({ ...c, side: 'B' })
+    }
     const res = advance(prev, cmds)
     this.state = res.state
     foldStats(this.stats, res.events)
@@ -70,6 +77,7 @@ export class MatchSim implements MatchDriver {
   /** Feeds real time into the accumulator and runs the whole ticks it holds. Returns how many ran. */
   run(dtSeconds: number): number {
     if (this.frozen || this.state.ended || !(dtSeconds > 0)) return 0
+    if (this.gate?.()) { this.acc = 0; if (!this.pending.length) return 0; this.tick(); return 1 }
     const hz = this.hz
     this.acc += Math.min(dtSeconds, 0.5) * this.speed
     let n = Math.floor(this.acc * hz + 1e-9)
@@ -77,8 +85,8 @@ export class MatchSim implements MatchDriver {
     this.acc -= n / hz
     if (this.acc < 0) this.acc = 0
     let ran = 0
-    while (n-- > 0 && !this.state.ended && !this.frozen) { this.tick(); ran++ }
-    if (this.state.ended || this.frozen) this.acc = 0
+    while (n-- > 0 && !this.state.ended && !this.frozen && !this.gate?.()) { this.tick(); ran++ }
+    if (this.state.ended || this.frozen || this.gate?.()) this.acc = 0
     return ran
   }
 
@@ -88,7 +96,7 @@ export class MatchSim implements MatchDriver {
   /** Debug and tests: run `seconds` of match time at once, ignoring pause and speed. */
   advanceSeconds(seconds: number): number {
     let n = Math.round(seconds * this.hz), ran = 0
-    while (n-- > 0 && !this.state.ended) { this.tick(); ran++ }
+    while (n-- > 0 && !this.state.ended && !(this.gate?.() && !this.pending.length)) { this.tick(); ran++ }
     return ran
   }
 }

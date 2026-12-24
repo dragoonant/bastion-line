@@ -48,7 +48,8 @@ function Thumb({ s, slot }: { s: State; slot: number }) {
 export function JointPanel() {
   const s = useMatch((m) => m.state)
   const aim = useMatch((m) => m.aim)
-  if (!s || s.ended) return null
+  const lesson = useMatch((m) => m.tutor !== null) // the guided first match keeps to single Strikes
+  if (!s || s.ended || lesson) return null
   const all = jointRows(s)
   if (!all.length) return null
   const rows = all.slice(0, MAX_ROWS)

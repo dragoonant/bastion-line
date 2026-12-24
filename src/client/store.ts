@@ -7,6 +7,7 @@ import { allCardIds, db, starters, deckFaction, FACTION_NAME, starterIds } from 
 import { craftCard, scrapSpare, tacticsOpen, grantCard, levelInfo, REWARDS, rollOffer, rungDeck, rungHandicap, RUNGS, rungState, starterCollection, unlocksAt, xpFor, type Gains } from './progress'
 import { applyMatch, claim, emptyMissions, factsOf, type MissionReward, type Progressed } from './missions'
 import { historyEntry, onMatchEnd, outcome, type MatchResult } from './rewards'
+import { TUTORIAL_ENEMY, TUTORIAL_SEED, tutorialDecks } from './tutorial/script'
 import { browserStorage, deckFromDraft, draftFromDeck, emptyDraft, freshSave, loadSave, writeSave, type AiLevel, type MatchMeta, type MatchSnapshot, type SaveData, type SavedDeck, type Settings } from './save'
 
 export type Screen = 'howto' | 'title' | 'starter' | 'setup' | 'match' | 'afterAction' | 'result' | 'reward' | 'missions' | 'deck' | 'collection' | 'settings' | 'online' | 'onlineResult' | 'onlineDeck' | 'onlineMissions'
@@ -74,6 +75,12 @@ export interface AppState {
   finishMatch(r: MatchResult): void
   coachSeen(id: string): void
   coachOff(): void
+  /** Start the guided first match (a scripted lesson: nothing is saved or awarded). Returns the reason when it cannot. */
+  startTutorial(): string | null
+  /** Leave the guided first match: `done` when the lesson was flown to its end. */
+  finishTutorial(done: boolean): void
+  /** Turn the first-visit offer of the guided match down (it stays on the title menu). */
+  skipTutorial(): void
 }
 
 const canContinue = (s: SaveData): boolean => !!s.commander && s.decks.length > 0
@@ -212,6 +219,19 @@ export const useApp = create<AppState>((set, get) => {
     },
     coachSeen: (id) => { if (!get().save.coachSeen.includes(id)) commit({ coachSeen: [...get().save.coachSeen, id] }) },
     coachOff: () => commit({ coachOff: true }),
+    startTutorial: () => {
+      const decks = tutorialDecks()
+      if (!decks) return 'The guided match needs the starter decks, and they could not be read.'
+      const meta: MatchMeta = { tutorial: true, seed: TUTORIAL_SEED, env: 'orbit', level: 'easy', deckId: 'tutorial', deckName: 'Training wing', deckA: decks.A, deckB: decks.B, enemyName: TUTORIAL_ENEMY }
+      set({ meta, resume: null, result: null, gains: null, granted: null, screen: 'match', matchKey: get().matchKey + 1 })
+      return null
+    },
+    finishTutorial: (done) => {
+      // nothing is awarded and nothing goes into the match history: the lesson only remembers that it was flown
+      if (done || get().save.tutorial === null) commit({ tutorial: done ? 'done' : 'skipped' })
+      set({ meta: null, resume: null, screen: 'title' })
+    },
+    skipTutorial: () => { if (get().save.tutorial === null) commit({ tutorial: 'skipped' }) },
   }
 })
 

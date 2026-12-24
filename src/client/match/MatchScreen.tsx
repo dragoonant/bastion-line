@@ -8,6 +8,8 @@ import type { ModelProvider } from '../../scene/rigs/modelProvider'
 import { useInspect } from '../components/Inspect'
 import { SettingsPanel } from '../screens/Settings'
 import { HowToPanel } from '../screens/HowTo'
+import { TutorialSim } from '../tutorial/sim'
+import { TutorMarks, TutorPanel } from '../tutorial/Tutor'
 import { useApp } from '../store'
 import { launchRange } from '../launchApi'
 import { ctl, MatchController } from './controller'
@@ -58,6 +60,14 @@ export function MatchScreen() {
     // a network match brings its own driver (the server runs the clock) and its own result flow
     const od = meta.online ? onlineDriver() : null
     if (meta.online && !od) { useApp.getState().go('online'); return }
+    if (meta.tutorial) {
+      // the guided first match: a local match run by the lesson's script (it waits for the Commander at each step)
+      const sim = new TutorialSim()
+      const c = new MatchController(meta, null, sim, { onFinish: () => useApp.getState().finishTutorial(false) })
+      sim.onLesson = (v) => { const cur = useMatch.getState().tutor; if (!cur || cur.phase !== v.phase || cur.waiting !== v.waiting || cur.ask !== v.ask || cur.body !== v.body || cur.target.strike !== v.target.strike || cur.target.cards.join() !== v.target.cards.join()) useMatch.setState({ tutor: v }) }
+      useMatch.setState({ tutor: sim.lesson })
+      return () => c.dispose()
+    }
     const c = od ? new MatchController(meta, null, od, { onFinish: () => useOnline.getState().finishMatch() }) : new MatchController(meta, useApp.getState().resume)
     if (od && new URLSearchParams(location.search).get('autoplay') === '1') od.autopilot = true
     return () => c.dispose()
@@ -278,6 +288,7 @@ export function MatchScreen() {
       {provider !== null && <Battlefield camera="commander" viewSide={viewSide} minimap provider={provider} quality={settings.quality} env={meta.env} onReady={onReady} callbacks={sceneCallbacks} placement={placement} viewInsets={insets} hud={sceneHud} reducedMotion={settings.reducedMotion} />}
       {aim && !aim.result && <div className="presscatch" onPointerDown={(e) => { e.stopPropagation(); ctl()?.press() }} />}
       <InboundMarkers handle={handle} />
+      <TutorMarks handle={handle} />
       <UnitTags handle={handle} />
       <FieldOverlay handle={handle} host={hostRef.current} placement={placement} />
       <div className="hud" onPointerDown={(e) => e.stopPropagation()} onContextMenu={(e) => e.stopPropagation()}>
@@ -285,6 +296,7 @@ export function MatchScreen() {
         <Tactics />
         <Feed />
         <Coach />
+        <TutorPanel />
         <HintStrip />
         <Toasts />
         <JointPanel />

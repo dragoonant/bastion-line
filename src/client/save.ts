@@ -20,7 +20,7 @@ export interface DraftSortie { rig?: string; operator?: string }
 export interface DeckDraft { sorties: DraftSortie[]; tactics: { main?: string; sub?: string } }
 export interface SavedDeck { id: string; name: string; draft: DeckDraft }
 export interface HistoryEntry { at: number; result: 'win' | 'loss' | 'draw'; reason: string; env: Env; level: AiLevel; deck: string; seconds: number; enemy?: string; rung?: string }
-export interface MatchMeta { seed: number; env: Env; level: AiLevel; deckId: string; deckName: string; deckA: Deck; deckB: Deck; enemyName: string; /** the ladder rung being fought, when it is a campaign match */ rung?: string; /** the rung's engine handicap (HANDI-1), when it has one */ handicap?: { A?: { supplyRate?: number; hullMult?: number }; B?: { supplyRate?: number; hullMult?: number } }; /** a network match: both Commanders' names and the kind of match */ online?: { you: string; opponent: string; mode: string; ai: boolean } }
+export interface MatchMeta { /** the guided first match: scripted, nothing is saved or awarded */ tutorial?: boolean; seed: number; env: Env; level: AiLevel; deckId: string; deckName: string; deckA: Deck; deckB: Deck; enemyName: string; /** the ladder rung being fought, when it is a campaign match */ rung?: string; /** the rung's engine handicap (HANDI-1), when it has one */ handicap?: { A?: { supplyRate?: number; hullMult?: number }; B?: { supplyRate?: number; hullMult?: number } }; /** a network match: both Commanders' names and the kind of match */ online?: { you: string; opponent: string; mode: string; ai: boolean } }
 export interface MatchSnapshot { engine: string; meta: MatchMeta; state: State; aiRng: number[]; stats: MatchStats; savedAt: number }
 export interface SaveData {
   v: typeof SAVE_VERSION
@@ -32,6 +32,8 @@ export interface SaveData {
   history: HistoryEntry[]
   coachSeen: string[]
   coachOff: boolean
+  /** the guided first match: flown, turned down, or not yet offered */
+  tutorial: 'done' | 'skipped' | null
   match: MatchSnapshot | null
   /** owned copies by card id */
   collection: Record<string, number>
@@ -63,7 +65,7 @@ export const deckFromDraft = (d: DeckDraft): Deck => ({
 
 export const defaultSettings = (): Settings => ({ quality: 'high', master: 0.8, music: 0.6, effects: 0.8, reducedMotion: false, colourSafe: false, closeUps: true, coachHints: true })
 export const freshSave = (): SaveData => ({
-  v: SAVE_VERSION, commander: '', starter: null, decks: [], selectedDeck: null, settings: defaultSettings(), history: [], coachSeen: [], coachOff: false, match: null,
+  v: SAVE_VERSION, commander: '', starter: null, decks: [], selectedDeck: null, settings: defaultSettings(), history: [], coachSeen: [], coachOff: false, tutorial: null, match: null,
   collection: {}, parts: 0, rewardRng: 0, pendingReward: null, ladder: { cleared: 0 }, xp: 0, missions: emptyMissions(),
 })
 
@@ -153,6 +155,7 @@ export function migrate(raw: unknown): SaveData {
     history: (Array.isArray(o.history) ? o.history : []).filter(isObj).slice(-50) as unknown as HistoryEntry[],
     coachSeen: (Array.isArray(o.coachSeen) ? o.coachSeen : []).filter((x): x is string => typeof x === 'string'),
     coachOff: o.coachOff === true,
+    tutorial: o.tutorial === 'done' || o.tutorial === 'skipped' ? o.tutorial : null,
     match: m,
     collection: cleanCollection(o.collection),
     parts: count(o.parts),

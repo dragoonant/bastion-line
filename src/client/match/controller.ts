@@ -103,7 +103,7 @@ export class MatchController {
     this.driver = driver ?? (resume ? resumeLocalDriver(resume, meta.level) : localDriver(setup, meta.level, (meta.seed ^ 0x9e3779b9) >>> 0))
     setFieldLength(tn(this.driver.state, 'field.length'))
     this.driver.speed = debug.speed
-    this.driver.autopilot = debug.autoplay
+    this.driver.autopilot = debug.autoplay && !meta.tutorial
     this.driver.onTick = this.onTick
     useMatch.setState({ ...initialUi(), state: this.driver.state, remote: !!this.driver.remote, opp: this.driver.remote ? { connected: true, until: 0 } : null })
     this.hookRemote()
@@ -378,7 +378,7 @@ export class MatchController {
     this.finished = true; window.clearTimeout(this.endTimer); this.driver.frozen = true; loop('move.thruster', false); cue('match.loss'); this.finish(true) }
 
   saveSnapshot(): void {
-    if (this.driver.ended || this.finished) return
+    if (this.driver.ended || this.finished || this.meta.tutorial) return // the guided match is never resumed
     const snap = this.driver.snapshot()
     if (snap) useApp.getState().snapshot({ engine: ENGINE_VERSION, meta: this.meta, ...snap, savedAt: Date.now() })
   }
@@ -387,7 +387,7 @@ export class MatchController {
   private markCoach(id: CoachId): void { if (!useApp.getState().save.coachSeen.includes(id)) useApp.getState().coachSeen(id) }
   private pickCoach(s: State): string | null {
     const app = useApp.getState()
-    if (app.save.coachOff || debug.nocoach || this.driver.autopilot || s.ended) return null
+    if (app.save.coachOff || debug.nocoach || this.driver.autopilot || s.ended || this.meta.tutorial) return null
     const seen = app.save.coachSeen
     const a = s.sides.A
     const fielded = a.sorties.filter((u) => u.status === 'field' && u.transit === 0)
@@ -416,7 +416,7 @@ export class MatchController {
   }
   /** Live coach tips (hints.ts): matches against the AI only, with the setting on. A tip leaves after `HINT_RULES.show`
    *  seconds of match time or when it is dismissed. `?coach=0` silences them too, unless `?hints=1` asks for them. */
-  get hintsOn(): boolean { return !this.driver.remote && useApp.getState().save.settings.coachHints && (!debug.nocoach || debug.hints) }
+  get hintsOn(): boolean { return !this.driver.remote && !this.meta.tutorial && useApp.getState().save.settings.coachHints && (!debug.nocoach || debug.hints) }
   private stepCoachHints(state: State, events: GameEvent[], ringOpen: boolean): void {
     if (!this.hintsOn || state.ended) { if (useMatch.getState().hint) useMatch.setState({ hint: null }); return }
     const up = useMatch.getState().hint

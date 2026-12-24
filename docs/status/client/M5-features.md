@@ -34,7 +34,27 @@ Checked in headless Chromium at 1600x900, where rendering is not throttled (a vi
 5. **Stand-ins at match start: real.** The loading veil now also waits for both sides' Carrier and Bastion models (`loadStructures` in `match/models.ts`, capped at 20 s; a missing file leaves the scene's stand-in). The local e2e checks that all six structures wear a model when the veil lifts.
 6. **`Prompt.partner`.** The server's ring message names the second machine of a Joint Strike (`src/net/protocol.ts`, `server/match.ts`), also on the ring re-sent after a reconnect; the client titles both the attacker's and the defender's ring from it and keeps the old guess only for an older server.
 
+## Teaching a new player how to win
+
+Four pieces, all in `src/client`, all reading their numbers from `query.*`, the state, the events or `tn` (no rules maths in the screen).
+
+1. **How to Play** (`screens/HowTo.tsx`, numbers in `howto.ts`): on the title menu and in the match menu (the match stays held behind it; Esc steps back to the menu). Seven drawn sections: the three jobs with the role multipliers from `query.roleEdge`, one Warden per lane (the guard figure from `query.guard`, "a second Warden adds nothing"), how to take a Bastion in three pictures (Hunter clears or baits the Warden, two Breachers together just outside the guns, a Breacher's Strike to finish), Supply, placing and landing markers, Strikes and bracing, Surge. Inside a match the page quotes that match's numbers. There is no landing shield and the page does not mention one.
+2. **Rung briefings**: every rung in `data/ladder.json` has `counter`, two or three lines of "How to beat it" written from that Commander's deck and plan, shown under "Their plan" on the launch-orders screen. `tests/client/progress.test.ts` checks the lines against the doctrines the engine gives each deck ("fields no Warden", "is her only Breacher", "only Warden"), so a deck change that makes a line untrue fails the test. Rewrite the lines when a rung's deck changes.
+3. **Coach hints** (`match/hints.ts`): a dismissible strip above the hand in matches against the AI. At most one tip in 20 s, each tip at most twice a match, never while a ring, a film or a kill-cam has the screen, never online, never in the guided match. Settings has "Coach hints" (on by default). Triggers: two or more Wardens fielded; a Breacher launched alone into a lane whose Bastion is guarded (judged 3 s after the launch, so a pair counts as a pair); a Breacher downed within 6 s of landing; Supply at 90% of the cap for 4 s with a card ready; the enemy Warden off its post while still on the field; the Strike gauge full for 6 s with a machine on the field; Surge.
+4. **Guided first match** (`tutorial/script.ts`, `tutorial/sim.ts`, `tutorial/Tutor.tsx`): on the title menu, marked for a first visit with a "Not now" beside it. Six steps on the real engine: post a Warden, clear their Warden with a Hunter, two Breachers together outside the guns, Strike the Bastion, brace an enemy Strike, bring the Bastion down. The clock waits at each step until the Commander acts (the pair of Breachers goes in on the same tick); the marked card is lit with an arrow, the landing spot or stretch is drawn on the field, and a command the step does not ask for is turned down in words. Nothing is awarded and nothing is written to the match history; the save only remembers `tutorial: 'done' | 'skipped' | null`.
+   - No engine rule was changed. The lesson is a setup: a fixed seed, two starter decks picked by the doctrines they field (no card ids in the code), a handicap (`A.supplyRate` 2, `B.hullMult` 0.6) and tuning overrides passed in `Setup.tuning` (no opening shield, a 900 s clock, no field event, a Strike gauge that starts at 2, no hot-launch bonus).
+   - `MatchSim` gained two optional hooks, both null in every other match: `opponent` (side B's commands come from it instead of `aiCommands`) and `gate` (while true, only a tick that carries a player command runs). `TutorialSim` extends `MatchSim` with the script and filters `check` and `submit`.
+   - The scripted opponent launches one Warden to its post at the start and, for the brace step, one Hunter that Strikes (twice at most). It never attacks a Bastion.
+   - If a step goes wrong the script recovers: a lost Hunter is asked for again, a lost pair of Breachers is asked for again once repaired, a Bastion that falls early skips the Strike step, and an unbraced Strike gets one more try.
+
+Tests: `tests/client/hints.test.ts` (11), `howto.test.ts` (2), `tutorial.test.ts` (6: the lesson flown to the end with and without bracing, the waiting clock, the same-tick pair, the save field, an ordinary match untouched), the briefing check in `progress.test.ts`; e2e in `tests/e2e/client.spec.ts` (How to Play from both places plus the briefing; a coach hint appears, is dismissed, and the setting stops them) and `tests/e2e/client-tutorial.spec.ts` (the lesson played through the screen with real clicks and key presses to a fallen Bastion; "Not now" and "Leave").
+
+Known gaps: the How to Play drawings are diagrams, not screenshots of the field; in the guided match the Breachers shoot from the far end of the lane, small in the commander view (the lesson does not move the camera); the lesson's enemy Strike is braced or missed in real time, and a miss gets a single retry.
+
 ## Debug hooks
+
+`?hints=1` shows coach hints even with `?coach=0`. `window.__blc.hints()` (tips shown this match and the one on screen), `.tutorial()` (the guided match's step, whether the clock waits, what it points at).
+
 
 `window.__blc.result()` (the last match result), `.films()` (Strike films of a network match: announced, done, skipped, playing), `.bridge()` (ids of the lines spoken this match), `.bridgeSticky(on)` (keep a caption up, for screenshots). `.closeUps()` (automatic close-ups of this match: taken, and turned down).
 
@@ -55,6 +75,8 @@ Checked in headless Chromium at 1600x900, where rendering is not throttled (a vi
 ## Screenshots (`docs/status/client/`, 1600x900)
 
 `04b-inspect` (the Strike sentence), `06b-bridge-line`, `07-mid-match` and `08-strike-timing` (named Strike buttons), `10b-after-action`, `11-result` (missions block), `11b-missions`, `11c-mission-collected`, `12b-after-action-win`, and online `15a-after-action-a`, `22-guest-becomes-commander`, `23-lobby-commander-ranked-open`. Frames: `22-frames-starter-pick`, `23-frames-binder-<rarity>` (five), `24-frames-inspect-legend`, `25-frames-hand`, `25b-frames-hand-close`.
+
+Teaching: `34-coach-hint`, `35-how-to-play`, `35b-how-to-play-lower`, `36-rung-briefing`, `37-tutorial-offer`, `38-tutorial-warden`, `38-tutorial-hunter`, `38-tutorial-breachers`, `39-tutorial-strike`, `40-tutorial-ring`, `41-tutorial-done`.
 
 Joint Strike and Overdrive: `26-joint-strike-short` (a pair short of segments, with the reason), `27-joint-strike-ready` (plus `-1280` and `-1024`), `28-joint-strike-ring`, `29-overdrive-locked`, `30-overdrive-ready`, `31-overdrive-running`, `32-overdrive-spent`.
 

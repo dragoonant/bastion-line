@@ -112,8 +112,11 @@ function TacticPlate({ s, slot }: { s: State; slot: 'main' | 'sub' }) {
 }
 export function Tactics() {
   const s = useMatch((m) => m.state)
+  const tutor = useMatch((m) => m.tutor !== null)
   if (!s) return null
   // the View buttons ride in the same left column, under the two orders
+  // the guided first match leaves the orders out: its lesson plate takes their place
+  if (tutor) return <div className="tacs"><CameraBar /></div>
   return <div className="tacs"><TacticPlate s={s} slot="main" /><TacticPlate s={s} slot="sub" /><OverdrivePlate /><CameraBar /></div>
 }
 

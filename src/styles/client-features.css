@@ -231,3 +231,38 @@
 .brief { background: rgba(0,0,0,.22); box-shadow: inset 4px 0 0 var(--go); padding: 8px 10px 8px 14px; font-size: 15px; line-height: 1.3; }
 .brief > b { font: 400 15px var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--go); }
 .brief ol { margin: 4px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+
+/* ---- guided first match ---- */
+.tutor-row { display: flex; gap: 8px; align-items: stretch; } .tutor-row .lswitch { flex: 1; min-width: 0; } .tutor-row .btn { align-self: stretch; white-space: nowrap; }
+.tutor-row.suggest .lswitch { box-shadow: inset 4px 0 0 var(--go), 0 0 0 2px var(--go); } .tutor-row.suggest .lswitch b { color: var(--go); }
+.tutor { position: absolute; left: 10px; top: 262px; width: min(372px, 31vw); z-index: 14; background: var(--paper); color: var(--ink); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 15.5px; line-height: 1.3; box-shadow: 0 0 0 4px #5a4a34, 0 10px 24px rgba(0,0,0,.5); }
+.tutor-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; font: 400 13px var(--display); letter-spacing: .1em; text-transform: uppercase; color: #6b5a3c; }
+.tutor-top b { display: block; font-weight: 400; color: var(--ink); }
+.tutor-pips { display: flex; gap: 4px; } .tutor-pips i { flex: 1; height: 5px; background: rgba(20,26,34,.18); } .tutor-pips i.past { background: var(--go); } .tutor-pips i.now { background: var(--signal); }
+.tutor h4 { margin: 2px 0 0; font: 400 21px var(--display); letter-spacing: .05em; text-transform: uppercase; color: #8a5a00; }
+.tutor p { margin: 0; }
+.tutor-ask { background: var(--ink); color: var(--stencil); padding: 8px 10px; box-shadow: inset 4px 0 0 var(--haze); }
+.tutor.waiting .tutor-ask { box-shadow: inset 4px 0 0 var(--signal); }
+.tutor-ask b { display: block; font: 400 12.5px var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--haze); }
+.tutor.waiting .tutor-ask b { color: var(--signal); }
+.tutor-clock { font-size: 13.5px; color: #6b5a3c; }
+.tutor .btn { min-height: 40px; background: var(--deck-2); color: var(--stencil); } .tutor .btn.ghostbtn { flex: none; background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px rgba(20,26,34,.35); padding: 0 14px; }
+.tutor.done { box-shadow: 0 0 0 4px var(--go), 0 10px 24px rgba(0,0,0,.5); } .tutor.done h4 { color: #1d7a44; }
+.match.held .tutor, .match.cut .tutor { opacity: .0; pointer-events: none; }
+.match.aiming .tutor { opacity: 1; pointer-events: none; }
+/* the card to launch, the Strike to press */
+.hc.tpick { --metal: linear-gradient(160deg, #b9ffd6, var(--go)); }
+.tutor-arrows { position: absolute; inset: 0; pointer-events: none; z-index: 40; }
+.tutor-arrow { position: absolute; width: 0; height: 0; margin: -40px 0 0 -16px; border: 16px solid transparent; border-top: 24px solid var(--go); border-bottom: 0; filter: drop-shadow(0 3px 0 var(--ink)); animation: tbob 1.1s ease-in-out infinite; }
+.hb.sk.tpick { box-shadow: 0 0 0 3px var(--go), 0 0 16px var(--go); animation: tpulse 1.1s ease-in-out infinite; }
+@keyframes tbob { 50% { transform: translateY(-7px); } }
+@keyframes tpulse { 50% { box-shadow: 0 0 0 3px var(--go), 0 0 4px var(--go); } }
+.match.rm .tutor-arrow, .match.rm .hb.sk.tpick, .match.rm .tutor-ring { animation: none; }
+/* where to land */
+.tutor-marks { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+.tutor-band { position: absolute; inset: 0; width: 100%; height: 100%; } .tutor-band polygon { fill: rgba(62,207,122,.22); stroke: var(--go); stroke-width: 3; stroke-dasharray: 12 8; }
+.tutor-ring { position: absolute; width: 74px; height: 34px; margin: -17px 0 0 -37px; border: 4px solid var(--go); border-radius: 50%; box-shadow: 0 0 14px var(--go); animation: tring 1.1s ease-in-out infinite; }
+@keyframes tring { 50% { transform: scale(1.25); opacity: .6; } }
+.tutor-here { position: absolute; transform: translate(-50%, -62px); background: var(--go); color: var(--ink); font: 400 15px var(--display); letter-spacing: .08em; text-transform: uppercase; padding: 4px 10px; white-space: nowrap; }
+.tutor-here::after { content: ""; position: absolute; left: 50%; bottom: -10px; margin-left: -8px; border: 8px solid transparent; border-top: 10px solid var(--go); border-bottom: 0; }
+@media (max-width: 1150px), (max-height: 800px) { .tutor { font-size: 14px; width: min(400px, 36vw); padding: 8px 12px 10px; gap: 5px; } .tutor h4 { font-size: 18px; } .tutor-clock { display: none; } }

@@ -72,6 +72,8 @@ export function App() {
       closeUps: () => ctl()?.closeUps ?? null,
       /** live coach tips shown this match, in order, and the one on screen */
       hints: () => ({ log: ctl()?.hintLog.slice() ?? [], up: useMatch.getState().hint?.id ?? null }),
+      /** the guided first match: its step, whether the clock waits, and what it points at */
+      tutorial: () => { const t = useMatch.getState().tutor; return t ? { phase: t.phase, waiting: t.waiting, target: t.target, bastionDown: t.bastionDown } : null },
       films: () => { const c = ctl(); return c ? { count: c.filmCount, done: c.filmsDone, skipped: c.filmsSkipped, playing: c.filmPlaying } : null },
       bridge: () => useBridge.getState().log.slice(),
       bridgeSticky: (on: boolean) => { bridgeDebug.sticky = on; if (!on) useBridge.setState({ line: null }) },

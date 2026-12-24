@@ -11,7 +11,9 @@ import { query } from '../../engine'
 import { TitleFilm } from '../components/TitleFilm'
 
 export function Title() {
-  const { save, hasSave, owned, go, newGame, resumeMatch, setCommander, notice, dismissNotice } = useApp()
+  const { save, hasSave, owned, go, newGame, resumeMatch, setCommander, notice, dismissNotice, startTutorial, skipTutorial } = useApp()
+  // a first visit is pointed at the guided match (it can be turned down, and stays on the menu)
+  const suggest = save.tutorial === null && save.history.length === 0
   const lv = levelInfo(save.xp)
   const [name, setName] = useState('')
   const [confirmNew, setConfirmNew] = useState(false)
@@ -34,7 +36,11 @@ export function Title() {
       <p className="tag">Hold the line. Break theirs.</p>
       <nav className="menu">
         {hasSave && <Item id="continue" primary label="Continue" note={contLabel} onClick={() => (save.pendingReward ? go('reward') : m ? resumeMatch() : go('setup'))} />}
-        <Item id="new-game" primary={!hasSave} label="New game" note={hasSave ? 'Start over with a new starter deck' : 'Choose a starter deck and fly your first match'} onClick={() => (hasSave ? setConfirmNew(true) : newGame())} />
+        <div className={'tutor-row' + (suggest ? ' suggest' : '')}>
+          <Item id="tutorial-entry" primary={suggest} label="Guided first match" note={suggest ? 'New on deck? Take one Bastion step by step, in about three minutes' : save.tutorial === 'done' ? 'Flown. Fly the lesson again: take one Bastion step by step' : 'Take one Bastion step by step, in about three minutes'} onClick={() => { const why = startTutorial(); if (why) useApp.setState({ notice: why }) }} />
+          {suggest && <button className="btn small" data-testid="tutorial-skip" onClick={() => { cue('ui.back'); skipTutorial() }}>Not now</button>}
+        </div>
+        <Item id="new-game" primary={!hasSave && !suggest} label="New game" note={hasSave ? 'Start over with a new starter deck' : 'Choose a starter deck and fly your first match'} onClick={() => (hasSave ? setConfirmNew(true) : newGame())} />
         <Item id="deck" label="Deck" note="Build, save and share decks" onClick={() => go('deck')} />
         <Item id="collection" label="Collection" note={`${owned.size} of ${allCardIds().length} cards · ${save.parts} Parts · build what you are missing`} onClick={() => go('collection')} />
         <Item id="missions-entry" label="Missions" note={(() => { const rows = board(save.missions, Date.now()); const ready = rows.filter((r) => r.done && !r.claimed).length; return ready ? `${ready} reward${ready === 1 ? '' : 's'} ready to collect` : `${rows.filter((r) => r.done).length} of ${rows.length} done · flight school and this week's orders` })()} onClick={() => go('missions')} />

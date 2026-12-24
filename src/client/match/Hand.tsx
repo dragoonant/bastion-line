@@ -24,6 +24,9 @@ function HandCard({ s, slot, onDrop }: { s: State; slot: number; onDrop: (slot: 
   const selected = useMatch((m) => m.selected === slot)
   const following = useMatch((m) => m.following === slot && m.followSide === 'A')
   const armed = targeting?.kind === 'launch' && targeting.slot === slot
+  // the guided first match points at the card to launch and at the Strike to press
+  const tpick = useMatch((m) => !!m.tutor?.waiting && m.tutor.target.cards.includes(slot))
+  const tstrike = useMatch((m) => !!m.tutor && m.tutor.target.strike === slot)
   const rig = db.rigs[u.def.rigId]
   const press = useRef({ x: 0, y: 0, id: -1, moved: false, touch: false })
   const insp = useRef(inspectHandlers(() => ({ kind: 'sortie', side: 'A', slot }))).current
@@ -69,7 +72,7 @@ function HandCard({ s, slot, onDrop }: { s: State; slot: number; onDrop: (slot: 
   const frame = rig ? frameOf(rig.rarity) : null
   return (
     <div
-      className={`hc s-${st.status}${armed ? ' armed' : ''}${selected ? ' selected' : ''}${following ? ' following' : ''}${cant ? ' cant' : ''} f-${rig?.faction ?? 'none'} r-${rig?.rarity ?? 'line'}${frame ? ' framed' : ''}`}
+      className={`hc s-${st.status}${armed ? ' armed' : ''}${selected ? ' selected' : ''}${following ? ' following' : ''}${cant ? ' cant' : ''}${tpick ? ' tpick' : ''} f-${rig?.faction ?? 'none'} r-${rig?.rarity ?? 'line'}${frame ? ' framed' : ''}`}
       style={frame ? ({ '--frame': `url("${new URL(frame.url, document.baseURI).href}")` } as CSSProperties) : undefined}
       data-slot={slot} data-status={st.status} data-following={following ? '1' : '0'} data-testid={`hand-${slot}`}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onContextMenu={insp.onContextMenu}
@@ -95,7 +98,7 @@ function HandCard({ s, slot, onDrop }: { s: State; slot: number; onDrop: (slot: 
                 <b>{st.abilityCooldownTicks > 0 ? `${Math.ceil(st.abilityCooldownTicks / hz)} s` : <><Drop size={12} />{st.abilityCost}</>}</b>
               </button>
             )}
-            <button className={'hb sk' + (strikeOk ? ' on' : '')} data-testid={`strike-${slot}`} onPointerDown={stop} onPointerUp={stop} onClick={() => c?.beginStrike(slot)}>
+            <button className={'hb sk' + (strikeOk ? ' on' : '') + (tstrike ? ' tpick' : '')} data-testid={`strike-${slot}`} onPointerDown={stop} onPointerUp={stop} onClick={() => c?.beginStrike(slot)}>
               <span data-testid={`strike-name-${slot}`}>{u.def.strike.name}</span>
               <b><i className="hb-shape"><ShapeIcon shape={u.def.strike.shape} size={13} />{strikeShape(u.def.strike.shape).word} {u.def.strike.power}</i><Bolt size={12} />{u.def.strike.cost}<small>/{gauge.whole}</small></b>
             </button>

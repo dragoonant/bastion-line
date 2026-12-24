@@ -1,4 +1,5 @@
 // What the match HUD renders from. The controller writes here once per engine tick; React reads it.
+import type { TutorView } from '../tutorial/script'
 import type { Hint } from './hints'
 import { create } from 'zustand'
 import type { Lane, Side, State, Timing } from '../../engine'
@@ -50,10 +51,12 @@ export interface MatchUi {
   coach: string | null
   /** the live coach tip on screen (matches against the AI only) */
   hint: Hint | null
+  /** the guided first match's current step (null in every other match) */
+  tutor: TutorView | null
   flash: { id: number; text: string; tone: 'good' | 'bad' | 'warn' } | null
 }
 export const initialUi = (): MatchUi => ({
-  hint: null,
+  hint: null, tutor: null,
   state: null, feed: [], toast: null, targeting: null, cursor: { lane: 0, x: 30, lat: 0, live: false }, inbound: [], selected: null, following: null, followSide: 'A', cam: 'commander', aim: null, held: false, paused: false, killCam: false, over: false, opp: null, anchors: null, verdict: null, remote: false, ready: false, coach: null, flash: null,
 })
 export const useMatch = create<MatchUi>(() => initialUi())
