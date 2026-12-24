@@ -28,7 +28,7 @@ export function attachCameraInput(el: HTMLElement, rt: SceneRuntime, o: CamInput
     if (ignore(e.target)) return
     e.preventDefault()
     const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
-    rt.zoomView(Math.exp(-dy * 0.0014))
+    const p = local(e); rt.zoomView(Math.exp(-dy * 0.0014), p.x, p.y)
   }
   const onDown = (e: PointerEvent): void => {
     if (ignore(e.target)) return
@@ -56,7 +56,7 @@ export function attachCameraInput(el: HTMLElement, rt: SceneRuntime, o: CamInput
       if (ptrs.size === 2 && pinch) {
         const [a, b] = [...ptrs.values()] as [{ x: number; y: number }, { x: number; y: number }]
         const d = Math.hypot(a.x - b.x, a.y - b.y), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2
-        if (pinch.d > 8 && d > 8) rt.zoomView(d / pinch.d)
+        if (pinch.d > 8 && d > 8) rt.zoomView(d / pinch.d, cx, cy)
         rt.panPixels(cx - pinch.cx, cy - pinch.cy)
         pinch = { d, cx, cy }
         swallowUntil = performance.now() + 600

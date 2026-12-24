@@ -22,10 +22,13 @@ import { steerLateral } from './lanes'
 import { SIGNATURES, type SigCtx, type SignatureDef } from './signature'
 import { LAT_REACH, LandingMarkers, PlacementTool, posToX } from './placement'
 import { LANE_Z, FIELD_LEN } from './util'
+import { scaleEvent, scaleFrame } from './fieldscale'
+import { LockLines } from './lockLines'
 import { WORLD_PER_UNIT, laneToWorld, worldToLane, BASTION_SCALE, clamp, damp, dirOf, laneZ, lerp, R, smooth, UNIT_SCALE, US, wx } from './util'
 
 const ENV_NAMES: Env[] = ['orbit', 'ground', 'storm', 'deep']
 const _pj3 = new THREE.Vector3(), _pj = new THREE.Vector3(), _pj2 = new THREE.Vector3(), _ndc = new THREE.Vector2(), _ray = new THREE.Raycaster(), _plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+const _zv = new THREE.Vector3()
 const _lpA = new THREE.Vector3(), _lpB = new THREE.Vector3()
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3()
 type RGB = [number, number, number]
@@ -71,6 +74,16 @@ export class SceneRuntime implements Director {
   readonly mini: Minimap
   private charge = new ChargeFx()
   readonly rig = new CameraRig()
+  private lockLines = new LockLines()
+  /** the follow ring: a cyan pulse on the ground under the machine the camera follows */
+  private followRing = (() => {
+    const mk = (a: number, b: number, o: number) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 64), new THREE.MeshBasicMaterial({ color: 0x7fe6ff, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.renderOrder = 19; return m }
+    const g = new THREE.Group(); g.visible = false
+    g.add(mk(0.86, 1, 0.9), mk(0.78, 0.8, 0.5), mk(0.94, 1, 0.0))
+    return g
+  })()
+  /** draw the lock-on lines (the player's setting; off on the Low tier) */
+  lockLinesOn = true
   post: Post
   q: QualitySettings
   provider: ModelProvider
@@ -113,7 +126,11 @@ export class SceneRuntime implements Director {
   // ---- commander view (the player's own camera: zoom, pan, reset; the staged cut-ins layer on top and hand back) ----
   /** which side's Carrier the commander camera stands behind (the view is mirrored for side B) */
   setViewSide(side: Side): void { this.rig.setView(side) }
-  zoomView(factor: number): void { this.rig.zoomBy(factor) }
+  /** zoom by a factor; with a pixel (px, py in the host) the ground point under it stays put (wheel at the cursor, pinch at its centre) */
+  zoomView(factor: number, px?: number, py?: number): void {
+    const hit = px !== undefined && py !== undefined && this.rig.preset === 'commander' ? this.groundAt(px, py, _zv) : null
+    this.rig.zoomBy(factor, hit ? hit.x : undefined, hit ? hit.z : undefined)
+  }
   setZoomView(z: number): void { this.rig.setZoom(z) }
   resetView(): void { this.rig.resetView() }
   /** drag the ground by screen pixels (what you grab follows the pointer) */
@@ -146,7 +163,18 @@ export class SceneRuntime implements Director {
     if (this.rig.preset !== 'commander') return
     this.followId = id; this.followT0 = performance.now(); this.rig.beginFollow(); this.updateFollow()
   }
+  private updateFollowRing(): void {
+    const g = this.followRing, u = this.followId !== null ? this.units.get(this.followId) : undefined
+    if (!u || u.deadT >= 0 || !u.root.visible || this.kill !== null || this.rig.cutW > 0.05) { g.visible = false; return }
+    const t = this.timeAbs, pulse = 0.5 + 0.5 * Math.sin(t * 3.2), r = 6.4 + pulse * 0.7
+    g.visible = true; g.position.set(u.pos.x, 0.35, u.pos.z); g.scale.setScalar(r)
+    const m = g.children
+    ;(m[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.opacity = 0.65 + 0.3 * pulse
+    const ph = (t * 0.8) % 1, o = m[2] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
+    o.scale.setScalar(1 + ph * 0.55); o.material.opacity = 0.5 * (1 - ph)
+  }
   private updateFollow(): void {
+    this.updateFollowRing()
     if (this.followId === null) return
     const u = this.units.get(this.followId)
     if (u && u.deadT < 0) this.rig.followWorld(u.pos.x, u.pos.z)
@@ -196,7 +224,7 @@ export class SceneRuntime implements Director {
   private markers = new LandingMarkers()
   private placement!: PlacementTool
   /** start/stop continuous card placement (see PlacementSpec); null ends it */
-  setPlacement(spec: PlacementSpec | null, snap = false): void { this.placement.set(spec); if (snap) this.placement.snap() }
+  setPlacement(spec: PlacementSpec | null, snap = false): void { this.placement.set(spec && spec.engageRadius !== undefined && this.fieldK !== 1 ? { ...spec, engageRadius: spec.engageRadius * this.fieldK } : spec); if (snap) this.placement.snap() }
   /** debug: the placement ghost's chassis and visibility */
   placementInfo(): { active: boolean; ghost: string | null; ghostVisible: boolean } { return this.placement.info() }
   unitsDebug(): Iterable<UnitView> { return this.units.values() }
@@ -279,6 +307,7 @@ export class SceneRuntime implements Director {
     this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose()
     this.scene.fog = new THREE.FogExp2(0x000000, 0.001)
     this.scene.add(this.unitRoot)
+    this.scene.add(this.lockLines.mesh, this.followRing)
     this.scene.add(this.markers.group)
     this.placement = new PlacementTool(renderer.domElement, host, () => this.camera, () => this.provider, () => this.callbacks)
     this.scene.add(this.placement.group)
@@ -384,7 +413,11 @@ export class SceneRuntime implements Director {
   }
 
   // ---- frames and events ----------------------------------------------------------
-  pushFrame(frame: SceneFrame): void {
+  /** scene units per rules field unit (the scene's field is always 100 long) */
+  fieldK = 1
+  pushFrame(frame0: SceneFrame): void {
+    this.fieldK = 100 / Math.max(10, frame0.fieldLength ?? 100)
+    const frame = scaleFrame(frame0, this.fieldK)
     this.fPrev = this.fCur ?? frame; this.fCur = frame; this.alpha = 0
     if (!this.envOverride && frame.env !== this.envName) this.switchEnv(frame.env)
     if (frame.factions) for (const sd of ['A', 'B'] as const) if (!this.factionSet.has(sd)) { this.factionSet.add(sd); for (const x of this.structs.values()) if (x.side === sd) x.setFaction(frame.factions[sd]) }
@@ -425,7 +458,8 @@ export class SceneRuntime implements Director {
   }
 
   play(events: SceneEvent[]): void {
-    for (const e of events) {
+    for (const e0 of events) {
+      const e = scaleEvent(e0, this.fieldK)
       // while a signature plays, what follows its Strike waits until the hit is seen
       if (this.sig && !this.sig.released) { this.sigDeferred.push(e); continue }
       this.handle(e)
@@ -479,6 +513,30 @@ export class SceneRuntime implements Director {
     const s = this.structs.get(id); if (!s) return null
     if (s.kind === 'bastion') return out.set(s.pos.x, 8, s.pos.z)
     return out.set(s.pos.x + dirOf(s.side) * 14, 7, 0)
+  }
+  private updateLockLines(hold: boolean): void {
+    const L = this.lockLines
+    L.begin()
+    if (this.lockLinesOn && this.q.tier !== 'low' && !hold && !this.sig && this.rig.cutW < 0.02 && this.dimK < 0.05 && this.beatW < 0.05) {
+      const mine = this.rig.cmd.side
+      const cam = this.camera.position
+      for (const pass of [0, 1]) {
+        for (const u of this.units.values()) {
+          if (L.full) break
+          if ((u.side === mine) !== (pass === 0)) continue
+          if (!u.targetId || u.deadT >= 0 || u.state === 'relocating' || !u.root.visible) continue
+          const tp = this.targetPoint(u.targetId, v3); if (!tp) continue
+          const a = v1.copy(u.chest), b = v2.copy(tp)
+          b.y = Math.max(b.y, 3.2)
+          const len = a.distanceTo(b)
+          const fade = clamp(1.25 - len / 110, 0, 1) * clamp(1.6 - cam.distanceTo(a) / 420, 0.35, 1)
+          const own = pass === 0
+          const k = (own ? 1.0 : 0.45) * fade
+          if (u.side === 'A') L.add(a, b, 0.35, 0.95, 1.2, k, this.timeAbs, cam); else L.add(a, b, 1.2, 0.4, 0.28, k, this.timeAbs, cam)
+        }
+      }
+    }
+    L.end()
   }
   private targetPoint(id: string, out: THREE.Vector3): THREE.Vector3 | null {
     const u = this.shooter(id); if (u) return out.copy(u.chest)
@@ -1436,6 +1494,7 @@ export class SceneRuntime implements Director {
       if (u.lane === 0) { this.lf0.x += u.pos.x; l0++ } else { this.lf1.x += u.pos.x; l1++ }
     }
     this.cutAnim(dt)
+    this.updateLockLines(hold)
     if (this.sig) this.applySigPose()
     for (const [id, d] of this.deploys) {
       if (hold && !this.inKill(id)) { d.root.visible = false; this.killHidden.add(d); continue }

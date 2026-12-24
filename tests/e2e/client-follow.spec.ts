@@ -61,3 +61,20 @@ for (const mode of ['mouse', 'touch'] as const) {
     await ctx.close()
   })
 }
+
+test('wheel zoom keeps the ground point under the cursor', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await toMatch(page, 'quality=low&coach=0&seed=7')
+  const at = { x: 330, y: 330 }
+  type H = { __blc: { ctl(): { handle: { unprojectScreen(side: string, x: number, y: number): { lane: number; pos: number; lat: number } | null } } } }
+  const probe = () => page.evaluate(({ x, y }) => (window as unknown as H).__blc.ctl().handle.unprojectScreen('A', x, y), at)
+  await page.mouse.move(at.x, at.y)
+  await page.waitForTimeout(1500)
+  const before = (await probe())!
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -120)
+  await page.waitForTimeout(2200)
+  const after = (await probe())!
+  // a zoom about the screen centre slides this point by a fifth of the field; zooming at the cursor keeps it put
+  expect(after.lane).toBe(before.lane)
+  expect(Math.abs(after.pos - before.pos)).toBeLessThan(0.06); expect(Math.abs(after.lat - before.lat)).toBeLessThan(0.35)
+})

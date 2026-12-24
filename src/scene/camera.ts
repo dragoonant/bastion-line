@@ -204,7 +204,18 @@ export class CameraRig {
     else { this.cmdGoal.zoom = sv ? sv.zoom : this.cmdGoal.zoom; this.clampView() }
   }
   private dropFollow(): void { if (this.fol.on) { this.endFollow(false); this.onFollowEnd?.() } }
-  zoomBy(f: number): void { this.dropFollow(); this.userMoved = true; this.cmdGoal.zoom = clamp(this.cmdGoal.zoom * f, this.zmin, 1); this.clampView() }
+  /** `atX/atZ`: a world ground point that should stay under the same screen pixel (the view centre slides toward it as the view closes in) */
+  zoomBy(f: number, atX?: number, atZ?: number): void {
+    this.dropFollow(); this.userMoved = true
+    const old = this.cmdGoal.zoom, d0 = this.pose(old).dist
+    this.cmdGoal.zoom = clamp(old * f, this.zmin, 1)
+    if (atX !== undefined && atZ !== undefined) {
+      const k = this.pose(this.cmdGoal.zoom).dist / d0
+      const fx = atX / WORLD_PER_UNIT + 50, px = this.cmd.side === 'A' ? fx : 100 - fx
+      this.cmdGoal.x = px + (this.cmdGoal.x - px) * k; this.cmdGoal.z = atZ + (this.cmdGoal.z - atZ) * k
+    }
+    this.clampView()
+  }
   setZoom(z: number): void { this.dropFollow(); this.userMoved = true; this.cmdGoal.zoom = clamp(z, this.zmin, 1); this.clampView() }
   /** move the view centre: dx across the field (screen right), dy up the field (screen up), in world units */
   panWorld(dRight: number, dForward: number): void {

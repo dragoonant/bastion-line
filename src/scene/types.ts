@@ -88,6 +88,8 @@ export interface SceneFrame {
   sorties: SceneSortie[]
   structures: SceneStructure[]
   surge: boolean
+  /** the rules' field length in field units (default 100). Every x in frames and events is in these units; the scene scales to its own 100 */
+  fieldLength?: number
   /** each side's faction, known from the first frame so Carriers and Bastions start in faction colours (else learnt from the first Sortie) */
   factions?: { A: Faction; B: Faction }
   deployables?: SceneDeployable[]

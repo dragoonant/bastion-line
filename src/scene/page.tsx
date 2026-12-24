@@ -9,6 +9,8 @@ import type { ModelProvider } from './rigs/modelProvider'
 import { structureAssets } from './rigs/structureProvider'
 import { DUELS, Showcase } from './demo/showcase'
 import tuning from '../data/tuning.json'
+import { scaleEvent, scaleFrame } from './fieldscale'
+const FIELD_TEST = Number(new URLSearchParams(location.search).get('fieldLength')) || 100
 import { DEMO_DURATION, demoPlan, eventsBetween, frameAt, FRAME_DT, match, matchChassis, matchFactions, MATCHES, setMatch, setSides, type Match } from './demo/script'
 
 const params = new URLSearchParams(location.search)
@@ -43,8 +45,10 @@ class Player {
     const rt = this.h.rt
     while (this.nextK * FRAME_DT <= to + 1e-9) {
       const ft = this.nextK * FRAME_DT
-      rt.pushFrame(frameAt(ft, this.env))
-      rt.play(eventsBetween(this.lastEvT, ft))
+      // ?fieldLength=130 plays the script as if the rules' field were that long (checks the scene's own rescaling)
+      const k = FIELD_TEST / 100
+      rt.pushFrame(k === 1 ? frameAt(ft, this.env) : { ...scaleFrame(frameAt(ft, this.env), k), fieldLength: FIELD_TEST })
+      rt.play(k === 1 ? eventsBetween(this.lastEvT, ft) : eventsBetween(this.lastEvT, ft).map((e) => scaleEvent(e, k)))
       this.lastEvT = ft
       this.nextK++
     }

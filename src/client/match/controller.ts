@@ -13,6 +13,7 @@ import { newAudioMemo, soundsFor, type Sound } from './matchAudio'
 import { localDriver, resumeLocalDriver, type DriverEnd, type MatchDriver } from '../driver'
 import { debug, useApp } from '../store'
 import { callout, whyNot } from '../text'
+import { setFieldLength } from './field'
 import { initialUi, useMatch, type Aim, type FeedItem, type InboundMark } from './store'
 
 /** Timing-ring feel (input skill, not rules): where the ring meets the mark and how wide each band is, as a share of the ring's run. */
@@ -78,6 +79,7 @@ export class MatchController {
   constructor(readonly meta: MatchMeta, resume: MatchSnapshot | null, driver?: MatchDriver, private opts: { onFinish?: () => void } = {}) {
     const setup: Setup = { seed: meta.seed, env: meta.env, decks: { A: meta.deckA, B: meta.deckB }, cards: db, ...(meta.handicap ? { handicap: meta.handicap } : {}) }
     this.driver = driver ?? (resume ? resumeLocalDriver(resume, meta.level) : localDriver(setup, meta.level, (meta.seed ^ 0x9e3779b9) >>> 0))
+    setFieldLength(tn(this.driver.state, 'field.length'))
     this.driver.speed = debug.speed
     this.driver.autopilot = debug.autoplay
     this.driver.onTick = this.onTick

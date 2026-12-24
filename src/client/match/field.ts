@@ -1,9 +1,15 @@
 // Screen <-> field mapping for lane and point targeting, through the scene's own projection (handle methods and
 // `src/scene/util.ts`). Lanes and points are the pick targets, never unit models. Display geometry only, no rules.
 import type { BattlefieldHandle } from '../../scene/Battlefield'
-import { LANE_HALF_W, LAT_REACH, posToX, xToPos } from '../../scene/util'
+import { LANE_HALF_W, LAT_REACH } from '../../scene/util'
 import type { Lane } from '../../engine'
 
+/** The rules' field length (set by the match controller); the scene itself always draws 100. */
+let FIELD_LENGTH = 100
+export const setFieldLength = (n: number): void => { FIELD_LENGTH = n > 0 ? n : 100 }
+/** a field x of the player's side to the 0..1 lane share from its Carrier line, and back */
+export const xToPos = (_side: 'A' | 'B', x: number): number => x / FIELD_LENGTH
+export const posToX = (_side: 'A' | 'B', pos: number): number => pos * FIELD_LENGTH
 /** `lat` at a lane's rail (lat is -1..1 across the reachable width). */
 export const RAIL = LANE_HALF_W / LAT_REACH
 export interface Pt { x: number; y: number }

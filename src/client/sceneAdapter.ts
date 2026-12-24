@@ -93,7 +93,7 @@ export function toFrame(db: CardDb, s: State): SceneFrame {
     if (g[side].carrier) { c.guarded = true; const w = warden(null); if (w) c.guardedBy = w }
     structures.push(c)
   }
-  return { time: s.tick / tn(s, 'tick.hz'), env: s.env, sorties, structures, surge: s.surge, deployables, factions: { A: deckFaction(db, s, 'A'), B: deckFaction(db, s, 'B') } }
+  return { time: s.tick / tn(s, 'tick.hz'), env: s.env, sorties, structures, surge: s.surge, fieldLength: tn(s, 'field.length'), deployables, factions: { A: deckFaction(db, s, 'A'), B: deckFaction(db, s, 'B') } }
 }
 
 /** The faction whose Carrier and Bastions a side fields: the most common faction among its deck's Rigs (ties go to the first slot's). */

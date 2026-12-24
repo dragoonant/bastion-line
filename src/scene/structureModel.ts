@@ -15,7 +15,7 @@ interface Chunk {
   v: THREE.Vector3; w: THREE.Vector3; bounces: number; landed: number; turret: boolean; fireK: number
 }
 interface Flame { cone: THREE.Mesh; core: THREE.Mesh; sizeK: number; ph: number; main: boolean }
-interface Gun { o: THREE.Object3D; rest: number; muzzles: THREE.Object3D[]; yaw: number; role: string; pivot: THREE.Vector3; shot: number }
+interface Gun { o: THREE.Object3D; rest: number; muzzles: THREE.Object3D[]; yaw: number; pitch: number; role: string; pivot: THREE.Vector3; shot: number }
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler()
 let flameGeo: THREE.BufferGeometry | null = null
@@ -68,7 +68,7 @@ export class StructureModel {
     for (const p of e.pieces) { const o = this.node.get(p.node); if (o) this.chunks.push({ o, home: o.position.clone(), homeQ: o.quaternion.clone(), half: Math.max(...p.size) * 0.5, v: new THREE.Vector3(), w: new THREE.Vector3(), bounces: 0, landed: -1, turret: false, fireK: R.next() }) }
     for (const t of e.turrets) {
       const o = this.node.get(t.node); if (!o) continue
-      this.guns.push({ o, rest: THREE.MathUtils.degToRad(t.restYawDeg), muzzles: t.muzzles.map((n) => this.node.get(n)).filter((x): x is THREE.Object3D => !!x), yaw: THREE.MathUtils.degToRad(t.restYawDeg), role: t.role, pivot: new THREE.Vector3(...(t.pivot as [number, number, number])), shot: 0 })
+      this.guns.push({ o, rest: THREE.MathUtils.degToRad(t.restYawDeg), muzzles: t.muzzles.map((n) => this.node.get(n)).filter((x): x is THREE.Object3D => !!x), yaw: THREE.MathUtils.degToRad(t.restYawDeg), pitch: 0, role: t.role, pivot: new THREE.Vector3(...(t.pivot as [number, number, number])), shot: 0 })
       this.chunks.push({ o, home: o.position.clone(), homeQ: o.quaternion.clone(), half: 1.3, v: new THREE.Vector3(), w: new THREE.Vector3(), bounces: 0, landed: -1, turret: true, fireK: R.next() })
     }
     this.buildFlames(glow)
@@ -142,7 +142,16 @@ export class StructureModel {
       }
       let d = want - g.yaw; d = Math.atan2(Math.sin(d), Math.cos(d))
       g.yaw += d * clamp(dt * (target && enabled ? 9 : 2.5), 0, 1)
-      g.o.rotation.set(0, g.yaw - g.rest, 0)
+      // elevation: the whole mount tips up or down toward the target (kept small: the housing tips with the barrels)
+      let wantP = 0
+      if (target && enabled) {
+        const hd = Math.hypot(target.x - _w.x, target.z - _w.z)
+        wantP = clamp(Math.atan2(target.y - _w.y, Math.max(1, hd)) * 0.75, -0.3, 0.55)
+      }
+      g.pitch += (wantP - g.pitch) * clamp(dt * 6, 0, 1)
+      // pitch about the horizontal axis across the mount's rest direction, then the yaw turn
+      _q.setFromAxisAngle(_v.set(Math.sin(g.rest), 0, Math.cos(g.rest)), g.pitch)
+      g.o.quaternion.setFromAxisAngle(_w.set(0, 1, 0), g.yaw - g.rest).multiply(_q)
     }
   }
   /** world position of the next muzzle of gun i (twin barrels alternate) */
@@ -169,6 +178,7 @@ export class StructureModel {
   /** throw the hull chunks and turrets apart; `spread` is the outward speed in world units per second */
   scatter(spread: number, up: number, spin: number): void {
     this.scattered = true
+    this.charInsides()
     const k = 1 / this.wk
     for (const c of this.chunks) {
       const hp = _v.copy(c.home)
@@ -177,6 +187,32 @@ export class StructureModel {
       c.v.set((hp.x / out) * sp + R.sym(spread * 0.25), (up + R.next() * up * 0.7) * (c.turret ? 1.4 : 1), (hp.z / out) * sp + R.sym(spread * 0.25)).multiplyScalar(k)
       c.w.set(R.sym(spin), R.sym(spin * 0.5), R.sym(spin)); c.bounces = 0; c.landed = -1
     }
+  }
+  /** the hull chunks are open shells: draw their outside faces only and line the inside with charred metal, so a landed chunk never shows its textured back */
+  private charred: { m: THREE.Mesh; orig: THREE.Material | THREE.Material[]; cap: THREE.Mesh }[] = []
+  private charMat: THREE.MeshStandardMaterial | null = null
+  private frontOf = new Map<THREE.Material, THREE.Material>()
+  private charInsides(): void {
+    if (this.charred.length) return
+    if (!this.charMat) this.charMat = new THREE.MeshStandardMaterial({ color: 0x15100c, roughness: 1, metalness: 0.2, emissive: 0x3a1204, emissiveIntensity: 0.55, side: THREE.BackSide })
+    for (const c of this.chunks) {
+      if (c.turret) continue
+      c.o.traverse((o) => {
+        const m = o as THREE.Mesh
+        if (!m.isMesh || m.userData.charCap) return
+        const front = (mt: THREE.Material): THREE.Material => { let f = this.frontOf.get(mt); if (!f) { f = mt.clone(); f.side = THREE.FrontSide; this.frontOf.set(mt, f) } return f }
+        const orig = m.material
+        m.material = Array.isArray(orig) ? orig.map(front) : front(orig)
+        const cap = new THREE.Mesh(m.geometry, this.charMat!)
+        cap.userData.charCap = true; cap.renderOrder = m.renderOrder
+        m.add(cap)
+        this.charred.push({ m, orig, cap })
+      })
+    }
+  }
+  private unchar(): void {
+    for (const r of this.charred) { r.m.material = r.orig; r.m.remove(r.cap) }
+    this.charred.length = 0
   }
   /** integrate the flying chunks; calls land(worldPos, size) on first ground contact. Chunks and rubble burn and smoke. */
   stepChunks(dt: number, time: number, fx: Fx, land: (p: THREE.Vector3, size: number) => void, g: number, ground = true): void {
@@ -218,8 +254,9 @@ export class StructureModel {
   /** pieces still above -ground for carriers' crash explosions are handled by the landing callback */
   reset(): void {
     this.scattered = false
+    this.unchar()
     for (const c of this.chunks) { c.o.visible = true; c.o.position.copy(c.home); c.o.quaternion.copy(c.homeQ); c.v.set(0, 0, 0); c.w.set(0, 0, 0); c.landed = -1; c.bounces = 0 }
-    for (const g of this.guns) { g.yaw = g.rest; g.o.rotation.set(0, 0, 0) }
+    for (const g of this.guns) { g.yaw = g.rest; g.pitch = 0; g.o.rotation.set(0, 0, 0) }
     this.setDamaged(false); this.setFlash(0)
   }
   dispose(): void { this.root.removeFromParent() }
