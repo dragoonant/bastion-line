@@ -9,8 +9,8 @@ import type { Setup } from '../../engine'
 
 const arg = (k: string, d: string): string => { const i = process.argv.indexOf(`--${k}`); return i >= 0 ? process.argv[i + 1] ?? d : d }
 const games = Number(arg('games', '20')), seed0 = Number(arg('seed', '1'))
-const TARGET = [90, 84, 77, 71, 65, 58, 52, 46, 39, 33, 26, 20] // mean starter win rate wanted per rung
-const FLOOR = 35, FLOOR_RUNGS = 8 // no starter below FLOOR on rungs 1..FLOOR_RUNGS
+const TARGET = [90, 84, 77, 71, 65, 59, 53, 48, 40, 32, 24, 15] // mean starter win rate wanted per rung
+const FLOOR = 40, FLOOR_RUNGS = 8 // no starter below FLOOR on rungs 1..FLOOR_RUNGS
 const STEPS = arg('steps', '40,50,60,70,80,90,100,115,130,150,175,200').split(',').map(Number)
 const level = arg('level', '') as '' | 'easy' | 'normal' | 'hard' // try a rung at another AI level
 const hullArg = Number(arg('hull', '0')) // fixed hull percentage; 0 = half the Supply offset

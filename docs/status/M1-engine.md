@@ -201,3 +201,7 @@ Random legal decks, normal vs normal, 360 matches: structure damage per appearan
 ## Unique starter pilots (R-D27e)
 
 Gerda Lindt and "Fuse" Dura Quill are Line cards now (ids unchanged, doctrines Hunter and Warden), giving 15 Line Operators so each starter uses five of its own faction with no pilot shared. Pairing of pilot to Rig mattered more than any bias: the first assignment gave league 0-17% against the others, a permutation search (24 league and 24 dominion shuffles) found one at 50/52/46. Biases were left as committed. Final, `balance` seeds 91-94 x 300 (1200 pooled): concord-dominion 54.2, concord-league 47.3, dominion-league 51.6 (row deck win rate); starter Carrier kills 42.8%. `balance --tune` does pass tuning to starters and shape; `carrier.coverMult` just has no effect on matches. Client test OVERDRIVE-1 now waits on live ticks (a Strike hold pauses the clock).
+
+## Ladder retune for the unique-pilot starters
+
+`ladder_tune.mts` now targets 90 down to 15 and floors at 40. Handicaps (supply/hull %): 200/150, 90/95, 270/185, 90/95, 230/165, 70/85, 74/87, 175/138, 100/100, 100/100, 110/105, 125/113. Climb, 30 games per cell, seed 13 (concord / dominion / league): rung 1 90/87/93, 2 93/97/53, 3 100/80/97, 4 50/70/57, 5 70/83/60, 6 67/50/77, 7 53/80/50, 8 63/77/40, 9 53/10/53, 10 23/30/20, 11 33/3/17, 12 3/10/23. Rung means 90 81 92 59 71 65 61 60 39 24 18 12; every starter is at least 40% on rungs 1-8. Rung 3's League deck cannot be pushed below about 92% by Supply alone (Easy AI). Fixture sim side A: 52.1% over 1400 games.
