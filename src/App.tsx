@@ -2,6 +2,8 @@ import { useEffect } from 'react'
 import { cue } from './client/audio'
 import { InspectLayer } from './client/components/Inspect'
 import { ctl } from './client/match/controller'
+import { jointRows } from './client/match/Orders'
+import { query } from './engine'
 import { MatchScreen } from './client/match/MatchScreen'
 import { useMatch } from './client/match/store'
 import { Collection } from './client/screens/Collection'
@@ -69,6 +71,8 @@ export function App() {
       bridge: () => useBridge.getState().log.slice(),
       bridgeSticky: (on: boolean) => { bridgeDebug.sticky = on; if (!on) useBridge.setState({ line: null }) },
       result: () => useApp.getState().result,
+      /** JOINT-1 / OVERDRIVE-1: what the Joint Strike panel and the Overdrive plate are showing */
+      orders: () => { const s = ctl()?.driver.state; return s ? { joint: jointRows(s), overdrive: query.overdrive(s, 'A') } : null },
     }
   }, [])
   return (

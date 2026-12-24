@@ -25,6 +25,14 @@ const WHY: Record<string, string> = {
   'tactic used': 'That Tactic has been used.',
   'no tactic in that slot': 'No Tactic in that slot.',
   'not a warden on the field': 'Only a Warden on the field can relocate.',
+  'different lanes': 'A Joint Strike needs both machines in the same lane.',
+  'not linked': 'Those two machines share no active link.',
+  'too far apart': 'Those two machines are too far apart for a Joint Strike.',
+  'same sortie': 'A Joint Strike needs two machines.',
+  'bad slot': 'No such Sortie.',
+  'recovering': 'That Sortie is still recovering.',
+  'already used': 'Overdrive is spent for this match.',
+  'not unlocked': 'Overdrive unlocks at Surge.',
 }
 export const whyNot = (reason: string): string => WHY[reason] ?? reason.charAt(0).toUpperCase() + reason.slice(1) + '.'
 
@@ -74,7 +82,8 @@ export function callout(s: State, e: GameEvent): Callout | null {
     case 'ability': return say(`${rig}: ${String(e.name)}`)
     case 'skill': return mine && u ? say(`${callsign(u.def.opName)}: ${String(e.name)}`) : null
     case 'tactic': return say(mine ? `Tactic away: ${nameOfTactic(s, side, e)}` : `Enemy Tactic: ${nameOfTactic(s, side, e)}`, true)
-    case 'hold': return say(mine ? `Strike: ${String(e.name)}` : `Brace! ${String(e.name)} incoming`, true)
+    case 'hold': return e.joint === true ? say(mine ? `Joint Strike: ${String(e.name)}` : `Brace! Joint Strike incoming`, true) : say(mine ? `Strike: ${String(e.name)}` : `Brace! ${String(e.name)} incoming`, true)
+    case 'overdrive': return say(mine ? 'Overdrive: every machine at full burn' : 'Enemy Overdrive: their machines surge', true)
     case 'strikeWasted': return say(mine ? 'Strike wasted: half the segments returned' : 'Enemy Strike wasted')
     case 'relocate': return say(`${rig} relocating to lane ${typeof e.to === 'number' ? e.to + 1 : '?'}`)
     case 'bastionFallen': return say(mine ? `Bastion ${lane} lost` : `Enemy Bastion ${lane} breached`, true)

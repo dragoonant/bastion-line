@@ -11,6 +11,7 @@ import { db } from '../data'
 import { useApp } from '../store'
 import { cap, clock } from '../text'
 import { ctl, RING } from './controller'
+import { OverdrivePlate } from './Orders'
 import { useMatch } from './store'
 
 const LAMPS = 12
@@ -111,7 +112,7 @@ export function Tactics() {
   const s = useMatch((m) => m.state)
   if (!s) return null
   // the View buttons ride in the same left column, under the two orders
-  return <div className="tacs"><TacticPlate s={s} slot="main" /><TacticPlate s={s} slot="sub" /><CameraBar /></div>
+  return <div className="tacs"><TacticPlate s={s} slot="main" /><TacticPlate s={s} slot="sub" /><OverdrivePlate /><CameraBar /></div>
 }
 
 /** The View buttons, in the order the V key steps through them: the player's own commander view, then the fixed shots. */
@@ -204,13 +205,14 @@ export function TimingRing() {
   }, [aim])
   if (!aim) return null
   const brace = aim.kind === 'brace'
+  const partner = aim.joint && aim.partner !== undefined ? useMatch.getState().state?.sides.A.sorties[aim.partner]?.def.rigName : undefined
   // the scene's cut-in names a clear spot for each ring; without one the ring sits over the field's centre
   const at = anchors ? (brace ? anchors.brace : anchors.strike) : null
   const size = at ? Math.max(170, Math.min(300, (at.r * 2 * 260) / (2 * R_OUT))) : 260
   const frozenP = aim.result ? ctl()?.ringP(aim) ?? 0 : 0
   return (
-    <div className={`ringwrap ${aim.kind}${aim.result ? ` done ${aim.result}` : ''}`} data-testid="timing-ring" data-anchored={at ? '1' : '0'} data-stage={anchors?.stage ?? ''} style={at ? { left: at.x, top: at.y } : undefined} onPointerDown={(e) => { e.stopPropagation(); ctl()?.press() }}>
-      <div className="ring-title">{brace ? 'Brace!' : 'Strike'}<small>{aim.name}</small></div>
+    <div className={`ringwrap ${aim.kind}${aim.joint ? ' jointring' : ''}${aim.result ? ` done ${aim.result}` : ''}`} data-testid="timing-ring" data-joint={aim.joint ? '1' : '0'} data-anchored={at ? '1' : '0'} data-stage={anchors?.stage ?? ''} style={at ? { left: at.x, top: at.y } : undefined} onPointerDown={(e) => { e.stopPropagation(); ctl()?.press() }}>
+      <div className="ring-title" data-testid="ring-title">{brace ? 'Brace!' : aim.joint ? 'Joint Strike' : 'Strike'}<small>{brace && aim.joint ? 'Joint Strike: ' : ''}{aim.name}{!brace && aim.joint && partner ? ` with ${partner}` : ''}</small></div>
       <svg viewBox="-130 -130 260 260" width={size} height={size}>
         <circle r={(radius(RING.sweet - RING.good) + radius(RING.sweet + RING.good)) / 2} className="band good" strokeWidth={radius(RING.sweet - RING.good) - radius(RING.sweet + RING.good)} />
         <circle r={(radius(RING.sweet - RING.perfect) + radius(RING.sweet + RING.perfect)) / 2} className="band perfect" strokeWidth={radius(RING.sweet - RING.perfect) - radius(RING.sweet + RING.perfect)} />

@@ -9,7 +9,7 @@ export type Targeting =
   | { kind: 'ability'; slot: number; mode: 'point' | 'anywhere' }
   | { kind: 'tactic'; slot: 'main' | 'sub'; mode: 'lane' | 'point' }
 /** A timing ring on screen: the player's Strike wind-up, or a brace against the AI's Strike. */
-export interface Aim { kind: 'strike' | 'brace'; slot: number; name: string; startedAt: number; duration: number; result: Timing | null; /** network play: the press went to the server, which judges it */ pressed?: boolean }
+export interface Aim { kind: 'strike' | 'brace'; slot: number; name: string; startedAt: number; duration: number; result: Timing | null; /** network play: the press went to the server, which judges it */ pressed?: boolean; /** JOINT-1: a Joint Strike's ring; `partner` is the second machine's slot */ joint?: boolean; partner?: number }
 export interface RingAnchors { /** which beat of the cut-in is on screen */ stage: 'attacker' | 'defender' | 'impact'; strike: { x: number; y: number; r: number }; brace: { x: number; y: number; r: number } }
 /** Network play: the opponent's connection (`until` = local time their return window ends). */
 export interface OppState { connected: boolean; until: number }

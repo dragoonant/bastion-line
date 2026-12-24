@@ -110,7 +110,11 @@ export class MatchController {
     r.onPrompt = (p) => {
       window.clearTimeout(this.aimTimer)
       cue(p.kind === 'brace' ? 'brace.prompt' : 'strike.windup')
-      useMatch.setState({ aim: { kind: p.kind, slot: p.slot, name: p.name, startedAt: performance.now(), duration: p.durationMs, result: null }, targeting: null })
+      // the prompt names only the lead: a ring that follows this screen's own Joint Strike request says so
+      const j = this.jointAsked
+      const joint = p.kind === 'strike' && j && j.a === p.slot && performance.now() - j.at < 4000 ? { joint: true, partner: j.b } : {}
+      if (p.kind === 'strike') this.jointAsked = null
+      useMatch.setState({ aim: { kind: p.kind, slot: p.slot, name: p.name, startedAt: performance.now(), duration: p.durationMs, result: null, ...joint }, targeting: null })
       if (p.kind === 'brace') this.markCoach('brace')
       // a ring nobody pressed: the server calls it a miss; clear it here a moment after its run
       this.aimTimer = window.setTimeout(() => { const a = useMatch.getState().aim; if (a && !a.result) useMatch.setState({ aim: { ...a, result: 'miss' } }); this.clearAimSoon() }, p.durationMs + 400)
@@ -198,7 +202,13 @@ export class MatchController {
   /** a signature film, Strike cut-in or kill-cam has the screen: a tap there skips or does nothing, it never picks a machine */
   get cinematic(): boolean { return this.cineHold || !!this.handle?.rt.cinematic }
   onSignature(on: boolean): void {
-    if (on) return
+    if (on) {
+      // The scene plays a Strike when its own clock reaches it, which can be a frame or more after the tick that
+      // carried the event. The tick only catches a film that began at once, so the hold is taken here as well.
+      const sig = !this.cineHold && !this.quiet && !this.fast() ? this.handle?.rt.sigInfo() : null
+      if (sig) this.holdForFilm(sig.duration - sig.t)
+      return
+    }
     window.clearTimeout(this.cineTimer)
     if (!this.cineHold) return
     this.cineHold = false
@@ -210,6 +220,21 @@ export class MatchController {
       useMatch.setState({ aim: { ...p, startedAt: performance.now() } })
       if (p.kind === 'brace') cue('brace.prompt')
     }
+  }
+  /** a signature film has the screen: the local clock waits for it (never stuck if the scene stops drawing) */
+  private holdForFilm(seconds: number): void {
+    this.cineHold = true; this.syncFrozen()
+    this.armCineTimer(seconds + 2, -1)
+  }
+  /** The safety release. A slow renderer plays the film in more than its own seconds, so a film whose time still
+   *  moves gets what is left of it again; only a scene that has stopped drawing gives the clock back early. */
+  private armCineTimer(wait: number, lastT: number): void {
+    window.clearTimeout(this.cineTimer)
+    this.cineTimer = window.setTimeout(() => {
+      const sig = this.handle?.rt.sigInfo()
+      if (sig && sig.t > lastT + 0.05 && sig.t < sig.duration) { this.armCineTimer(Math.max(1, sig.duration - sig.t) + 2, sig.t); return }
+      this.onSignature(false)
+    }, wait * 1000)
   }
   private fast(): boolean { return this.driver.speed > 3 || this.quiet }
 
@@ -232,9 +257,7 @@ export class MatchController {
     const sig = h && !this.quiet && !fast ? h.rt.sigInfo() : null
     const sigBegan = !!sig && sig.t === 0 && events.some((e) => e.type === 'strike')
     if (sigBegan && sig) {
-      this.cineHold = true; this.syncFrozen()
-      window.clearTimeout(this.cineTimer)
-      this.cineTimer = window.setTimeout(() => this.onSignature(false), (sig.duration + 2) * 1000) // never stuck if the scene stops drawing
+      this.holdForFilm(sig.duration)
     }
     if (!this.fast()) {
       const list = soundsFor(prev, state, events, this.audioMemo)
@@ -259,7 +282,7 @@ export class MatchController {
           if (!this.driver.remote) {
             // both rings run for the engine's window (less one tick, so a press on the mark always arrives in time)
             const ticks = typeof e.window === 'number' ? e.window : typeof e.ticks === 'number' ? e.ticks : tn(state, 'strike.windup')
-            const ring: Aim = { kind: mine ? 'strike' : 'brace', slot: typeof e.slot === 'number' ? e.slot : 0, name: String(e.name ?? 'Strike'), startedAt: performance.now(), duration: (Math.max(2, ticks - 1) / this.driver.hz) * 1000 / this.driver.speed, result: null }
+            const ring: Aim = { kind: mine ? 'strike' : 'brace', slot: typeof e.slot === 'number' ? e.slot : 0, name: String(e.name ?? 'Strike'), startedAt: performance.now(), duration: (Math.max(2, ticks - 1) / this.driver.hz) * 1000 / this.driver.speed, result: null, ...(e.joint === true ? { joint: true, ...(typeof e.partner === 'number' ? { partner: e.partner } : {}) } : {}) }
             // a Strike queued behind one that plays a signature: its ring waits for the signature (the clock is held too)
             if (this.cineHold) this.pendingAim = ring
             else { aim = ring; if (!mine) cue('brace.prompt') }
@@ -488,6 +511,36 @@ export class MatchController {
     const why = this.driver.check({ type: 'strike', slot })
     if (why !== null) { this.say(whyNot(why)); return }
     if (this.command({ type: 'strike', slot })) cue('strike.windup')
+  }
+  /** network play: the pair asked for, so the server's ring (which names only the lead) reads as a Joint Strike */
+  private jointAsked: { a: number; b: number; at: number } | null = null
+  /** JOINT-1: two linked machines Strike as one. `a` leads (its shape and lock); one ring, as for a Strike. */
+  beginJoint(a: number, b: number): void {
+    const open = useMatch.getState().aim
+    if ((open && !open.result) || this.driver.ended) return
+    if (this.driver.remote) {
+      const no = this.driver.remote.strike(a, b)
+      if (no !== null) this.say(whyNot(no)); else { this.jointAsked = { a, b, at: performance.now() }; this.markCoach('strike') }
+      return
+    }
+    const why = this.driver.check({ type: 'jointStrike', a, b })
+    if (why !== null) { this.say(whyNot(why)); return }
+    if (this.command({ type: 'jointStrike', a, b })) cue('strike.windup')
+  }
+  /** J key: the ring if one is open, else the first Joint Strike the engine lists. */
+  jointKey(): void {
+    if (this.press()) return
+    const s = this.driver.state
+    const p = query.jointStrikes(s, 'A')[0]
+    if (!p) { this.say('No Joint Strike ready: two linked machines must stand close in one lane, with the segments to pay.'); return }
+    this.beginJoint(p.a, p.b)
+  }
+  /** OVERDRIVE-1: the once-a-match team rush. */
+  overdrive(): void {
+    if (this.driver.ended) return
+    const why = this.driver.check({ type: 'overdrive' })
+    if (why !== null) { this.say(whyNot(why)); return }
+    this.command({ type: 'overdrive' })
   }
   // ---- the ring's own clock ------------------------------------------------------------------
   private ringKey = -1; private ringAcc = 0; private ringLast = 0

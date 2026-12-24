@@ -16,6 +16,7 @@ import { sortieId } from '../sceneAdapter'
 import { UnitTags } from './UnitTags'
 import { runTagLayout } from './tagLayout'
 import { DragGhost, Hand } from './Hand'
+import { JointPanel } from './Orders'
 import { Coach, EndBanner, Feed, PauseMenu, StrikeGauge, SupplyGauge, Tactics, TimingRing, Toasts, TopBar, VIEWS } from './Hud'
 import { loadModels } from './models'
 import { useMatch } from './store'
@@ -234,6 +235,8 @@ export function MatchScreen() {
         return
       }
       if (k === 's') { c.strikeKey(); return }
+      if (k === 'j') { c.jointKey(); return }
+      if (k === 'o') { c.overdrive(); return }
       if (k === 'a' && ui.selected !== null) { c.ability(ui.selected); return }
       if (k === 'r' && ui.selected !== null) { c.relocate(ui.selected); return }
       if (k === 'z') { c.tactic('main'); return }
@@ -260,6 +263,7 @@ export function MatchScreen() {
         <Feed />
         <Coach />
         <Toasts />
+        <JointPanel />
         <div className="deckrow">
           <SupplyGauge />
           <Hand onDrop={onDrop} />

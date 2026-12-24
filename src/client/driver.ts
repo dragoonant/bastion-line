@@ -22,7 +22,8 @@ export interface DriverEnd { outcome: 'win' | 'loss' | 'draw'; reason: string }
  *  remote side says so. */
 export interface RemoteHooks {
   /** ask to Strike with the Sortie in `slot`; a `strike` prompt follows. Returns the reason when it cannot. */
-  strike(slot: number): string | null
+  /** with `partner` it is a Joint Strike (JOINT-1): `slot` leads */
+  strike(slot: number, partner?: number): string | null
   /** press the open ring now */
   press(kind?: 'strike' | 'brace'): boolean
   concede(): void

@@ -33,7 +33,7 @@ export interface NetMatchLike {
   filmDone?(skip?: boolean): boolean
   check(c: Command): string | null
   submit(c: Command): string | null
-  strike(slot: number): string | null
+  strike(slot: number, partner?: number): string | null
   press(kind?: 'strike' | 'brace'): boolean
   concede(): void
   dispose(): void
@@ -61,7 +61,7 @@ export class OnlineDriver implements MatchDriver {
     this.shownOf = net.state
     this.shown = this.present(net.state)
     const remote: RemoteHooks = {
-      strike: (slot) => net.strike(slot),
+      strike: (slot, partner) => (partner === undefined ? net.strike(slot) : net.strike(slot, partner)),
       press: (kind) => net.press(kind),
       concede: () => net.concede(),
       onPrompt: null, onPromptResult: null, onReject: null, onOpponent: null, onEnd: null,
@@ -119,7 +119,8 @@ export class OnlineDriver implements MatchDriver {
     this.autoRng = a.rngState
     for (const c of a.commands) {
       if (c.type === 'strike') this.net.strike(c.slot)
-      else if (c.type === 'launch' || c.type === 'ability' || c.type === 'tactic' || c.type === 'relocate') this.submit(c)
+      else if (c.type === 'jointStrike') this.net.strike(c.a, c.b)
+      else if (c.type === 'launch' || c.type === 'ability' || c.type === 'tactic' || c.type === 'relocate' || c.type === 'overdrive') this.submit(c)
     }
   }
 }
