@@ -1,5 +1,6 @@
 // Status screenshots for docs/status/client (1600x900). Skipped unless SHOTS=1: `SHOTS=1 npx playwright test client-shots --trace off`.
 import { expect, test, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 
 interface Ui { aim: { kind: string } | null }
 interface St { tick: number; ended: unknown; sides: Record<'A' | 'B', { gauge: number; bastions: { hp: number }[]; sorties: { status: string }[] }> }
@@ -199,4 +200,54 @@ test('reward loop screenshots', async ({ page }) => {
   await page.getByTestId('aa-continue').click()
   await expect(page.getByTestId('result')).toBeVisible()
   await snap('21-result-loss', 2800)
+})
+
+// The painted card frames, one per rarity: the binder at each rarity, an inspected card, the reward faces use the same face.
+test('card frame screenshots', async ({ page }) => {
+  test.setTimeout(240_000)
+  const failed: string[] = []
+  page.on('requestfailed', (r) => { if (r.url().includes('/art/frames/')) failed.push(r.url()) })
+  await page.goto('/?quality=low&coach=0&unlock=all')
+  await page.getByTestId('name-input').fill('evilgouki')
+  await page.getByTestId('name-ok').click()
+  await page.getByTestId('new-game').click()
+  await page.getByTestId('starter-concord').click()
+  await page.waitForTimeout(600)
+  await page.screenshot({ path: `${dir}22-frames-starter-pick${tag}.png` })
+  await page.getByTestId('starter-confirm').click()
+  await page.goto('/?quality=low&coach=0&unlock=all')
+  await page.getByTestId('collection').click()
+  await expect(page.getByTestId('collection')).toBeVisible()
+  for (const r of ['line', 'veteran', 'elite', 'ace', 'legend']) {
+    await page.getByTestId('cf-rarity').selectOption(r)
+    const cards = page.locator(`[data-testid^="bc-"] .card`)
+    await expect(cards.first()).toHaveAttribute('data-frame', r)
+    // every frame image of this page has loaded: no card fell back to the drawn plate
+    await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('img.card-frame')].every((i) => i.complete && i.naturalWidth > 0))
+    await page.waitForTimeout(900)
+    await page.screenshot({ path: `${dir}23-frames-binder-${r}${tag}.png` })
+  }
+  await page.locator('[data-testid^="bc-"]').first().click({ button: 'right' })
+  await page.waitForTimeout(700)
+  await page.screenshot({ path: `${dir}24-frames-inspect-legend${tag}.png` })
+  // the hand: one Rig of each rarity in the deck (the first Concord Rig of each, read from the card data)
+  const rigs = (JSON.parse(readFileSync('src/data/cards/rigs.json', 'utf8')) as { id: string; rarity: string; faction: string }[])
+  const pick = ['line', 'veteran', 'elite', 'ace', 'legend'].map((r) => rigs.find((x) => x.rarity === r && x.faction === 'concord')!.id)
+  await page.evaluate((ids) => {
+    const sv = JSON.parse(localStorage.getItem('bl-save')!) as { selectedDeck: string; decks: { id: string; draft: { sorties: { rig?: string }[] } }[] }
+    const d = sv.decks.find((x) => x.id === sv.selectedDeck)!
+    ids.forEach((id, i) => { d.draft.sorties[i]!.rig = id })
+    localStorage.setItem('bl-save', JSON.stringify(sv))
+  }, pick)
+  await page.goto('/?quality=low&coach=0&unlock=all')
+  await page.getByTestId('continue').click()
+  await expect(page.getByTestId('launch-match')).toBeEnabled({ timeout: 60_000 })
+  await page.getByTestId('launch-match').click()
+  await expect(page.getByTestId('hand')).toBeVisible({ timeout: 90_000 })
+  await expect(page.getByTestId('match-loading')).toHaveCount(0, { timeout: 90_000 })
+  await expect(page.locator('.hc.framed')).toHaveCount(5)
+  await page.waitForTimeout(2500)
+  await page.screenshot({ path: `${dir}25-frames-hand${tag}.png` })
+  await page.screenshot({ path: `${dir}25b-frames-hand-close${tag}.png`, clip: { x: 200, y: 600, width: 1200, height: 300 } })
+  expect(failed).toEqual([])
 })

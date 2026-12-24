@@ -38,3 +38,28 @@ export function operatorArt(card: Pick<OperatorCard, 'id' | 'character'>): strin
   return file ? `${base}operators/${file}` : undefined
 }
 export const operatorsWithArt = (): string[] => Object.keys(OPERATORS)
+
+// ---- card frames (art/frames, one per rarity) ---------------------------------------------------------------------
+import framesJson from './data/frames.json'
+type Rect = [number, number, number, number]
+export interface FrameSpec { url: string; art: Rect; data: Rect; bar: Rect }
+const FRAMES = framesJson.frames as unknown as Record<string, { file: string; art: Rect; data: Rect; bar: Rect }>
+const failed = new Set<string>()
+const subs = new Set<() => void>()
+/** The painted frame of a rarity with its window rectangles in card pixels, or null when there is none or its image
+ *  failed to load (the card then draws the code-made frame). */
+let probed = false
+/** CSS cannot report a missing image, so each frame is loaded once here: a failure switches that rarity to the drawn plate. */
+function probe(): void {
+  if (probed || typeof Image === 'undefined') return
+  probed = true
+  for (const [rarity, f] of Object.entries(FRAMES)) { const i = new Image(); i.onerror = () => frameFailed(rarity); i.src = `${base}frames/${f.file}` }
+}
+export function frameOf(rarity: string): FrameSpec | null {
+  probe()
+  const f = FRAMES[rarity]
+  return f && !failed.has(rarity) ? { url: `${base}frames/${f.file}`, art: f.art, data: f.data, bar: f.bar } : null
+}
+export function frameFailed(rarity: string): void { if (!failed.has(rarity)) { failed.add(rarity); for (const f of subs) f() } }
+export const onFrames = (fn: () => void): (() => void) => { subs.add(fn); return () => { subs.delete(fn) } }
+export const framesVersion = (): number => failed.size

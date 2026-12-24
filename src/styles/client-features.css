@@ -85,7 +85,7 @@
 @media (max-width: 1100px) { .ms-cols { grid-template-columns: 1fr; overflow: auto; } .ms-pay { width: 170px; } }
 
 /* ---- bridge channel caption ---- */
-.bridge { position: absolute; left: 50%; top: 86px; transform: translateX(-50%); z-index: 6; max-width: min(560px, 46vw); pointer-events: none; background: rgba(20,26,34,.9); padding: 5px 14px 7px; box-shadow: inset 0 -3px 0 var(--mine); text-align: center; animation: slidein .2s ease-out; }
+.bridge { position: absolute; left: 50%; top: 86px; transform: translateX(-50%); z-index: 20; max-width: min(560px, 46vw); pointer-events: none; background: rgba(20,26,34,.9); padding: 5px 14px 7px; box-shadow: inset 0 -3px 0 var(--mine); text-align: center; animation: slidein .2s ease-out; }
 .bridge.w-intercept { box-shadow: inset 0 -3px 0 var(--theirs); background: rgba(34,20,20,.9); }
 .bridge-who { display: block; font: 400 12px var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--mine); }
 .bridge.w-intercept .bridge-who { color: var(--theirs); }
@@ -96,3 +96,38 @@
 /* ---- a guest becomes a Commander (lobby) ---- */
 .on-upgrade { display: flex; flex-direction: column; gap: 8px; background: var(--deck); padding: 12px 16px; box-shadow: inset 4px 0 0 var(--signal); }
 .on-upgrade p { margin: 0; } .on-upgrade .bar { gap: 10px; }
+
+/* ---- painted card frames (art/frames): one per rarity, windows from the frame manifest ---- */
+.card.framed { background: none; clip-path: none; font-size: 16px; }
+.card.framed::before { inset: auto; left: calc(var(--dx) - 2px); top: calc(var(--dy) - 2px); width: calc(var(--dw) + 4px); height: calc(var(--dh) + 4px); clip-path: none; background: linear-gradient(180deg, #202a37, #141a23); }
+.card-frame { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; user-select: none; }
+.card.framed .rv { display: none; }
+.card.framed .card-fbar { left: calc(var(--bx) - 1px); top: calc(var(--by) - 1px); bottom: auto; width: calc(var(--bw) + 2px); height: calc(var(--bh) + 2px); padding-bottom: 5px; box-shadow: none; }
+.card.framed .card-fbar .ico { width: 13px; height: 13px; }
+.card.framed .art { left: calc(var(--ax) - 1px); top: calc(var(--ay) - 1px); right: auto; width: calc(var(--aw) + 2px); height: calc(var(--ah) + 2px); clip-path: polygon(0 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 0 100%); }
+.card.framed .card-cost { left: 22px; top: 6px; z-index: 4; }
+.card.framed .card-role { right: 22px; top: 54px; z-index: 4; }
+.card.framed .card-data { position: absolute; left: calc(var(--dx) + 5px); top: calc(var(--dy) + 3px); width: calc(var(--dw) - 10px); height: calc(var(--dh) - 6px); display: flex; flex-direction: column; overflow: hidden; z-index: 1; }
+.card.framed .card-data > * { position: static; flex: none; }
+.card.framed .card-name { height: auto; max-height: 38px; font: 700 18px/1.06 var(--body); }
+.card.framed .card-sub { font-size: 14px; line-height: 1.2; overflow: hidden; gap: 6px; }
+.card.framed .card-stats { margin: 2px -3px 1px; padding: 1px 3px; }
+.card.framed .card-stats .st { gap: 1px; } .card.framed .card-stats .ico { width: 13px; height: 13px; }
+.card.framed .card-lines { gap: 0; } .card.framed .ln { gap: 3px; line-height: 1.16; }
+.card.framed .ln.text { font-size: 15px; line-height: 1.1; }
+.card.framed .card-links { margin-top: auto; font-size: 14px; gap: 5px; }
+/* a two-line name takes the place of the class line */
+.card.framed .card-data.long .card-sub { display: none; }
+.card.framed .card-data:not(.long) .card-name { white-space: nowrap; text-overflow: ellipsis; display: block; }
+.compact .card.framed .art { height: calc(var(--ah) + 2px); }
+.compact .card.framed .card-name { max-height: none; height: auto; font-size: 30px; line-height: 1.02; -webkit-line-clamp: 4; }
+.compact .card.framed .card-cost { transform: scale(1.5); } .compact .card.framed .card-role { transform: scale(1.5); }
+
+/* the hand's unit cards take the same frames as an edge (nine-slice), except while a state colours the plate */
+.hc.framed { padding: 5px 9px 9px 21px; }
+.hc.framed::after { left: 7px; top: 12px; bottom: 13px; width: 8px; }
+.hc.framed .hc-icons { left: 21px; }
+.hc.framed:not(.armed):not(.selected):not(.following) { background: linear-gradient(180deg, #202a37, #151b24) 5px 5px / calc(100% - 10px) calc(100% - 10px) no-repeat; clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 0 100%); border: 0 solid transparent; border-image: var(--frame) 52 50 56 90 / 10px 11px 9px 20px stretch; }
+.hc.framed:not(.armed):not(.selected):not(.following)::before { display: none; }
+.compact .card.framed .card-data .card-name { white-space: normal; display: -webkit-box; }
+.hc.framed.f-concord { --fc: var(--concord); } .hc.framed.f-dominion { --fc: var(--dominion); } .hc.framed.f-league { --fc: var(--league); }

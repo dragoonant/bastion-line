@@ -1,12 +1,17 @@
 // The card frame (original to this game): a riveted plate with one clipped corner, a faction colour bar, the cost
 // stamped in a fuel-drop, role and class glyphs, and the rarity shown by the plate metal.
-import type { CSSProperties, ReactNode } from 'react'
+import { useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
+import { frameFailed, frameOf, framesVersion, onFrames } from '../art'
 import { db, type AnyCard } from '../data'
 import { cap } from '../text'
 import { ArtSlot, isOperator, isRig } from './ArtSlot'
 import { Bolt, ClassIcon, DoctrineIcon, Drop, FactionIcon, ShapeIcon, StatIcon } from './Icons'
 
 export const CARD_W = 240, CARD_H = 336
+/** a name longer than this may take two lines in the painted frame's text window: the class line gives way to it */
+const NAME_ONE_LINE = 15
+/** below this scale the small print would fall under 12 px: the card shows art, cost, glyph and name only (the inspector has the rest) */
+const COMPACT_BELOW = 0.63
 export const linkName = (id: string): string => db.links.tags[id]?.name ?? db.links.counts.find((c) => c.id === id)?.name ?? id
 
 function Stat({ s, v, plus }: { s: 'hp' | 'melee' | 'ranged' | 'speed'; v: number; plus?: boolean }) {
@@ -16,8 +21,14 @@ function Stat({ s, v, plus }: { s: 'hp' | 'melee' | 'ranged' | 'speed'; v: numbe
 export function CardBody({ card }: { card: AnyCard }) {
   const rig = isRig(card), op = isOperator(card)
   const faction = rig || op ? card.faction : null
+  // the painted frame of this rarity; when its image is missing the code-drawn plate below is the frame
+  useSyncExternalStore(onFrames, framesVersion, framesVersion)
+  const fr = frameOf(card.rarity)
+  const px = (n: number): string => `${n}px`
+  const vars = fr ? ({ '--ax': px(fr.art[0]), '--ay': px(fr.art[1]), '--aw': px(fr.art[2]), '--ah': px(fr.art[3]), '--dx': px(fr.data[0]), '--dy': px(fr.data[1]), '--dw': px(fr.data[2]), '--dh': px(fr.data[3]), '--bx': px(fr.bar[0]), '--by': px(fr.bar[1]), '--bw': px(fr.bar[2]), '--bh': px(fr.bar[3]) } as CSSProperties) : undefined
   return (
-    <div className={`card r-${card.rarity} ${faction ? `f-${faction}` : 'f-none'} k-${rig ? 'rig' : op ? 'op' : 'tac'}`} data-card={card.id}>
+    <div className={`card r-${card.rarity} ${faction ? `f-${faction}` : 'f-none'} k-${rig ? 'rig' : op ? 'op' : 'tac'}${fr ? ' framed' : ''}`} data-card={card.id} data-frame={fr ? card.rarity : 'drawn'} style={vars}>
+      {fr && <img className="card-frame" src={fr.url} alt="" draggable={false} onError={() => frameFailed(card.rarity)} />}
       <div className="card-fbar">{faction && <FactionIcon f={faction} size={18} />}</div>
       <ArtSlot card={card} />
       {(rig || op) && <div className="card-cost"><Drop size={38} /><b>{card.cost}</b></div>}
@@ -26,6 +37,7 @@ export function CardBody({ card }: { card: AnyCard }) {
         {op && <DoctrineIcon d={card.doctrine} size={22} />}
         {!rig && !op && <span className="card-slot">{card.slot}</span>}
       </div>
+      <div className={'card-data' + (card.name.length > NAME_ONE_LINE ? ' long' : '')}>
       <div className="card-name">{card.name}</div>
       <div className="card-sub">
         {rig && <>{cap(card.class)} Rig</>}
@@ -46,6 +58,7 @@ export function CardBody({ card }: { card: AnyCard }) {
       </div>
       {(rig || op) && <div className="card-links">{card.links.map((l) => <span key={l}>{linkName(l)}</span>)}</div>}
       {!rig && !op && card.requiresLink && <div className="card-links"><span>Needs {linkName(card.requiresLink)}</span></div>}
+      </div>
       <i className="rv a" /><i className="rv b" /><i className="rv c" />
     </div>
   )
@@ -56,7 +69,7 @@ export function CardFace({ id, scale = 1, className, children, style, ...rest }:
   const card = db.rigs[id] ?? db.operators[id] ?? db.tactics[id]
   if (!card) return <div className={'cardbox missing ' + (className ?? '')} style={{ width: CARD_W * scale, height: CARD_H * scale, ...style }} {...rest}>Unknown card {id}</div>
   return (
-    <div className={'cardbox ' + (scale < 0.62 ? 'compact ' : '') + (className ?? '')} data-card={id} style={{ width: CARD_W * scale, height: CARD_H * scale, ...style }} {...rest}>
+    <div className={'cardbox ' + (scale < COMPACT_BELOW ? 'compact ' : '') + (className ?? '')} data-card={id} style={{ width: CARD_W * scale, height: CARD_H * scale, ...style }} {...rest}>
       <div className="cardscale" style={{ transform: `scale(${scale})` }}><CardBody card={card} /></div>
       {children}
     </div>

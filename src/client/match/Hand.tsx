@@ -1,6 +1,7 @@
 // The hand: five Sortie cards on the catapult rails. A ready card launches by drag onto a lane or by
 // click-to-arm then a lane; a fielded card becomes that unit's control plate (ability, Strike, relocate).
-import { useRef } from 'react'
+import { useRef, useSyncExternalStore, type CSSProperties } from 'react'
+import { frameOf, framesVersion, onFrames } from '../art'
 import { create } from 'zustand'
 import { query, tn } from '../../engine'
 import type { State } from '../../engine'
@@ -63,9 +64,13 @@ function HandCard({ s, slot, onDrop }: { s: State; slot: number; onDrop: (slot: 
   const cancel = (e: React.PointerEvent) => { insp.onPointerCancel(); if (press.current.id === e.pointerId) { press.current.id = -1; useDrag.setState({ drag: null }) } }
   const stop = (e: React.PointerEvent) => e.stopPropagation()
 
+  // the painted frame of the Rig's rarity edges the card (the drawn plate stays when its image is missing)
+  useSyncExternalStore(onFrames, framesVersion, framesVersion)
+  const frame = rig ? frameOf(rig.rarity) : null
   return (
     <div
-      className={`hc s-${st.status}${armed ? ' armed' : ''}${selected ? ' selected' : ''}${following ? ' following' : ''}${cant ? ' cant' : ''} f-${rig?.faction ?? 'none'} r-${rig?.rarity ?? 'line'}`}
+      className={`hc s-${st.status}${armed ? ' armed' : ''}${selected ? ' selected' : ''}${following ? ' following' : ''}${cant ? ' cant' : ''} f-${rig?.faction ?? 'none'} r-${rig?.rarity ?? 'line'}${frame ? ' framed' : ''}`}
+      style={frame ? ({ '--frame': `url("${new URL(frame.url, document.baseURI).href}")` } as CSSProperties) : undefined}
       data-slot={slot} data-status={st.status} data-following={following ? '1' : '0'} data-testid={`hand-${slot}`}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onContextMenu={insp.onContextMenu}
     >

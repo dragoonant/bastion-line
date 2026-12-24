@@ -208,3 +208,31 @@ describe('bridge announcer (D29)', () => {
     expect(a.feed(st(1200, true), [e({ type: 'end', winner: 'A' })])).toMatchObject({ event: 'victory' })
   })
 })
+
+describe('painted card frames', () => {
+  it('the client copy of the frame windows is the art manifest, and every frame image is there', async () => {
+    const fs = await import('node:fs')
+    const pub = JSON.parse(fs.readFileSync('public/art/frames/manifest.json', 'utf8')) as { frames: Record<string, { file: string }> }
+    const mine = JSON.parse(fs.readFileSync('src/client/data/frames.json', 'utf8')) as unknown
+    expect(mine).toEqual(pub)
+    for (const f of Object.values(pub.frames)) expect(fs.existsSync(`public/art/frames/${f.file}`), f.file).toBe(true)
+  })
+  it('a card of each rarity wears its frame, and falls back to the drawn plate when the image is gone', async () => {
+    const { frameFailed, frameOf } = await import('../../src/client/art')
+    const { CardFace } = await import('../../src/client/components/CardFace')
+    const { createElement } = await import('react')
+    const { renderToStaticMarkup } = await import('react-dom/server')
+    const rarities = [...new Set(Object.values(db.rigs).map((r) => r.rarity))]
+    for (const r of rarities) {
+      const rig = Object.values(db.rigs).find((x) => x.rarity === r)!
+      expect(frameOf(r), r).not.toBeNull()
+      const h = renderToStaticMarkup(createElement(CardFace, { id: rig.id }))
+      expect(h).toContain(`data-frame="${r}"`); expect(h).toContain('class="card-frame"'); expect(h).toContain(rig.strike.name)
+    }
+    const r0 = rarities[0]!
+    frameFailed(r0)
+    expect(frameOf(r0)).toBeNull()
+    const h = renderToStaticMarkup(createElement(CardFace, { id: Object.values(db.rigs).find((x) => x.rarity === r0)!.id }))
+    expect(h).toContain('data-frame="drawn"'); expect(h).not.toContain('card-frame')
+  })
+})
