@@ -125,15 +125,32 @@ test('two guests meet in a private room, fly the match to the end, and both get 
   await expect(a.page.getByTestId('match-loading')).toHaveCount(0, { timeout: 90_000 })
 
   // the room's owner launches one unit by click-to-arm on their own side of the field (the server's clock is already running)
-  const card = a.page.locator('[data-testid^="hand-"][data-status="ready"]:not(.cant)').first()
-  await expect(card).toBeVisible({ timeout: 60_000 })
-  const slot = Number((await card.getAttribute('data-testid'))!.replace('hand-', ''))
-  await card.click()
-  const zone = a.page.locator('[data-testid^="zone-"]:not(.no) polygon').first()
-  await expect(zone).toBeVisible({ timeout: 15_000 })
-  const box = (await zone.boundingBox())!
-  await a.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-  await expect(a.page.getByTestId(`hand-${slot}`)).not.toHaveAttribute('data-status', 'ready', { timeout: 20_000 })
+  // While a Strike's cut-in or film has the camera the lit stretch is not where a click can reach it: the launch is
+  // tried again until the commander view is back.
+  let launched = false
+  let slot = -1
+  for (let i = 0; i < 25 && !launched; i++) {
+    const card = a.page.locator('[data-testid^="hand-"][data-status="ready"]:not(.cant)').first()
+    await expect(card).toBeVisible({ timeout: 60_000 })
+    slot = Number((await card.getAttribute('data-testid'))!.replace('hand-', ''))
+    await card.click()
+    const zone = a.page.locator('[data-testid^="zone-"]:not(.no) polygon').first()
+    if (!(await zone.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true, () => false))) continue
+    // the lit stretch can reach past the window while the camera moves: take a point of it that is on screen
+    const box = await a.page.evaluate(() => {
+      const poly = document.querySelector<SVGPolygonElement>('[data-testid^="zone-"]:not(.no) polygon')
+      const m = poly?.getScreenCTM()?.inverse()
+      if (!poly || !m) return null
+      for (let y = 560; y >= 140; y -= 30) for (let x = 200; x <= 1400; x += 40) {
+        if (poly.isPointInFill(new DOMPoint(x, y).matrixTransform(m))) return { x, y, width: 0, height: 0 }
+      }
+      return null
+    })
+    if (!box) { await a.page.keyboard.press('Escape'); await a.page.waitForTimeout(1200); continue }
+    await a.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    launched = await expect(a.page.getByTestId(`hand-${slot}`)).not.toHaveAttribute('data-status', 'ready', { timeout: 8_000 }).then(() => true, () => false)
+  }
+  expect(launched, 'the room owner launched a unit by click-to-arm').toBe(true)
 
   await expect(b.page.getByTestId('hand')).toBeVisible({ timeout: 90_000 })
   await expect(b.page.getByTestId('match-loading')).toHaveCount(0, { timeout: 90_000 })
@@ -196,7 +213,13 @@ test('two guests meet in a private room, fly the match to the end, and both get 
   }
 
   // to the end: the autopilot wins against a side that launched once
-  for (const p of [a.page, b.page]) await expect(p.getByTestId('online-result')).toBeVisible({ timeout: 300_000 })
+  // the after-action sheet first (the server's statistics, in each reader's own terms), then the verdict
+  for (const p of [a.page, b.page]) await expect(p.getByTestId('online-after-action')).toBeVisible({ timeout: 300_000 })
+  await shot(a.page, '15a-after-action-a')
+  // the other player's best machine is named from the match itself (their deck is not on this device)
+  for (const p of [a.page, b.page]) for (const n of await p.locator('[data-testid^="aa-mvp-name-"]').allInnerTexts()) expect(n).not.toMatch(/^Rail \d/)
+  for (const p of [a.page, b.page]) { await expect(p.getByTestId('aa-row-launches')).toBeVisible(); await p.getByTestId('aa-continue').click() }
+  for (const p of [a.page, b.page]) await expect(p.getByTestId('online-result')).toBeVisible()
   await expect(a.page.getByTestId('online-outcome')).toHaveText(/Victory|Defeat|Stand-off/)
   const oa = await a.page.getByTestId('online-result').getAttribute('data-outcome')
   const ob = await b.page.getByTestId('online-result').getAttribute('data-outcome')

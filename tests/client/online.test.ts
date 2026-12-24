@@ -1,5 +1,7 @@
 // Online play, client side: the seat mirror, the network driver over a fake match, the online store and screens
 // over a fake net client. No server and no browser here (the two-browser run is tests/e2e/client-online.spec.ts).
+import { OnlineMissions } from '../../src/client/screens/OnlineMissions'
+import tuningJson from '../../src/data/tuning.json'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -18,7 +20,7 @@ import { NetError } from '../../src/net/client'
 import type { Profile } from '../../src/net/protocol'
 
 const setup = (seed = 7): Setup => ({ seed, env: 'orbit', decks: { A: starters[starterIds[0]!]!, B: starters[starterIds[1]!]! }, cards: db })
-const LEN = 100
+const LEN = (tuningJson as unknown as Record<string, number>)['field.length']! // never a literal: the field is rescaled by balance passes
 
 describe('seat mirror', () => {
   const sim = MatchSim.start(setup(21), 'hard', 9)
@@ -30,9 +32,19 @@ describe('seat mirror', () => {
 
   it('mirroring twice gives the same state back', () => {
     expect(states.length).toBeGreaterThan(10)
-    // len - (len - x) can differ from x in the last bit: compare with positions rounded
-    const round = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) => (typeof x === 'number' ? Math.round(x * 1e6) / 1e6 : x))
-    for (const s of states) expect(round(mirrorState(mirrorState(s)))).toBe(round(s))
+    // len - (len - x) can differ from x in the last bit: numbers are compared within a hair, everything else exactly
+    const diffs: string[] = []
+    const walk = (a: unknown, b: unknown, p: string): void => {
+      if (diffs.length > 5) return
+      if (typeof a === 'number' && typeof b === 'number') { if (Math.abs(a - b) > 1e-9) diffs.push(`${p}: ${a} / ${b}`); return }
+      if (a !== null && b !== null && typeof a === 'object' && typeof b === 'object') {
+        for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) walk((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${p}.${k}`)
+        return
+      }
+      if (a !== b) diffs.push(`${p}: ${JSON.stringify(a)} / ${JSON.stringify(b)}`)
+    }
+    for (const s of states) walk(s, mirrorState(mirrorState(s)), `tick ${s.tick}`)
+    expect(diffs).toEqual([])
   })
   it('side B on the real field is side A on the mirrored one: same units, hull and gauges', () => {
     for (const s of states) {
@@ -51,7 +63,17 @@ describe('seat mirror', () => {
     for (const s of states) {
       const m = mirrorState(s)
       const cmds: Command[] = [...legalCommands(s, 'B'), { type: 'ability', slot: 0, point: 30 }, { type: 'ability', slot: 1, point: 71, lane: 1 }, { type: 'tactic', slot: 'main', lane: 0, point: 12 }, { type: 'launch', slot: 2, lane: 1, pos: 44 }, { type: 'relocate', slot: 3 }]
-      for (const c of cmds) { expect(checkCommand(m, 'A', mirrorCommand(c, LEN))).toBe(checkCommand(s, 'B', c)); n++ }
+      for (const c of cmds) {
+        const real = checkCommand(s, 'B', c)
+        let mc = mirrorCommand(c, LEN), seen = checkCommand(m, 'A', mc)
+        if (seen !== real && mc.type === 'ability' && typeof mc.point === 'number') {
+          // a point exactly on the edge of an ability's range: `length - x` leaves float dust now that positions are
+          // fractions, so the verdict may differ by that dust. A hair inside the edge it must agree.
+          const ux = m.sides.A.sorties[mc.slot]!.x
+          mc = { ...mc, point: mc.point + Math.sign(ux - mc.point) * 1e-9 }; seen = checkCommand(m, 'A', mc)
+        }
+        expect(seen, JSON.stringify(c) + ' tick ' + s.tick).toBe(real); n++
+      }
     }
     expect(n).toBeGreaterThan(50)
   })
@@ -380,7 +402,7 @@ describe('online store', () => {
     const end = { ...endInfo('win', 'forfeit', three), mode: 'ranked' as const, rating: { before: 1000, after: 1024, tier: 'bronze', step: 2 } }
     ;(net.match as unknown as { end: MatchEndInfo }).end = end; net.profile = end.profile
     S().finishMatch()
-    const h = html(createElement(OnlineResult))
+    const h = html(createElement(OnlineResult, { start: 'verdict' }))
     expect(h).toContain('Victory'); expect(h).toContain('1000 → 1024'); expect(h).toContain('+24'); expect(h).toContain('did not return in time')
     for (let i = 0; i < 3; i++) expect(h).toContain(`data-testid="oreward-${i}"`)
     expect(h).toMatch(/<button[^>]*disabled=""[^>]*data-testid="online-lobby"/)
@@ -407,7 +429,7 @@ describe('online store', () => {
     ;(net.match as unknown as { end: MatchEndInfo }).end = end; net.profile = end.profile
     S().finishMatch()
     expect(S().last?.stats?.A.launches).toBe(9)
-    const h = html(createElement(OnlineResult))
+    const h = html(createElement(OnlineResult, { start: 'verdict' }))
     expect(h).toContain('data-testid="online-timeline"'); expect(h).toContain('the enemy lane 1 Bastion fell'); expect(h).toContain('Your Strike Lance landed for 900')
     expect(h).toMatch(/Sorties launched<\/td><td>9<\/td><td>4<\/td>/)
     expect(h).toContain('Rematch: open a new room')
@@ -431,9 +453,28 @@ describe('online store', () => {
     await S().rematch()
     expect(asked).toEqual([true]); expect(S().rematchState?.state).toBe('waiting'); expect(net2.calls).not.toContain('createRoom')
     net2.emit('rematch', { state: 'offered', by: 'Okoro' })
-    expect(html(createElement(OnlineResult))).toContain('Okoro asks for a rematch')
+    expect(html(createElement(OnlineResult, { start: 'verdict' }))).toContain('Okoro asks for a rematch')
     S().answerRematch(false)
     expect(asked).toEqual([true, false]); expect(S().rematchState).toBeNull()
+  })
+  it('PROG-5 online: the board reads the profile, a claim goes to the server, and an older server shows no missions', async () => {
+    setOnlineHost({ saveDelayMs: 0, show: (s) => shown.push(s), now: () => clock, location: () => ({ protocol: 'http:', hostname: 'localhost', port: '5290', origin: 'http://localhost:5290' }), storage: { getItem: () => null, setItem: () => {}, removeItem: () => {} }, fetch: async () => ({ ok: true, type: 'basic', json: async () => ({ ok: true, protocol: 1 }) }) })
+    await S().probe(); await S().open(); await S().login('Vale', 'correct horse')
+    expect(S().canMissions).toBe(false) // this fake server has no claimMission
+    const asked: string[] = []
+    const done = { beginner: { 'b-first-sortie': { n: 1, claimed: false } }, week: 0, weekly: {} }
+    Object.assign(net, { claimMission: async (id: string) => { asked.push(id); net.profile = { ...net.profile!, parts: 20, missions: { ...done, beginner: { 'b-first-sortie': { n: 1, claimed: true } } } } as Profile; return { id, title: 'First sortie', reward: { parts: 20 }, card: null, converted: 0 } } })
+    net.profile = { ...net.profile!, missions: done } as Profile
+    net.emit('profile')
+    expect(S().canMissions).toBe(true)
+    S().openMissions()
+    expect(shown.at(-1)).toBe('onlineMissions')
+    let h = html(createElement(OnlineMissions))
+    expect(h).toContain('Online mission board'); expect(h).toMatch(/data-testid="mission-b-first-sortie" data-done="1" data-claimed="0"/)
+    await S().claimMission('b-first-sortie')
+    expect(asked).toEqual(['b-first-sortie']); expect(S().missionPaid?.title).toBe('First sortie'); expect(S().profile!.parts).toBe(20)
+    h = html(createElement(OnlineMissions))
+    expect(h).toContain('data-testid="mission-paid"'); expect(h).toMatch(/data-testid="mission-b-first-sortie" data-done="1" data-claimed="1"/)
   })
   it('the online deck editor works on the server\'s decks: a legal edit is saved, an unfinished deck stays a working copy', async () => {
     setOnlineHost({ saveDelayMs: 0, show: (s) => shown.push(s), now: () => clock, location: () => ({ protocol: 'http:', hostname: 'localhost', port: '5290', origin: 'http://localhost:5290' }), storage: { getItem: () => null, setItem: () => {}, removeItem: () => {} }, fetch: async () => ({ ok: true, type: 'basic', json: async () => ({ ok: true, protocol: 1 }) }) })

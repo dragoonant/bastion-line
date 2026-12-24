@@ -42,6 +42,12 @@ test('plays a match from the title to the result, and Continue appears after a r
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
   await expect.poll(() => page.evaluate((s) => (window as unknown as { __blc: Blc }).__blc.state()!.sides.A.sorties[s]!.status, slot)).not.toBe('ready')
   await expect(page.getByTestId(`hand-${slot}`)).not.toHaveAttribute('data-status', 'ready')
+  // D30: once the machine is on the field its Strike button carries the Rig's own Strike name, shape and power
+  await page.evaluate(() => (window as unknown as { __blc: Blc }).__blc.advance(8))
+  const strikeName = page.getByTestId(`strike-name-${slot}`)
+  await expect(strikeName).toBeVisible()
+  expect((await strikeName.textContent())!.trim().toLowerCase()).not.toBe('strike')
+  await expect(page.getByTestId(`strike-${slot}`)).toContainText(/(Single|Line|Cone|Blast|Burst) \d+/)
 
   // the debug autopilot finishes the match
   await page.evaluate(() => { const b = (window as unknown as { __blc: Blc }).__blc; b.autopilot(true) })
@@ -49,19 +55,53 @@ test('plays a match from the title to the result, and Continue appears after a r
     const done = await page.evaluate(() => { const b = (window as unknown as { __blc: Blc }).__blc; if (b.screen() !== 'match') return true; b.advance(10); return !!b.state()?.ended })
     if (done) break
   }
-  await expect(page.getByTestId('result')).toBeVisible({ timeout: 30_000 })
+  // the after-action sheet comes first: both sides' numbers from the event log, the machine of the match, Strike timing
+  await expect(page.getByTestId('after-action')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByTestId('aa-word')).toHaveText(/Victory|Defeat|Draw/)
+  for (const row of ['unit-damage', 'structure-damage', 'downs', 'lost', 'bastions', 'launches', 'supply', 'strike-damage']) await expect(page.getByTestId(`aa-row-${row}`)).toBeVisible()
+  const stats = await page.evaluate(() => (window as unknown as { __blc: { result(): { stats: { A: { launches: number; unitDamage: number; launchSupply: number }; B: { launches: number } } } } }).__blc.result().stats)
+  await expect(page.getByTestId('aa-row-launches').locator('td.a b')).toHaveText(String(stats.A.launches))
+  await expect(page.getByTestId('aa-row-launches').locator('td.b b')).toHaveText(String(stats.B.launches))
+  await expect(page.getByTestId('aa-row-unit-damage').locator('td.a b')).toHaveText(String(stats.A.unitDamage))
+  await expect(page.getByTestId('aa-row-supply').locator('td.a b')).toHaveText(String(stats.A.launchSupply))
+  expect(stats.A.launches).toBeGreaterThan(0)
+  await expect(page.getByTestId('aa-mvp-name-A')).not.toBeEmpty()
+  await expect(page.getByTestId('aa-timing-A')).toContainText('fired')
+  await expect(page.getByTestId('aa-falls')).toBeVisible()
+  await page.getByTestId('aa-continue').click()
+  await expect(page.getByTestId('result')).toBeVisible()
   await expect(page.getByTestId('result-word')).toHaveText(/Victory|Defeat|Draw/)
   await expect(page.getByTestId('result-cause')).not.toBeEmpty()
 
+  // missions (PROG-5): the match moved "First sortie" to done; it is paid on the mission board, once, and the save keeps it
+  await expect(page.getByTestId('result-mission-b-first-sortie')).toContainText('1 / 1')
+  const pending = await page.getByTestId('reward-pick').count()
+  if (pending) { await page.getByTestId('reward-0').click(); await page.getByTestId('reward-confirm').click() }
+  await page.getByTestId('to-missions').click()
+  await expect(page.getByTestId('missions')).toBeVisible()
+  await expect(page.getByTestId('missions-weekly').locator('[data-testid^="mission-w-"]')).toHaveCount(7)
+  await expect(page.getByTestId('mission-b-first-sortie')).toHaveAttribute('data-done', '1')
+  await expect(page.getByTestId('claim-b-ladder')).toBeDisabled() // a skirmish is not a ladder win
+  const parts0 = Number(await page.getByTestId('missions-parts').textContent())
+  await page.getByTestId('claim-b-first-sortie').click()
+  await expect(page.getByTestId('mission-paid')).toContainText('First sortie')
+  await expect(page.getByTestId('mission-b-first-sortie')).toHaveAttribute('data-claimed', '1')
+  expect(Number(await page.getByTestId('missions-parts').textContent())).toBeGreaterThan(parts0)
+  await expect(page.getByTestId('claim-b-first-sortie')).toHaveCount(0)
+
   await page.reload()
   await expect(page.getByTestId('continue')).toBeVisible()
+  await page.getByTestId('missions-entry').click()
+  await expect(page.getByTestId('mission-b-first-sortie')).toHaveAttribute('data-claimed', '1')
   expect(errors).toEqual([])
 })
 
 test('?autoplay=1&speed=20 reaches the result without input', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await toMatch(page, 'quality=low&coach=0&autoplay=1&speed=20&seed=3')
-  await expect(page.getByTestId('result')).toBeVisible({ timeout: 150_000 })
+  await expect(page.getByTestId('after-action')).toBeVisible({ timeout: 150_000 })
+  await page.getByTestId('aa-continue').click()
+  await expect(page.getByTestId('result')).toBeVisible()
 })
 
 test('deck builder: export code round-trips through import, and validation is live', async ({ page }) => {

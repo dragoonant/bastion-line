@@ -38,7 +38,9 @@ test('win on the ladder, pick a card, see it in the collection, deck it, reload 
     expect(ownedBefore).toBe(12) // the starter deck: five Rigs, five Operators, two Tactics
     await expect(page.getByTestId('launch-match')).toBeEnabled({ timeout: 60_000 })
     await page.getByTestId('launch-match').click()
-    await expect(page.getByTestId('result')).toBeVisible({ timeout: 240_000 })
+    await expect(page.getByTestId('after-action')).toBeVisible({ timeout: 240_000 })
+    await page.getByTestId('aa-continue').click()
+    await expect(page.getByTestId('result')).toBeVisible()
     await expect(page.getByTestId('timeline').locator('li').first()).toBeVisible()
     await expect(page.getByTestId('xp-gain')).toContainText('XP')
     if ((await page.getByTestId('result-word').textContent()) === 'Victory') { won = true; break }

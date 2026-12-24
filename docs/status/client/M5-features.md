@@ -1,0 +1,26 @@
+# Client: named Strikes, missions, after action, bridge announcers (D29, D30)
+
+## What exists
+
+- **Named Strikes (D30).** The Strike button on a fielded machine carries the Rig's own Strike name, with its shape (glyph and a word: Single, Line, Cone, Blast, Burst), its power and its segment cost against the gauge. The card face and the ready hand card show name, shape glyph, power and cost on one line; the inspect view has a full sentence (`strikeLine`) and the card's rules text. The power shown is the card's own figure (`strike.power`); links and timing change what lands, and the inspect view's live numbers stay the engine's.
+- **Missions (PROG-5).** `src/client/data/missions.json`: nine beginner missions (launching, doctrine, guarding, Strikes, links, the ladder) and a pool of thirteen weekly missions, seven on the board each UTC week (the same seven for everyone, Monday to Sunday). `src/client/missions.ts` is pure (time is passed in): `factsOf(result)` turns a finished match into counts, `applyMatch` moves the board, `claim` pays a finished mission once. Rewards are Parts or one rolled card (the reward generator of the save, so a reload cannot reroll). Save version 4 adds `missions` (migration from 3; stored progress is read defensively). Screens: **Mission board** (title menu and debrief), a **Missions** block on the debrief listing what the match moved. A match conceded too early to give a card moves nothing.
+- **After action.** A new sheet between the match and the debrief (offline: screen `afterAction`; online: the first sheet of the result screen): per side damage to machines and to structures, machines shot down and lost, Bastions destroyed, launches, Supply spent on launches, Strike damage; each side's machine of the match; Strike timing (perfect, good, mistimed) and braces; and a line of when each Bastion fell, with Surge and the end marked. All of it is counted in `stats.ts` from the engine's event log (`hit`, `structureHit`, `launch.cost`, `downed.by`, `strike.timing`). The debrief with XP, missions and the card follows.
+- **Bridge announcers (D29).** `src/client/announcer.ts` (pure) maps the events of each tick to at most one line: a priority per event, a cooldown per event, once-a-match lines, one channel that a line holds while it is spoken, and one waiting slot (the enemy's reaction after the officer's line). One friendly bridge officer per faction, chosen by the deck flown, and an enemy voice heard through an intercept. `src/client/components/Bridge.tsx` listens through `eventTap` (a second listener beside the match screen's own, so the match controller is untouched), calls `say(id)` and shows the line as a caption under the clock. 96 lines; ids and scripts are in `docs/audio-lines-announcers.md` (a test keeps it in step with `src/client/data/announcer.json`). Until clips exist the caption is all there is.
+
+## Debug hooks
+
+`window.__blc.result()` (the last match result), `.bridge()` (ids of the lines spoken this match), `.bridgeSticky(on)` (keep a caption up, for screenshots).
+
+## Missions on accounts
+
+`src/client/missions.ts` and `src/client/data/missions.json` import nothing from the DOM, like `progress.ts`, and the server uses them as they are: the profile carries `missions`, a finished online match moves them (`matchEnd.missions` lists what moved), and `claimMission(id)` pays a finished mission and answers with what was paid. The client side: a **Missions** button in the online lobby (with the count of rewards ready), the same board fed from the profile (`OnlineMissions.tsx`), and a line on the online result naming the missions the match moved. Online matches do not move the local save's missions (the local save is untouched by online play, as before). Keep the exported names of `missions.ts` stable: the server imports `applyMatch`, `claim`, `cleanMissions`, `emptyMissions`, `factsOf` and `rollWeek`.
+
+## Requests
+
+- **Engine:** (a) `ability` and `tactic` events carry no Supply cost, so the sheet says "Supply spent on launches" and leaves out abilities, Tactics and relocation; a `cost` on those events (or a running `supplySpent` per side in state or `query`) would make it the whole figure. (b) With fractional field positions (the scaled field), a range check at the exact edge differs by float dust between a seat and its mirror (`|point - x| > range`); a small epsilon in the range checks would make seat B identical at the edge. (c) Overdrive and Joint Strike: the announcer reads the `overdrive` event and a `hold` event with `joint: true`; both carry `side`, so nothing more is needed for the lines. The buttons for them are not built yet.
+- **Audio:** the announcer ids are `vo.bridge.<faction>.<event>.<n>` and `vo.intercept.<event>.<n>`; they overlap the generic `vo.officer.*` lines on launch, Bastion lost, Carrier exposed, Surge, win and loss.
+- **Scene / match view:** none. The only file under `src/client/match/` changed here is `Hand.tsx` (the Strike button and the Strike line).
+
+## Screenshots (`docs/status/client/`, 1600x900)
+
+`04b-inspect` (the Strike sentence), `06b-bridge-line`, `07-mid-match` and `08-strike-timing` (named Strike buttons), `10b-after-action`, `11-result` (missions block), `11b-missions`, `11c-mission-collected`, `12b-after-action-win`, and online `15a-after-action-a`.

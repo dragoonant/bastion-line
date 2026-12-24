@@ -67,8 +67,12 @@ test('client screenshots', async ({ page }) => {
   await shot(page, '06-launch-placement')
   await page.keyboard.press('Escape')
 
-  // mid-match: let the autopilot fight for a while
-  await run(page, 'b.autopilot(true); b.advance(25); b.autopilot(false)')
+  // mid-match: let the autopilot fight for a while (the bridge caption of the last line is kept up for one picture)
+  await run(page, 'b.bridgeSticky(true); b.autopilot(true); b.advance(25); b.autopilot(false)')
+  await expect(page.getByTestId('bridge-line')).toBeVisible()
+  await page.waitForTimeout(1500)
+  await page.screenshot({ path: `${dir}06b-bridge-line${tag}.png` })
+  await run(page, 'b.bridgeSticky(false)')
   await shot(page, '07-mid-match', true)
 
   // brace: step in short slices until the enemy starts a Strike hold
@@ -126,8 +130,23 @@ test('client screenshots', async ({ page }) => {
     if (done) break
     await page.waitForTimeout(200)
   }
-  await expect(page.getByTestId('result')).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByTestId('after-action')).toBeVisible({ timeout: 60_000 })
+  await shot(page, '10b-after-action')
+  await page.getByTestId('aa-continue').click()
+  await expect(page.getByTestId('result')).toBeVisible()
   await shot(page, '11-result')
+  // A win leaves a card to pick, and the other doors stay shut until it is taken.
+  if (await page.getByTestId('reward-0').count()) {
+    await page.getByTestId('reward-0').click()
+    await page.getByTestId('reward-confirm').click()
+  }
+  await expect(page.getByTestId('to-missions')).toBeEnabled()
+  await page.getByTestId('to-missions').click()
+  await expect(page.getByTestId('missions')).toBeVisible()
+  await shot(page, '11b-missions')
+  await page.getByTestId('claim-b-first-sortie').click()
+  await expect(page.getByTestId('mission-paid')).toBeVisible()
+  await shot(page, '11c-mission-collected')
 })
 
 // The reward loop (M3): ladder, win and pick, reload with the pick waiting, reveal, binder, workshop, and a loss.
@@ -144,7 +163,10 @@ test('reward loop screenshots', async ({ page }) => {
   await snap('12-ladder')
   await expect(page.getByTestId('launch-match')).toBeEnabled({ timeout: 60_000 })
   await page.getByTestId('launch-match').click()
-  await expect(page.getByTestId('result')).toBeVisible({ timeout: 240_000 })
+  await expect(page.getByTestId('after-action')).toBeVisible({ timeout: 240_000 })
+  await snap('12b-after-action-win')
+  await page.getByTestId('aa-continue').click()
+  await expect(page.getByTestId('result')).toBeVisible()
   await expect(page.getByTestId('result-word')).toHaveText('Victory')
   await page.getByTestId('reward-1').click()
   await snap('13-result-reward-pick')
@@ -173,6 +195,8 @@ test('reward loop screenshots', async ({ page }) => {
   await page.getByTestId('launch-match').click()
   await expect(page.getByTestId('match-loading')).toHaveCount(0, { timeout: 120_000 })
   await run(page, 'b.autopilot(false); b.advance(60); b.ctl().concede()')
-  await expect(page.getByTestId('result')).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByTestId('after-action')).toBeVisible({ timeout: 60_000 })
+  await page.getByTestId('aa-continue').click()
+  await expect(page.getByTestId('result')).toBeVisible()
   await snap('21-result-loss', 2800)
 })

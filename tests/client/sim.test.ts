@@ -3,7 +3,7 @@ import { db, starters, starterIds } from '../../src/client/data'
 import { MatchSim } from '../../src/client/sim'
 import { localDriver, resumeLocalDriver, type MatchDriver } from '../../src/client/driver'
 import { SceneAdapter, bastionId, carrierId, sortieId } from '../../src/client/sceneAdapter'
-import { hashState, legalCommands, type Setup } from '../../src/engine'
+import { hashState, legalCommands, query, type Setup } from '../../src/engine'
 
 const setup = (seed = 7): Setup => ({ seed, env: 'orbit', decks: { A: starters[starterIds[0]!]!, B: starters[starterIds[1]!]! }, cards: db })
 
@@ -76,7 +76,7 @@ describe('engine to scene adapter', () => {
       expect(f.sorties.map((s) => s.id).sort()).toEqual(onField.sort())
       for (const s of f.sorties) {
         expect(s.hullPct).toBeGreaterThanOrEqual(0); expect(s.hullPct).toBeLessThanOrEqual(100)
-        expect(s.x).toBeGreaterThanOrEqual(0); expect(s.x).toBeLessThanOrEqual(100)
+        expect(s.x).toBeGreaterThanOrEqual(0); expect(s.x).toBeLessThanOrEqual(query.fieldLayout(state).length)
         expect([0, 1]).toContain(s.lane)
       }
       for (const st of f.structures) expect(st.fallen).toBe(st.kind === 'bastion' ? state.sides[st.side].bastions[st.lane!].fallen : state.sides[st.side].carrier.hp <= 0)
