@@ -21,10 +21,10 @@ const duel = (): State => { const s = arena(); put(s, 'A', 3, { x: 50, lane: 0 }
 const strike = (timing: 'miss' | 'good' | 'perfect' = 'good') => A({ type: 'strike', slot: 3, timing })
 
 describe('strikes', () => {
-  it('STRIKE-1 one shared gauge in segments: +1 per 12 s of clock, capped at 5, fractions allowed', () => {
+  it('STRIKE-1 one shared gauge in segments: +1 per 14 s of clock, capped at 5, fractions allowed', () => {
     const s = arena()
     expect(query.strikeGauge(s, 'A')).toMatchObject({ segments: 0, whole: 0, max: 5 })
-    expect(query.strikeGauge(run(s, 120).state, 'A').segments).toBeCloseTo(1, 1)
+    expect(query.strikeGauge(run(s, 140).state, 'A').segments).toBeCloseTo(1, 1)
     expect(query.strikeGauge(run(s, 2300).state, 'A').segments).toBe(5)
     s.sides.A.strike = 2500
     expect(query.strikeGauge(s, 'A')).toMatchObject({ segments: 2.5, whole: 2 })

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { advance, createMatch, hashState, legalCommands, query, replay, view, deckErrors, buildCardDb } from '../../src/engine'
 import type { Deck, State } from '../../src/engine'
 import { checkCommand } from '../../src/engine/commands'
+import { dealDamage } from '../../src/engine/effects'
 import { DECK_ALT, DECK_SIM, DECK_MAIN, FIXTURE_LINKS, FIXTURE_OPERATORS, FIXTURE_RIGS, FIXTURE_TACTICS, fixtureDb, fixtureSetup } from '../fixtures/cards'
 import { A, B, ev, mk, playAi, put, run, seg, sup } from '../helpers'
 
@@ -141,7 +142,7 @@ describe('time, victory and field', () => {
   })
   it('FIELD-3 Carriers hold their hull at their own end', () => {
     expect(mk().sides.A.carrier.max).toBe(4000)
-    expect(mk({ tuning: {} }).sides.A.carrier.max).toBe(5000)
+    expect(mk({ tuning: {} }).sides.A.carrier.max).toBe(3500)
   })
   it('FIELD-4 a Carrier is untouchable while both Bastions stand, open once one falls; Bastions never return or heal', () => {
     const s = mk(); put(s, 'A', 3, { x: 94, lane: 0 })
@@ -180,6 +181,15 @@ describe('time, victory and field', () => {
     expect(s.sides.B.bastions[lane].hp).toBe(s.sides.A.bastions[lane].hp)
     expect(ev(run(s, 1).events, 'fieldEvent')).toHaveLength(1)
     expect(mk().fieldEvent).toBeNull()
+  })
+  it('FIELD-10 opening shield: a Bastion takes bastion.shieldMult of damage before bastion.shieldSeconds, full damage after', () => {
+    const early = mk(), late = mk()
+    const ref = { kind: 'bastion', side: 'B', lane: 0 } as const
+    const mult = early.tuning['bastion.shieldMult'] ?? 0.4, secs = early.tuning['bastion.shieldSeconds'] ?? 36
+    const a = dealDamage(early, [], ref, 1000, { side: 'A', slot: 0 })
+    late.clock = Math.round((secs + 1) * (late.tuning['tick.hz'] ?? 10))
+    const b = dealDamage(late, [], ref, 1000, { side: 'A', slot: 0 })
+    expect(b).toBe(1000); expect(a).toBe(Math.round(1000 * mult))
   })
   it('FIELD-9 count links and Tactics raise structure gun damage', () => {
     const wardens = mkDeck([['FR1', 'FO7'], ['FR4', 'FO8'], ['FR7', 'FO9'], ['FR2', 'FO2'], ['FR5', 'FO1']])

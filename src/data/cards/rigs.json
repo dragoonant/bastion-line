@@ -8,9 +8,9 @@
     "rarity": "line",
     "class": "raider",
     "cost": 3,
-    "hp": 870,
+    "hp": 910,
     "melee": 36,
-    "ranged": 29,
+    "ranged": 25,
     "speed": 76,
     "aptitude": {
       "orbit": "A",
@@ -68,9 +68,9 @@
     "rarity": "line",
     "class": "marksman",
     "cost": 2,
-    "hp": 740,
+    "hp": 770,
     "melee": 20,
-    "ranged": 45,
+    "ranged": 42,
     "speed": 42,
     "aptitude": {
       "orbit": "A",
@@ -86,10 +86,10 @@
     },
     "strike": {
       "name": "Cold Front",
-      "text": "Strike: 2 segments, single target, power 990. Lower speed of the target by a medium amount for 20 s.",
+      "text": "Strike: 2 segments, single target, power 930. Lower speed of the target by a medium amount for 20 s.",
       "cost": 2,
       "shape": "single",
-      "power": 990,
+      "power": 930,
       "effects": [
         {
           "type": "buff",
@@ -117,8 +117,8 @@
     "rarity": "line",
     "class": "brawler",
     "cost": 3,
-    "hp": 950,
-    "melee": 49,
+    "hp": 990,
+    "melee": 45,
     "ranged": 27,
     "speed": 38,
     "aptitude": {
@@ -155,10 +155,10 @@
     },
     "strike": {
       "name": "Diver's Edge",
-      "text": "Strike: 3 segments, area on the target, radius 6.5, power 1000.",
+      "text": "Strike: 3 segments, area on the target, radius 6.5, power 920.",
       "cost": 3,
       "shape": "areaTarget",
-      "power": 1000,
+      "power": 920,
       "radius": 6.5
     },
     "links": [
@@ -220,9 +220,9 @@
     "rarity": "line",
     "class": "marksman",
     "cost": 3,
-    "hp": 930,
+    "hp": 970,
     "melee": 20,
-    "ranged": 53,
+    "ranged": 49,
     "speed": 49,
     "aptitude": {
       "orbit": "B",
@@ -257,10 +257,10 @@
     },
     "strike": {
       "name": "Longreach",
-      "text": "Strike: 2 segments, single target, power 1270.",
+      "text": "Strike: 2 segments, single target, power 1180.",
       "cost": 2,
       "shape": "single",
-      "power": 1270
+      "power": 1180
     },
     "links": [
       "skerry-wing",
@@ -278,9 +278,9 @@
     "rarity": "line",
     "class": "marksman",
     "cost": 2,
-    "hp": 800,
+    "hp": 830,
     "melee": 20,
-    "ranged": 39,
+    "ranged": 36,
     "speed": 42,
     "aptitude": {
       "orbit": "A",
@@ -317,10 +317,10 @@
     },
     "strike": {
       "name": "Soft Gale",
-      "text": "Strike: 2 segments, single target, power 860. Push the target back 7.75.",
+      "text": "Strike: 2 segments, single target, power 790. Push the target back 7.75.",
       "cost": 2,
       "shape": "single",
-      "power": 860,
+      "power": 790,
       "effects": [
         {
           "type": "push",
@@ -1116,8 +1116,8 @@
     "rarity": "line",
     "class": "brawler",
     "cost": 4,
-    "hp": 1220,
-    "melee": 56,
+    "hp": 1240,
+    "melee": 54,
     "ranged": 20,
     "speed": 44,
     "aptitude": {
@@ -1138,10 +1138,10 @@
     },
     "strike": {
       "name": "Slab Slam",
-      "text": "Strike: 2 segments, single target, power 1340.",
+      "text": "Strike: 2 segments, single target, power 1300.",
       "cost": 2,
       "shape": "single",
-      "power": 1340
+      "power": 1300
     },
     "links": [
       "tarn-garrison",
@@ -1159,8 +1159,8 @@
     "rarity": "line",
     "class": "brawler",
     "cost": 2,
-    "hp": 880,
-    "melee": 36,
+    "hp": 900,
+    "melee": 34,
     "ranged": 20,
     "speed": 32,
     "aptitude": {
@@ -1177,10 +1177,10 @@
     },
     "strike": {
       "name": "Column Drop",
-      "text": "Strike: 2 segments, single target, power 860.",
+      "text": "Strike: 2 segments, single target, power 820.",
       "cost": 2,
       "shape": "single",
-      "power": 860
+      "power": 820
     },
     "links": [
       "quarry-corps",
@@ -1197,9 +1197,9 @@
     "rarity": "line",
     "class": "marksman",
     "cost": 5,
-    "hp": 990,
+    "hp": 1010,
     "melee": 20,
-    "ranged": 99,
+    "ranged": 97,
     "speed": 65,
     "aptitude": {
       "orbit": "B",
@@ -1232,10 +1232,10 @@
     },
     "strike": {
       "name": "Mortar Round",
-      "text": "Strike: 3 segments, area on the target, radius 7.75, power 2020.",
+      "text": "Strike: 3 segments, area on the target, radius 7.75, power 1980.",
       "cost": 3,
       "shape": "areaTarget",
-      "power": 2020,
+      "power": 1980,
       "radius": 7.75
     },
     "links": [
@@ -1254,9 +1254,9 @@
     "rarity": "line",
     "class": "raider",
     "cost": 2,
-    "hp": 630,
+    "hp": 650,
     "melee": 30,
-    "ranged": 35,
+    "ranged": 33,
     "speed": 64,
     "aptitude": {
       "orbit": "B",
@@ -1276,10 +1276,10 @@
     },
     "strike": {
       "name": "Flint Edge",
-      "text": "Strike: 2 segments, single target, power 840.",
+      "text": "Strike: 2 segments, single target, power 790.",
       "cost": 2,
       "shape": "single",
-      "power": 840
+      "power": 790
     },
     "links": [
       "sapper-companies",
@@ -1297,9 +1297,9 @@
     "rarity": "line",
     "class": "marksman",
     "cost": 3,
-    "hp": 810,
+    "hp": 830,
     "melee": 20,
-    "ranged": 65,
+    "ranged": 63,
     "speed": 49,
     "aptitude": {
       "orbit": "B",
@@ -1337,10 +1337,10 @@
     },
     "strike": {
       "name": "Shield Bash",
-      "text": "Strike: 2 segments, single target, power 1440. Push the target back 7.75. Deal 120 damage to the target.",
+      "text": "Strike: 2 segments, single target, power 1390. Push the target back 7.75. Deal 120 damage to the target.",
       "cost": 2,
       "shape": "single",
-      "power": 1440,
+      "power": 1390,
       "effects": [
         {
           "type": "push",

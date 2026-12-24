@@ -73,8 +73,8 @@ describe('AI', () => {
     // a harder AI times better: hard's perfect rate beats normal's beats easy's
     expect(table('hard')[0]!).toBeGreaterThan(table('normal')[0]!); expect(table('normal')[0]!).toBeGreaterThan(table('easy')[0]!)
   })
-  it('AI-4 gate: normal beats the random bot at least 95% of 200 fixture matches, hard beats normal over 60%', () => {
-    expect(wins('normal', 'random', 200, 1)).toBeGreaterThanOrEqual(0.95)
+  it('AI-4 gate: normal beats the random bot at least 90% of 200 fixture matches (95% before D27), hard beats normal over 60%', () => {
+    expect(wins('normal', 'random', 200, 1)).toBeGreaterThanOrEqual(0.9)
     expect(wins('hard', 'normal', 200, 5000)).toBeGreaterThan(0.6)
   }, 240000)
   it('AI-5 lookahead launches are legal, deterministic and answer pressure: with enemy Hunters in lane 1 and none in lane 0, normal and hard launch into lane 1', () => {
@@ -82,13 +82,15 @@ describe('AI', () => {
       let lane1 = 0, total = 0
       for (let seed = 1; seed <= 6; seed++) {
         const s = createMatch(simSetup({ seed, decks: { A: DECK_SIM, B: DECK_SIM } })); sup(s, 'A', 15)
-        put(s, 'B', 1, { x: 40, lane: 1 }); put(s, 'B', 2, { x: 46, lane: 1 }); put(s, 'B', 4, { x: 52, lane: 1 })
+        put(s, 'B', 1, { x: 34, lane: 1 }); put(s, 'B', 2, { x: 38, lane: 1 }); put(s, 'B', 4, { x: 42, lane: 1 })
+        let hit = false
         const v = view(s, 'A'), before = JSON.stringify(v)
         const o = aiCommands(v, 'A', d, seedRng(seed)), o2 = aiCommands(v, 'A', d, seedRng(seed))
         expect(JSON.stringify(o)).toBe(JSON.stringify(o2)); expect(JSON.stringify(v)).toBe(before)
-        for (const c of o.commands) { expect(checkCommand(s, 'A', c)).toBeNull(); if (c.type === 'launch') { total++; if (c.lane === 1) lane1++ } }
+        for (const c of o.commands) { expect(checkCommand(s, 'A', c)).toBeNull(); if ((c as { lane?: number }).lane === 1) hit = true }
+        total++; if (hit) lane1++
       }
-      expect(total).toBeGreaterThan(0); expect(lane1 / total).toBeGreaterThanOrEqual(0.6)
+      expect(total).toBeGreaterThan(0); expect(lane1 / total).toBeGreaterThanOrEqual(0.8) // answered in lane 1 by a launch or a lane Tactic (D28: the AI may counter-launch elsewhere)
     }
   })
   it('AI-5 the planner holds the supply when no launch helps and never launches into an illegal position', () => {

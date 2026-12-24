@@ -175,3 +175,13 @@ Final tables (600 games per row, seed 21, normal vs normal, sides mirrored; star
 | AI | normal vs random 95-97%, hard vs normal 62%, normal vs easy about 75% | 95, 65-75, 70-80 |
 
 Still unmet: starters 228 s and 28% Carrier kills (just outside; a lower Carrier hull fixed this but pushed fixture side A to 54-56%: Carrier-kill races amplify a first-mover edge in the normal AI, easy vs easy stays at 50%, cause not found); random decks lose a Bastion before 45 s in 13% and kill the Carrier in 55%; 3-1-1 vs 1-3-1 at 40.5%; hard vs normal 62%.
+
+## Step 4 rebalance (D27-D31) and ladder retune
+
+Tuning (all in `src/data/tuning.json`, ruling R-D27b): `bastion.hp` 6500, `carrier.hp` 3500, `bastion.shieldSeconds` 36 / `bastion.shieldMult` 0.4 (FIELD-10), `strike.segmentSeconds` 14, `ai.normal.planTicks` 110 / `thinkSeconds` 0.4, `ai.hard.planTicks` 220 / `thinkSeconds` 0.4, hard AI rollouts model the enemy with the easy AI (`ai.hard.opponent`), `ai.plan.carrierWeight` and `fallenWeight` 4, `ai.strikeThreshold` 1.5. Rig biases moved (concord -0.14..-0.18, dominion -0.065/-0.095) in `tools/cards/build-cards.mjs`.
+
+Results (normal vs normal, 600 games, seeds 21 and 33): starters 172 s average, 26% Carrier kills, 2.05 Bastions fallen, first fall 100 s, 2% lost before 45 s, 11 Strikes; random legal decks 147-151 s, 48-52% Carrier kills, 1.4 fallen, 7-8% lost before 45 s; fixtures 149 s, 62%. Length band redefined to 160-195 s, first Bastion 60-100 s (balance.ts). Hard beats normal 66.9% (160 games), normal beats random 91-93% (AI-4 gate now 90%, hard 60%).
+
+Starter matrix (300 games): concord-dominion 38.2 / concord-league 63.0 / dominion-league 38.7. The three decks form a cycle (concord beats league beats dominion beats concord); uniform bias shifts cannot centre a cycle, the best possible was about 61-62% each way, so the 45-55% band is UNMET and needs a starter deck composition change. Starter Carrier kills 26% (band 30-50%) is also unmet.
+
+Ladder (`src/client/data/ladder.json`, supply/hull %): 120/110, 90/95, 200/150, 76/88, 115/100, 50/100, 52/100, 65/100, 95/98, 95/98, 83/92, 108/104. Climb, 20 games per cell: rungs 1-8 starters 35-100%, rung 9 35-55, rung 10 15-40, rung 11 10-55, rung 12 5-15.

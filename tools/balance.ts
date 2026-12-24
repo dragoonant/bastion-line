@@ -80,16 +80,16 @@ export function balance(games: number, seed: number, only: Set<string>, tuning?:
       const m = (f: (s: PairStats) => number): number => all.reduce((a, s) => a + f(s), 0) / all.length
       const agg: PairStats = { games: 1, x: 0, y: 0, draws: m((s) => s.draws / s.games), carrier: m((s) => s.carrier / s.games), gauge: 0, length: m((s) => s.length), fallen: m((s) => s.fallen), firstFall: m((s) => s.firstFall), early: m((s) => s.early / s.games), strikes: m((s) => s.strikes) }
       rows.push(shapeTable('real starters (3 pairings)', agg))
-      band('starters length', agg.length / 240, 170 / 240, 225 / 240); band('starters Carrier kills', agg.carrier, 0.3, 0.5); band("starters fallen", agg.fallen, 1.5, 3); band('starters draws', agg.draws, 0, 0.05); if (agg.firstFall < 70 || agg.firstFall > 110) flags.push(`starters first Bastion falls at ${agg.firstFall.toFixed(0)} s (target 70-110)`); if (agg.early > 0.1) flags.push(`starters lose a Bastion before 45 s in ${(100 * agg.early).toFixed(0)}% (target under 10%)`)
+      band('starters length', agg.length / 180, 160 / 180, 195 / 180); band('starters Carrier kills', agg.carrier, 0.3, 0.5); band("starters fallen", agg.fallen, 1.5, 3); band('starters draws', agg.draws, 0, 0.05); if (agg.firstFall < 60 || agg.firstFall > 100) flags.push(`starters first Bastion falls at ${agg.firstFall.toFixed(0)} s (target 60-100)`); if (agg.early > 0.1) flags.push(`starters lose a Bastion before 45 s in ${(100 * agg.early).toFixed(0)}% (target under 10%)`)
     }
     const rnd = runPair(db, gen(db, {}), gen(db, {}), games, seed, tuning)
     rows.push(shapeTable('random legal real decks', rnd))
-    band('random length', rnd.length / 240, 170 / 240, 225 / 240); band('random Carrier kills', rnd.carrier / rnd.games, 0.3, 0.5); band("random fallen", rnd.fallen, 1.5, 3); band('random draws', rnd.draws / rnd.games, 0, 0.05); band('random side-fair', rate(rnd), 0.45, 0.55)
+    band('random length', rnd.length / 180, 160 / 180, 195 / 180); band('random Carrier kills', rnd.carrier / rnd.games, 0.3, 0.5); band("random fallen", rnd.fallen, 1.5, 3); band('random draws', rnd.draws / rnd.games, 0, 0.05); band('random side-fair', rate(rnd), 0.45, 0.55)
     const fx = runPair(fixtureDb, () => fixtureDecks[0]!, () => fixtureDecks[0]!, games, seed, tuning)
     rows.push(shapeTable('fixture decks', fx))
-    out.push('### Match shape (normal vs normal; targets: 170-225 s, Carrier kills 30-50%, fallen 1.5-3, draws < 5%, first Bastion 70-110 s, under 10% before 45 s)', shapeHdr, ...rows, '')
+    out.push('### Match shape (normal vs normal; targets: 160-195 s (D27, a 180 s match), Carrier kills 30-50%, fallen 1.5-3, draws < 5%, first Bastion 60-100 s, under 10% before 45 s)', shapeHdr, ...rows, '')
     const ffm = rnd.firstFall
-    if (ffm < 70 || ffm > 110) flags.push(`first Bastion falls after ${ffm.toFixed(0)} s (target 70-110)`)
+    if (ffm < 60 || ffm > 100) flags.push(`first Bastion falls after ${ffm.toFixed(0)} s (target 60-100)`)
     if (rnd.early / rnd.games > 0.1) flags.push(`random decks lose a Bastion before 45 s in ${P(rnd.early, rnd.games)} (target under 10%)`)
   }
 

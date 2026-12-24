@@ -54,6 +54,7 @@ export function dealDamage(s: State, ev: GameEvent[], ref: TargetRef, amount: nu
   const isG = guarded(s, ref.side, ref)
   if (isG) dmg *= tn(s, 'warden.guard')
   if (sd.structUntil > s.clock) dmg *= sd.structMult
+  if (ref.kind === 'bastion' && s.clock < ticks(s, tn(s, 'bastion.shieldSeconds'))) dmg *= tn(s, 'bastion.shieldMult')
   dmg = Math.round(dmg)
   if (ref.kind === 'bastion') {
     const b = sd.bastions[ref.lane]

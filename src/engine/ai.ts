@@ -3,7 +3,7 @@ import { checkCommand, legalCommands, pointsOf } from './commands'
 import { jointCost, jointPairs, overdriveReason } from './joint'
 import { aliasPos, atPost, bastionX, carrierX, guarded, inert, lanes, launchRange, onField, postX, refX, refLane, roleMult, snapPos, structureInFront } from './core'
 import { planLaunch } from './plan'
-import { sfc32Next } from './rng'
+import { seedRng, sfc32Next } from './rng'
 import { strikeTargets } from './strike'
 import { tn } from './tuning'
 import type { Doctrine } from './cards'
@@ -244,11 +244,11 @@ function strikes(s: State, side: Side, d: Difficulty, rng: number[]): Command[] 
     if (v < 0) continue
     const trading = !!s.hold && s.hold.side !== side
     // keep a segment back for a counter-Strike only when the gauge is nearly empty and nothing is pressing
-    const threshold = trading ? 1.2 : segs >= max - 0.5 ? 1.2 : 2.2
+    const threshold = trading ? 1.2 : segs >= max - 0.5 ? 1.2 : tn(s, 'ai.strikeThreshold')
     if (v >= threshold && (!best || v > best.v)) best = { slot: u.slot, v }
   }
   // JOINT-1: a linked pair in one lane is worth a joint Strike when it beats the best single one clearly
-  if (d !== 'easy') {
+  if (d !== 'easy' && tn(s, 'ai.joint') > 0) {
     let bj: { a: number; b: number; v: number } | null = null
     for (const [a, b] of jointPairs(s, side)) {
       const v = strikeValue(s, side, a, d) + 0.7 * Math.max(0, strikeValue(s, side, b, d)) - 0.15 * jointCost(s, side, a, b)
@@ -263,7 +263,7 @@ function strikes(s: State, side: Side, d: Difficulty, rng: number[]): Command[] 
 
 /** OVERDRIVE-1: call the team rush once, when at least two own Sorties are engaged on the field (hard waits for three or a lost Bastion). */
 function overdrives(s: State, side: Side, d: Difficulty): Command[] {
-  if (d === 'easy' || overdriveReason(s, side) !== null) return []
+  if (d === 'easy' || tn(s, 'ai.overdrive') <= 0 || overdriveReason(s, side) !== null) return []
   const mine = s.sides[side].sorties.filter((u) => onField(u) && u.hp > 0 && u.lock !== null)
   const need = d === 'hard' ? 3 : 2
   const lost = s.sides[side].bastions.some((b) => b.fallen)
@@ -320,7 +320,8 @@ export function aiCommands(view: State, side: Side, d: Difficulty, rngIn: number
   out.push(...strikes(view, side, d, rng))
   out.push(...relocations(view, side, d))
   out.push(...overdrives(view, side, d))
-  if (tn(view, `ai.${d}.plan`) > 0) { const c = planLaunch(view, side, tn(view, `ai.${d}.planTicks`), d === 'hard' ? 1 : 0.5, () => sfc32Next(rng)); if (c) out.push(c) }
+  if (tn(view, `ai.${d}.plan`) > 0) { const en = other(side); const opp = d === 'hard' && tn(view, 'ai.hard.opponent') > 0 ? (st: State): Command[] => aiCommands(st, en, 'easy', seedRng(st.clock + 17)).commands : undefined
+    const c = planLaunch(view, side, tn(view, `ai.${d}.planTicks`), d === 'hard' ? tn(view, 'ai.hard.breadth') : tn(view, 'ai.normal.breadth'), () => sfc32Next(rng), opp); if (c) out.push(c) }
   else out.push(...launches(view, side, d, rng, noise))
   out.push(...abilities(view, side, d))
   out.push(...tactics(view, side, d))
