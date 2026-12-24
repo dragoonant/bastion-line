@@ -223,12 +223,12 @@ const CHAR_SIG = Object.fromEntries(Object.entries(SIGC).map(([c, w]) => [w, c])
 // [name, chassis, f, rar, class, cost, aptitude, weapons, ability|null, strike, links, tilt]
 const RIGS = [
   // ---- Concord ----
-  ['Kestrel', 'kestrel', 'C', 'L', 'raider', 3, 'ABB', 'r2m1', A('Vane Burst', 'm', 'self', 2, 0, [boon('speed', 'large', 20)]), S('Falling Feather', 2, 'single'), ['vane-flight', 'prototype'], -0.14],
-  ['Mistral', 'mistral', 'C', 'L', 'marksman', 2, 'ABC', 'r4', null, S('Cold Front', 2, 'single', [hex('speed', 'medium', 20)]), ['skerry-wing', 'marksmen'], -0.14],
-  ['Gannet', 'gannet', 'C', 'L', 'brawler', 3, 'ACB', 'm1r2', A('Plunge', 'm', 'lock', 3, 1, [blast(6, 2)]), S("Diver's Edge", 3, 'areaTarget', [], { radius: 5 }), ['vane-flight', 'heavy-frames'], -0.12],
+  ['Kestrel', 'kestrel', 'C', 'L', 'raider', 3, 'ABB', 'r2m1', A('Vane Burst', 'm', 'self', 2, 0, [boon('speed', 'large', 20)]), S('Falling Feather', 2, 'single'), ['vane-flight', 'prototype'], -0.085],
+  ['Mistral', 'mistral', 'C', 'L', 'marksman', 2, 'ABC', 'r4', null, S('Cold Front', 2, 'single', [hex('speed', 'medium', 20)]), ['skerry-wing', 'marksmen'], -0.085],
+  ['Gannet', 'gannet', 'C', 'L', 'brawler', 3, 'ACB', 'm1r2', A('Plunge', 'm', 'lock', 3, 1, [blast(6, 2)]), S("Diver's Edge", 3, 'areaTarget', [], { radius: 5 }), ['vane-flight', 'heavy-frames'], -0.065],
   ['Harrier', 'harrier', 'C', 'L', 'raider', 2, 'BAC', 'r2m1', null, S('Talon Rake', 2, 'single'), ['rail-gate', 'scouts'], 0],
-  ['Tern', 'tern', 'C', 'L', 'marksman', 3, 'BCA', 'r3', A('Drone Rack', 'm', 'self', 3, 0, [summon('drone', 2, 300, 25, 2, 40)]), S('Longreach', 2, 'single'), ['skerry-wing', 'marksmen'], -0.17],
-  ['Zephyr', 'zephyr', 'C', 'L', 'marksman', 2, 'ACB', 'r3s1', A('Veil Wind', 'm', 'self', 3, 0, [heal(300, 'radius', allyR(12))]), S('Soft Gale', 2, 'single', [push(6)]), ['foundry-guard', 'marksmen'], -0.18],
+  ['Tern', 'tern', 'C', 'L', 'marksman', 3, 'BCA', 'r3', A('Drone Rack', 'm', 'self', 3, 0, [summon('drone', 2, 300, 25, 2, 40)]), S('Longreach', 2, 'single'), ['skerry-wing', 'marksmen'], -0.115],
+  ['Zephyr', 'zephyr', 'C', 'L', 'marksman', 2, 'ACB', 'r3s1', A('Veil Wind', 'm', 'self', 3, 0, [heal(300, 'radius', allyR(12))]), S('Soft Gale', 2, 'single', [push(6)]), ['foundry-guard', 'marksmen'], -0.125],
   ['Kestrel Lancer', 'kestrel', 'C', 'V', 'raider', 4, 'ABB', 'm2r2', A("Lancer's Challenge", 'm', 'lock', 3, 2, [duel(20)]), S('Lance of Light', 3, 'line'), ['vane-flight', 'veterans'], 0.02],
   ['Mistral Gale', 'mistral', 'C', 'V', 'marksman', 3, 'BCA', 'r4m1', A('Squall Line', 'm', 'lock', 4, 4, [slow(8, 30, 'medium')]), S('Gale Volley', 3, 'cone'), ['skerry-wing', 'marksmen'], 0],
   ['Harrier Talon', 'harrier', 'C', 'V', 'raider', 3, 'BAB', 'r2m1', A('Low Pass', 'l', 'self', 0, 0, [stealth(20)]), S('Hooked Pass', 2, 'single'), ['rail-gate', 'scouts'], 0],
@@ -241,11 +241,11 @@ const RIGS = [
   ['Albatross Aegis', 'albatross', 'C', 'A', 'brawler', 5, 'AAB', 'm2s1', A('Aegis Fan', 'm', 'lock', 5, 2, [cone(12, 3), sshield(0.5, 12)]), S('Aegis Crush', 3, 'areaSelf', [stun(1.5, 'radius', { team: 'enemy', radius: 8 })], { radius: 8 }), ['foundry-guard', 'heavy-frames'], 0],
   ['Kestrel Zero', 'kestrel-zero', 'C', 'G', 'raider', 4, 'SAB', 'r3m1', A('Zero Drive', 'm', 'self', 4, 0, [escalate([boon('speed', 'large', 30)], [boon('speed', 'large', 30), boon('ranged', 'large', 30)], [boon('speed', 'large', 30), boon('ranged', 'large', 30), gauge(1)])]), S('Zero Point', 4, 'single', [transform('large'), boon('speed', 'medium', 30)], { sig: 'Zero Point: Running Hot', cut: 'Ilya: Zero, run clean. Run clean.' }), ['vane-flight', 'prototype'], 0.02],
   // ---- Dominion ----
-  ['Rampart', 'rampart', 'D', 'L', 'brawler', 4, 'BAC', 'm1s1', null, S('Slab Slam', 2, 'single'), ['tarn-garrison', 'heavy-frames'], -0.065],
-  ['Basalt', 'basalt', 'D', 'L', 'brawler', 2, 'CAB', 'm1', null, S('Column Drop', 2, 'single'), ['quarry-corps', 'heavy-frames'], -0.065],
-  ['Barbican', 'barbican', 'D', 'L', 'marksman', 5, 'BAC', 'r4', A('Mortar Shell', 'm', 'point', 3, 4, [shell(6, 3, 3)]), S('Mortar Round', 3, 'areaTarget', [], { radius: 6 }), ['northern-guns', 'marksmen'], -0.065],
-  ['Flint', 'flint', 'D', 'L', 'raider', 2, 'BAB', 'r2m1', null, S('Flint Edge', 2, 'single'), ['sapper-companies', 'scouts'], -0.065],
-  ['Redoubt', 'redoubt', 'D', 'L', 'marksman', 3, 'BAC', 'r3s1', A('Tower Shield', 'm', 'self', 3, 0, [barrier(300, 20, 'radius', allyR(10))]), S('Shield Bash', 2, 'single', [push(6), damage(120)]), ['northern-guns', 'marksmen'], -0.095],
+  ['Rampart', 'rampart', 'D', 'L', 'brawler', 4, 'BAC', 'm1s1', null, S('Slab Slam', 2, 'single'), ['tarn-garrison', 'heavy-frames'], -0.025],
+  ['Basalt', 'basalt', 'D', 'L', 'brawler', 2, 'CAB', 'm1', null, S('Column Drop', 2, 'single'), ['quarry-corps', 'heavy-frames'], -0.025],
+  ['Barbican', 'barbican', 'D', 'L', 'marksman', 5, 'BAC', 'r4', A('Mortar Shell', 'm', 'point', 3, 4, [shell(6, 3, 3)]), S('Mortar Round', 3, 'areaTarget', [], { radius: 6 }), ['northern-guns', 'marksmen'], -0.025],
+  ['Flint', 'flint', 'D', 'L', 'raider', 2, 'BAB', 'r2m1', null, S('Flint Edge', 2, 'single'), ['sapper-companies', 'scouts'], -0.025],
+  ['Redoubt', 'redoubt', 'D', 'L', 'marksman', 3, 'BAC', 'r3s1', A('Tower Shield', 'm', 'self', 3, 0, [barrier(300, 20, 'radius', allyR(10))]), S('Shield Bash', 2, 'single', [push(6), damage(120)]), ['northern-guns', 'marksmen'], -0.055],
   ['Scarp', 'scarp', 'D', 'L', 'raider', 3, 'CBA', 'r2m1', null, S('Rockfall', 2, 'single'), ['sapper-companies', 'scouts'], 0],
   ['Basalt Ram', 'basalt', 'D', 'V', 'brawler', 3, 'CAB', 'm1', A('Ramming Speed', 'm', 'lock', 3, 1, [ram(10, 1.5)]), S('Ram Strike', 2, 'single', [stun(1)]), ['quarry-corps', 'heavy-frames'], 0.03],
   ['Barbican Heavy', 'barbican', 'D', 'V', 'marksman', 4, 'CAC', 'r4', A('Heavy Shell', 'm', 'point', 4, 4, [shell(8, 4, 3)]), S('Heavy Round', 3, 'areaTarget', [], { radius: 7 }), ['northern-guns', 'marksmen'], 0.02],
@@ -259,11 +259,11 @@ const RIGS = [
   ['Scarp Marshal', 'scarp', 'D', 'A', 'raider', 4, 'BAA', 'r2m1', A('Command Charge', 'm', 'lock', 4, 3, [mark(30, 'large'), boon('melee', 'medium', 30, 'laneAllies')]), S("Marshal's Baton", 4, 'single', [kgrow('small'), boon('melee', 'medium', 30)]), ['sapper-companies', 'veterans'], 0],
   ['Tarn Wall', 'tarn-wall', 'D', 'G', 'brawler', 5, 'BSC', 'm2s1', A('Hold at Tarn', 'm', 'self', 5, 0, [sshield(0.5, 20), barrier(500, 30, 'laneAllies')]), S('Last Wall', 4, 'areaSelf', [heal(600), boon('damageTaken', 'large', 30)], { radius: 10, sig: 'Last Wall: Tarn Deep', cut: 'Brandt: Not one step.' }), ['tarn-garrison', 'rivals-contract'], 0],
   // ---- League ----
-  ['Auger', 'auger', 'L', 'L', 'brawler', 3, 'CBA', 'm1', A('Bore In', 'l', 'self', 0, 0, [boon('structureDamage', 'medium', 40)]), S('Drill Bite', 2, 'single'), ['deepcut-clan', 'heavy-frames'], 0.13],
-  ['Jackal', 'jackal', 'L', 'L', 'raider', 2, 'BCA', 'm1r2', null, S('Snap Bite', 2, 'single'), ['pack-company', 'scouts'], 0.1],
-  ['Gimlet', 'gimlet', 'L', 'L', 'marksman', 3, 'CBA', 'r4', A('Needle Lance', 'm', 'lock', 3, 4, [hit(1.5)]), S('Pin Shot', 2, 'single'), ['outer-lights', 'marksmen'], 0.1],
-  ['Mattock', 'mattock', 'L', 'L', 'brawler', 4, 'CBA', 'm2', null, S('Haymaker', 2, 'single'), ['deepcut-clan', 'heavy-frames'], 0.1],
-  ['Weasel', 'weasel', 'L', 'L', 'raider', 3, 'BBA', 'r2m1', null, S('Quick Knife', 2, 'single'), ['pack-company', 'scouts'], 0.1],
+  ['Auger', 'auger', 'L', 'L', 'brawler', 3, 'CBA', 'm1', A('Bore In', 'l', 'self', 0, 0, [boon('structureDamage', 'medium', 40)]), S('Drill Bite', 2, 'single'), ['deepcut-clan', 'heavy-frames'], 0.10],
+  ['Jackal', 'jackal', 'L', 'L', 'raider', 2, 'BCA', 'm1r2', null, S('Snap Bite', 2, 'single'), ['pack-company', 'scouts'], 0.07],
+  ['Gimlet', 'gimlet', 'L', 'L', 'marksman', 3, 'CBA', 'r4', A('Needle Lance', 'm', 'lock', 3, 4, [hit(1.5)]), S('Pin Shot', 2, 'single'), ['outer-lights', 'marksmen'], 0.07],
+  ['Mattock', 'mattock', 'L', 'L', 'brawler', 4, 'CBA', 'm2', null, S('Haymaker', 2, 'single'), ['deepcut-clan', 'heavy-frames'], 0.07],
+  ['Weasel', 'weasel', 'L', 'L', 'raider', 3, 'BBA', 'r2m1', null, S('Quick Knife', 2, 'single'), ['pack-company', 'scouts'], 0.07],
   ['Jackal Prowler', 'jackal', 'L', 'V', 'raider', 3, 'BCA', 'm1r2', A('Hamstring', 'm', 'lock', 3, 1, [wbreak(20), hit(3, { onlyIfHexed: true, alwaysCrit: true })]), S('Night Bite', 2, 'single', [hex('speed', 'medium', 20)]), ['pack-company', 'scouts'], 0.02],
   ['Gimlet Longbore', 'gimlet', 'L', 'V', 'marksman', 3, 'CBA', 'r4', A('Spotter Beam', 'm', 'lock', 4, 4, [mark(30, 'medium'), hit(2, { onlyIfHexed: true, alwaysCrit: true })]), S('Long Bore', 2, 'single'), ['outer-lights', 'marksmen'], 0],
   ['Mattock Breaker', 'mattock', 'L', 'V', 'brawler', 4, 'CBA', 'm2', A('Pit Brawl', 'm', 'lock', 3, 2, [cone(8, 3), rextend(10)]), S('Breaker Blow', 3, 'cone', [berserk()]), ['deepcut-clan', 'salvagers'], 0.02],
@@ -475,9 +475,9 @@ const mkDeck = (pairs, main, sub) => ({
 });
 const STARTER_NAMES = { concord: 'Clear Skies', dominion: 'Stone Wall', league: 'Rust and Ruin' };
 const starters = {
-  concord: mkDeck([['Zephyr', '"Magpie" Renko Tal'], ['Tern', 'Ilya Varen, Test Operator'], ['Gannet', 'Maren Solvik'], ['Mistral', 'Mirek Stahl'], ['Kestrel', 'Livia Corvane']], 'Rapid Refit', 'Rally Cry'),
-  dominion: mkDeck([['Rampart', 'Katarina Voss'], ['Basalt', '"Cinder" Vey Marrick'], ['Barbican', 'Thora Ekdal'], ['Flint', 'Bohdan Krall'], ['Redoubt', 'Wenzel Hroch']], 'Rapid Refit', 'Cache Drop'),
-  league: mkDeck([['Jackal', 'Caius Merrow'], ['Weasel', 'Maren Solvik'], ['Auger', '"Sprat" Joss Harrow'], ['Gimlet', '"Magpie" Renko Tal'], ['Mattock', '"Tinker" Hask Brennan']], 'Field Triage', 'Rally Cry'),
+  concord: mkDeck([['Zephyr', '"Magpie" Renko Tal'], ['Tern', 'Ilya Varen, Test Operator'], ['Gannet', 'Maren Solvik'], ['Mistral', 'Mirek Stahl'], ['Kestrel', 'Livia Corvane']], 'Rapid Refit', 'Cache Drop'),
+  dominion: mkDeck([['Rampart', 'Katarina Voss'], ['Basalt', '"Cinder" Vey Marrick'], ['Barbican', 'Ilya Varen, Test Operator'], ['Flint', 'Bohdan Krall'], ['Redoubt', 'Wenzel Hroch']], 'Rapid Refit', 'Cache Drop'),
+  league: mkDeck([['Jackal', 'Caius Merrow'], ['Weasel', 'Livia Corvane'], ['Auger', '"Sprat" Joss Harrow'], ['Gimlet', '"Magpie" Renko Tal'], ['Mattock', '"Tinker" Hask Brennan']], 'Field Triage', 'Rally Cry'),
 };
 const EXAMPLES = [
   ['Gun Line', [['Mistral', 'Thora Ekdal'], ['Tern', 'Bohdan Krall, Gun Sergeant'], ['Barbican', 'Mirek Stahl'], ['Gimlet', '"Rook" Pim Ottoway, Checkmate'], ['Redoubt Guard', 'Selene Arkos']], 'Orbital Lance', 'Cleansing Flare'],

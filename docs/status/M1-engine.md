@@ -185,3 +185,11 @@ Results (normal vs normal, 600 games, seeds 21 and 33): starters 172 s average, 
 Starter matrix (300 games): concord-dominion 38.2 / concord-league 63.0 / dominion-league 38.7. The three decks form a cycle (concord beats league beats dominion beats concord); uniform bias shifts cannot centre a cycle, the best possible was about 61-62% each way, so the 45-55% band is UNMET and needs a starter deck composition change. Starter Carrier kills 26% (band 30-50%) is also unmet.
 
 Ladder (`src/client/data/ladder.json`, supply/hull %): 120/110, 90/95, 200/150, 76/88, 115/100, 50/100, 52/100, 65/100, 95/98, 95/98, 83/92, 108/104. Climb, 20 games per cell: rungs 1-8 starters 35-100%, rung 9 35-55, rung 10 15-40, rung 11 10-55, rung 12 5-15.
+
+## Starter cycle fix and ladder retune (follow-up)
+
+Starter changes (`tools/cards/build-cards.mjs`, ruling R-D27c): Dominion Barbican / Ilya Varen (was Thora Ekdal), League Weasel / Livia Corvane (was Maren Solvik), Concord sub Tactic Cache Drop (was Rally Cry). Role ratios stay distinct (concord 2-2-1, dominion 3-1-1, league 1-2-2). Found with a random single-swap search (screened at 100 games, confirmed at 1200); two-swap search results at 60-100 games were mostly noise. Biases moved to keep the order flat: concord -0.085/-0.085/-0.065/-0.115/-0.125, dominion -0.025 (Redoubt -0.055), league Auger 0.10, others 0.07. Tuning: `carrier.hp` 3000, `bastion.shieldSeconds` 40.
+
+Starter matrix, 1200 games pooled (4 seeds x 300): concord-dominion 46.5, concord-league 56.4, dominion-league 44.0 (league wins 56.0). Starter Carrier kills 30.7%, 166 s, 1.93 fallen, first fall 94 s. Two pairings sit 1-1.4 points outside 45-55 (inside the sampling error of about 1.5).
+
+Ladder (supply/hull %): 120/110, 80/90, 200/150, 76/88, 135/100, 52/100, 55/100, 80/100, 95/98, 95/98, 83/92, 96/98. Climb at 30 games per cell, rungs 1-8 starters 43-100% (every cell at least 40). Rung 9: 43-70, rung 10: 7-63, rung 11: 13-43, rung 12: 10-30.

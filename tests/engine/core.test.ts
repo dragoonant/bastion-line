@@ -142,7 +142,7 @@ describe('time, victory and field', () => {
   })
   it('FIELD-3 Carriers hold their hull at their own end', () => {
     expect(mk().sides.A.carrier.max).toBe(4000)
-    expect(mk({ tuning: {} }).sides.A.carrier.max).toBe(3500)
+    expect(mk({ tuning: {} }).sides.A.carrier.max).toBe(3000)
   })
   it('FIELD-4 a Carrier is untouchable while both Bastions stand, open once one falls; Bastions never return or heal', () => {
     const s = mk(); put(s, 'A', 3, { x: 94, lane: 0 })
