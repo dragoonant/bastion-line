@@ -1,41 +1,103 @@
-# Audio: first full pass (M3)
+# Audio: final pass with ElevenLabs (D33)
 
-Date: 2026-12-19. Decision D15: generated on the local Audio Studio now; a commercial voice and music service replaces the weak parts later, once the owner has set it up.
+Date: 2026-12-23. Owner: evilgouki. This replaces every placeholder from the local Audio Studio pass. **Nothing here has been judged by ear yet**: every file was checked by measurement only (length, loudness, peaks, crest, loop match). Listen on `/sounds.html` and mark keeps and redos there.
 
-**Nothing here has been verified by ear.** No person has listened to any of these files. Every judgement below comes from measurements (duration, loudness, peak, crest factor, loop correlation), not from listening. The owner judges on `/sounds.html`.
+## What was generated
 
-## What exists
+| kind | count | files | size |
+|---|---|---|---|
+| Effects | 80 cues (77 replaced, 3 new: `strike.joint`, `overdrive`, `lock.on`) | 189 takes | 3.2 MB |
+| Music | 9 tracks: title, hangar (deck builder and collection), intro sting, battle_a, battle_b, surge, victory and defeat stingers, reward | 9 | 7.0 MB |
+| Voice | 186 lines: 27 launch officer, 63 Operator (21 Operators, 3 each), 84 bridge officer (3 officers, 28 each), 12 enemy intercept | 186 | 3.4 MB |
 
-| Kind | Cues | Files | Size | Model | Notes |
-|---|---|---|---|---|---|
-| Effects (UI) | 11 | 27 | (in effects) | Stable Audio Open 1.0 | mono, 2 to 4 takes each |
-| Effects (match, rewards) | 66 | 169 | 4.0 MB for all 196 effect files | Stable Audio Open 1.0 | stereo, 2 to 4 takes each; one looping bed (`move.thruster`) |
-| Music | 9 tracks | 9 | 10.2 MB | ACE-Step 1.5 | 6 loops, 3 stings |
-| Voice | 36 lines | 36 | 0.6 MB | Qwen3-TTS (voice design, then clone of that designed voice) | 27 launch-officer lines, 3 each for Varen, Brandt and Magpie |
-| **Total** | **113 cues + 9 tracks** | **241** | **14.1 MB** (budget 40 MB) | | mp3, no metadata tags |
+384 files, 13.7 MB, all mp3 with no metadata tags. Every manifest entry now carries `source: elevenlabs`; no local placeholder is still in use. The placeholders are in git history (commit 8f9207b) and their prompts are still in `tools/audio/prompts.json` (`--provider local`).
 
-- Format: mp3 (LAME VBR; about 165 kbit/s for music, 130 for stereo effects, mono for UI and voice). mp3 was chosen over Ogg Opus because every browser's Web Audio decodes it.
-- Levels: effects are set to -16 LUFS (loudest 400 ms), music to -18 LUFS integrated, voice to -17 LUFS; every file measures at or under -1 dBTP after encoding. Short, spiky sounds (clicks, ticks) sit lower in LUFS because their peak reaches the ceiling first.
-- Leading and trailing silence is trimmed; each effect is cut to a maximum length with a fade.
-- Music loops: the tool measures the real beat length, picks a loop of whole bars whose surroundings match best, crossfades the join, and writes the loop with a quarter second of pre- and post-roll. `loopStart` and `loopEnd` in the manifest point inside the file, so mp3 padding cannot open a gap.
-- Battle A, Battle B and Surge share tempo (140 bpm measured on all three) and key (D minor), and the director brings Surge in on a beat.
-- Voices are synthetic and original: each voice was designed from a text description (in `tools/audio/prompts.json`), and its lines were cloned from that designed sample so the character stays the same. No real person's voice was recorded or copied. Launch-officer lines pass through a mild intercom band; Operator lines through a narrower radio band.
-- Licences of the models: ACE-Step 1.5 Apache-2.0; Qwen3-TTS Apache-2.0; Stable Audio Open 1.0 is under the Stability community licence, which has a revenue limit for commercial use. Check it before a commercial release. The studio's foley model (non-commercial) and Chatterbox (watermarked output) were not used.
+Ids and file names did not change, so the client needs nothing new for the 77 old cues and the old voice lines. New ids: the three effect cues above, `vo.<operator>.launch|attack|skill` for 18 more Operators, and the 96 bridge and intercept line ids from `docs/audio-lines-announcers.md`.
 
-## Files
+## Credits
 
-| Path | What |
+| | credits |
 |---|---|
-| `public/audio/{sfx,music,voice}/` | shipped mp3 files |
-| `public/audio/manifest.json` | cue -> takes, volume, category, preload group, rate limit, linked cues; track -> loop points, beat, state; the prompt for each |
-| `public/sounds.html` | review page (open `/sounds.html` on the dev server or the live site) |
-| `tools/audio/prompts.json` | every prompt, seed and parameter |
-| `tools/audio/gen-audio.mjs` | generator, leveller, loop builder, manifest writer. `--only <cue>`, `--kind`, `--force`, `--reroll n`, `--process-only`, `--dry-run` |
-| `art/audio/report.json` | measurements per file and the list of studio jobs |
-| `art/audio/raw/` | studio output (FLAC and WAV, all takes); gitignored |
-| `src/client/audio.ts` | the seam: `cue`, `say`, `music`, `duck`, `loop`, `setVolumes`, `setMuted` |
-| `src/client/audio/{webAudio,musicDirector,manifest}.ts` | the Web Audio player behind the seam |
-| `tests/client/audio.test.ts` | 11 tests |
+| Account before the pass | 40,000 (0 used) |
+| Measuring costs (one sting, one line, three effects) and one header check | about 250 |
+| Music (9 tracks, 564 s, plus one redo of the intro) | about 6,300 |
+| Voice (186 lines, 6,353 characters) | about 2,500 |
+| Effects (193 takes) | about 2,900 |
+| **Used in all** | **11,746** |
+| Left | 28,254 |
+
+Measured rates on this account: music 12.5 credits per second, speech about 0.4 per character, effects 10 per second. The estimate before the batch was about 11,900, so the full pass fitted and nothing was held back. The tool prints an estimate with `--dry-run` and stops at `--max-credits`.
+
+## Voice assignments
+
+One voice per character, chosen from the voices this account can use (stock voices by first name, plus voices already saved in the account, listed by their description). None imitates a real person or a known character. Model for all speech: the current expressive speech model, stability 0.5, similarity 0.75. Operators are played through a helmet-radio band-pass, officers through an intercom band-pass, the intercept through a narrow band with static.
+
+| who | cues | voice | voice id | treatment |
+|---|---|---|---|---|
+| Launch officer | `vo.officer.*` | River | `SAz9YHcvj6GT2YYXdXww` | intercom |
+| ilya-varen | `vo.varen.*` | designed voice (young man, warm quick tenor) | `be8rIXK1kZq8Wl6AyWxY` | radio |
+| odalys-brandt | `vo.brandt.*` | designed voice (woman in her forties, husky, blunt) | `IcjC7ajPLTbTt8goPK3f` | radio |
+| renko-tal | `vo.magpie.*` | Lily | `pFZP5JQG7iQjIQuC4Bku` | radio |
+| maren-solvik | `vo.solvik.*` | designed voice (woman in her thirties, dry level alto) | `MnUww8gvYDIK07LZOpF8` | radio |
+| livia-corvane | `vo.corvane.*` | Bella | `hpp4J3VqNfWAUOO0d1Us` | radio |
+| thora-ekdal | `vo.ekdal.*` | Laura | `FGY2WhTYpPnrIDTdsKH5` | radio |
+| caius-merrow | `vo.merrow.*` | Chris | `iP95p4xoKVk53GoZ742B` | radio |
+| orrin-halvard | `vo.halvard.*` | George | `JBFqnCBsd6RMkjVDRZzb` | radio |
+| selene-arkos | `vo.arkos.*` | Sarah | `EXAVITQu4vr4xnSDxMaL` | radio |
+| bohdan-krall | `vo.krall.*` | Harry | `SOYHLrjzK2X1ezoPC6cr` | radio |
+| katarina-voss | `vo.voss.*` | library voice (young woman, low register, serious) | `xbiBdmKZawukYRB1IuEc` | radio |
+| wenzel-hroch | `vo.hroch.*` | Brian | `nPczCjzI2devNBz1zQrb` | radio |
+| mirek-stahl | `vo.stahl.*` | library voice (middle-aged man, bleak and articulate) | `0c14Fsfhfnl8M9pCB5pf` | radio |
+| gerda-lindt | `vo.lindt.*` | Jessica | `cgSgspJ2msm6clMCkdW9` | radio |
+| dagmar-ostrow | `vo.ostrow.*` | Matilda | `XrExE9yKIg1WjnnlVkGX` | radio |
+| joss-harrow | `vo.sprat.*` | Liam | `TX3LPaxmHKxFdv7VOQHJ` | radio |
+| vey-marrick | `vo.cinder.*` | library voice (middle-aged man, slightly rough, purposeful) | `GttLHvAanVsdyJN0LBjc` | radio |
+| hask-brennan | `vo.tinker.*` | Bill | `pqHfZKP75CvOlQylNhV4` | radio |
+| dura-quill | `vo.fuse.*` | designed voice (young woman, light and brisk) | `OzdWuUzuDhbiyUzlFXP1` | radio |
+| pim-ottoway | `vo.rook.*` | designed voice (flat, measured, no warmth) | `5p4E1QCcFH5jMGiv8x5V` | radio |
+| nan-sable | `vo.lantern.*` | Charlie | `IKne3meq5aSn9XLyUdCD` | radio |
+| bridge.concord | `vo.bridge.concord.*` | Alice | `Xb7hH8MSUJpSbSDYk0k2` | intercom |
+| bridge.dominion | `vo.bridge.dominion.*` | designed voice (man in his fifties, low gravelly baritone) | `OgtzKBp1vkxno913pKKz` | intercom |
+| bridge.league | `vo.bridge.league.*` | Arabella | `Z3R5wn05IrDiVCyEkUrK` | intercom |
+| intercept | `vo.intercept.*` | Adam | `pNInz6obpgDQGcFmaJgB` | intercept |
+
+The alternate portraits (Varen, Brandt, Tal) are the same characters and use the same voices. Katarina Voss, Mirek Stahl and Vey Marrick use library voices saved in the account; if those are ever removed from the account, pick replacements in `tools/audio/prompts.json` and regenerate those nine lines.
+
+Operator lines for the 18 Operators who had none were written for this pass from each card's flavor line and portrait brief (`tools/audio/prompts.json`, `lines`). They are our own wording.
+
+## Music
+
+| track | length | form | loop match |
+|---|---|---|---|
+| title | 60.5 s | loop 24 bars at 96 bpm | 0.151 |
+| hangar | 55.12 s | loop 20 bars at 87.88 bpm | 0.097 |
+| intro | 8 s | sting |  |
+| battle_a | 62.21 s | loop 36 bars at 140 bpm | 0.285 |
+| battle_b | 62.21 s | loop 36 bars at 140 bpm | 0.39 |
+| surge | 48.5 s | loop 28 bars at 140 bpm | 0.525 |
+| victory | 15.82 s | sting |  |
+| defeat | 14.61 s | sting |  |
+| reward | 48.84 s | loop 20 bars at 99.3 bpm | 0.163 |
+
+Loops are cut on whole bars from a longer render with a crossfade at the join and 0.25 s of pre-roll and post-roll, as before; battle_a, battle_b and surge are all 140 bpm in D minor so Surge enters on the beat. Music is levelled to -16 LUFS integrated, effects to -16 LUFS (loudest moment), voice to -17; every file peaks under -1 dBTP.
+
+## Weak by measurement (my judgement, not by ear)
+
+- **Loop joins**: title (0.15), hangar (0.10) and reward (0.16) have a low match across the join, which is normal for slow pieces with no steady drum pattern but is where a bump would be. Use the Seam button on the review page. The battle and surge joins score higher (0.29 to 0.53).
+- **Intro sting**: the first render was six seconds of silence and one chord, so it was redone with a clearer prompt; the second is 8 s (roll into a chord). It is longer than the old 3 s sting: check that it sits well before the battle loop.
+- **Bridge lines over 3.5 s**: five remain over the limit after tightening (listed in `docs/audio-lines-announcers.md`).
+- **Flat or tonal effects** (low crest, so they may read as a tone, not a hit): ui.hover takes 2 and 3, lock.on (both), status.slow, status.mark, barrier.up, strike.windup, brace.prompt, overdrive, match.draw take 2. Several of these are meant to be tones or swells.
+- **Fewer usable takes than asked**: supply.tick lost two takes and hit.dodge one to the quality check (too quiet or empty after trimming).
+- **Words**: no speech-to-text check was run, so a misread word in a voice line would only be caught by ear.
+
+## Changes outside the audio folders
+
+- `src/client/data/audio.json`: `operatorVoices` now lists all 21 Operators (a test requires it to match the manifest).
+- `src/client/audio.ts`: three names added to the `Cue` type (`strike.joint`, `overdrive`, `lock.on`). No call site was added: the match-sound mapping should call them on the joint Strike hold, the Overdrive event and a lock-on.
+- `tests/client/matchAudio.test.ts`: bridge and intercept ids are not Operators; the launch test no longer assumes some Operators are silent.
+- `tests/client/audio.test.ts`: bridge line ids come from `src/client/data/announcer.json`.
+- `package.json`: `@elevenlabs/elevenlabs-js` as a devDependency (tools only; nothing in the browser bundle imports it).
+- The manifest format gained one optional field, `source`; the player ignores it.
 
 ## The player
 
@@ -53,37 +115,19 @@ Date: 2026-12-19. Decision D15: generated on the local Audio Studio now; a comme
 
 `/sounds.html` lists all 124 entries: 9 tracks (Loop and Seam buttons; Seam starts six seconds before the join), two "battle to Surge" transition tests, 77 effects with a button per take and a Rapid fire button for cues with three or more takes, and 36 voice lines with their text. Each entry shows the prompt, has Keep and Redo marks and a note field (saved in the browser), and "Show my marks as text" gives JSON to paste back.
 
-## Weak by measurement (my judgement, not by ear)
-
-| What | Why |
-|---|---|
-| `weapon.autocannon`, `weapon.howitzer`, `weapon.howitzer.impact`, `downed`, `strike.impact.medium`, `strike.impact.large` | Crest factor 3.3 to 4.9 on the best take. Real shots and blasts measure 8 to 20, so these will probably sound soft and noisy instead of punchy. Candidates for a layered transient or the later service. |
-| `launch.own`, `weapon.drill`, `weapon.blade.swing`, `move.steps`, `ability`, `hit.crit` takes 2 to 4 | Crest about 3 to 4.5: dense noise with little attack. |
-| `carrier.hit` take 1, `strike.miss` take 1, `brace.good` both takes | One very short spike and little else (crest 22 to 50, -21 to -26 LUFS): likely a click instead of the described sound. |
-| `ui.click`, `ui.hover`, `ui.arm` takes 2 and 3 | 30 to 90 ms after isolating the first event: may read as bare ticks. |
-| `supply.tick` | 3 usable takes of the 4 wanted. |
-| Most effects | Stable Audio Open fills its whole window, so most takes run to their length cap and end on a fade; tails may feel cut. |
-| `title` (loop match 0.68), `hangar` (0.65) | The loop joins match their surroundings less well than the others (battle A 0.86, battle B 0.94, reward 0.92, surge 0.78): listen to Seam first. Their measured tempo is 95.0 and 88.5 bpm against 96 and 88 asked. |
-| `surge` | The first seed looped poorly (0.55); the shipped take is the second seed (3107). |
-| Voice | The words were not checked (no speech recogniser on this PC). `vo.officer.inbound_lane1` (2.5 s), `vo.officer.brace` (2.6 s) and `vo.officer.carrier_exposed` (1.9 s) run longer than their text suggests, so listen for extra or repeated words. `vo.officer.own_carrier_exposed` is about 3 dB quieter than the rest. A cloned voice can drift between lines. |
-| All music | Generated in one pass with no listening; melody, mix and endings are unknown. |
-
-## Not wired yet
-
-The client calls 27 of the 77 effect cues, and `match.start` plays by itself on entering a match. These 49 exist in the manifest and the `Cue` type but have no call site (the match controller and screens belong to other work in progress): `ui.back`, `ui.hover`, `ui.drop`, `ui.save`, `supply.tick`, `supply.ready`, `launch.whoosh`, `launch.land`, `move.steps`, `move.thruster` (loop), the eleven `weapon.*` cues, `hit.dodge`, `hit.flinch`, the six `status.*` cues, `barrier.up`, `barrier.down`, `summon.deploy`, `repair.done`, `bastion.hit`, `carrier.hit`, `carrier.alarm`, `carrier.destroyed`, `strike.segment`, the three `strike.impact.*` sizes, the five `reward.*` tiers (line, veteran, elite, ace, legend) and `progress.levelup`, `progress.parts`, `progress.craft`. Most announcer lines (lane and side specific ones) and all Operator lines also wait for a `say('vo...')` call. The Settings screen still says sound is silent in this build.
-
-## Run
-
-- Studio: only the Audio Studio was started (`remote/studios.ps1 start -Only audio`), other studio ports were down and the GPU idle beforehand. 133 jobs, one at a time: 82 effect jobs (440 s), 11 music jobs (112 s), 40 voice jobs (464 s); about 17 minutes of GPU work in a 32 minute session.
-- One job failed (the first `hangar` render: a file permission error inside the studio's output folder) and succeeded on the second try.
-- The studio process and the ComfyUI process it had started were stopped by process id afterwards; ports 7890 and 8188 are down. The studio repository was not modified.
-
 ## Regenerate
 
-```
-node tools/audio/gen-audio.mjs --only weapon.howitzer --force --reroll 1   # another take of one cue
-node tools/audio/gen-audio.mjs --kind music --only surge --force           # "surge" is both an effect and a track
-node tools/audio/gen-audio.mjs --process-only                              # re-level from art/audio/raw, no GPU
-```
+The key stays in the gitignored `.env.local`; the SDK reads it from the environment and the tool never prints or stores it.
 
-Start the Audio Studio first (KB `local-ai-studios.md`), and stop it afterwards.
+- Account and voices: `node --env-file=.env.local tools/audio/el-status.mjs --voices`
+- Cost of a run without spending: `node tools/audio/gen-audio.mjs --dry-run --force --only <cue>`
+- One cue again: `node --env-file=.env.local tools/audio/gen-audio.mjs --only <cue> --force` (`surge` is both an effect and a track: add `--kind sfx` or `--kind music`)
+- Re-level and rebuild the manifest from the raw files: `node tools/audio/gen-audio.mjs --process-only`
+- Raw downloads and the exact request for each are under `art/audio/raw/el/` (gitignored).
+
+## Left to do
+
+- The owner's listen on `/sounds.html`; redo what is marked.
+- Call sites for `strike.joint`, `overdrive`, `lock.on` in the match-sound mapping.
+- The signature-film comms lines (text in `src/scene/signature/`) are not voiced.
+- One battle theme per faction or environment was not made: the manifest has two battle variants that alternate, and that structure was kept.

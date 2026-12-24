@@ -10,7 +10,7 @@ export type Cue =
   | 'weapon.beam' | 'weapon.autocannon' | 'weapon.howitzer' | 'weapon.howitzer.impact' | 'weapon.missile' | 'weapon.blade.swing' | 'weapon.blade.hit'
   | 'weapon.drill' | 'weapon.lance' | 'weapon.shield' | 'weapon.deflect'
   | 'status.stun' | 'status.slow' | 'status.mark' | 'status.stealth' | 'status.taunt' | 'status.heal' | 'barrier.up' | 'barrier.down' | 'summon.deploy' | 'repair.done'
-  | 'ability' | 'tactic' | 'strike.segment' | 'strike.windup' | 'strike.perfect' | 'strike.good' | 'strike.miss' | 'strike.impact.small' | 'strike.impact.medium' | 'strike.impact.large'
+  | 'ability' | 'tactic' | 'strike.joint' | 'overdrive' | 'lock.on' | 'strike.segment' | 'strike.windup' | 'strike.perfect' | 'strike.good' | 'strike.miss' | 'strike.impact.small' | 'strike.impact.medium' | 'strike.impact.large'
   | 'brace.prompt' | 'brace.perfect' | 'brace.good' | 'brace.miss'
   | 'supply.tick' | 'supply.ready' | 'bastion.hit' | 'bastion.fallen' | 'carrier.hit' | 'carrier.alarm' | 'carrier.exposed' | 'carrier.destroyed'
   | 'surge' | 'match.start' | 'match.win' | 'match.loss' | 'match.draw'

@@ -33,7 +33,7 @@ describe('match audio', () => {
     expect([...used].filter((c) => !has(c)).sort()).toEqual([])
   })
   it('the Operators with lines are exactly the ones the manifest has, and each is a real character', () => {
-    const inManifest = new Set(Object.keys(manifest.cues).filter((k) => k.startsWith('vo.') && !k.startsWith('vo.officer.')).map((k) => k.split('.')[1]!))
+    const inManifest = new Set(Object.keys(manifest.cues).filter((k) => k.startsWith('vo.') && !/^vo\.(officer|bridge|intercept)\./.test(k)).map((k) => k.split('.')[1]!))
     expect(OPERATOR_VOICES.map((v) => v.key).sort()).toEqual([...inManifest].sort())
     for (const v of OPERATOR_VOICES) expect(Object.values(db.operators).some((o) => o.character === v.character), v.character).toBe(true)
   })
@@ -66,9 +66,13 @@ describe('match audio', () => {
     const memo = newAudioMemo()
     expect(names(soundsFor(s, s, [ev(0)], memo))).toContain(`vo.${OPERATOR_VOICES[0]!.key}.launch`)
     const silent = s.sides.A.sorties.filter((u) => !OPERATOR_VOICES.some((v) => v.character === u.def.character)).map((u) => u.slot)
-    expect(silent.length).toBeGreaterThanOrEqual(2)
-    expect(names(soundsFor(s, s, [ev(silent[0]!)], memo))).toContain('vo.officer.rail_away')
-    expect(names(soundsFor(s, s, [ev(silent[1]!)], memo))).not.toContain('vo.officer.rail_away')
+    if (silent.length >= 2) {
+      expect(names(soundsFor(s, s, [ev(silent[0]!)], memo))).toContain('vo.officer.rail_away')
+      expect(names(soundsFor(s, s, [ev(silent[1]!)], memo))).not.toContain('vo.officer.rail_away')
+    } else {
+      // since the final audio pass every Operator has lines, so each of our launches is answered by its own pilot
+      for (const u of s.sides.A.sorties.slice(1)) expect(names(soundsFor(s, s, [ev(u.slot)], newAudioMemo())).some((n) => /^vo\.(?!officer\.)[a-z]+\.launch$/.test(n)), u.def.character).toBe(true)
+    }
     // the enemy's launch never plays one of our Operators' lines
     expect(names(soundsFor(s, s, [{ ...ev(0), side: 'B' } as GameEvent], memo)).some((n) => n.startsWith('vo.') && !n.startsWith('vo.officer.'))).toBe(false)
   })

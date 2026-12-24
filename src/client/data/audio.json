@@ -12,6 +12,24 @@
   "operatorVoices": [
     { "key": "varen", "character": "ilya-varen" },
     { "key": "brandt", "character": "odalys-brandt" },
-    { "key": "magpie", "character": "renko-tal" }
+    { "key": "magpie", "character": "renko-tal" },
+    { "key": "solvik", "character": "maren-solvik" },
+    { "key": "corvane", "character": "livia-corvane" },
+    { "key": "ekdal", "character": "thora-ekdal" },
+    { "key": "merrow", "character": "caius-merrow" },
+    { "key": "halvard", "character": "orrin-halvard" },
+    { "key": "arkos", "character": "selene-arkos" },
+    { "key": "krall", "character": "bohdan-krall" },
+    { "key": "voss", "character": "katarina-voss" },
+    { "key": "hroch", "character": "wenzel-hroch" },
+    { "key": "stahl", "character": "mirek-stahl" },
+    { "key": "lindt", "character": "gerda-lindt" },
+    { "key": "ostrow", "character": "dagmar-ostrow" },
+    { "key": "sprat", "character": "joss-harrow" },
+    { "key": "cinder", "character": "vey-marrick" },
+    { "key": "tinker", "character": "hask-brennan" },
+    { "key": "fuse", "character": "dura-quill" },
+    { "key": "rook", "character": "pim-ottoway" },
+    { "key": "lantern", "character": "nan-sable" }
   ]
 }

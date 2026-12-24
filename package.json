@@ -28,6 +28,7 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
+    "@elevenlabs/elevenlabs-js": "^2.86.0",
     "@playwright/test": "1.65.0",
     "@types/node": "^25.9.6",
     "@types/react": "^19.2.7",

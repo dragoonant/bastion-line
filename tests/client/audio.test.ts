@@ -11,6 +11,9 @@ import { createWebAudioBackend } from '../../src/client/audio/webAudio'
 const ROOT = path.resolve(__dirname, '..', '..')
 const AUDIO = path.join(ROOT, 'public', 'audio')
 const manifest = JSON.parse(readFileSync(path.join(AUDIO, 'manifest.json'), 'utf8')) as AudioManifest
+const announcer = JSON.parse(readFileSync(path.join(ROOT, 'src', 'client', 'data', 'announcer.json'), 'utf8')) as { events: Record<string, { lines: Record<string, string[]> }> }
+/** The bridge announcer's line ids: their text lives with the client, the tool reads it from there. */
+const bridgeIds = new Set(Object.entries(announcer.events).flatMap(([event, e]) => Object.entries(e.lines).flatMap(([voice, lines]) => lines.map((_, i) => (voice === 'intercept' ? `vo.intercept.${event}.${i + 1}` : `vo.bridge.${voice}.${event}.${i + 1}`)))))
 const prompts = JSON.parse(readFileSync(path.join(ROOT, 'tools', 'audio', 'prompts.json'), 'utf8')) as { sfx: Record<string, unknown>; music: Record<string, unknown>; lines: Record<string, unknown> }
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -53,7 +56,7 @@ describe('audio manifest', () => {
   it('carries the prompt for every cue and track, and every cue comes from prompts.json', () => {
     for (const [name, c] of Object.entries(manifest.cues)) {
       expect(c.prompt, name).toBeTruthy()
-      expect(name in prompts.sfx || name in prompts.lines, name).toBe(true)
+      expect(name in prompts.sfx || name in prompts.lines || bridgeIds.has(name), name).toBe(true)
     }
     for (const [id, t] of Object.entries(manifest.music)) { expect(t.prompt, id).toBeTruthy(); expect(id in prompts.music, id).toBe(true) }
   })

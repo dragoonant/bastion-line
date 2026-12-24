@@ -1,19 +1,23 @@
 #!/usr/bin/env node
-// Generate, level and package the game's audio with the local Audio Studio (port 7890) from tools/audio/prompts.json.
-// One GPU job at a time. Idempotent: a cue whose raw takes exist is not sent again unless --force.
+// Generate, level and package the game's audio from tools/audio/prompts.json.
+// Two sources: ElevenLabs (the final pass, PLAN D33; default) and the local Audio Studio on port 7890 (the
+// placeholders). A cue ships from ElevenLabs when its raw files exist under art/audio/raw/el, else from the studio.
 //
-//   node tools/audio/gen-audio.mjs [--only cue,cue] [--kind sfx|music|voice] [--force] [--reroll n]
-//                                  [--process-only] [--dry-run] [--base url]
+//   node --env-file=.env.local tools/audio/gen-audio.mjs [--kind sfx|music|voice] [--only cue,cue] [--force]
+//                                  [--max-credits n] [--dry-run]            ElevenLabs
+//   node tools/audio/gen-audio.mjs --provider local [--only ...] [--force] [--reroll n] [--base url]   local studio
+//   node tools/audio/gen-audio.mjs --process-only                           no generation: re-level and rebuild
 //
-//   --only <cue,...>   cue names from prompts.json (sfx cue, music id, voice line cue or voice id)
+//   --only <cue,...>   cue names (effect cue, track id, voice line id or voice key)
 //                      ("surge" is both an effect and a track: add --kind sfx or --kind music)
 //   --force            regenerate even if raw takes exist
-//   --reroll <n>       with --force: add n to every seed for another take
-//   --process-only     no studio: rebuild public/audio and the manifest from art/audio/raw
-//   --dry-run          print the jobs that would be posted
+//   --max-credits <n>  ElevenLabs: stop before this run has spent more than n credits (default 1500)
+//   --reroll <n>       local studio, with --force: add n to every seed for another take
+//   --dry-run          print the jobs that would be sent, with a credit estimate
 //
-// Raw studio output: art/audio/raw (gitignored). Shipped files: public/audio/{sfx,music,voice}/*.mp3 with no
-// metadata tags. public/audio/manifest.json and art/audio/report.json are rewritten on every run.
+// The ElevenLabs key is read by the SDK from ELEVENLABS_API_KEY (the gitignored .env.local); this tool never reads,
+// prints or stores it. Raw output: art/audio/raw (gitignored). Shipped files: public/audio/{sfx,music,voice}/*.mp3
+// with no metadata tags. public/audio/manifest.json and art/audio/report.json are rewritten on every run.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
@@ -22,11 +26,24 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const RAW = path.join(ROOT, 'art', 'audio', 'raw')
+const EL = path.join(RAW, 'el')
 const PUB = path.join(ROOT, 'public', 'audio')
 const REPORT = path.join(ROOT, 'art', 'audio', 'report.json')
 const TMP = path.join(os.tmpdir(), 'bastion-audio')
 const SR = 44100
 const P = JSON.parse(readFileSync(path.join(ROOT, 'tools', 'audio', 'prompts.json'), 'utf8'))
+/** Voice lines: the ones written in prompts.json plus the bridge announcer's, whose text lives with the client. */
+const LINES = { ...P.lines }
+if (P.announcer?.from && existsSync(path.join(ROOT, P.announcer.from))) {
+  const A = JSON.parse(readFileSync(path.join(ROOT, P.announcer.from), 'utf8'))
+  for (const [event, e] of Object.entries(A.events)) for (const [voice, lines] of Object.entries(e.lines)) lines.forEach((text, i) => {
+    const key = voice === 'intercept' ? 'intercept' : `bridge.${voice}`
+    if (!P.voices[key]) return
+    P.voices[key].direction ??= A.voices[voice]?.direction
+    P.voices[key].speaker ??= A.voices[voice]?.name
+    LINES[voice === 'intercept' ? `vo.intercept.${event}.${i + 1}` : `vo.bridge.${voice}.${event}.${i + 1}`] = { voice: key, text }
+  })
+}
 
 // ---------------------------------------------------------------- args
 const argv = process.argv.slice(2)
@@ -37,11 +54,13 @@ const KIND = opt('kind') ?? null
 const FORCE = flag('force')
 const REROLL = Number(opt('reroll') ?? 0) || 0
 const PROCESS_ONLY = flag('process-only')
+const PROVIDER = opt('provider') ?? 'el'
+const MAX_CREDITS = Number(opt('max-credits') ?? 1500)
 const DRY = flag('dry-run')
 const BASE = String(opt('base') ?? process.env.AUDIO_STUDIO_URL ?? P.studio).replace(/\/+$/, '')
-if (flag('help') || flag('h')) { console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 14).join('\n')); process.exit(0) }
+if (flag('help') || flag('h')) { console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 20).join('\n')); process.exit(0) }
 if (ONLY) {
-  const known = new Set([...Object.keys(P.sfx), ...Object.keys(P.music), ...Object.keys(P.lines), ...Object.keys(P.voices)])
+  const known = new Set([...Object.keys(P.sfx), ...Object.keys(P.music), ...Object.keys(LINES), ...Object.keys(P.voices)])
   const bad = [...ONLY].filter((c) => !known.has(c))
   if (bad.length) { console.error(`unknown cue(s): ${bad.join(', ')}`); process.exit(2) }
 }
@@ -162,7 +181,7 @@ function loudness(file) {
 function encode(wav, out, { target, measure = 'M', mono = false, q = 5, pre = '', maxLimit = 3 }) {
   mkdirSync(path.dirname(out), { recursive: true })
   let src = wav
-  if (pre) { src = wav.replace(/\.wav$/, '.fx.wav'); const r = ff(['-v', 'error', '-y', '-i', wav, '-af', pre, '-c:a', 'pcm_f32le', src], { encoding: 'utf8' }); if (r.status !== 0) throw new Error(`fx: ${r.stderr}`) }
+  if (pre) { src = wav.replace(/\.wav$/, '.fx.wav'); const cx = pre.startsWith('complex:'); const r = ff(['-v', 'error', '-y', '-i', wav, ...(cx ? ['-filter_complex', pre.slice(8), '-map', '[out]'] : ['-af', pre]), '-c:a', 'pcm_f32le', src], { encoding: 'utf8' }); if (r.status !== 0) throw new Error(`fx: ${r.stderr}`) }
   const l0 = loudness(src)
   let gain = target - l0[measure]
   gain = Math.min(gain, -1.5 - l0.TP + maxLimit)
@@ -269,9 +288,17 @@ const report = existsSync(REPORT) ? JSON.parse(readFileSync(REPORT, 'utf8')) : {
 report.files ??= {}; report.cues ??= {}; report.jobs ??= []
 const rawDir = (kind, id) => path.join(RAW, kind, id)
 const takesIn = (dir, re) => (existsSync(dir) ? readdirSync(dir).filter((f) => re.test(f)).sort() : [])
+const TAKE = /^take_\d+\.(flac|mp3|wav)$/
+/** Raw takes for a cue: the ElevenLabs ones when they exist, else the local studio's. */
+function pickRaw(kind, id) {
+  const el = path.join(EL, kind, id), elTakes = takesIn(el, TAKE)
+  if (elTakes.length) return { dir: el, takes: elTakes, source: 'elevenlabs' }
+  const dir = rawDir(kind, id)
+  return { dir, takes: takesIn(dir, TAKE), source: 'local' }
+}
 const sfxDef = (cue) => ({ ...P.defaults.sfx, ...P.sfx[cue] })
 const musicDef = (id) => ({ ...P.defaults.music, ...P.music[id] })
-const voiceDef = (cue) => { const l = P.lines[cue]; return { ...P.defaults.voice, ...P.voices[l.voice], ...l } }
+const voiceDef = (cue) => { const l = LINES[cue]; return { ...P.defaults.voice, ...P.voices[l.voice], ...l } }
 
 async function generate() {
   const jobs = []
@@ -289,7 +316,7 @@ async function generate() {
   }
   const voicesNeeded = new Set()
   const lineJobs = []
-  Object.keys(P.lines).forEach((cue, idx) => {
+  Object.keys(P.lines).filter((cue) => P.voices[P.lines[cue].voice].instruct).forEach((cue, idx) => {
     const l = P.lines[cue]
     if (!(want('voice', cue) || (ONLY?.has(l.voice) && (!KIND || KIND === 'voice')))) return
     const dir = rawDir('voice', 'lines')
@@ -330,13 +357,81 @@ async function generate() {
   }
 }
 
+// ---------------------------------------------------------------- ElevenLabs
+const collect = async (stream) => { const chunks = []; for await (const ch of stream) chunks.push(Buffer.from(ch)); return Buffer.concat(chunks) }
+/** Voice lines in the order they matter if the credits run out: starter Operators, bridge, launch officer, the rest. */
+function voiceOrder(cue) {
+  const v = P.voices[LINES[cue].voice]
+  if (v.group === 'operator') return (P.elevenlabs.voice.first ?? []).includes(v.character) ? 0 : 3
+  return v.group === 'bridge' ? 1 : 2
+}
+async function generateEl() {
+  const E = P.elevenlabs, jobs = []
+  for (const id of Object.keys(P.music)) {
+    const c = musicDef(id)
+    if (!want('music', id) || !c.el) continue
+    if (!FORCE && takesIn(path.join(EL, 'music', id), TAKE).length) continue
+    const body = { prompt: c.el.prompt, musicLengthMs: c.el.lengthMs, modelId: E.music.modelId, forceInstrumental: E.music.forceInstrumental }
+    jobs.push({ kind: 'music', id, file: path.join(EL, 'music', id, 'take_0.mp3'), body, est: Math.round((c.el.lengthMs / 1000) * E.cost.musicPerSecond), run: (cl) => cl.music.compose(body) })
+  }
+  for (const cue of Object.keys(LINES).sort((a, b) => voiceOrder(a) - voiceOrder(b))) {
+    const c = voiceDef(cue)
+    if (!(want('voice', cue) || (ONLY?.has(c.voice) && (!KIND || KIND === 'voice'))) || !c.el) continue
+    const file = path.join(EL, 'voice', 'lines', `${slug(cue)}.mp3`)
+    if (!FORCE && existsSync(file)) continue
+    const body = { text: c.text, modelId: E.voice.modelId, voiceSettings: { stability: c.el.stability ?? E.voice.stability, similarityBoost: c.el.similarityBoost ?? E.voice.similarityBoost } }
+    jobs.push({ kind: 'voice', id: cue, file, body: { voiceId: c.el.voiceId, ...body }, est: Math.ceil(c.text.length * E.cost.voicePerChar), run: (cl) => cl.textToSpeech.convert(c.el.voiceId, body) })
+  }
+  for (const cue of Object.keys(P.sfx)) {
+    const c = sfxDef(cue), el = { ...E.sfx, ...c.el }
+    if (!want('sfx', cue)) continue
+    const dir = path.join(EL, 'sfx', cue), have = FORCE ? 0 : takesIn(dir, TAKE).length
+    const seconds = el.duration ?? Math.min(30, Math.max(0.5, Math.ceil((c.maxLen ?? c.seconds) * 10) / 10))
+    const body = { text: el.text ?? c.prompt, modelId: el.modelId, durationSeconds: seconds, promptInfluence: el.promptInfluence, ...(el.loop ? { loop: true } : {}) }
+    for (let i = have; i < el.takes; i++) jobs.push({ kind: 'sfx', id: cue, file: path.join(dir, `take_${i}.mp3`), body, est: Math.ceil(seconds * E.cost.sfxPerSecond), run: (cl) => cl.textToSoundEffects.convert(body) })
+  }
+  const est = jobs.reduce((n, j) => n + j.est, 0)
+  log(`${jobs.length} ElevenLabs request(s), about ${est} credits (music ${jobs.filter((j) => j.kind === 'music').reduce((n, j) => n + j.est, 0)}, voice ${jobs.filter((j) => j.kind === 'voice').reduce((n, j) => n + j.est, 0)}, effects ${jobs.filter((j) => j.kind === 'sfx').reduce((n, j) => n + j.est, 0)}); this run may spend up to ${MAX_CREDITS}`)
+  if (DRY) { for (const j of jobs) log(`  ${j.kind.padEnd(5)} ${j.id.padEnd(36)} ~${j.est}`); return }
+  if (!jobs.length) return
+  const { ElevenLabsClient } = await import('@elevenlabs/elevenlabs-js')
+  const client = new ElevenLabsClient()
+  const used = async () => { const sub = await client.user.subscription.get(); return { used: sub.characterCount ?? 0, limit: sub.characterLimit ?? 0 } }
+  const start = await used()
+  let now = start, failed = 0
+  log(`credits: ${start.limit - start.used} left of ${start.limit}`)
+  for (const [n, j] of jobs.entries()) {
+    const spent = now.used - start.used
+    if (spent + j.est > MAX_CREDITS || now.limit - now.used < j.est) { log(`stopping before ${j.kind} ${j.id}: ${spent} spent in this run, ${now.limit - now.used} left, next needs about ${j.est}`); break }
+    try {
+      const res = await j.run(client).withRawResponse()
+      const buf = await collect(res.data)
+      const cost = Number(res.rawResponse.headers.get('character-cost')) || j.est // the account total lags, the header does not
+      if (buf.length < 500) throw new Error(`only ${buf.length} bytes came back`)
+      mkdirSync(path.dirname(j.file), { recursive: true })
+      writeFileSync(j.file, buf)
+      writeFileSync(j.file.replace(/\.mp3$/, '.json'), JSON.stringify(j.body, null, 1))
+      now = { used: now.used + cost, limit: now.limit }; failed = 0
+      report.jobs.push({ provider: 'elevenlabs', kind: j.kind, id: j.id, credits: cost })
+      log(`[${n + 1}/${jobs.length}] ${j.kind} ${j.id}: ${cost} credits, ${now.used - start.used} in this run`)
+    } catch (e) {
+      failed++
+      const msg = scrub(String(e?.body ? JSON.stringify(e.body) : e?.message ?? e)).slice(0, 300)
+      console.error(`[${n + 1}/${jobs.length}] FAILED ${j.kind} ${j.id}: ${e?.statusCode ?? ''} ${msg}`)
+      report.jobs.push({ provider: 'elevenlabs', kind: j.kind, id: j.id, error: msg.slice(0, 160) })
+      if (failed >= 2) { console.error('two failures in a row: stopping'); break }
+    }
+  }
+  log(`this run spent ${now.used - start.used} credits (per-request cost headers); about ${now.limit - now.used} left`)
+}
+
 function clean(dir, prefix) { if (existsSync(dir)) for (const f of readdirSync(dir)) if (f.startsWith(prefix)) rmSync(path.join(dir, f)) }
 
 function processSfx(cue) {
-  const c = sfxDef(cue), takes = takesIn(rawDir('sfx', cue), /^take_\d+\.flac$/)
+  const c = sfxDef(cue), { dir, takes, source } = pickRaw('sfx', cue)
   if (!takes.length) return
   const cands = takes.map((t) => {
-    const { d, rawPeak } = prepSfx(path.join(rawDir('sfx', cue), t), c)
+    const { d, rawPeak } = prepSfx(path.join(dir, t), c)
     const m = frames(d) ? analyseSfx(d) : { dur: 0, peakDb: -120, rmsDb: -120, crest: 0, peakAt: 0 }
     return { t, d, m, score: scoreSfx(m, c, rawPeak) }
   }).sort((a, b) => b.score - a.score)
@@ -348,14 +443,15 @@ function processSfx(cue) {
     writeWav(wav, x.d)
     const lv = encode(wav, path.join(PUB, rel), { target: c.targetLufs, measure: 'M', mono: c.category === 'ui', q: c.category === 'ui' ? 6 : 5 })
     files.push(rel)
-    report.files[rel] = { cue, take: x.t, dur: +x.m.dur.toFixed(3), crest: +x.m.crest.toFixed(1), lufsM: lv.after.M, tp: lv.after.TP, gain: lv.gain, bytes: statSync(path.join(PUB, rel)).size, ...(x.d.loopStart !== undefined ? { loopStart: +x.d.loopStart.toFixed(4), loopEnd: +x.d.loopEnd.toFixed(4) } : {}) }
+    report.files[rel] = { cue, source, take: x.t, dur: +x.m.dur.toFixed(3), crest: +x.m.crest.toFixed(1), lufsM: lv.after.M, tp: lv.after.TP, gain: lv.gain, bytes: statSync(path.join(PUB, rel)).size, ...(x.d.loopStart !== undefined ? { loopStart: +x.d.loopStart.toFixed(4), loopEnd: +x.d.loopEnd.toFixed(4) } : {}) }
   })
-  report.cues[cue] = { kind: 'sfx', files, rejected: cands.length - keep.length, usable: cands.filter((x) => x.score > -50).length }
+  report.cues[cue] = { kind: 'sfx', source, files, rejected: cands.length - keep.length, usable: cands.filter((x) => x.score > -50).length }
 }
 
 function processMusic(id) {
-  const c = musicDef(id), dir = rawDir('music', id), takes = takesIn(dir, /^take_\d+\.flac$/)
+  const c = musicDef(id), { dir, takes, source } = pickRaw('music', id)
   if (!takes.length) return
+  if (source === 'elevenlabs' && c.el?.maxLen) c.maxLen = c.el.maxLen
   const cands = takes.map((t) => {
     const src = decode(path.join(dir, t))
     if (c.sting) {
@@ -368,39 +464,51 @@ function processMusic(id) {
     const d = buildLoop(src, f.a, f.L, Math.round(0.25 * SR))
     return { t, d, info: { loopStart: +d.loopStart.toFixed(4), loopEnd: +d.loopEnd.toFixed(4), beat: +f.beat.toFixed(5), bars: f.bars, bpmFound: +f.bpm.toFixed(2), loopCorr: +f.corr.toFixed(3), from: +(f.a / SR).toFixed(2) }, score: f.corr }
   }).sort((a, b) => b.score - a.score)
-  const pickIdx = c.take !== undefined ? cands.findIndex((x) => x.t === `take_${c.take}.flac`) : 0
+  const pickIdx = c.take !== undefined ? cands.findIndex((x) => x.t.startsWith(`take_${c.take}.`)) : 0
   const x = cands[Math.max(0, pickIdx)]
   if (!x || x.score <= -50) return
   const rel = `music/${id}.mp3`, wav = path.join(TMP, `music_${id}.wav`)
   writeWav(wav, x.d)
   const lv = encode(wav, path.join(PUB, rel), { target: c.targetLufs, measure: 'I', q: 4, maxLimit: 2 })
-  report.files[rel] = { cue: id, take: x.t, dur: +(frames(x.d) / SR).toFixed(2), lufsI: lv.after.I, tp: lv.after.TP, gain: lv.gain, bytes: statSync(path.join(PUB, rel)).size, ...x.info, otherTakes: cands.filter((y) => y !== x).map((y) => ({ take: y.t, score: +Number(y.score).toFixed(3) })) }
-  report.cues[id] = { kind: 'music', files: [rel] }
+  report.files[rel] = { cue: id, source, take: x.t, dur: +(frames(x.d) / SR).toFixed(2), lufsI: lv.after.I, tp: lv.after.TP, gain: lv.gain, bytes: statSync(path.join(PUB, rel)).size, ...x.info, otherTakes: cands.filter((y) => y !== x).map((y) => ({ take: y.t, score: +Number(y.score).toFixed(3) })) }
+  report.cues[id] = { kind: 'music', source, files: [rel] }
 }
 
 const FX = {
   intercom: 'highpass=f=180,lowpass=f=5200,acompressor=threshold=-20dB:ratio=3:attack=5:release=90:makeup=2',
   radio: 'highpass=f=340,lowpass=f=3300,acompressor=threshold=-22dB:ratio=4:attack=4:release=80:makeup=3',
+  // a decoded enemy channel: narrow band, a little grit, light static under the voice
+  intercept: 'complex:[0:a]highpass=f=420,lowpass=f=2800,acompressor=threshold=-24dB:ratio=5:attack=3:release=70:makeup=3,acrusher=bits=10:mix=0.25[v];anoisesrc=color=white:amplitude=0.012:sample_rate=44100,highpass=f=900,lowpass=f=3600[n];[v][n]amix=inputs=2:duration=first:normalize=0[out]',
 }
 function processVoice(cue) {
-  const c = voiceDef(cue), raw = path.join(rawDir('voice', 'lines'), `${slug(cue)}.wav`)
+  const c = voiceDef(cue), elRaw = path.join(EL, 'voice', 'lines', `${slug(cue)}.mp3`)
+  const source = existsSync(elRaw) ? 'elevenlabs' : 'local', raw = source === 'elevenlabs' ? elRaw : path.join(rawDir('voice', 'lines'), `${slug(cue)}.wav`)
   if (!existsSync(raw)) return
   const d = trim(decode(raw), -38, -42, 0.02, 0.08)
   fade(toMono(d), 0.005, 0.04)
-  const rel = `voice/${slug(cue)}.mp3`, wav = path.join(TMP, `vo_${slug(cue)}.wav`)
+  const rel = `voice/${slug(cue)}.mp3`
+  let wav = path.join(TMP, `vo_${slug(cue)}.wav`)
   writeWav(wav, d)
-  const dur = frames(d) / SR
+  let dur = frames(d) / SR, tempo = 1
+  // a line with a time limit (the bridge channel holds 3.5 s) is tightened a little rather than cut
+  if (c.maxSeconds && dur > c.maxSeconds) {
+    tempo = Math.min(c.maxTempo ?? 1.15, dur / c.maxSeconds)
+    const fast = wav.replace(/\.wav$/, '.t.wav')
+    const r = ff(['-v', 'error', '-y', '-i', wav, '-af', `atempo=${tempo.toFixed(3)}`, '-c:a', 'pcm_f32le', fast], { encoding: 'utf8' })
+    if (r.status !== 0) throw new Error(`tempo: ${r.stderr}`)
+    wav = fast; dur /= tempo
+  }
   const lv = encode(wav, path.join(PUB, rel), { target: c.targetLufs, measure: dur > 1.2 ? 'I' : 'M', mono: true, q: 6, pre: FX[c.fx] ?? '', maxLimit: 4 })
   const expected = 0.35 + c.text.length / 15
-  report.files[rel] = { cue, dur: +dur.toFixed(2), expected: +expected.toFixed(2), lufsI: lv.after.I, lufsM: lv.after.M, tp: lv.after.TP, gain: lv.gain, bytes: statSync(path.join(PUB, rel)).size }
-  report.cues[cue] = { kind: 'voice', files: [rel] }
+  report.files[rel] = { cue, source, dur: +dur.toFixed(2), ...(tempo > 1 ? { tempo: +tempo.toFixed(3) } : {}), expected: +expected.toFixed(2), lufsI: lv.after.I, lufsM: lv.after.M, tp: lv.after.TP, gain: lv.gain, bytes: statSync(path.join(PUB, rel)).size }
+  report.cues[cue] = { kind: 'voice', source, files: [rel] }
 }
 
 function processAll() {
   mkdirSync(TMP, { recursive: true })
   for (const cue of Object.keys(P.sfx)) if (want('sfx', cue)) { processSfx(cue); process.stdout.write('.') }
   for (const id of Object.keys(P.music)) if (want('music', id)) { processMusic(id); process.stdout.write('m') }
-  for (const cue of Object.keys(P.lines)) if (want('voice', cue) || (ONLY?.has(P.lines[cue].voice) && (!KIND || KIND === 'voice'))) { processVoice(cue); process.stdout.write('v') }
+  for (const cue of Object.keys(LINES)) if (want('voice', cue) || (ONLY?.has(LINES[cue].voice) && (!KIND || KIND === 'voice'))) { processVoice(cue); process.stdout.write('v') }
   process.stdout.write('\n')
   rmSync(TMP, { recursive: true, force: true })
 }
@@ -414,19 +522,20 @@ function writeManifest() {
     const files = takesIn(path.join(PUB, 'sfx'), new RegExp(`^${slug(cue)}_\\d+\\.mp3$`)).map((f) => `sfx/${f}`)
     if (!files.length) continue
     const lp = report.files[files[0]]
-    cues[cue] = { category: c.category, group: c.group, volume: c.volume, ...(c.minGapMs ? { minGapMs: c.minGapMs } : {}), ...(c.maxVoices ? { maxVoices: c.maxVoices } : {}), files, ...(c.loop && lp?.loopStart !== undefined ? { loop: { start: lp.loopStart, end: lp.loopEnd } } : {}), ...(c.also ? { also: c.also } : {}), prompt: c.prompt }
+    cues[cue] = { category: c.category, group: c.group, volume: c.volume, ...(c.minGapMs ? { minGapMs: c.minGapMs } : {}), ...(c.maxVoices ? { maxVoices: c.maxVoices } : {}), files, ...(c.loop && lp?.loopStart !== undefined ? { loop: { start: lp.loopStart, end: lp.loopEnd } } : {}), ...(c.also ? { also: c.also } : {}), source: lp?.source ?? 'local', prompt: lp?.source === 'elevenlabs' ? c.el?.text ?? c.prompt : c.prompt }
   }
-  for (const cue of Object.keys(P.lines)) {
+  for (const cue of Object.keys(LINES)) {
     const c = voiceDef(cue), rel = `voice/${slug(cue)}.mp3`
     if (!has(rel)) continue
-    cues[cue] = { category: 'voice', group: c.group, volume: c.volume, minGapMs: 1500, files: [rel], voice: c.voice, text: c.text, prompt: c.instruct }
+    const src = report.files[rel]?.source ?? 'local'
+    cues[cue] = { category: 'voice', group: c.group, volume: c.volume, minGapMs: 1500, files: [rel], voice: c.voice, text: c.text, source: src, prompt: src === 'elevenlabs' ? `ElevenLabs voice "${c.el.voiceName}". ${c.direction ?? c.instruct ?? ''}`.trim() : c.instruct }
   }
   for (const c of Object.values(cues)) if (c.also) { c.also = c.also.filter((a) => cues[a]); if (!c.also.length) delete c.also }
   const music = {}
   for (const id of Object.keys(P.music)) {
     const c = musicDef(id), rel = `music/${id}.mp3`, r = report.files[rel]
     if (!has(rel) || !r) continue
-    music[id] = { file: rel, volume: c.volume, duration: r.dur, bpm: c.bpm, key: c.key, ...(c.sting ? { sting: true } : { loopStart: r.loopStart, loopEnd: r.loopEnd, beat: r.beat }), prompt: c.prompt }
+    music[id] = { file: rel, volume: c.volume, duration: r.dur, bpm: c.bpm, key: c.key, ...(c.sting ? { sting: true } : { loopStart: r.loopStart, loopEnd: r.loopEnd, beat: r.beat }), source: r.source ?? 'local', prompt: r.source === 'elevenlabs' ? c.el.prompt : c.prompt }
   }
   const states = {}
   for (const [s, def] of Object.entries(P.states)) {
@@ -436,7 +545,7 @@ function writeManifest() {
     if (d.stings) { d.stings = Object.fromEntries(Object.entries(d.stings).filter(([, m]) => music[m])); if (!Object.keys(d.stings).length) delete d.stings }
     states[s] = d
   }
-  const manifest = { version: 1, note: 'Written by tools/audio/gen-audio.mjs from tools/audio/prompts.json. Not verified by ear until the owner listens on sounds.html.', preload: P.preload, states, music, cues }
+  const manifest = { version: 1, note: 'Written by tools/audio/gen-audio.mjs from tools/audio/prompts.json. Each entry says its source: elevenlabs (final pass) or local (studio placeholder). Not verified by ear until the owner listens on sounds.html.', preload: P.preload, states, music, cues }
   mkdirSync(PUB, { recursive: true })
   writeFileSync(path.join(PUB, 'manifest.json'), JSON.stringify(manifest, null, 1) + '\n')
   for (const rel of Object.keys(report.files)) if (!has(rel)) delete report.files[rel]
@@ -448,7 +557,7 @@ function writeManifest() {
 
 if (ff(['-version']).status !== 0) { console.error('ffmpeg is not on PATH (winget install Gyan.FFmpeg)'); process.exit(2) }
 try {
-  if (!PROCESS_ONLY) await generate()
+  if (!PROCESS_ONLY) await (PROVIDER === 'local' ? generate() : generateEl())
   if (!DRY) { processAll(); writeManifest() }
 } catch (e) {
   console.error(`error: ${e.message}`)

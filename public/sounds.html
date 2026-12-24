@@ -38,7 +38,7 @@
   <button id="export" class="ghost">Show my marks as text</button>
   <span id="tally"></span>
 </header>
-<p class="note">Every sound and voice line here was generated on the local Audio Studio from the prompt shown beside it and levelled by a script. Nothing has been judged by ear yet: that is what this page is for. Play each take, mark the cue Keep or Redo, add a note if you like, then press "Show my marks as text" and paste the result back. Marks are saved in this browser. To make a new take of one cue: <code>node tools/audio/gen-audio.mjs --only &lt;cue&gt; --force --reroll 1</code>.</p>
+<p class="note">Every sound and voice line here was generated from the prompt shown beside it and levelled by a script. Each row says where it came from: ElevenLabs (the final pass) or the local Audio Studio (a placeholder still in use). Nothing has been judged by ear yet: that is what this page is for. Play each take, mark the cue Keep or Redo, add a note if you like, then press "Show my marks as text" and paste the result back. Marks are saved in this browser. To make a new take of one cue: <code>node tools/audio/gen-audio.mjs --only &lt;cue&gt; --force --reroll 1</code>.</p>
 <textarea id="out" readonly aria-label="Marks as text"></textarea>
 <div id="list"><p class="note">Loading the manifest.</p></div>
 <script>
@@ -70,6 +70,7 @@
   }
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e }
   const fmt = (s) => (s >= 10 ? s.toFixed(0) : s.toFixed(2)) + ' s'
+  const SRC = (x) => (x.source === 'elevenlabs' ? ' · ElevenLabs' : ' · local placeholder')
   function row(name, meta, promptLabel, prompt, buttons) {
     const r = el('div', 'row'); r.dataset.name = name
     const a = el('div'); a.append(el('div', 'name', name), el('div', 'meta', meta))
@@ -110,7 +111,7 @@
       const meta = `${t.sting ? 'sting' : 'loop'} · ${fmt(t.duration)} · ${t.bpm} bpm · ${t.key || ''} · used in: ${state || 'nothing yet'}` + (t.sting ? '' : ` · loop ${t.loopStart.toFixed(2)} to ${t.loopEnd.toFixed(2)} s`)
       const btns = t.sting ? [playBtn('Play', (b) => play(t.file, b, { volume: t.volume }))]
         : [playBtn('Loop', (b) => play(t.file, b, { volume: t.volume, loop: [t.loopStart, t.loopEnd], offset: t.loopStart })), playBtn('Seam', (b) => play(t.file, b, { volume: t.volume, loop: [t.loopStart, t.loopEnd], offset: Math.max(t.loopStart, t.loopEnd - 6) }))]
-      list.append(row('music.' + id, meta, 'Prompt:', t.prompt, btns))
+      list.append(row('music.' + id, meta + SRC(t), 'Prompt:', t.prompt, btns))
     }
     const surge = m.music.surge
     if (surge) for (const id of (m.states.match || {}).loops || []) {
@@ -135,7 +136,7 @@
           return b
         })
         if (c.files.length > 2) btns.push(playBtn('Rapid fire', async (bt) => { stopAll(); let last = -1; for (let n = 0; n < 8; n++) { let i; do { i = Math.floor(Math.random() * c.files.length) } while (i === last); last = i; play(c.files[i], null, { keep: true, volume: c.volume }); await new Promise((r) => setTimeout(r, Math.max(130, c.minGapMs || 0))) } void bt }))
-        list.append(row(name, meta, c.category === 'voice' ? `"${c.text}" Voice:` : 'Prompt:', c.prompt, btns))
+        list.append(row(name, meta + SRC(c), c.category === 'voice' ? `"${c.text}" Voice:` : 'Prompt:', c.prompt, btns))
       }
     }
     tally(); filter()
