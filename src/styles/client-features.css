@@ -2,7 +2,7 @@
 /* ---- named Strikes on cards and the hand ---- */
 .ln .ln-shape { display: inline-flex; align-items: center; gap: 2px; font-style: normal; font-weight: 700; color: #ffb38f; flex: none; }
 .ln .ln-shape .ico { color: #ffb38f; }
-.hb.sk { flex: 1 1 100%; flex-direction: column; align-items: stretch; justify-content: center; gap: 1px; padding: 2px 7px; }
+.hb.sk { order: 3; flex: 1 1 100%; flex-direction: column; align-items: stretch; justify-content: center; gap: 1px; padding: 2px 7px; }
 .hb.sk span { text-align: left; font-size: 13px; }
 .hb.sk b { justify-content: flex-start; gap: 2px; }
 .hb .hb-shape { display: inline-flex; align-items: center; gap: 2px; font-style: normal; font-weight: 700; font-size: 12px; color: var(--stencil); margin-right: auto; text-transform: none; }
