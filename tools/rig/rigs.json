@@ -703,7 +703,8 @@
     0.415,
     0.51
    ]
-  }
+  },
+  "fly_sweep": 66
  },
  "flint": {
   "yaw": 0,
@@ -1041,7 +1042,8 @@
      0.74
     ]
    }
-  }
+  },
+  "fly_sweep": 66
  },
  "gannet": {
   "yaw": 0,
@@ -1854,6 +1856,12 @@
      0.72
     ]
    }
+  },
+  "retouch": {
+   "dehighlight": 0.42,
+   "regreen": [
+    "shield_L"
+   ]
   }
  },
  "barbican": {
@@ -3030,7 +3038,8 @@
      0.7
     ]
    }
-  }
+  },
+  "fly_sweep": -8
  },
  "harrier": {
   "main_hand": "L",
@@ -4241,7 +4250,7 @@
   "main_hand": "L",
   "shot_hand": "R",
   "shot": "arm",
-  "aim_lift": 38,
+  "aim_lift": 31,
   "melee": "thrust",
   "melee_lift": 70,
   "guard_hand": "L",
@@ -6408,8 +6417,8 @@
   "aim_lift": 75,
   "melee": "thrust",
   "melee_lift": 70,
-  "guard_hand": "R",
-  "notes": "No visible weapon: melee is a right punch, shoot raises the right forearm as a wrist gun (muzzle socket at the right hand), guard a right forearm block. The left forearm came out of the shape stage fused to the left hip pod, so every action uses the right arm.",
+  "guard_hand": "L",
+  "notes": "No visible weapon: melee is a right punch, shoot raises the right forearm as a wrist gun (muzzle socket at the right hand), guard a left forearm block. The left forearm came out of the shape stage welded to the left hip pod: the 96 welded triangles are cut so the arm swings free.",
   "yaw": 0,
   "bones": [],
   "origin": [
@@ -6648,7 +6657,17 @@
      0.27
     ]
    }
-  }
+  },
+  "cut": [
+   [
+    "forearm_L",
+    "thigh_L"
+   ],
+   [
+    "hand_L",
+    "thigh_L"
+   ]
+  ]
  },
  "cutworm": {
   "main_hand": "L",

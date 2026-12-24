@@ -633,7 +633,8 @@ if shot == 'arm':
            f'forearm_{shot_hand}': rot(f'forearm_{shot_hand}', pitch=-5),
            'chest': rot('chest', yaw=12 * SIDE[shot_hand])}
     kick = dict(aim)
-    kick[f'upperarm_{shot_hand}'] = rot(f'upperarm_{shot_hand}', pitch=-lift - 8, roll=-12 * SIDE[shot_hand])
+    # the chest rocks back 5 degrees with the shot; the arm gives a little so the barrel stays near level
+    kick[f'upperarm_{shot_hand}'] = rot(f'upperarm_{shot_hand}', pitch=-lift + spec.get('kick_dip', 3), roll=-12 * SIDE[shot_hand])
     kick['chest'] = rot('chest', yaw=12 * SIDE[shot_hand], pitch=-5)
     clip('shoot', [(1, {}), (7, aim), (10, kick, 0, 0.02), (14, aim), (21, {})], False)
 elif shot == 'mount':
@@ -661,7 +662,7 @@ else:
     clip('shoot', [(1, {}), (6, up, -0.01, 0.015), (10, stab, -0.03, -0.045), (14, stab, -0.03, -0.045), (21, {})], False)
 
 # hit: knocked back and recover (0.45 s, once)
-clip('hit', [(1, {}), (4, {'chest': rot('chest', pitch=-16, roll=6), 'head': rot('head', pitch=-10),
+clip('hit', [(1, {}), (4, {'chest': rot('chest', pitch=-12, roll=6), 'head': rot('head', pitch=6),
                            'upperarm_L': rot('upperarm_L', pitch=20), 'upperarm_R': rot('upperarm_R', pitch=20)}, 0, 0.03),
              (14, {})], False)
 
@@ -723,6 +724,54 @@ for m in body.data.materials:
         if bsdf:
             bsdf.inputs['Metallic'].default_value = 0.0
             bsdf.inputs['Roughness'].default_value = 0.5
+# Texture retouch, from the table:  "retouch": {"dehighlight": 0.42, "regreen": ["shield_L"]}
+#   dehighlight: the paint stage bakes cool white glare into the map; texels brighter than this and not warm (bone and
+#                brass are warm) are repainted in the map's own median armour colour, keeping a little of their shading.
+#   regreen:     on triangles carried by these bones, dark warm texels (a brown the paint stage invented for a face
+#                the concept never showed) take the armour colour too; bright warm texels (bone trim) are kept.
+if spec.get('retouch'):
+    from PIL import Image as _PIm, ImageDraw as _PDraw
+    rt = spec['retouch']
+    img = next(i for i in bpy.data.images if i.size[0] >= 64)
+    w, hgt = img.size
+    px = np.empty(w * hgt * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(hgt, w, 4)
+    rgb = px[:, :, :3]
+    lum = rgb.mean(2)
+    warm = rgb[:, :, 0] - rgb[:, :, 2]
+    armour = (rgb[:, :, 1] > rgb[:, :, 0]) & (lum > 0.12) & (lum < 0.4)
+    base = np.median(rgb[armour], axis=0)
+    done = {}
+    if rt.get('dehighlight'):
+        th = rt['dehighlight']
+        m = (lum > th) & (warm < 0.05)
+        soft = np.clip((lum - th) / 0.08, 0, 1)[m][:, None]
+        shade = (0.95 + 0.5 * np.clip(lum[m] - th, 0, 0.5))[:, None]
+        rgb[m] = rgb[m] * (1 - soft) + base[None] * shade * soft
+        done['dehighlight'] = int(m.sum())
+    if rt.get('regreen'):
+        me_ = body.data
+        gi = {body.vertex_groups[n].index for n in rt['regreen']}
+        top = np.array([max(vv.groups, key=lambda g: g.weight).group if vv.groups else -1 for vv in me_.vertices])
+        uvl = me_.uv_layers.active.data
+        mask = _PIm.new('L', (w, hgt), 0)
+        dr = _PDraw.Draw(mask)
+        for poly in me_.polygons:
+            if all(top[vi] in gi for vi in poly.vertices):
+                dr.polygon([(uvl[li].uv[0] * w, uvl[li].uv[1] * hgt) for li in poly.loop_indices], fill=255, outline=255)
+        m = (np.asarray(mask) > 0) & (warm > 0.02) & (lum < 0.4) & (lum > 0.02)
+        rgb[m] = base[None] * (lum[m] / base.mean())[:, None] * 1.25
+        done['regreen'] = int(m.sum())
+    px[:, :, :3] = np.clip(rgb, 0, 1)
+    img.pixels.foreach_set(px.ravel())
+    img.filepath_raw = os.path.join(work, 'retouched.png')
+    img.file_format = 'PNG'
+    img.save()
+    if img.packed_file:                      # the exporter would write the studio's packed original otherwise
+        img.unpack(method='REMOVE')
+    img.reload()
+    print(f'retouch: {done}, armour colour {np.round(base, 3).tolist()}', flush=True)
 # the studio's mesh carries the path of a temporary file in its custom properties: never export it (privacy)
 for holder in (body, body.data):
     for prop in list(holder.keys()):

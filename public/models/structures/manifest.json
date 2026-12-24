@@ -268,7 +268,7 @@
    },
    "triangles": 24000,
    "notes": "Square bunker, four twin turrets on the roof corners around the central emitter (socket `emitter`). Symmetric front to back, so the same file serves both sides. turret_0 and turret_1 are the field-side pair.",
-   "bytes": 1822476,
+   "bytes": 1854492,
    "damagedTextureBytes": 325088
   },
   "concord-carrier": {
@@ -631,7 +631,7 @@
    },
    "triangles": 34570,
    "notes": "Hovers on every map (no gear node): the display stand is removed and the hull floats 5 units up. Bow toward +Z, engines toward -Z, broadside to the field. catapult_* runs along the drawn flight deck (toward the bow); launch_*_0 / _1 cross the hull toward the field at z = -22 / +22 (the lane centres). gunport_* are fixed hull guns.",
-   "bytes": 2807420,
+   "bytes": 2863572,
    "damagedTextureBytes": 813967
   },
   "dominion-bastion": {
@@ -899,7 +899,7 @@
    },
    "triangles": 24000,
    "notes": "Square bunker turned so the roof howitzer (turret_2, barrel raised about 25 degrees) points at the field. Four single-barrel dome turrets on the roof corners; turret_0 and turret_1 are the field-side pair. Mirror it by a half turn for the other side.",
-   "bytes": 1798776,
+   "bytes": 1836120,
    "damagedTextureBytes": 298241
   },
   "dominion-carrier": {
@@ -1215,7 +1215,7 @@
    "hullUnderside": 2.64,
    "triangles": 40000,
    "notes": "Tracked land carrier, broadside to the field: prow and deck ramp toward +Z, engine stacks toward -Z. `gear` is the four track units: hide it on orbital maps and light thruster_*. Sized 56 across the lanes (it does not reach the lane rails like the old block hull) and 43 deep: place it by its bounds, front edge on the field line. catapult_* runs along the drawn deck stripe; launch_*_0 / _1 cross the hull toward the field at z = -22 / +22. aa_* are fixed twin guns pointing up.",
-   "bytes": 3299312,
+   "bytes": 3417312,
    "damagedTextureBytes": 979893
   },
   "league-bastion": {
@@ -1412,7 +1412,7 @@
    },
    "triangles": 24000,
    "notes": "Square bunker turned so the long roof cannon (turret_0) points at the field; the cannon overhangs the footprint by about 1.5. turret_1 is the rocket pod behind it. Mirror it by a half turn for the other side.",
-   "bytes": 1815296,
+   "bytes": 1848436,
    "damagedTextureBytes": 294118
   },
   "league-carrier": {
@@ -1699,7 +1699,7 @@
    "hullUnderside": 6.91,
    "triangles": 40684,
    "notes": "Bow toward +Z, engines toward -Z, broadside to the field. `gear` is the leg cradle: hide it on orbital maps and light thruster_*; the hull then floats 6.9 above the origin, so lower it if wanted. turret_1 was generated without a barrel: it wears a copy of turret_0 (dome and barrel) over its own base, pointing at the bow at rest. gunport_0 is the fixed hull cannon pointing at the bow.",
-   "bytes": 3233252,
+   "bytes": 3346976,
    "damagedTextureBytes": 870397
   }
  }

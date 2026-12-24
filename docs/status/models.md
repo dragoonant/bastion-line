@@ -318,12 +318,12 @@ half-health texture; then the collapse set pulled apart).
 
 | id | GLB | damaged map | triangles | size x / height / z | chunks | turrets | hideable gear |
 |---|---|---|---|---|---|---|---|
-| concord-bastion | 1.82 MB | 0.33 MB | 24000 | 14.6 / 7.8 / 16.0 | 8 | 4 twin | none |
-| dominion-bastion | 1.80 MB | 0.30 MB | 24000 | 16.0 / 8.7 / 14.6 | 8 | 4 single + howitzer | none |
-| league-bastion | 1.82 MB | 0.29 MB | 24000 | 16.0 / 9.1 / 13.3 | 8 | cannon + rocket pod | none |
-| concord-carrier | 2.81 MB | 0.81 MB | 34570 | 33.0 / 36.0 / 81.0 | 6 | 6 | none (hovers, stand removed) |
-| dominion-carrier | 3.30 MB | 0.98 MB | 40000 | 43.2 / 26.0 / 56.0 | 6 | 4 | `gear` = four track units |
-| league-carrier | 3.19 MB | 0.86 MB | 40000 | 33.0 / 34.9 / 74.4 | 6 | 3 | `gear` = leg cradle |
+| concord-bastion | 1.85 MB | 0.33 MB | 24000 | 14.6 / 7.8 / 16.0 | 8 | 4 twin | none |
+| dominion-bastion | 1.84 MB | 0.30 MB | 24000 | 16.0 / 8.7 / 14.6 | 8 | 4 single + howitzer | none |
+| league-bastion | 1.85 MB | 0.29 MB | 24000 | 16.0 / 9.1 / 13.3 | 8 | cannon + rocket pod | none |
+| concord-carrier | 2.86 MB | 0.81 MB | 34570 | 33.0 / 36.0 / 81.0 | 6 | 6 | none (hovers, stand removed) |
+| dominion-carrier | 3.42 MB | 0.98 MB | 40000 | 43.2 / 26.0 / 56.0 | 6 | 4 | `gear` = four track units |
+| league-carrier | 3.35 MB | 0.87 MB | 40684 | 33.0 / 34.9 / 74.4 | 6 | 3 | `gear` = leg cradle |
 
 Sizes were set against the procedural structures in `src/scene/structures.ts` and `src/scene/util.ts`:
 Bastion footprint 16 units (the old octagon at `BASTION_SCALE`), Carrier at most 83 across the two lanes
@@ -382,3 +382,32 @@ pointing at the field). Bastions carry `core` plus `emitter` (Concord) or `dome`
 - The Concord Carrier floats 5 units up with its stand deleted; on the League Carrier with `gear` hidden
   the hull bottom is 6.9 above the origin (`hullUnderside`).
 - Dominion Carrier does not span both lanes (56 of 83 units); see the size note above.
+
+## Fix pass (2026-12-23)
+
+No studio runs: every fix is in the rig table or the scripts, then a rebake (`bash tools/rig/bake.sh <ids>`).
+
+- **weasel, forearm welded to the hip pod: fixed.** `"cut": [["forearm_L","thigh_L"],["hand_L","thigh_L"]]` removes
+  the 92 welded triangles, so the left arm swings free and `guard` is a left forearm block again (`guardHand` is now
+  `L` in the manifest). A speck of two or three loose triangles floats by the forearm in `guard`; not visible at
+  game size. Images: `weasel-guard.png`, `weasel-overview-front.png`, `weasel-walk.png`.
+- **rampart, white glare baked into the texture: fixed in the map.** New table option
+  `"retouch": {"dehighlight": 0.42, "regreen": ["shield_L"]}`: cool white texels (the paint stage's glare, about
+  26,000 texels on the shield face, chest, shoulders and back) are repainted in the map's own median armour green;
+  warm texels (bone trim, brass) are kept. On the shield bone the brown the paint stage invented for the shield's
+  inner face is turned to the same green. Image: `rampart-turnaround.png`. The chest chevron came out cool white in
+  the paint, so it went with the glare. The scene's tone-down (`ALBEDO_CAP` for rampart in
+  `src/scene/rigs/glbProvider.ts`) is no longer needed.
+- **Clips, all 24 rebaked:** `shoot` (arm type) no longer throws the barrel up at the recoil frame: the arm gives
+  3 degrees while the chest rocks back 5 (`kick_dip` in the table to tune one chassis); kestrel-zero's aim was also
+  lowered (`aim_lift` 31). `hit` keeps the head level (chest back 12 degrees, chin tucked 6) instead of tipping the
+  crest flat. `fly`: mistral and flint sweep the rifle arm further back (`fly_sweep` 66) so the rifle trails;
+  gimlet holds the lance forward and low (`fly_sweep` -8) instead of swinging it to vertical.
+- **Exporter bug found and fixed in both pipelines:** a texture edited in Blender was saved beside the model but the
+  export still wrote the studio's packed original. `rig_machine.py` and `build_structure.py` now unpack the original
+  first. For the six structures this means the colour match to the concept (gain 1.2 to 1.45) had not reached the
+  GLBs: they were darker than their own damaged maps. All six were rebuilt; the base maps now match.
+
+Still open: barbican and jackal shoulder guns do not elevate; auger and deepbore drills do not spin (spin the
+`drill` node in the client); short arms under large shoulder armour; gannet's rigid wing binders.
+

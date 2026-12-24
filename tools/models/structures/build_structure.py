@@ -351,6 +351,9 @@ img.pixels.foreach_set(px.ravel())
 img.filepath_raw = os.path.join(work, 'base_matched.png')
 img.file_format = 'PNG'
 img.save()
+if img.packed_file:                          # the exporter would write the studio's packed original otherwise
+    img.unpack(method='REMOVE')
+img.reload()
 print(f'texture gain {gain:.2f} (concept mean {want:.2f}, painted {have:.2f})', flush=True)
 size = float(max(np.ptp(v, axis=0)))
 dmg = spec.get('damage', {})
