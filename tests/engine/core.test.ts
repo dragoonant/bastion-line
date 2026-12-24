@@ -36,7 +36,7 @@ describe('engine contract', () => {
     const s = mk()
     expect(query.supply(s, 'A')).toBe(15)
     expect(query.launchCost(s, 'A', 0)).toBe(4)
-    expect(query.timeLeft(s)).toBe(240)
+    expect(query.timeLeft(s)).toBe(180)
     expect(query.gauge(s, 'A')).toBe(100)
     expect(query.surge(s)).toBe(false)
     expect(query.cardText(s, 'FR1')).toBeTruthy()
@@ -80,15 +80,15 @@ describe('engine contract', () => {
 })
 
 describe('time, victory and field', () => {
-  it('TIME-1 a match lasts 240 s of clock and timeLeft counts down', () => {
+  it('TIME-1 a match lasts 180 s of clock and timeLeft counts down', () => {
     let s = mk(); s = run(s, 100).state
-    expect(query.timeLeft(s)).toBe(230)
-    s = run(s, 2300).state
+    expect(query.timeLeft(s)).toBe(170)
+    s = run(s, 1700).state
     expect(s.ended).not.toBeNull()
-    expect(s.clock).toBe(2400)
+    expect(s.clock).toBe(1800)
   })
   it('TIME-2 Surge starts at 60 s left, at half a Carrier, or when a side loses both Bastions', () => {
-    let s = mk(); s = run(s, 1799).state
+    let s = mk(); s = run(s, 1199).state
     expect(s.surge).toBe(false)
     s = run(s, 3).state
     expect(s.surge).toBe(true)

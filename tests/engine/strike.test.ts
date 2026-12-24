@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { query } from '../../src/engine'
 import type { GameEvent, State } from '../../src/engine'
 import { checkCommand } from '../../src/engine/commands'
+import { dealDamage } from '../../src/engine/effects'
+import { strikeAmount } from '../../src/engine/strike'
 import { SPEC_PINS } from '../fixtures/cards'
 import { A, B, duelOf, ev, put, run, seg, swap } from '../helpers'
 
@@ -19,10 +21,10 @@ const duel = (): State => { const s = arena(); put(s, 'A', 3, { x: 50, lane: 0 }
 const strike = (timing: 'miss' | 'good' | 'perfect' = 'good') => A({ type: 'strike', slot: 3, timing })
 
 describe('strikes', () => {
-  it('STRIKE-1 one shared gauge in segments: +1 per 20 s of clock, capped at 5, fractions allowed', () => {
+  it('STRIKE-1 one shared gauge in segments: +1 per 12 s of clock, capped at 5, fractions allowed', () => {
     const s = arena()
     expect(query.strikeGauge(s, 'A')).toMatchObject({ segments: 0, whole: 0, max: 5 })
-    expect(query.strikeGauge(run(s, 200).state, 'A').segments).toBeCloseTo(1, 1)
+    expect(query.strikeGauge(run(s, 120).state, 'A').segments).toBeCloseTo(1, 1)
     expect(query.strikeGauge(run(s, 2300).state, 'A').segments).toBe(5)
     s.sides.A.strike = 2500
     expect(query.strikeGauge(s, 'A')).toMatchObject({ segments: 2.5, whole: 2 })
@@ -91,7 +93,7 @@ describe('strikes', () => {
     h = run(h, 1, [A({ type: 'strike', slot: 2, timing: 'good' })]).state
     expect(h.queue.length + (h.hold ? 1 : 0)).toBeGreaterThanOrEqual(1)
   })
-  it('STRIKE-6 damage = power x 0.25 x attack timing x brace x role x strike buffs, areaShare 0.8 off the lock', () => {
+  it('STRIKE-6 damage = power x 0.325 x attack timing x brace x role x strike buffs, areaShare 0.8 off the lock', () => {
     const amt = (timing: 'miss' | 'good' | 'perfect', brace?: 'miss' | 'good' | 'perfect'): number => {
       const s = duel(); let r = run(s, 1, [strike(timing)])
       if (brace) r = run(r.state, 1, [B({ type: 'brace', timing: brace })])
@@ -99,7 +101,7 @@ describe('strikes', () => {
       return (ev(r.events, 'strike')[0]!.targets as { amount: number }[])[0]!.amount
     }
     const base = amt('miss')
-    expect(base).toBe(Math.round(2000 * 0.25 * 1 * 1 * 1))
+    expect(base).toBe(Math.round(2000 * 0.325 * 1 * 1 * 1))
     expect(amt('good') / base).toBeCloseTo(1.1, 2); expect(amt('perfect') / base).toBeCloseTo(1.3, 2)
     expect(amt('miss', 'perfect') / base).toBeCloseTo(0.7, 2); expect(amt('miss', 'good') / base).toBeCloseTo(0.9, 2); expect(amt('miss', 'miss')).toBe(base)
     const s = arena(); put(s, 'A', 3, { x: 50, lane: 0 }); put(s, 'B', 2, { x: 54, lane: 0 }); put(s, 'B', 3, { x: 56, lane: 0 }); seg(s, 'A', 5)
@@ -115,7 +117,7 @@ describe('strikes', () => {
     const t = duelOf([['FR7', 'FO1'], ...DECK.slice(1)], DECK, calm); put(t, 'A', 0, { x: 50, lane: 0 }); put(t, 'B', 2, { x: 54, lane: 0 }); seg(t, 'A', 5)
     const tr = run(run(t, 3).state, 25, [A({ type: 'strike', slot: 0, timing: 'good' })])
     expect(tr.state.sides.A.sorties[0]!.transformed).toBe(true)
-    const g = (kills: number): number => { const k = duelOf([['FR8', 'FO1'], ...DECK.slice(1)], DECK, calm); put(k, 'A', 0, { x: 50, lane: 0 }); put(k, 'B', 2, { x: 54, lane: 0 }); k.sides.A.sorties[0]!.kills = kills; seg(k, 'A', 5); const rr = run(run(k, 3).state, 25, [A({ type: 'strike', slot: 0, timing: 'miss' })]); return (ev(rr.events, 'strike')[0]!.targets as { amount: number }[])[0]!.amount }
+    const g = (kills: number): number => { const k = duelOf([['FR8', 'FO1'], ...DECK.slice(1)], DECK, calm); put(k, 'A', 0, { x: 50, lane: 0 }); put(k, 'B', 2, { x: 54, lane: 0 }); k.sides.A.sorties[0]!.kills = kills; k.sides.B.sorties[2]!.hp = 99999; seg(k, 'A', 5); const rr = run(run(k, 3).state, 25, [A({ type: 'strike', slot: 0, timing: 'miss' })]); return (ev(rr.events, 'strike')[0]!.targets as { amount: number }[])[0]!.amount }
     expect(g(3)).toBeGreaterThan(g(0))
   })
   it('STRIKE-8 a queued Strike whose user is downed is wasted with half its segments refunded', () => {
@@ -137,5 +139,25 @@ describe('strikes', () => {
     expect(b.hold!.brace).toBe('good')
     expect(checkCommand(b, 'B', { type: 'brace', timing: 'good' })).toBe('nothing to brace')
     expect(hitAmounts([])).toEqual([])
+  })
+})
+
+describe('D27 arcade tuning', () => {
+  it('GAUGE-1 Bastions weigh 30 each and the Carrier 40 of the gauge', () => {
+    const s = arena()
+    expect(query.gauge(s, 'B')).toBe(100)
+    s.sides.B.carrier.hp = 0; expect(query.gauge(s, 'B')).toBe(60)
+    s.sides.B.bastions[0].hp = 0; expect(query.gauge(s, 'B')).toBe(30)
+  })
+  it('FIELD-4b a covered Carrier takes carrier.coverMult of damage that reaches it', () => {
+    const s = arena(); const c = s.sides.B.carrier
+    const before = c.hp
+    const ev0: unknown[] = []
+    const lost = dealDamage(s, ev0 as GameEvent[], { kind: 'carrier', side: 'B' }, 1000, null)
+    expect(lost).toBe(Math.round(1000 * 0.2)); expect(c.hp).toBe(before - lost)
+  })
+  it('STRIKE-11 a Strike on a structure deals strike.structureMult more than on a unit', () => {
+    const s = arena()
+    expect(strikeAmount(s, 'A', 0, 'miss', null, { kind: 'bastion', side: 'B', lane: 0 }, true) / strikeAmount(s, 'A', 0, 'miss', null, { kind: 'sortie', side: 'B', slot: 0 }, true)).toBeGreaterThan(1.4)
   })
 })

@@ -21,8 +21,12 @@ export function strikeTargets(s: State, side: Side, slot: number): StrikeTargets
   const rad = st.radius ?? tn(s, 'strike.radius')
   const d = dirOf(side)
   const inLane = (lo: number, hi: number): TargetRef[] => enemiesIn(s, side, u.lane, lo, hi, u).filter((t) => okX(refX(s, t)))
-  const structLock = (len: number, from: number): TargetRef[] =>
-    lock && (lock.kind === 'bastion' || lock.kind === 'carrier') && lockOk && Math.abs(refX(s, lock) - from) <= len ? [lock] : []
+  // FIELD-4b: an area that reaches a Carrier still covered by its Bastions hits it at carrier.coverMult
+  const structLock = (len: number, from: number): TargetRef[] => {
+    if (!(lock && (lock.kind === 'bastion' || lock.kind === 'carrier') && lockOk && Math.abs(refX(s, lock) - from) <= len)) return []
+    const c: TargetRef = { kind: 'carrier', side: lock.side }
+    return lock.kind === 'bastion' && s.sides[lock.side].carrier.hp > 0 && Math.abs(refX(s, c) - from) <= len ? [lock, c] : [lock]
+  }
   switch (st.shape) {
     case 'single': return lockOk ? { lock, targets: [lock!] } : null
     case 'areaTarget': {
@@ -50,6 +54,6 @@ export function strikeAmount(s: State, side: Side, slot: number, timing: Timing,
   const fx = st.effects ?? []
   if (fx.some((e) => e.type === 'aptitudePower')) { const rank = ['C', 'B', 'A', 'S'].indexOf(u.def.apt); p *= 1 + (rank - 1) * tn(s, 'strike.aptRank') }
   if (fx.some((e) => e.type === 'killGrowth')) p *= Math.pow(tn(s, 'tier.small'), Math.min(u.kills, tn(s, 'strike.killGrowthMax')))
-  const raw = p * tn(s, `strike.timing.${timing}`) * tn(s, `strike.brace.${brace ?? 'none'}`) * roleMult(s, u.def.doctrine, target) * buffMult(s, u, 'strikePower') * (isLock ? 1 : tn(s, 'strike.areaShare'))
+  const raw = p * tn(s, `strike.timing.${timing}`) * tn(s, `strike.brace.${brace ?? 'none'}`) * roleMult(s, u.def.doctrine, target) * (target.kind === 'bastion' || target.kind === 'carrier' ? tn(s, 'strike.structureMult') : 1) * buffMult(s, u, 'strikePower') * (isLock ? 1 : tn(s, 'strike.areaShare'))
   return Math.max(tn(s, 'damage.min'), Math.round(raw))
 }

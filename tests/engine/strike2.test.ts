@@ -5,7 +5,7 @@ import { fixtureSetup } from '../fixtures/cards'
 import { A, B, duelOf, ev, mk, put, run, seg, sup } from '../helpers'
 
 const DECK: [string, string][] = [['FR9', 'FO2'], ['FR6', 'FO1'], ['FR3', 'FO4'], ['FR2', 'FO10'], ['FR4', 'FO3']]
-const staged = () => { const s = duelOf(DECK, DECK); put(s, 'A', 3, { x: 50, lane: 0 }); put(s, 'B', 0, { x: 54, lane: 0 }); seg(s, 'A', 5); return run(s, 1).state }
+const staged = () => { const s = duelOf(DECK, DECK); put(s, 'A', 3, { x: 50, lane: 0 }); put(s, 'B', 0, { x: 54, lane: 0 }); s.sides.B.sorties[0]!.hp = 99999; seg(s, 'A', 5); return run(s, 1).state }
 
 describe('two-phase Strike, view, concede, handicap, sound events', () => {
   it('STRIKE-10 a Strike declared without a timing waits for strikeTiming and brace inside the window, resolves when both are in, and a missing input is mistimed / unbraced', () => {

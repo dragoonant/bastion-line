@@ -64,7 +64,8 @@ export function dealDamage(s: State, ev: GameEvent[], ref: TargetRef, amount: nu
     return lost
   }
   const c = sd.carrier
-  if (c.hp <= 0 || !carrierOpen(s, ref.side)) return 0
+  if (c.hp <= 0) return 0
+  if (!carrierOpen(s, ref.side)) dmg = Math.round(dmg * tn(s, 'carrier.coverMult'))
   const lost = Math.min(c.hp, Math.max(0, dmg))
   c.hp -= lost; c.taken += lost
   if (lost > 0) ev.push({ type: 'structureHit', tick: s.tick, source: src, target: ref, amount: lost, hp: c.hp, raw: amount, guarded: isG })

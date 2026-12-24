@@ -248,8 +248,8 @@ export function oneSided(s: State, side: Side, u: Sortie): boolean {
 }
 
 export function gaugePct(s: State, side: Side): number {
-  const sd = s.sides[side]
-  const cur = sd.bastions[0].hp + sd.bastions[1].hp + sd.carrier.hp
-  const max = sd.bastions[0].max + sd.bastions[1].max + sd.carrier.max
-  return Math.round((cur / max) * 1000) / 10
+  // GAUGE-1: Bastions and Carrier weigh gauge.bastion / gauge.bastion / gauge.carrier of the whole
+  const sd = s.sides[side], wb = tn(s, 'gauge.bastion'), wc = tn(s, 'gauge.carrier')
+  const cur = wb * (sd.bastions[0].hp / sd.bastions[0].max + sd.bastions[1].hp / sd.bastions[1].max) + wc * (sd.carrier.hp / sd.carrier.max)
+  return Math.round((cur / (2 * wb + wc)) * 1000) / 10
 }
