@@ -118,8 +118,8 @@
       "env": "storm",
       "handicap": {
         "level": "easy",
-        "supplyPct": 270,
-        "hullPct": 185
+        "supplyPct": 200,
+        "hullPct": 150
       },
       "deck": {
         "sorties": [
@@ -206,8 +206,8 @@
       "env": "orbit",
       "handicap": {
         "level": "normal",
-        "supplyPct": 230,
-        "hullPct": 165
+        "supplyPct": 200,
+        "hullPct": 150
       },
       "deck": {
         "sorties": [
