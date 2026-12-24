@@ -31,6 +31,8 @@ export interface RigModel {
   finish?(): void
   /** anime pose layer: 1 = on, 0 = off (a signature film poses its own bones) */
   setAnime?(k: number): void
+  /** dash / launch / jump flight: the deeper lean is allowed */
+  setDash?(on: boolean): void
   /** 0..1 while the weapon sweeps fast: the unit draws a smear ribbon behind the muzzle */
   readonly smear?: number
   /** locomotion: true while the machine is travelling (fly clip), false when holding (idle clip) */
@@ -38,7 +40,7 @@ export interface RigModel {
   clipDuration?(clip: 'shoot' | 'melee' | 'guard'): number
   setLocomotion?(moving: boolean): void
   /** one-shot clips that return to the base loop; 'destroyed' stays */
-  play?(clip: 'shoot' | 'melee' | 'hit' | 'jump' | 'guard' | 'destroyed'): void
+  play?(clip: 'shoot' | 'melee' | 'hit' | 'jump' | 'guard' | 'destroyed' | 'land'): void
 }
 
 export interface ModelProvider {

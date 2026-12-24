@@ -3,7 +3,7 @@
 import sys, glob, os
 from PIL import Image
 d = 'docs/status/scene/animation'
-cl = ['idle', 'run', 'melee', 'shoot', 'hit']
+cl = ['idle', 'run', 'dash', 'melee', 'shoot', 'hit', 'jump', 'land', 'down']
 for c in (sys.argv[1:] or sorted({os.path.basename(f).split('-')[1] for f in glob.glob(d + '/motion-*-*-0.png')})):
     rows = []
     for k in cl:

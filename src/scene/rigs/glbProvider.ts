@@ -158,15 +158,16 @@ function buildGlbModel(src: Loaded, chassis: string, faction: Faction, seed?: st
       // top of the mixer's pose (the signature films' hand-posed legs, the drill spin) would then pile up frame after frame:
       // the legs of the Shield Bash run reached 150+ degrees of hip swing and knees of -300. So every frame starts from the
       // pose the mixer itself left, not from what the layers did to it.
-      if (!dead) restorePose()
+      restorePose()
       mixer.update(dt)
       if (drill) { spinBoost = Math.max(0, spinBoost - dt); spinV = (cur === A.melee || cur === A.shoot ? 34 : moving ? 14 : 7) + spinBoost * 10; spin += spinV * dt; spinQ.setFromAxisAngle(spinAxis, spin); drill.quaternion.multiply(spinQ) }
       splitter.reapply()
-      if (!dead) { capturePose(); anime.update(dt) }
+      capturePose(); anime.update(dt)
     },
     get smear() { return anime.smear },
     setAnime(k: number) { anime.k = k },
-    finish() { if (!dead) enforceLimits(inst, rest) },
+    setDash(on: boolean) { anime.dash = on },
+    finish() { enforceLimits(inst, rest) },
     split: splitter.split,
     clipDuration(clip) { return A[clip]?.getClip().duration ?? 0.8 },
     setLocomotion(m: boolean) {
@@ -177,9 +178,10 @@ function buildGlbModel(src: Loaded, chassis: string, faction: Faction, seed?: st
     },
     play(clip) {
       if (dead) return
+      anime.trigger(clip === 'destroyed' ? 'down' : clip)
+      if (clip === 'land') return
       const a = A[clip]; if (!a) return
       if (clip === 'destroyed') dead = true
-      else anime.trigger(clip)
       if (drill && (clip === 'melee' || clip === 'shoot')) spinBoost = 0.9
       fadeTo(a, clip === 'hit' ? 0.05 : 0.08)
     },

@@ -99,6 +99,9 @@ export class UnitView {
   private windGlow = 0
   /** OVERDRIVE-1 team rush, 0..1 (smoothed by the runtime): thrusters flare, the machine trails light */
   boost = 0
+  /** pending thruster burst size (launch exit, dash start, jump, Strike wind-up); consumed by update */
+  burstQ = 0
+  private prevMuz = new THREE.Vector3(); private prevChest = new THREE.Vector3(); private havePrevM = false
   private boostT = 0
   private relocFade = 1
   private aimYaw = 0
@@ -174,7 +177,7 @@ export class UnitView {
   }
   startLeap(fx: Fx, toLane: Lane): void {
     this.model.play?.('jump')
-    this.leapT = 0; this.leapFrom = this.lane; this.leapTo = toLane; this.leapStart.copy(this.pos)
+    this.burstQ = 1.8; this.model.play?.('jump'); this.leapT = 0; this.leapFrom = this.lane; this.leapTo = toLane; this.leapStart.copy(this.pos)
     fx.ring(_v.set(this.pos.x, 0.2, this.pos.z), this.glowColor(), 2 * US, 9 * US, 0.5, 0.9)
     fx.sparks(_v.set(this.pos.x, 0.8, this.pos.z), 22, 1.0, 0.9, 0.7, 12, 0.6, 0.3)
     for (let i = 0; i < fx.n(10); i++) fx.smoke.emit({ x: this.pos.x + R.sym(3), y: 0.6, z: this.pos.z + R.sym(3), vx: R.sym(5), vy: R.range(1, 3), vz: R.sym(5), life: R.range(0.8, 1.4), size0: 2, size1: 6, r0: 0.5, g0: 0.45, b0: 0.4, a0: 0.4, drag: 1.5 })
@@ -199,6 +202,31 @@ export class UnitView {
   detach(): void { this.death?.debris.clear(); this.root.removeFromParent(); this.blob.removeFromParent() }
 
   /** the rush's trail: bright streams off every nozzle and sparks climbing around the chest */
+  /** thruster bursts on big moves and the afterimage ribbons: a streak behind the chest on dashes, one behind the weapon on cuts */
+  private motionFx(dt: number, fx: Fx): void {
+    void dt
+    if (this.burstQ > 0.01) {
+      const k = this.burstQ; this.burstQ = 0
+      const c = new THREE.Color(this.glowColor()), back = -dirOf(this.side)
+      for (const n of this.model.nozzles) {
+        n.getWorldPosition(_v)
+        fx.glow(_v, 3.2 * k, 0.5 + c.r * 0.5, 0.8 + c.g * 0.2, 1.2 + c.b * 0.3, 0.22, 0.9)
+        fx.sparks(_v, fx.n(10), 0.9, 0.85, 0.5, 14 * k, 0.45, 0.2)
+        fx.beam(_v.clone(), _v.clone().add(new THREE.Vector3(back * 5 * k, 0.3, 0)), c.r, c.g, c.b, 0.9 * k, 0.28)
+      }
+    }
+    const sm = this.model.smear ?? 0
+    const dashing = this.leapT >= 0 || this.boost > 0.3 || this.launchT >= 0 || this.flightT >= 0
+    this.model.muzzle.getWorldPosition(_w)
+    const ch = _w2.copy(this.pos); ch.y += 2
+    if (this.havePrevM) {
+      const col = new THREE.Color(this.glowColor())
+      if (sm > 0.3 && _w.distanceToSquared(this.prevMuz) > 0.04) fx.beam(this.prevMuz.clone(), _w.clone(), 1 + col.r * 0.3, 1, 1, 0.55, 0.22)
+      if (dashing && ch.distanceToSquared(this.prevChest) > 0.01) fx.beam(this.prevChest.clone(), ch.clone(), col.r, col.g, col.b, 1.1, 0.3)
+    }
+    this.prevMuz.copy(_w); this.prevChest.copy(ch); this.havePrevM = true
+  }
+
   private boostFx(dt: number, fx: Fx): void {
     this.boostT += dt
     if (Math.floor(this.boostT * 2.2) !== Math.floor((this.boostT - dt) * 2.2)) fx.ring(_v.set(this.pos.x, 0.25, this.pos.z), this.glowColor(), 2 * US, 8 * US, 0.55, 0.8 * this.boost)
@@ -227,7 +255,7 @@ export class UnitView {
 
   startLaunch(fx: Fx, lp?: { start: THREE.Vector3; end: THREE.Vector3 } | null): void {
     // appears on the carrier deck, thrown out along the rail
-    this.launchT = 0
+    this.launchT = 0; this.burstQ = 2.2; this.model.play?.('jump')
     const front = this.side === 'A' ? wx(0) : wx(100)
     if (lp) { this.launchFrom = lp.start.x; this.launchY = lp.start.y + 2.4 } else { this.launchFrom = front - dirOf(this.side) * 16; this.launchY = LAUNCH_Y }
     this.pos.x = this.launchFrom; this.pos.y = this.launchY
@@ -246,7 +274,7 @@ export class UnitView {
   startFlight(fx: Fx, eta: number, toX: number, toLat: number, lp?: { start: THREE.Vector3; end: THREE.Vector3 } | null): void {
     this.startLaunch(fx, lp)
     this.launchT = -1
-    this.flightT = 0; this.flightEta = Math.max(0.3, eta); this.recoverT = -1
+    this.burstQ = 1.4; this.model.play?.('jump'); this.flightT = 0; this.flightEta = Math.max(0.3, eta); this.recoverT = -1
     this.flightFrom.set(this.launchFrom, this.launchY, laneZ(this.lane))
     this.flightTo.set(wx(toX), HOVER, laneZ(this.lane) + toLat)
     this.lat = toLat; this.latTarget = toLat; this.latHint = toLat / LAT_REACH
@@ -326,7 +354,7 @@ export class UnitView {
       xw = _v.x; hoverY = _v.y; zOver = _v.z; launchBoost = 0.55 * (1 - k)
       if (R.next() < 0.6) fx.glow(this.pos, 3, 0.5, 0.9, 1.5, 0.1, 0.5)
       if (k >= 1) {
-        this.flightT = -1; this.recoverT = 0
+        this.flightT = -1; this.recoverT = 0; this.model.play?.('land')
         const gx = this.flightTo.x, gz = this.flightTo.z
         fx.ring(_v.set(gx, 0.25, gz), this.glowColor(), 2, 14, 0.55, 0.9); fx.ring(_v.set(gx, 0.25, gz), 0xffe0b0, 1, 8, 0.4, 0.7)
         fx.sparks(_v.set(gx, 0.8, gz), 20, 1.0, 0.85, 0.6, 12, 0.5, 0.2); fx.scorch(_v.set(gx, 0.1, gz), 3.5)
@@ -353,7 +381,7 @@ export class UnitView {
       if (R.next() < 0.7) fx.glow(this.chest, 3.5, 0.9, 0.8, 0.5, 0.18, 0.55)
       fx.smokeTrail(this.chest, 1.4, 0.9, 0.3)
       if (this.leapT >= LEAP_SECONDS) {
-        this.leapT = -1
+        this.leapT = -1; this.model.play?.('land')
         const gx = this.pos.x, gz = laneZ(this.leapTo)
         fx.explosion(_v.set(gx, 1.2, gz), 1.5); fx.ring(_v.set(gx, 0.2, gz), 0xffd8a0, 2, 20 * US * 0.7, 0.6, 0.9); fx.scorch(_v.set(gx, 0.1, gz), 6 * US * 0.7); fx.shake = Math.max(fx.shake, 0.55)
         fx.debrisSpray(_v.set(gx, 0.6, gz), 20, 1.0)
@@ -395,7 +423,9 @@ export class UnitView {
     if (this.flashV > this.prevFlash + 0.4) this.model.play?.('hit')
     this.prevFlash = this.flashV
     this.model.setLocomotion?.(speedN > 0.12 || this.state === 'moving')
+    this.model.setDash?.(this.leapT >= 0 || this.boost > 0.3 || this.launchT >= 0 || this.flightT >= 0)
     this.model.update?.(dt); this.model.finish?.()
+    this.motionFx(dt, fx)
     const thrust = clamp(speedN + launchBoost + 0.15 + (this.state === 'attacking' ? 0.1 : 0) + this.boost * 0.55, 0, 1.6)
     this.model.setThrust(thrust, time)
     this.windGlow = damp(this.windGlow, this.state === 'strikeWindup' ? 1 : 0, 6, dt)
@@ -491,4 +521,4 @@ const _bb = new THREE.Box3()
 const smoothS = (t: number) => t * t * (3 - 2 * t)
 const _cat = new THREE.Vector3()
 const HOVER = 1.3 * US, LAUNCH_Y = 7.5 * US
-const _chest = new THREE.Vector3(), _top = new THREE.Vector3(), _np = new THREE.Vector3(), _v = new THREE.Vector3()
+const _w = new THREE.Vector3(), _w2 = new THREE.Vector3(), _chest = new THREE.Vector3(), _top = new THREE.Vector3(), _np = new THREE.Vector3(), _v = new THREE.Vector3()

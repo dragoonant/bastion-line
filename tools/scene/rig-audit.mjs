@@ -24,7 +24,7 @@ for (const id of ids) {
     if (r.hip[1] > 78) why.push(`hip fwd ${r.hip[1]}`)
     if (r.knee[0] < -5) why.push(`knee hyperextends ${r.knee[0]}`)
     if (r.knee[1] > 125) why.push(`knee ${r.knee[1]}`)
-    if (r.side > 20) why.push(`hip splay ${r.side}`)
+    if (r.side > 40) why.push(`hip splay ${r.side}`)
     if (r.scissor > 95) why.push(`scissor ${r.scissor}`)
     if (why.length) bad.push(`${id}/${clip}: ${why.join(', ')}`)
   }

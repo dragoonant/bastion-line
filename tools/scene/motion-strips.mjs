@@ -11,7 +11,7 @@ const arg = (k, d) => { const i = a.indexOf(`--${k}`); return i >= 0 ? a[i + 1] 
 const url = arg('url', 'http://localhost:5310/battlefield.html')
 const chassis = arg('chassis', 'kestrel,redoubt,rampart,flint,albatross,mistral').split(',')
 const out = resolve(import.meta.dirname, '../../docs/status/scene/animation'); mkdirSync(out, { recursive: true })
-const clips = { melee: [0, 3, 6, 8, 10, 14, 20], shoot: [0, 2, 4, 7, 11, 16], hit: [0, 2, 4, 7, 11, 16], run: [0, 5, 10, 15, 20, 25], idle: [0, 12, 24, 36, 48, 60] }
+const clips = { melee: [0, 3, 6, 8, 10, 14, 20], shoot: [0, 2, 4, 7, 11, 16], hit: [0, 2, 4, 7, 11, 16], run: [0, 5, 10, 15, 20, 25], idle: [0, 12, 24, 36, 48, 60], dash: [0, 4, 8, 12, 16, 20], jump: [0, 4, 8, 12, 17, 22], land: [0, 2, 4, 7, 11, 16], down: [0, 3, 6, 10, 16, 24] }
 const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--ignore-gpu-blocklist'] })
 const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 })
 page.on('pageerror', (e) => console.log('PAGE ERROR', e.message))
@@ -25,9 +25,9 @@ for (const c of chassis) {
     await page.evaluate(([s, cl]) => {
       const u = [...window.__bl.rt.unitsDebug()].find((x) => x.chassis === s)
       u.model.setAnime?.(1)
-      if (cl === 'run') u.model.setLocomotion?.(true); else u.model.setLocomotion?.(false)
+      u.model.setDash?.(cl === 'dash'); if (cl === 'run' || cl === 'dash') u.model.setLocomotion?.(true); else u.model.setLocomotion?.(false)
       for (let i = 0; i < 20; i++) u.model.update(1 / 30)
-      if (cl !== 'run' && cl !== 'idle') u.model.play(cl)
+      if (cl === 'down') u.model.play('destroyed'); else if (cl !== 'run' && cl !== 'idle' && cl !== 'dash') u.model.play(cl)
     }, [c, clip])
     let at = 0
     for (let n = 0; n < frames.length; n++) {

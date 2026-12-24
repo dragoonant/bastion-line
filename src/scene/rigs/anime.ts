@@ -4,7 +4,7 @@
 // Runs after the mixer and before the joint limits (limits.ts), so nothing here can leave a plausible range.
 // Model frame: +X forward, +Y up, +Z lateral (the left side is +Z). Angles are degrees; the helpers name their sign.
 import * as THREE from 'three'
-import { rootQ } from './limits'
+import { rootQ, rootPos } from './limits'
 
 const D = Math.PI / 180
 const AX = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) }
@@ -22,7 +22,7 @@ const settle = (t: number, f = 11, z = 0.32): number => (t <= 0 ? 0 : 1 - Math.e
 /** a pulse: rises in `up` seconds, falls over `down` */
 const pulse = (t: number, up: number, down: number): number => (t < 0 ? 0 : t < up ? eOut(t / up) : Math.max(0, 1 - (t - up) / down))
 
-export type AnimeKind = 'melee' | 'shoot' | 'hit' | 'jump' | 'guard'
+export type AnimeKind = 'melee' | 'shoot' | 'hit' | 'jump' | 'guard' | 'land' | 'down'
 /** one pose, as the sums of the envelopes below; every field is a rotation in degrees unless said otherwise */
 interface Pose {
   torsoYaw: number; torsoPitch: number; torsoRoll: number
@@ -47,6 +47,9 @@ export class AnimeLayer {
   /** overall strength 0..1 (a signature film that poses its own bones turns the layer off) */
   k = 1
   moving = false
+  /** dash / launch / jump flight: the body may lean deep */
+  dash = false
+  private dashK = 0
   /** 0..1: the weapon is sweeping fast: the unit draws a smear ribbon behind the muzzle */
   smear = 0
   private t = 0
@@ -87,12 +90,15 @@ export class AnimeLayer {
     P.headRoll += -1.8 * sw * idle; P.headYaw += 3.0 * Math.sin(t * 0.8 + this.seed) * idle
     P.mArmOut += 2.5 * sw2 * idle; P.oArmOut += 2.5 * -sw2 * idle
     // ---- under thrust: lean into the run, arms swept back, legs trailing and fluttering ----
-    const mv = this.moveK
+    this.dashK += ((this.dash ? 1 : 0) - this.dashK) * (1 - Math.exp(-12 * dt))
+    const mv = this.moveK, dk = this.dashK
     const fl = Math.sin(t * 9.5 + this.seed)
     P.torsoPitch += 4 * mv; P.headPitch -= 3 * mv
     P.mArmPitch -= 22 * mv; P.oArmPitch -= 22 * mv; P.mFore += 20 * mv; P.oFore += 20 * mv
-    P.hip -= (6 + 4 * fl) * mv; P.knee += (6 - 4 * fl) * mv
+    P.hip += (16 - 4 * fl) * mv; P.knee -= (14 - 4 * fl) * mv
     P.torsoRoll += 3 * fl * mv
+    // the dash: a stretched streak, the arms flung back, the legs trailing together, the head tucked down
+    P.torsoPitch += 20 * dk; P.mArmPitch -= 30 * dk; P.oArmPitch -= 30 * dk; P.mFore += 25 * dk; P.oFore += 25 * dk; P.hip -= 4 * dk; P.knee += 6 * dk; P.headPitch += 10 * dk
     // ---- the one-shots ----
     let smear = 0
     for (const e of this.ev) {
@@ -144,6 +150,22 @@ export class AnimeLayer {
           P.hip += -14 * up + 30 * sq; P.knee += 16 * up + 55 * sq; P.headPitch += -8 * up + 10 * sq
           break
         }
+        case 'land': {
+          // touchdown: a deep squat that bounces, arms thrown wide for balance, then straighten
+          const sq = Math.exp(-u * 5.5) * Math.cos(u * 12 - 0.2) ; const wide = Math.exp(-u * 4)
+          const s0 = u < 0.08 ? u / 0.08 : 1
+          P.hip += 44 * sq * s0; P.knee += 82 * sq * s0; P.torsoPitch += 20 * sq * s0; P.headPitch += -8 * sq
+          P.mArmOut += 40 * wide; P.oArmOut += 40 * wide; P.mArmPitch += 24 * sq; P.oArmPitch += 24 * sq
+          break
+        }
+        case 'down': {
+          // knocked out of the sky: the head snaps back, the arms fling wide, the legs kick and curl, ringing out
+          const f = Math.exp(-u * 3.2), r = Math.sin(u * 14)
+          P.torsoPitch += -34 * f; P.torsoRoll += 22 * f * r; P.headPitch += -26 * f; P.headRoll += 18 * f * Math.cos(u * 11)
+          P.mArmOut += 70 * f; P.oArmOut += 70 * f; P.mArmPitch += -50 * f; P.oArmPitch += -30 * f * (1 + r * 0.4)
+          P.hip += 30 * f * (1 + r * 0.5); P.knee += 50 * f
+          break
+        }
         case 'guard': {
           const g = pulse(u, 0.1, 0.6)
           P.torsoPitch += 8 * g; P.hip += 12 * g; P.knee += 24 * g; P.oArmPitch += 22 * g; P.oFore += 40 * g
@@ -166,9 +188,21 @@ export class AnimeLayer {
     P.headPitch += this.lag * 40; P.torsoRoll += this.lagSide * 25
 
     this.apply(P, this.k)
+    this.capLean()
     // the weapon and the shield swing a little on their own after the arm
     const lagW = this.lag * 55 + 5 * Math.sin(this.t * 7 + this.seed) * this.moveK
     for (const n of ['weapon_L', 'weapon_R', 'shield_L']) turn(this.root, this.b[n], AX.z, lagW * D * this.k)
+  }
+
+  /** hold the forward lean of the spine (pelvis to head) under a cap by turning the pelvis back: a lane skate leans at most 35
+   *  degrees with the thrusters doing the work, only a dash may go deeper */
+  private capLean(): void {
+    const pel = this.b.pelvis, hd = this.b.head
+    if (!pel || !pel.parent || !hd) return
+    const a = rootPos(pel, this.root, _p).clone(), c = rootPos(hd, this.root, _p)
+    const pitch = Math.atan2(c.x - a.x, c.y - a.y) / D
+    const cap = 34 + 18 * this.dashK
+    if (pitch > cap) turn(this.root, pel, AX.z, (pitch - cap) * D * this.k)
   }
 
   private apply(P: Pose, k: number): void {

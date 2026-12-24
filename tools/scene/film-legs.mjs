@@ -1,6 +1,6 @@
 // Leg joint angles (degrees) of the striking machine through a signature film: hip, sideways splay and knee for each leg.
 //   node tools/scene/film-legs.mjs --sig redoubt [--url http://localhost:5310/battlefield.html] [--step 6] [--max 9]
-// Flags every sample where a hip leaves -62..78, a knee leaves 0..125, or the legs scissor wider than 110 degrees.
+// Flags every sample where a hip leaves -62..78, a knee leaves 0..135 (the limiter holds the shin at 125 plus the thigh fold), or the legs scissor wider than 110 degrees.
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
@@ -28,7 +28,7 @@ for (let i = 0; i < 700; i++) {
     const r = await read()
     if (r?.L && r?.R) {
       const why = []
-      for (const [s, m] of [['L', r.L], ['R', r.R]]) { if (m[0] < -62 || m[0] > 78) why.push(`${s} hip ${m[0]}`); if (m[2] < -5 || m[2] > 125) why.push(`${s} knee ${m[2]}`) }
+      for (const [s, m] of [['L', r.L], ['R', r.R]]) { if (m[0] < -62 || m[0] > 78) why.push(`${s} hip ${m[0]}`); if (m[2] < -5 || m[2] > 135) why.push(`${s} knee ${m[2]}`) }
       if (Math.abs(r.L[0] - r.R[0]) > 110) why.push(`scissor ${Math.abs(r.L[0] - r.R[0])}`)
       if (why.length) bad++
       console.log(`t=${sh.t.toFixed(2)} L hip/splay/knee ${r.L}  R ${r.R}  ${why.join(', ')}`)

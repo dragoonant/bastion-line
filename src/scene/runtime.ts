@@ -1167,7 +1167,7 @@ export class SceneRuntime implements Director {
     const from = su ? su.muzzleWorld(new THREE.Vector3()).clone() : target.clone().add(new THREE.Vector3(-10, 0, 0))
     const strong = (braced ? 0.6 : timing === 'perfect' ? 1.4 : timing === 'good' ? 1.15 : 1) * sizeK
     const cls = su?.cls ?? 'marksman'
-    if (su) su.kickAttack(this.cut.kind === 'melee' || su.meleeKit ? 'melee' : cls === 'brawler' ? 'melee' : this.cut.animOn ? this.cut.kind : 'ranged')
+    if (su) su.kickAttack(this.cut.kind === 'melee' || su.meleeKit ? 'melee' : cls === 'brawler' ? 'melee' : this.cut.animOn ? this.cut.kind : 'ranged'); if (su) su.burstQ = 1.8
     if (cls === 'marksman') {
       fx.beam(from, target, c[0] * 1.3, c[1] * 1.3, c[2] * 1.3, 1.0 * strong, 0.85)
       fx.streaks.add({ a0: from.clone().setY(0.15), b0: target.clone().setY(0.15), width: 1.6, life: 1.0, r: 1.5, g: 0.6, b: 0.15, hold: 0.4, alpha: 0.5 })
@@ -1419,7 +1419,7 @@ export class SceneRuntime implements Director {
       const fr = stage === 0 ? c.fs : -c.fs // the clear side (screen +1 right) is the side the machine in frame faces
       machineX = stage === 0 ? (c.fs > 0 ? 0.3 : 0.7) : (c.fs > 0 ? 0.7 : 0.3)
       if (stage === 0) {
-        fw = composeSubject(this.rig.cutPos, this.rig.cutTarget, origin, bA, c.zs, fwdX, machineX, FILL, FOV, aspect, 24, 1 - 0.1 * smooth(clamp(c.t / Math.max(0.5, c.hold), 0, 1)))
+        fw = composeSubject(this.rig.cutPos, this.rig.cutTarget, origin, bA, c.zs, fwdX, machineX, FILL, FOV, aspect, 24, 1 - 0.22 * smooth(clamp(c.t / Math.max(0.5, c.hold), 0, 1)))
         stageName = 'attacker'
       } else {
         const bc = tu ? tu.pos : tp
@@ -1453,7 +1453,10 @@ export class SceneRuntime implements Director {
       lay = { ...LAY0, machineX: 0.5, lineX: 0.5, bar: BAR, panelSide: 'l', plate: { x: 0.04, y: 0.13 } }
       fill = 0.62
     }
-    this.rig.cutFov = FOV
+    // Strike camera: a punch-in held through the wind-up, a hard zoom on the hit frame that whips back out, a roll jolt
+    const punch = c.phase === 'impact' ? Math.exp(-c.t * 7) : 0
+    this.rig.cutFov = FOV * (1 - 0.2 * punch + (c.phase === 'impact' ? 0.06 * smooth(clamp((c.t - 0.12) / 0.25, 0, 1)) * Math.exp(-(c.t - 0.12) * 3) : 0))
+    this.cutRoll = this.reducedMotion ? 0 : (c.phase === 'impact' ? 0.06 * punch * (c.fs || 1) : 0)
     c.stage = stage; c.lay = lay; c.machineFw = fw; c.machineX = machineX; c.fill = fill
     this.cutWasWindup = c.phase === 'windup'
     const chest = su ? su.chest : tp
