@@ -396,6 +396,18 @@ for (const [id, name, when, apply, text] of COUNTS) links.counts.push({ id, name
 
 // ---------------- BUILD ----------------
 const strikeBase = (shape, cost, hasFx) => (cost >= 4 ? 1.2 : shape === 'single' ? 1.0 : 0.85) * (hasFx ? 0.92 : 1);
+// D28: distances are authored on the old 100-unit field; the field is 1.3x longer, so every spatial value is scaled here once, before card text is written
+const FIELD_SCALE = 1.3;
+const D = (v) => Math.round(v * FIELD_SCALE * 4) / 4; // quarter steps stay exact in binary floating point, so mirrored geometry is exactly symmetric
+const scaleSpace = (o) => {
+  if (Array.isArray(o)) return o.map(scaleSpace);
+  if (o && typeof o === 'object') {
+    const r = {};
+    for (const k of Object.keys(o)) r[k] = ['radius', 'distance', 'length'].includes(k) && typeof o[k] === 'number' ? D(o[k]) : scaleSpace(o[k]);
+    return r;
+  }
+  return o;
+};
 const rigs = RIGS.map((row, i) => {
   const [name, chassis, f, rr, cls, cost, apt, wp, a, s, tags, tilt] = row;
   const rarity = RAR[rr];
@@ -407,17 +419,17 @@ const rigs = RIGS.map((row, i) => {
   if (a) {
     const ab = { name: a.name, text: '', mode: a.mode, targeting: a.targeting, cost: a.cost, cooldown: a.cd };
     if (a.targeting === 'lock' || a.targeting === 'point') ab.range = a.range;
-    ab.effects = a.fx;
+    ab.effects = scaleSpace(a.fx);
     const ctx = a.targeting === 'point' || a.targeting === 'anywhere' ? 'point' : a.targeting === 'lock' ? 'lock' : 'self';
-    ab.text = (a.mode === 'onLaunch' ? 'On launch: ' : '') + sentences(a.fx, ctx) + (ab.range !== undefined ? ` Range ${ab.range}.` : '');
+    ab.text = (a.mode === 'onLaunch' ? 'On launch: ' : '') + sentences(scaleSpace(a.fx), ctx) + (ab.range !== undefined ? ` Range ${ab.range}.` : '');
     card.ability = ab;
   }
   const sctx = s.shape === 'areaTarget' || s.shape === 'single' ? 'lock' : 'self';
   const st = { name: s.name, text: '', cost: s.cost, shape: s.shape, power };
-  if (s.radius !== undefined) st.radius = s.radius;
+  if (s.radius !== undefined) st.radius = D(s.radius);
   if (s.sig) { st.signatureName = s.sig; st.cutIn = s.cut; }
-  if (s.fx.length) st.effects = s.fx;
-  st.text = `Strike: ${s.cost} segments, ${SHAPEW[s.shape]}${s.radius !== undefined ? `, radius ${s.radius}` : ''}, power ${power}.` + (s.fx.length ? ' ' + sentences(s.fx, sctx) : '');
+  if (s.fx.length) st.effects = scaleSpace(s.fx);
+  st.text = `Strike: ${s.cost} segments, ${SHAPEW[s.shape]}${s.radius !== undefined ? `, radius ${D(s.radius)}` : ''}, power ${power}.` + (s.fx.length ? ' ' + sentences(scaleSpace(s.fx), sctx) : '');
   card.strike = st;
   card.links = tags;
   if (SIGC[chassis]) card.signature = SIGC[chassis];
@@ -432,10 +444,10 @@ const operators = OPS.map((row, i) => {
   const sk = fn(rr, TIER[rr], SECS[rr]);
   const skill = { name: sk.name, text: '', trigger: sk.trigger };
   for (const k of ['value', 'min', 'seconds', 'maxStacks', 'once']) if (sk[k] !== undefined) skill[k] = sk[k];
-  let body = sentences(sk.fx, 'self');
+  let body = sentences(scaleSpace(sk.fx), 'self');
   if (CONTINUOUS.includes(sk.trigger)) body = body.replace(/ for 2 s/g, '');
   skill.text = TRIG[sk.trigger](sk) + body;
-  skill.effects = sk.fx;
+  skill.effects = scaleSpace(sk.fx);
   const card = { id: 'O1-' + String(i + 1).padStart(3, '0'), set: 1, name, character, faction: FAC[f], rarity, doctrine, cost, ...stats, skill, links: tags };
   if (CHAR_SIG[character]) card.signature = CHAR_SIG[character];
   card.flavor = DOCS.opFlavor[name];
@@ -445,8 +457,8 @@ const operators = OPS.map((row, i) => {
 const tactics = TACTICS.map(([name, rr, slot, target, req, fx, flavor], i) => {
   const t = { id: 'T1-' + String(i + 1).padStart(3, '0'), set: 1, name, rarity: RAR[rr], slot, target };
   if (req) t.requiresLink = req;
-  t.text = sentences(fx, target === 'point' ? 'point' : 'self');
-  t.effects = fx;
+  t.text = sentences(scaleSpace(fx), target === 'point' ? 'point' : 'self');
+  t.effects = scaleSpace(fx);
   t.flavor = flavor;
   return t;
 });

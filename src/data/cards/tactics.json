@@ -87,11 +87,11 @@
     "rarity": "veteran",
     "slot": "main",
     "target": "point",
-    "text": "Barrage the chosen point from off the map: radius 10 takes 600 damage.",
+    "text": "Barrage the chosen point from off the map: radius 13 takes 600 damage.",
     "effects": [
       {
         "type": "barrage",
-        "radius": 10,
+        "radius": 13,
         "amount": 600
       }
     ],
@@ -125,11 +125,11 @@
     "rarity": "veteran",
     "slot": "sub",
     "target": "point",
-    "text": "Lay a slow field (radius 10, 20 s): enemies inside are slowed by a medium amount. Lower melee of enemy Sorties within 10 of the point by a large amount for 20 s.",
+    "text": "Lay a slow field (radius 13, 20 s): enemies inside are slowed by a medium amount. Lower melee of enemy Sorties within 13 of the point by a large amount for 20 s.",
     "effects": [
       {
         "type": "slowField",
-        "radius": 10,
+        "radius": 13,
         "seconds": 20,
         "tier": "medium"
       },
@@ -141,7 +141,7 @@
         "kind": "hex",
         "seconds": 20,
         "team": "enemy",
-        "radius": 10
+        "radius": 13
       }
     ],
     "flavor": "A wall of grey the width of a lane."

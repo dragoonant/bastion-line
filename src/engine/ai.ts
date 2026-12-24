@@ -1,5 +1,5 @@
 // AI-1..4: pure AI outside the engine core. Reads only the (viewed) state and returns commands plus its own RNG state.
-import { checkCommand, legalCommands, POINTS } from './commands'
+import { checkCommand, legalCommands, pointsOf } from './commands'
 import { aliasPos, atPost, bastionX, carrierX, guarded, inert, lanes, launchRange, onField, postX, refX, refLane, roleMult, snapPos, structureInFront } from './core'
 import { planLaunch } from './plan'
 import { sfc32Next } from './rng'
@@ -200,7 +200,7 @@ function abilities(s: State, side: Side, d: Difficulty): Command[] {
         }
       }
       if (tx < 0) continue
-      const p = POINTS.reduce((a, b) => (Math.abs(b - tx) < Math.abs(a - tx) ? b : a), 0)
+      const p = pointsOf(s).reduce((a, b) => (Math.abs(b - tx) < Math.abs(a - tx) ? b : a), 0)
       c = ab.targeting === 'anywhere' ? { type: 'ability', slot: u.slot, point: p, lane: tl } : { type: 'ability', slot: u.slot, point: Math.abs(tx - u.x) <= reach ? tx : p }
     }
     if (c && checkCommand(s, side, c) === null) { out.push(c); supply -= ab.cost }
@@ -268,7 +268,7 @@ function tactics(s: State, side: Side, d: Difficulty): Command[] {
       if (bv >= Math.min(2, minT)) c = { type: 'tactic', slot: t.slot, lane: bl }
     } else {
       let bl: Lane = 0, bx = 0, bv = 0
-      for (const l of lanes) for (const p of POINTS) {
+      for (const l of lanes) for (const p of pointsOf(s)) {
         let v = 0
         for (const e of s.sides[en].sorties) if (onField(e) && e.lane === l && Math.abs(e.x - p) <= 10) v++
         for (const m of s.sides[en].summons) if (m.lane === l && Math.abs(m.x - p) <= 10) v += 0.5

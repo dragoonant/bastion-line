@@ -478,3 +478,16 @@ describe('stats and launching', () => {
   })
 })
 const DEFAULT_REPAIR = { min: 5 }
+
+describe('D28 field scale', () => {
+  it('FIELD-1 the default field is 130 long and query.fieldLayout exposes the length, Bastion x and ranges', () => {
+    const s = mk({ tuning: {} }); const f = query.fieldLayout(s)
+    expect(f.length).toBe(130); expect(f.B.carrier.x).toBe(130); expect(f.A.bastions[0]!.x).toBe(28.5); expect(f.B.bastions[0]!.x).toBe(101.5)
+    expect(f.A.bastions[0]!.range).toBe(18.25)
+  })
+  it('ARCH-3 legal target points are sampled up to field.length, not a fixed 100', () => {
+    const s = mk({ tuning: {} }); const pts = (cs: { type: string; point?: number }[]): number[] => cs.filter((c) => c.type === 'tactic' && c.point !== undefined).map((c) => c.point as number)
+    const p = pts(legalCommands(s, 'A') as never)
+    if (p.length) expect(Math.max(...p)).toBe(130)
+  })
+})

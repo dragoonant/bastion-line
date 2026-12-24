@@ -2,7 +2,7 @@
 
 **The spec is the product.** The engine implements exactly this, tests are named by these ids, and every ambiguity found while building is logged in section 16 as `RULING: <id> | <what we did> | <why>` with a status word instead of blocking. Every number in `code` is a key in `src/data/tuning.json` (default shown, all *(tune)* unless stated); the engine reads numbers only from data via `tn(state, 'key')`. Where a number here and the JSON disagree, the JSON wins. Vocabulary: `docs/setting.md` section 2. v0.2 merges the depth pass (formerly `11-depth-pass.md`) into this file; PLAN D23-D25.
 
-Sides are `A` (launches from x = 0) and `B` (launches from x = 100). Time is in ticks; `tick.hz` = 10. "s" below means seconds, converted with `tick.hz`. Two counters exist: `state.tick` counts `advance` calls (log stamps, replay) and `state.clock` counts match time, which stops while a Strike holds the match (STRIKE-5). Every timer, buff and the 240 s limit use `clock`.
+Sides are `A` (launches from x = 0) and `B` (launches from x = `field.length`). Time is in ticks; `tick.hz` = 10. "s" below means seconds, converted with `tick.hz`. Two counters exist: `state.tick` counts `advance` calls (log stamps, replay) and `state.clock` counts match time, which stops while a Strike holds the match (STRIKE-5). Every timer, buff and the 240 s limit use `clock`.
 
 Later sets, not in v0.2: a once-per-match team rush gauge, a chain level that rewards consecutive Strikes, partner Strikes, co-op raid bosses.
 
@@ -28,7 +28,7 @@ Later sets, not in v0.2: a once-per-match team rush gauge, a chain level that re
 - **WIN-4** After the match ends `advance` returns the same state and no events.
 
 ## 2. Battlefield (FIELD)
-- **FIELD-1** Two lanes, `0` (upper) and `1` (lower), each a line from x = 0 to x = `field.length` = 100. Side B's "forward" is decreasing x.
+- **FIELD-1** Two lanes, `0` (upper) and `1` (lower), each a line from x = 0 to x = `field.length` = 130 (D28; every distance key is the old value x1.3 and `move.scale` x1.15). Side B's "forward" is decreasing x.
 - **FIELD-2** Each side has one Bastion per lane, at `field.bastionX` = 22 from its own end, with `bastion.hp` = 9500 (RULINGS TUNE-4, TUNE-6).
 - **FIELD-3** Each side has one Carrier at its own end, spanning both lanes, with `carrier.hp` = 5000 (RULINGS TUNE-1, TUNE-4, TUNE-5, TUNE-6).
 - **FIELD-4** A Carrier cannot be targeted while both of its Bastions stand; damage that still reaches it (FIELD-4b) is cut to `carrier.coverMult` 0.2. Once a Bastion falls, enemy Sorties in that lane may advance past it and attack the Carrier. A fallen Bastion never returns. Structures never heal.
@@ -194,7 +194,7 @@ An effect is `{ type, ...params, area? }`. `area`: `self`, `target`, `laneAllies
 - **AI-6** Levels: easy makes visible mistakes (random lanes, noisy depth, 50% missed timing), normal plays soundly (normal beats easy 70-80%), hard looks further and wider (65-75% over normal).
 
 ## 15. Invariants (INV), checked by `sim` after every call
-- **INV-1** Hulls, barriers and positions stay within bounds (Sortie hull up to `overheal.max` of its maximum; positions within 0..100).
+- **INV-1** Hulls, barriers and positions stay within bounds (Sortie hull up to `overheal.max` of its maximum; positions within 0..`field.length`).
 - **INV-2** A Carrier's hull never changes while both of its Bastions stand.
 - **INV-3** `state.tick` and structure damage are monotonic; a fallen Bastion stays fallen.
 - **INV-4** A Sortie is in exactly one of `ready`, `field`, `repair`; a Sortie on the field has hull above 0.
@@ -293,3 +293,4 @@ RULING: TUNE-7 | starter fairness after TUNE-6 by card stat bias only (`build-ca
 RULING: TUNE-8 | League starter after LOCK-3a by card stat bias only, toward firepower: Jackal, Weasel, Gimlet, Mattock 0 -> +0.10, Auger +0.03 -> +0.13; no starter list changed | Wardens on forays now meet League's three Breachers before they reach shelling range, so League needs to win the exchange rather than outlast it; tilting toward hull made it worse (34-40%) | starters, 300 games on each of seeds 1 and 77: league 38.2% / 35.7% before, 48.2% / 45.2% after (concord 49.0 / 49.5, dominion 52.8 / 55.3), Carrier kills 28.3% / 23.0%; +0.12 on all five gave 41.7 / 43.7, so the gain levels off near +0.10 | provisional
 
 RULING: R-D27 | D27 arcade tuning: `match.seconds` 240 -> 180, `strike.segmentSeconds` 20 -> 12 (about 9 Strikes a match in both sides' totals), `role.hunterVsBreacher` 0.2 -> 0.6, `bastion.dps` 150 -> 220 (Bastion guns punish a Breacher that is not escorted), `strike.scale` 0.25 -> 0.325, new `strike.structureMult` 1.55, `carrier.coverMult` 0.2, `gauge.bastion` 30, `gauge.carrier` 40. The Carrier cover is read as a damage multiplier on what can reach it (area Strikes through a Bastion lock), not as a way to target it directly | TIME-1, WIN-2, FIELD-4, STRIKE-6 | provisional
+RULING: R-D28 | D28 field scale: `field.length` 100 -> 130, speed x1.15 (`move.scale` 0.05 -> 0.0575) and every distance key x1.3 rounded to a quarter unit so the mirrored geometry is exact in floating point (`field.bastionX` 28.5, `bastion.range` 18.25, `carrier.range` 23.5, `launch.carrierX`/`bastionX`/`forwardX` 7.75/35/54.5, `launch.minPos` 2.5, `launch.structureGap` 5.25, `range.unit` 7.75, `hunter.engage` 39, `dash.trigger` 15.5, Warden `post` 6.5, `zone` 18.25, `alert` 31.25, `leash` 39, `forayMax` 10.5, `strike.lineLength` 39, `coneLength` 23.5, `radius` 15.5, `reach.melee` 15.5, `reach.ranged` 31.25, `ai.place.hunter` 15.5, `ai.place.breacher` 26), `launch.flightPerUnit` 0.06 -> 0.052 (flights 13% longer); card data: every `radius`, `distance` and `length` in effects and Strike shapes x1.3 to the nearest quarter, done once in `tools/cards/build-cards.mjs` with the card text regenerated; weapon `range` stays in points. `legalCommands` samples target points every 10 units up to `field.length`. Distances are rounded to 1e-4 before range comparisons. With 1-decimal values (28.6, 7.8) a float residue let one side stop a hair outside its range and side A won 90% of random matches and 70% of normal ones | FIELD-1, LAUNCH-7, WPN-1 | provisional

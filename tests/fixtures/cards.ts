@@ -117,7 +117,7 @@ export const DECK_ALT: Deck = { sorties: sorties([['FR3', 'FO5'], ['FR6', 'FO9']
 
 /** Rule tests pin the numbers they assert to the spec defaults, so tuning the shipped values never breaks a rule test. Pass `tuning: {}` to test the shipped tuning. */
 export const SPEC_PINS: Record<string, number> = {
-  'bastion.hp': 3000, 'carrier.hp': 4000, 'fieldEvent.chance': 0, 'bastion.range': 14, 'bastion.dps': 45, 'carrier.range': 18, 'carrier.dps': 90, 'role.hunterVsBreacher': 1, 'role.hunterVsStructure': 1, 'role.breacherVsHunter': 1, 'role.breacherVsStructure': 2,
+  'field.length': 100, 'field.bastionX': 22, 'launch.carrierX': 6, 'launch.bastionX': 27, 'launch.forwardX': 42, 'launch.minPos': 2, 'launch.structureGap': 4, 'launch.flightPerUnit': 0.06, 'hunter.engage': 30, 'dash.trigger': 12, 'range.unit': 6, 'warden.post': 5, 'warden.zone': 14, 'warden.alert': 24, 'warden.leash': 30, 'warden.forayMax': 8, 'strike.lineLength': 30, 'strike.coneLength': 18, 'strike.radius': 12, 'strike.reach.melee': 12, 'strike.reach.ranged': 24, 'ai.place.hunter': 12, 'ai.place.breacher': 20, 'move.scale': 0.05, 'bastion.hp': 3000, 'carrier.hp': 4000, 'fieldEvent.chance': 0, 'bastion.range': 14, 'bastion.dps': 45, 'carrier.range': 18, 'carrier.dps': 90, 'role.hunterVsBreacher': 1, 'role.hunterVsStructure': 1, 'role.breacherVsHunter': 1, 'role.breacherVsStructure': 2,
 }
 export function fixtureSetup(over: Partial<Setup> = {}): Setup {
   return { seed: 1, env: 'ground', decks: { A: DECK_MAIN, B: DECK_MAIN }, cards: fixtureDb, ...over, tuning: over.tuning ?? SPEC_PINS }

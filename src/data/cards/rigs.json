@@ -139,7 +139,7 @@
     },
     "ability": {
       "name": "Plunge",
-      "text": "Blast around the target (radius 6) for 2 attacks of damage. Range 1.",
+      "text": "Blast around the target (radius 7.75) for 2 attacks of damage. Range 1.",
       "mode": "manual",
       "targeting": "lock",
       "cost": 3,
@@ -148,18 +148,18 @@
       "effects": [
         {
           "type": "blast",
-          "radius": 6,
+          "radius": 7.75,
           "mult": 2
         }
       ]
     },
     "strike": {
       "name": "Diver's Edge",
-      "text": "Strike: 3 segments, area on the target, radius 5, power 1000.",
+      "text": "Strike: 3 segments, area on the target, radius 6.5, power 1000.",
       "cost": 3,
       "shape": "areaTarget",
       "power": 1000,
-      "radius": 5
+      "radius": 6.5
     },
     "links": [
       "vane-flight",
@@ -300,7 +300,7 @@
     },
     "ability": {
       "name": "Veil Wind",
-      "text": "Restore 300 hull to friendly Sorties within 12.",
+      "text": "Restore 300 hull to friendly Sorties within 15.5.",
       "mode": "manual",
       "targeting": "self",
       "cost": 3,
@@ -310,14 +310,14 @@
           "type": "heal",
           "area": "radius",
           "team": "ally",
-          "radius": 12,
+          "radius": 15.5,
           "amount": 300
         }
       ]
     },
     "strike": {
       "name": "Soft Gale",
-      "text": "Strike: 2 segments, single target, power 860. Push the target back 6.",
+      "text": "Strike: 2 segments, single target, power 860. Push the target back 7.75.",
       "cost": 2,
       "shape": "single",
       "power": 860,
@@ -325,7 +325,7 @@
         {
           "type": "push",
           "area": "target",
-          "distance": 6
+          "distance": 7.75
         }
       ]
     },
@@ -425,7 +425,7 @@
     },
     "ability": {
       "name": "Squall Line",
-      "text": "Lay a slow field (radius 8, 30 s): enemies inside are slowed by a medium amount. Range 4.",
+      "text": "Lay a slow field (radius 10.5, 30 s): enemies inside are slowed by a medium amount. Range 4.",
       "mode": "manual",
       "targeting": "lock",
       "cost": 4,
@@ -434,7 +434,7 @@
       "effects": [
         {
           "type": "slowField",
-          "radius": 8,
+          "radius": 10.5,
           "seconds": 30,
           "tier": "medium"
         }
@@ -614,18 +614,18 @@
     },
     "strike": {
       "name": "Long Shadow",
-      "text": "Strike: 3 segments, area around itself, radius 6, power 1220. Push enemy Sorties within 6 back 6.",
+      "text": "Strike: 3 segments, area around itself, radius 7.75, power 1220. Push enemy Sorties within 7.75 back 7.75.",
       "cost": 3,
       "shape": "areaSelf",
       "power": 1220,
-      "radius": 6,
+      "radius": 7.75,
       "effects": [
         {
           "type": "push",
           "area": "radius",
           "team": "enemy",
-          "radius": 6,
-          "distance": 6
+          "radius": 7.75,
+          "distance": 7.75
         }
       ]
     },
@@ -667,7 +667,7 @@
     },
     "ability": {
       "name": "Dive Crash",
-      "text": "Leap to the chosen point in any lane and land for 3 attacks of damage in radius 6.",
+      "text": "Leap to the chosen point in any lane and land for 3 attacks of damage in radius 7.75.",
       "mode": "manual",
       "targeting": "anywhere",
       "cost": 5,
@@ -675,18 +675,18 @@
       "effects": [
         {
           "type": "leap",
-          "radius": 6,
+          "radius": 7.75,
           "mult": 3
         }
       ]
     },
     "strike": {
       "name": "Breakwater Fall",
-      "text": "Strike: 3 segments, area on the target, radius 6, power 1200. Power scales with this Rig's aptitude for the environment.",
+      "text": "Strike: 3 segments, area on the target, radius 7.75, power 1200. Power scales with this Rig's aptitude for the environment.",
       "cost": 3,
       "shape": "areaTarget",
       "power": 1200,
-      "radius": 6,
+      "radius": 7.75,
       "effects": [
         {
           "type": "aptitudePower"
@@ -731,7 +731,7 @@
     },
     "ability": {
       "name": "Halo Field",
-      "text": "Remove every hex from friendly Sorties within 14. Give friendly Sorties within 14 a barrier of 300 for 20 s (absorbs damage and blocks new hexes).",
+      "text": "Remove every hex from friendly Sorties within 18.25. Give friendly Sorties within 18.25 a barrier of 300 for 20 s (absorbs damage and blocks new hexes).",
       "mode": "manual",
       "targeting": "self",
       "cost": 4,
@@ -741,13 +741,13 @@
           "type": "cleanse",
           "area": "radius",
           "team": "ally",
-          "radius": 14
+          "radius": 18.25
         },
         {
           "type": "barrier",
           "area": "radius",
           "team": "ally",
-          "radius": 14,
+          "radius": 18.25,
           "amount": 300,
           "seconds": 20
         }
@@ -755,11 +755,11 @@
     },
     "strike": {
       "name": "Ring of Clear Air",
-      "text": "Strike: 3 segments, area around itself, radius 8, power 920. Restore 300 hull to this Sortie.",
+      "text": "Strike: 3 segments, area around itself, radius 10.5, power 920. Restore 300 hull to this Sortie.",
       "cost": 3,
       "shape": "areaSelf",
       "power": 920,
-      "radius": 8,
+      "radius": 10.5,
       "effects": [
         {
           "type": "heal",
@@ -806,7 +806,7 @@
     },
     "ability": {
       "name": "Mantle Drop",
-      "text": "Taunt: enemies within 12 lock this Sortie for 25 s. Give this Sortie a barrier of 500 for 20 s (absorbs damage and blocks new hexes).",
+      "text": "Taunt: enemies within 15.5 lock this Sortie for 25 s. Give this Sortie a barrier of 500 for 20 s (absorbs damage and blocks new hexes).",
       "mode": "manual",
       "targeting": "self",
       "cost": 4,
@@ -814,7 +814,7 @@
       "effects": [
         {
           "type": "taunt",
-          "radius": 12,
+          "radius": 15.5,
           "seconds": 25
         },
         {
@@ -876,7 +876,7 @@
     },
     "ability": {
       "name": "Tempest Array",
-      "text": "Fire a salvo: a cone of length 20 for 6 attacks of damage, then the main weapon is spent until downed. Range 4.",
+      "text": "Fire a salvo: a cone of length 26 for 6 attacks of damage, then the main weapon is spent until downed. Range 4.",
       "mode": "manual",
       "targeting": "lock",
       "cost": 5,
@@ -885,7 +885,7 @@
       "effects": [
         {
           "type": "salvo",
-          "length": 20,
+          "length": 26,
           "mult": 6
         }
       ]
@@ -940,7 +940,7 @@
     },
     "ability": {
       "name": "Aegis Fan",
-      "text": "Sweep a cone of length 12 for 3 attacks of damage. Friendly structures take 0.5 times damage for 12 s. Range 2.",
+      "text": "Sweep a cone of length 15.5 for 3 attacks of damage. Friendly structures take 0.5 times damage for 12 s. Range 2.",
       "mode": "manual",
       "targeting": "lock",
       "cost": 5,
@@ -949,7 +949,7 @@
       "effects": [
         {
           "type": "cone",
-          "length": 12,
+          "length": 15.5,
           "mult": 3
         },
         {
@@ -961,17 +961,17 @@
     },
     "strike": {
       "name": "Aegis Crush",
-      "text": "Strike: 3 segments, area around itself, radius 8, power 1500. Stun enemy Sorties within 8 for 1.5 s.",
+      "text": "Strike: 3 segments, area around itself, radius 10.5, power 1500. Stun enemy Sorties within 10.5 for 1.5 s.",
       "cost": 3,
       "shape": "areaSelf",
       "power": 1500,
-      "radius": 8,
+      "radius": 10.5,
       "effects": [
         {
           "type": "stun",
           "area": "radius",
           "team": "enemy",
-          "radius": 8,
+          "radius": 10.5,
           "seconds": 1.5
         }
       ]
@@ -1215,7 +1215,7 @@
     },
     "ability": {
       "name": "Mortar Shell",
-      "text": "Shell the chosen point: after 3 s, radius 6 takes 3 attacks of damage. Range 4.",
+      "text": "Shell the chosen point: after 3 s, radius 7.75 takes 3 attacks of damage. Range 4.",
       "mode": "manual",
       "targeting": "point",
       "cost": 3,
@@ -1224,7 +1224,7 @@
       "effects": [
         {
           "type": "shell",
-          "radius": 6,
+          "radius": 7.75,
           "mult": 3,
           "delay": 3
         }
@@ -1232,11 +1232,11 @@
     },
     "strike": {
       "name": "Mortar Round",
-      "text": "Strike: 3 segments, area on the target, radius 6, power 2020.",
+      "text": "Strike: 3 segments, area on the target, radius 7.75, power 2020.",
       "cost": 3,
       "shape": "areaTarget",
       "power": 2020,
-      "radius": 6
+      "radius": 7.75
     },
     "links": [
       "northern-guns",
@@ -1319,7 +1319,7 @@
     },
     "ability": {
       "name": "Tower Shield",
-      "text": "Give friendly Sorties within 10 a barrier of 300 for 20 s (absorbs damage and blocks new hexes).",
+      "text": "Give friendly Sorties within 13 a barrier of 300 for 20 s (absorbs damage and blocks new hexes).",
       "mode": "manual",
       "targeting": "self",
       "cost": 3,
@@ -1329,7 +1329,7 @@
           "type": "barrier",
           "area": "radius",
           "team": "ally",
-          "radius": 10,
+          "radius": 13,
           "amount": 300,
           "seconds": 20
         }
@@ -1337,7 +1337,7 @@
     },
     "strike": {
       "name": "Shield Bash",
-      "text": "Strike: 2 segments, single target, power 1440. Push the target back 6. Deal 120 damage to the target.",
+      "text": "Strike: 2 segments, single target, power 1440. Push the target back 7.75. Deal 120 damage to the target.",
       "cost": 2,
       "shape": "single",
       "power": 1440,
@@ -1345,7 +1345,7 @@
         {
           "type": "push",
           "area": "target",
-          "distance": 6
+          "distance": 7.75
         },
         {
           "type": "damage",
@@ -1431,7 +1431,7 @@
     },
     "ability": {
       "name": "Ramming Speed",
-      "text": "Ram the target back 10 and stun it for 1.5 s. Range 1.",
+      "text": "Ram the target back 13 and stun it for 1.5 s. Range 1.",
       "mode": "manual",
       "targeting": "lock",
       "cost": 3,
@@ -1441,7 +1441,7 @@
         {
           "type": "ram",
           "area": "target",
-          "distance": 10,
+          "distance": 13,
           "stun": 1.5
         }
       ]
@@ -1493,7 +1493,7 @@
     },
     "ability": {
       "name": "Heavy Shell",
-      "text": "Shell the chosen point: after 3 s, radius 8 takes 4 attacks of damage. Range 4.",
+      "text": "Shell the chosen point: after 3 s, radius 10.5 takes 4 attacks of damage. Range 4.",
       "mode": "manual",
       "targeting": "point",
       "cost": 4,
@@ -1502,7 +1502,7 @@
       "effects": [
         {
           "type": "shell",
-          "radius": 8,
+          "radius": 10.5,
           "mult": 4,
           "delay": 3
         }
@@ -1510,11 +1510,11 @@
     },
     "strike": {
       "name": "Heavy Round",
-      "text": "Strike: 3 segments, area on the target, radius 7, power 1960.",
+      "text": "Strike: 3 segments, area on the target, radius 9, power 1960.",
       "cost": 3,
       "shape": "areaTarget",
       "power": 1960,
-      "radius": 7
+      "radius": 9
     },
     "links": [
       "northern-guns",
@@ -1554,7 +1554,7 @@
     },
     "ability": {
       "name": "Breach Line",
-      "text": "Fire a piercing line of length 14 for 3 attacks of damage. Range 2.",
+      "text": "Fire a piercing line of length 18.25 for 3 attacks of damage. Range 2.",
       "mode": "manual",
       "targeting": "lock",
       "cost": 3,
@@ -1563,7 +1563,7 @@
       "effects": [
         {
           "type": "line",
-          "length": 14,
+          "length": 18.25,
           "mult": 3
         }
       ]
@@ -1613,7 +1613,7 @@
     },
     "ability": {
       "name": "Rally Guard",
-      "text": "Restore 350 hull to friendly Sorties within 14.",
+      "text": "Restore 350 hull to friendly Sorties within 18.25.",
       "mode": "manual",
       "targeting": "self",
       "cost": 3,
@@ -1623,7 +1623,7 @@
           "type": "heal",
           "area": "radius",
           "team": "ally",
-          "radius": 14,
+          "radius": 18.25,
           "amount": 350
         }
       ]
@@ -1752,7 +1752,7 @@
     },
     "strike": {
       "name": "Granite Fist",
-      "text": "Strike: 2 segments, single target, power 1350. Ram the target back 6 and stun it for 1 s.",
+      "text": "Strike: 2 segments, single target, power 1350. Ram the target back 7.75 and stun it for 1 s.",
       "cost": 2,
       "shape": "single",
       "power": 1350,
@@ -1760,7 +1760,7 @@
         {
           "type": "ram",
           "area": "target",
-          "distance": 6,
+          "distance": 7.75,
           "stun": 1
         }
       ]
@@ -1803,7 +1803,7 @@
     },
     "ability": {
       "name": "Wallsplitter Barrage",
-      "text": "Barrage the chosen point from off the map: radius 8 takes 700 damage.",
+      "text": "Barrage the chosen point from off the map: radius 10.5 takes 700 damage.",
       "mode": "manual",
       "targeting": "anywhere",
       "cost": 5,
@@ -1811,7 +1811,7 @@
       "effects": [
         {
           "type": "barrage",
-          "radius": 8,
+          "radius": 10.5,
           "amount": 700
         }
       ]
@@ -1867,7 +1867,7 @@
     },
     "ability": {
       "name": "Fortify",
-      "text": "Taunt: enemies within 14 lock this Sortie for 25 s. Ignore flinch and push for 25 s.",
+      "text": "Taunt: enemies within 18.25 lock this Sortie for 25 s. Ignore flinch and push for 25 s.",
       "mode": "manual",
       "targeting": "self",
       "cost": 4,
@@ -1875,7 +1875,7 @@
       "effects": [
         {
           "type": "taunt",
-          "radius": 14,
+          "radius": 18.25,
           "seconds": 25
         },
         {
@@ -1886,11 +1886,11 @@
     },
     "strike": {
       "name": "Bulwark Charge",
-      "text": "Strike: 3 segments, area around itself, radius 8, power 980. Restore 400 hull to this Sortie.",
+      "text": "Strike: 3 segments, area around itself, radius 10.5, power 980. Restore 400 hull to this Sortie.",
       "cost": 3,
       "shape": "areaSelf",
       "power": 980,
-      "radius": 8,
+      "radius": 10.5,
       "effects": [
         {
           "type": "heal",
@@ -2115,11 +2115,11 @@
     },
     "strike": {
       "name": "Last Wall",
-      "text": "Strike: 4 segments, area around itself, radius 10, power 2310. Restore 600 hull to this Sortie. Cut damage taken by this Sortie by a large amount for 30 s.",
+      "text": "Strike: 4 segments, area around itself, radius 13, power 2310. Restore 600 hull to this Sortie. Cut damage taken by this Sortie by a large amount for 30 s.",
       "cost": 4,
       "shape": "areaSelf",
       "power": 2310,
-      "radius": 10,
+      "radius": 13,
       "signatureName": "Last Wall: Tarn Deep",
       "cutIn": "Brandt: Not one step.",
       "effects": [
@@ -2547,7 +2547,7 @@
     },
     "ability": {
       "name": "Pit Brawl",
-      "text": "Sweep a cone of length 8 for 3 attacks of damage. An enemy downed by this hit repairs 10 s longer. Range 2.",
+      "text": "Sweep a cone of length 10.5 for 3 attacks of damage. An enemy downed by this hit repairs 10 s longer. Range 2.",
       "mode": "manual",
       "targeting": "lock",
       "cost": 3,
@@ -2556,7 +2556,7 @@
       "effects": [
         {
           "type": "cone",
-          "length": 8,
+          "length": 10.5,
           "mult": 3
         },
         {
@@ -2686,11 +2686,11 @@
     },
     "strike": {
       "name": "Cutworm Barrage",
-      "text": "Strike: 3 segments, area on the target, radius 6, power 1650.",
+      "text": "Strike: 3 segments, area on the target, radius 7.75, power 1650.",
       "cost": 3,
       "shape": "areaTarget",
       "power": 1650,
-      "radius": 6
+      "radius": 7.75
     },
     "links": [
       "scrap-guild",
@@ -2726,7 +2726,7 @@
     },
     "ability": {
       "name": "Weld Up",
-      "text": "Restore 250 hull to friendly Sorties within 10. Shorten the repair of downed friendly Sorties by 6 s.",
+      "text": "Restore 250 hull to friendly Sorties within 13. Shorten the repair of downed friendly Sorties by 6 s.",
       "mode": "manual",
       "targeting": "self",
       "cost": 2,
@@ -2736,7 +2736,7 @@
           "type": "heal",
           "area": "radius",
           "team": "ally",
-          "radius": 10,
+          "radius": 13,
           "amount": 250
         },
         {
@@ -2859,7 +2859,7 @@
     },
     "ability": {
       "name": "Hellbore",
-      "text": "Fire a salvo: a cone of length 24 for 5 attacks of damage, then the main weapon is spent until downed. Range 4.",
+      "text": "Fire a salvo: a cone of length 31.25 for 5 attacks of damage, then the main weapon is spent until downed. Range 4.",
       "mode": "manual",
       "targeting": "lock",
       "cost": 4,
@@ -2868,7 +2868,7 @@
       "effects": [
         {
           "type": "salvo",
-          "length": 24,
+          "length": 31.25,
           "mult": 5
         }
       ]
@@ -2921,7 +2921,7 @@
     },
     "ability": {
       "name": "Swarm Rack",
-      "text": "Use 1: Blast around the target (radius 6) for 2 attacks of damage. Use 2: Blast around the target (radius 8) for 3 attacks of damage. Use 3 and later: Barrage the chosen point from off the map: radius 10 takes 500 damage.. Range 4.",
+      "text": "Use 1: Blast around the target (radius 7.75) for 2 attacks of damage. Use 2: Blast around the target (radius 10.5) for 3 attacks of damage. Use 3 and later: Barrage the chosen point from off the map: radius 13 takes 500 damage.. Range 4.",
       "mode": "manual",
       "targeting": "lock",
       "cost": 4,
@@ -2934,21 +2934,21 @@
             [
               {
                 "type": "blast",
-                "radius": 6,
+                "radius": 7.75,
                 "mult": 2
               }
             ],
             [
               {
                 "type": "blast",
-                "radius": 8,
+                "radius": 10.5,
                 "mult": 3
               }
             ],
             [
               {
                 "type": "barrage",
-                "radius": 10,
+                "radius": 13,
                 "amount": 500
               }
             ]
@@ -2958,18 +2958,18 @@
     },
     "strike": {
       "name": "Swarm Cloud",
-      "text": "Strike: 3 segments, area on the target, radius 8, power 940. Push enemy Sorties within 8 of the target back 6.",
+      "text": "Strike: 3 segments, area on the target, radius 10.5, power 940. Push enemy Sorties within 10.5 of the target back 7.75.",
       "cost": 3,
       "shape": "areaTarget",
       "power": 940,
-      "radius": 8,
+      "radius": 10.5,
       "effects": [
         {
           "type": "push",
           "area": "radius",
           "team": "enemy",
-          "radius": 8,
-          "distance": 6
+          "radius": 10.5,
+          "distance": 7.75
         }
       ]
     },
@@ -3011,7 +3011,7 @@
     },
     "ability": {
       "name": "Pounce",
-      "text": "Leap to the chosen point in any lane and land for 3 attacks of damage in radius 6. Raise melee of this Sortie by a large amount for 30 s.",
+      "text": "Leap to the chosen point in any lane and land for 3 attacks of damage in radius 7.75. Raise melee of this Sortie by a large amount for 30 s.",
       "mode": "manual",
       "targeting": "anywhere",
       "cost": 5,
@@ -3019,7 +3019,7 @@
       "effects": [
         {
           "type": "leap",
-          "radius": 6,
+          "radius": 7.75,
           "mult": 3
         },
         {

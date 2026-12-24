@@ -349,7 +349,7 @@ function sortieAct(s: State, ev: GameEvent[], side: Side, u: Sortie, pend: Pendi
   const t = u.lock
   if (!t || outside) { if (warden) moveToward(s, u, post, 0, moves, 1, lo, hi); return }
   const tx = refX(s, t)
-  const dist = Math.abs(tx - u.x)
+  const dist = Math.round(Math.abs(tx - u.x) * 1e4) / 1e4
   const main = mainWeapon(u)
   const range = holdRange(s, u)
   if (dist > range) {
@@ -549,7 +549,7 @@ export function advance(prev: State, commands: InputCommand[] = []): AdvanceResu
   const moves: Move[] = []
   for (const side of ['A', 'B'] as Side[]) for (const u of s.sides[side].sorties) lockPhase(s, ev, side, u)
   for (const side of ['A', 'B'] as Side[]) for (const u of s.sides[side].sorties) sortieAct(s, ev, side, u, pend, moves)
-  for (const m of moves) m.u.x = Math.max(0, Math.min(tn(s, 'field.length'), m.x))
+  for (const m of moves) m.u.x = Math.max(0, Math.min(tn(s, "field.length"), m.x))
   for (const side of ['A', 'B'] as Side[]) { summonsAct(s, side, pend); structureFire(s, side, pend) }
   landShells(s, ev, pend)
   applyPending(s, ev, pend)

@@ -5,7 +5,8 @@ import { tn } from './tuning'
 import type { Command, Depth, Lane, Side, SideState, Sortie, State, Timing } from './types'
 
 export const TIMINGS: Timing[] = ['miss', 'good', 'perfect']
-export const POINTS = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
+/** Target points sampled for legalCommands: every 10 units from 0 to field.length (the last sample is the far end). */
+export const pointsOf = (s: State): number[] => { const len = tn(s, 'field.length'), out: number[] = []; for (let x = 0; x < len; x += 10) out.push(x); out.push(len); return out }
 
 const isInt = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n)
 const isLane = (n: unknown): n is Lane => n === 0 || n === 1
@@ -127,8 +128,8 @@ export function legalCommands(s: State, side: Side): Command[] {
     if (u.status === 'field') {
       const ab = u.def.ability
       if (ab && ab.mode === 'manual') {
-        if (ab.targeting === 'point') for (const p of POINTS) push({ type: 'ability', slot: u.slot, point: p })
-        else if (ab.targeting === 'anywhere') for (const lane of lanes) for (const p of POINTS) push({ type: 'ability', slot: u.slot, point: p, lane })
+        if (ab.targeting === 'point') for (const p of pointsOf(s)) push({ type: 'ability', slot: u.slot, point: p })
+        else if (ab.targeting === 'anywhere') for (const lane of lanes) for (const p of pointsOf(s)) push({ type: 'ability', slot: u.slot, point: p, lane })
         else push({ type: 'ability', slot: u.slot })
       }
       push({ type: 'strike', slot: u.slot })
@@ -140,7 +141,7 @@ export function legalCommands(s: State, side: Side): Command[] {
   for (const t of sd.tactics) {
     if (t.target === 'none') push({ type: 'tactic', slot: t.slot })
     else if (t.target === 'lane') for (const lane of lanes) push({ type: 'tactic', slot: t.slot, lane })
-    else for (const lane of lanes) for (const point of POINTS) push({ type: 'tactic', slot: t.slot, lane, point })
+    else for (const lane of lanes) for (const point of pointsOf(s)) push({ type: 'tactic', slot: t.slot, lane, point })
   }
   return out
 }
