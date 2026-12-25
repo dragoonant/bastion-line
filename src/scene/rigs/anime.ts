@@ -23,6 +23,45 @@ const settle = (t: number, f = 11, z = 0.32): number => (t <= 0 ? 0 : 1 - Math.e
 /** a pulse: rises in `up` seconds, falls over `down` */
 const pulse = (t: number, up: number, down: number): number => (t < 0 ? 0 : t < up ? eOut(t / up) : Math.max(0, 1 - (t - up) / down))
 
+export type HeroShape = 'thrust' | 'beam' | 'volley' | 'blades' | 'smash'
+/** Strike hero poses. `w` 0..1 is the wind-up (the coil, held), `h` 0..1 the hero pose at the hit (held through the freeze). The pose
+ *  is shaped by what the Strike is: a lance or drill thrusts, a beam plants and aims both arms, a volley arches back and throws the
+ *  arms up, blades cross in and then fling wide, a smash raises both fists overhead and drops them. */
+function heroPose(P: Pose, shape: HeroShape, w: number, h: number, m: number): void {
+  const wk = w * (1 - h)
+  switch (shape) {
+    case 'thrust':
+      P.torsoYaw += m * (46 * wk - 30 * h); P.torsoPitch += -16 * wk + 34 * h; P.torsoRoll += m * -8 * wk
+      P.mArmPitch += -90 * wk + 100 * h; P.mArmOut += 40 * wk - 8 * h; P.mFore += 100 * wk - 20 * h
+      P.oArmPitch += 30 * wk - 60 * h; P.oArmOut += 30 * wk + 20 * h
+      P.hip += (20 * wk + 34 * h) * 0.55; P.knee += (62 * wk + 40 * h) * 0.55; P.headPitch += -6 * h
+      break
+    case 'beam':
+      P.torsoPitch += 8 * wk - 6 * h; P.torsoYaw += m * 10 * wk
+      P.mArmPitch += 30 * wk + 82 * h; P.oArmPitch += 30 * wk + 70 * h; P.mFore += 90 * wk + 6 * h; P.oFore += 90 * wk + 10 * h
+      P.mArmOut += -6 * h; P.oArmOut += 8 * h
+      P.hip += (13 * wk + 14 * h) * 0.55; P.knee += (70 * wk + 36 * h) * 0.55; P.headPitch += 8 * wk + 4 * h
+      break
+    case 'volley':
+      P.torsoPitch += -26 * wk - 18 * h; P.torsoRoll += m * 6 * h
+      P.mArmPitch += 60 * wk + 126 * h; P.oArmPitch += 60 * wk + 110 * h; P.mArmOut += 50 * wk + 30 * h; P.oArmOut += 50 * wk + 30 * h
+      P.mFore += 30 * wk; P.oFore += 30 * wk
+      P.hip += (10 * wk + 22 * h) * 0.55; P.knee += (46 * wk + 50 * h) * 0.55; P.headPitch += -16 * wk - 20 * h
+      break
+    case 'blades':
+      P.torsoYaw += m * 30 * wk - m * 40 * h; P.torsoPitch += 14 * wk - 12 * h; P.torsoRoll += m * 10 * h
+      P.mArmPitch += 56 * wk + 28 * h; P.oArmPitch += 56 * wk + 10 * h; P.mFore += 110 * wk - 20 * h; P.oFore += 110 * wk - 10 * h
+      P.mArmOut += -20 * wk + 96 * h; P.oArmOut += -20 * wk + 96 * h
+      P.hip += (16 * wk + 24 * h) * 0.55; P.knee += (60 * wk + 30 * h) * 0.55; P.headPitch += -6 * h
+      break
+    case 'smash':
+      P.torsoPitch += -30 * wk + 44 * h; P.torsoYaw += m * 8 * wk
+      P.mArmPitch += 150 * wk + 70 * h; P.oArmPitch += 150 * wk + 64 * h; P.mArmOut += 14 * wk; P.oArmOut += 14 * wk
+      P.mFore += 20 * wk + 12 * h; P.oFore += 20 * wk + 12 * h
+      P.hip += (11 * wk + 40 * h) * 0.55; P.knee += (50 * wk + 70 * h) * 0.55; P.headPitch += -12 * wk + 14 * h
+      break
+  }
+}
 export type AnimeKind = 'melee' | 'shoot' | 'hit' | 'jump' | 'guard' | 'land' | 'down' | 'launch'
 /** one pose, as the sums of the envelopes below; every field is a rotation in degrees unless said otherwise */
 interface Pose {
@@ -51,6 +90,10 @@ export class AnimeLayer {
   /** dash / launch / jump flight: the body may lean deep */
   dash = false
   private dashK = 0
+  /** a Strike film's wind-up / hero pose; refreshed each frame by the film, it lapses when the film stops setting it */
+  hero: { shape: HeroShape; w: number; h: number } = { shape: 'smash', w: 0, h: 0 }
+  private heroAge = 9
+  setHero(shape: HeroShape, w: number, h: number): void { this.hero.shape = shape; this.hero.w = w; this.hero.h = h; this.heroAge = 0 }
   /** 0..1: the weapon is sweeping fast: the unit draws a smear ribbon behind the muzzle */
   smear = 0
   private t = 0
@@ -112,6 +155,9 @@ export class AnimeLayer {
     P.torsoRoll += 3 * fl * mv
     // the dash: a stretched streak, the arms flung back, the legs trailing together, the head tucked down
     P.torsoPitch += 20 * dk; P.mArmPitch -= 30 * dk; P.oArmPitch -= 30 * dk; P.mFore += 25 * dk; P.oFore += 25 * dk; P.hip -= 4 * dk; P.knee += 6 * dk; P.headPitch += 10 * dk
+    // ---- the Strike hero pose ----
+    this.heroAge += dt
+    if (this.heroAge < 0.2 && (this.hero.w > 0.001 || this.hero.h > 0.001)) heroPose(P, this.hero.shape, this.hero.w, this.hero.h, this.m === 'R' ? 1 : -1)
     // ---- the one-shots ----
     let smear = 0
     for (const e of this.ev) {

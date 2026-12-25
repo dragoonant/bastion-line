@@ -20,6 +20,7 @@ import { GLOW_COLORS, proceduralProvider } from './rigs/createRigModel'
 import type { ModelProvider } from './rigs/modelProvider'
 import { steerLateral } from './lanes'
 import { SIGNATURES, type SigCtx, type SignatureDef } from './signature'
+import { heroFrame } from './signature/poses'
 import { LAT_REACH, LandingMarkers, PlacementTool, posToX } from './placement'
 import { LANE_Z, FIELD_LEN } from './util'
 import { scaleEvent, scaleFrame } from './fieldscale'
@@ -1291,6 +1292,7 @@ export class SceneRuntime implements Director {
     const ctx = s.ctx
     ctx.dt = dt; ctx.t += dt
     s.def.update(ctx)
+    heroFrame(ctx, s.def)
     const L = ctx.look
     this.worldScale = L.world; this.dimK = L.dim; this.desatK = L.desat
     this.cut.w = 1; this.rig.cutW = 1
