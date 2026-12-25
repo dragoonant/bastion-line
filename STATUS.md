@@ -31,7 +31,7 @@ Live site (GitHub Pages, every push to `main`): https://dragoonant.github.io/bas
 3. Open http://localhost:5295 in two browser windows, or on two PCs. Two browser tabs need different origins (`localhost` and `127.0.0.1`), so each keeps its own save.
 
 ## Gates (run before every commit)
-`npm run typecheck` | `npm test` | `npm run validate:data` | `npm run sim -- --games 200` | `npm run fuzz -- --steps 20000` | `npm run build` | `npm run e2e` (the full suite now runs longer than 10 minutes; run it in two halves)
+`npm run typecheck` | `npm test` | `npm run validate:data` | `npm run sim -- --games 200` | `npm run fuzz -- --steps 20000` | `npm run build` | `npm run e2e`. On this PC run it on the graphics card: `PW_GPU=1 npm run e2e` (about 7 minutes). The default software rendering runs two pages at about 1.5 fps, which stretches Strike films until the online test times out
 
 ## Open
 | Item | Owner of the decision | Default in use |
