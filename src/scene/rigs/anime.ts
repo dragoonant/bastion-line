@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { rootQ, rootPos } from './limits'
 
 const D = Math.PI / 180
+const SHIELD_TWIST = 80
 const AX = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) }
 const _qp = new THREE.Quaternion(), _qr = new THREE.Quaternion(), _qi = new THREE.Quaternion()
 const _p = new THREE.Vector3()
@@ -57,6 +58,7 @@ export class AnimeLayer {
   private b: Record<string, THREE.Object3D | undefined> = {}
   private m: 'L' | 'R'
   private upper: THREE.Object3D[] = []
+  private guardK = 0
   private shieldArm: 'L' | 'R' | null = null
   private moveK = 0
   // secondary motion: a spring per lagging part, driven by the body's acceleration along the machine's forward axis
@@ -181,6 +183,8 @@ export class AnimeLayer {
       }
     }
     this.smear = Math.min(1, smear)
+    let gk = 0; for (const e of this.ev) if (e.kind === 'guard' || e.kind === 'melee') gk = Math.max(gk, e.kind === 'guard' ? pulse(e.t, 0.1, 1.0) : pulse(e.t, 0.1, 0.8))
+    this.guardK += (gk - this.guardK) * (1 - Math.exp(-18 * dt))
     // ---- secondary motion: the head and the weapon lag the body by a spring on its acceleration ----
     this.root.getWorldPosition(_p)
     if (this.havePrev && dt > 1e-5) {
@@ -227,8 +231,14 @@ export class AnimeLayer {
     turn(r, b.head, AX.y, (P.torsoYaw * 0.5 - P.headYaw) * D * k); turn(r, b.head, AX.z, (P.torsoPitch * 0.55 - P.headPitch) * D * k); turn(r, b.head, AX.x, P.headRoll * D * k)
     const side = (s: string): number => (s === 'L' ? 1 : -1)
     const sa = (s: string): number => (this.shieldArm === s ? 0.1 : 1)
-    // the baked fly clip carries a shield plate flat across the back: swing that arm forward and bend the elbow so the plate stands guard
-    if (this.shieldArm) { const sh = Math.min(1, this.moveK + this.dashK); turn(r, b[`upperarm_${this.shieldArm}`], AX.z, 62 * sh * D * k); turn(r, b[`forearm_${this.shieldArm}`], AX.z, -10 * sh * D * k) }
+    // a shield is carried low at the side with the plate edge-on while the machine moves (the baked fly clip lays it flat across the
+    // back); the guard and the brace bring it to the front: guardK (set by the guard one-shot) takes the carry back out
+    if (this.shieldArm) {
+      const sh = Math.min(1, this.moveK + this.dashK) * (1 - this.guardK), sd = this.shieldArm === 'L' ? 1 : -1
+      turn(r, b[`upperarm_${this.shieldArm}`], AX.z, 40 * sh * D * k)
+      turn(r, b[`upperarm_${this.shieldArm}`], AX.y, sd * SHIELD_TWIST * sh * D * k)
+      turn(r, b[`forearm_${this.shieldArm}`], AX.z, -10 * sh * D * k)
+    }
     turn(r, b[`upperarm_${mS}`], AX.z, P.mArmPitch * sa(mS) * D * k); turn(r, b[`upperarm_${mS}`], AX.x, -side(mS) * P.mArmOut * D * k)
     turn(r, b[`forearm_${mS}`], AX.z, P.mFore * sa(mS) * D * k)
     turn(r, b[`upperarm_${oS}`], AX.z, P.oArmPitch * sa(oS) * D * k); turn(r, b[`upperarm_${oS}`], AX.x, -side(oS) * P.oArmOut * D * k)
