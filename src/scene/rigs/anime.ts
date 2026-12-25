@@ -175,7 +175,7 @@ export class AnimeLayer {
         }
         case 'guard': {
           const g = pulse(u, 0.1, 0.6)
-          P.torsoPitch += 8 * g; P.hip += 12 * g; P.knee += 24 * g; P.oArmPitch += 22 * g; P.oFore += 40 * g
+          P.torsoPitch += 14 * g; P.hip += 20 * g; P.knee += 40 * g; P.oArmPitch += 40 * g; P.oFore += 60 * g; P.mArmPitch += 30 * g; P.mFore += 50 * g; P.headPitch += 8 * g
           break
         }
       }
@@ -227,6 +227,8 @@ export class AnimeLayer {
     turn(r, b.head, AX.y, (P.torsoYaw * 0.5 - P.headYaw) * D * k); turn(r, b.head, AX.z, (P.torsoPitch * 0.55 - P.headPitch) * D * k); turn(r, b.head, AX.x, P.headRoll * D * k)
     const side = (s: string): number => (s === 'L' ? 1 : -1)
     const sa = (s: string): number => (this.shieldArm === s ? 0.1 : 1)
+    // the baked fly clip carries a shield plate flat across the back: swing that arm forward and bend the elbow so the plate stands guard
+    if (this.shieldArm) { const sh = Math.min(1, this.moveK + this.dashK); turn(r, b[`upperarm_${this.shieldArm}`], AX.z, 62 * sh * D * k); turn(r, b[`forearm_${this.shieldArm}`], AX.z, -10 * sh * D * k) }
     turn(r, b[`upperarm_${mS}`], AX.z, P.mArmPitch * sa(mS) * D * k); turn(r, b[`upperarm_${mS}`], AX.x, -side(mS) * P.mArmOut * D * k)
     turn(r, b[`forearm_${mS}`], AX.z, P.mFore * sa(mS) * D * k)
     turn(r, b[`upperarm_${oS}`], AX.z, P.oArmPitch * sa(oS) * D * k); turn(r, b[`upperarm_${oS}`], AX.x, -side(oS) * P.oArmOut * D * k)

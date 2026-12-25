@@ -1304,6 +1304,8 @@ export class SceneRuntime implements Director {
   private sigRelease(): void {
     const s = this.sig; if (!s || s.released) return
     s.released = true
+    // the hero frame: a hard hit-stop, a white shock ring and a roll jolt on the instant the Strike lands
+    if (!this.reducedMotion) { const h = s.ctx.hit; this.freezeT = Math.max(this.freezeT, 0.11); this.fx.ring(v1.set(h.x, h.y, h.z), 0xffffff, 1, 38, 0.35, 1); this.fx.shake = Math.max(this.fx.shake, 0.7); this.fx.chroma = Math.max(this.fx.chroma, 0.9) }
     const ev = this.sigDeferred; this.sigDeferred = []
     this.play(ev)
   }
