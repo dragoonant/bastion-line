@@ -12,7 +12,7 @@ const url = arg('url', 'http://localhost:5310/battlefield.html')
 const FLIP = +arg('flip', 1), SIDE = arg('side', '') === '' ? undefined : +arg('side', 0)
 const chassis = arg('chassis', 'kestrel,redoubt,rampart,flint,albatross,mistral').split(',')
 const out = resolve(import.meta.dirname, '../../docs/status/scene/animation'); mkdirSync(out, { recursive: true })
-const clips = { guard: [0, 3, 6, 10, 16, 24], melee: [0, 3, 6, 8, 10, 14, 20], shoot: [0, 2, 4, 7, 11, 16], hit: [0, 2, 4, 7, 11, 16], run: [0, 5, 10, 15, 20, 25], idle: [0, 12, 24, 36, 48, 60], dash: [0, 4, 8, 12, 16, 20], jump: [0, 4, 8, 12, 17, 22], land: [0, 2, 4, 7, 11, 16], down: [0, 3, 6, 10, 16, 24] }
+const clips = { guard: [0, 3, 6, 10, 16, 24], melee: [0, 3, 5, 7, 9, 10, 12, 15, 22], shoot: [0, 1, 2, 4, 6, 9, 14], hit: [0, 2, 4, 6, 9, 14, 20], run: [0, 5, 10, 15, 20, 25], idle: [0, 12, 24, 36, 48, 60], dash: [0, 4, 8, 12, 16, 20], jump: [0, 4, 8, 12, 17, 22], launch: [0, 3, 5, 8, 12, 18, 26], land: [0, 2, 4, 7, 11, 16], down: [0, 3, 6, 10, 15, 22, 30] }
 const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--ignore-gpu-blocklist'] })
 const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 })
 page.on('pageerror', (e) => console.log('PAGE ERROR', e.message))

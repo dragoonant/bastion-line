@@ -23,7 +23,7 @@ const settle = (t: number, f = 11, z = 0.32): number => (t <= 0 ? 0 : 1 - Math.e
 /** a pulse: rises in `up` seconds, falls over `down` */
 const pulse = (t: number, up: number, down: number): number => (t < 0 ? 0 : t < up ? eOut(t / up) : Math.max(0, 1 - (t - up) / down))
 
-export type AnimeKind = 'melee' | 'shoot' | 'hit' | 'jump' | 'guard' | 'land' | 'down'
+export type AnimeKind = 'melee' | 'shoot' | 'hit' | 'jump' | 'guard' | 'land' | 'down' | 'launch'
 /** one pose, as the sums of the envelopes below; every field is a rotation in degrees unless said otherwise */
 interface Pose {
   torsoYaw: number; torsoPitch: number; torsoRoll: number
@@ -59,6 +59,7 @@ export class AnimeLayer {
   private m: 'L' | 'R'
   private upper: THREE.Object3D[] = []
   private guardK = 0
+  private chestGun = false
   private shieldArm: 'L' | 'R' | null = null
   private moveK = 0
   // secondary motion: a spring per lagging part, driven by the body's acceleration along the machine's forward axis
@@ -72,6 +73,9 @@ export class AnimeLayer {
     let m: 'L' | 'R' = 'R'
     for (let o: THREE.Object3D | null = inst.getObjectByName('muzzle') ?? null; o && o !== inst; o = o.parent) if (/_(L|R)$/.test(o.name)) { m = o.name.endsWith('_L') ? 'L' : 'R'; break }
     this.m = m
+    // a muzzle that rides the chest or pelvis (barbican, cutworm: rigid shoulder launchers) can only be aimed by tilting the body
+    this.chestGun = true
+    for (let o: THREE.Object3D | null = inst.getObjectByName('muzzle') ?? null; o && o !== inst; o = o.parent) if (/^(upperarm|forearm|hand|weapon)_/.test(o.name)) { this.chestGun = false; break }
     for (const n of ['head', 'chest', 'upperarm_L', 'upperarm_R', 'shield_L', 'weapon_L', 'weapon_R']) { const o = inst.getObjectByName(n); if (o) this.upper.push(o) }
     // a shield arm stays low and square: sweeping it back lays the plate flat across the back
     for (const n of ['shield_L', 'shield_R']) for (let o: THREE.Object3D | null = inst.getObjectByName(n) ?? null; o && o !== inst; o = o.parent) if (/^upperarm_(L|R)$/.test(o.name)) this.shieldArm = o.name.endsWith('_L') ? 'L' : 'R'
@@ -114,42 +118,49 @@ export class AnimeLayer {
       const u = e.t
       switch (e.kind) {
         case 'melee': {
-          // wind-up (0..0.22): coil away from the target, the arm cocked back, a held breath; the cut (0.22..0.29) fast
-          // through the target with an overshoot; a hold on the finished pose; then the settle
-          const wind = win(u, 0, 0.2), cut = win(u, 0.22, 0.29), hold = win(u, 0.29, 0.52), back = win(u, 0.5, 0.95)
-          const lean = wind * (1 - cut)
+          // anime slash: a coil (0..0.14), a HELD breath at the top of the wind-up (0.14..0.26, three frames of stillness with a
+          // tremble), a fast cut (0.26..0.31) that overshoots, a held contact frame (0.31..0.42), a follow-through that drifts on
+          // (0.42..0.6) and a settle with a spring (0.6..1.0). The smear rides the cut and the first of the hold.
+          const wind = win(u, 0, 0.14), cut = win(u, 0.26, 0.31), settleK = win(u, 0.6, 1.0)
+          const k = 1 - settleK
           const m = this.m === 'R' ? 1 : -1
-          const k = (1 - back)
-          const over = cut * k * (1 + 0.18 * Math.sin(Math.min(1, (u - 0.29) / 0.2) * Math.PI) * (1 - hold))
-          P.torsoYaw += m * (30 * wind - 66 * over * 1) * k
-          P.torsoPitch += (-14 * lean + 26 * cut * k)
-          P.torsoRoll += m * (-7 * lean + 5 * cut * k)
-          P.mArmPitch += (-72 * wind + 190 * cut) * k
-          P.mArmOut += (35 * wind - 20 * cut) * k
-          P.mFore += (70 * wind - 50 * cut) * k
-          P.oArmPitch += (20 * wind - 55 * cut) * k; P.oArmOut += 18 * cut * k
-          P.hip += (20 * wind + 14 * cut) * k; P.knee += (38 * wind + 14 * cut) * k
-          P.headPitch += -8 * cut * k; P.headYaw += -m * 10 * cut * k
-          smear = Math.max(smear, (u > 0.2 && u < 0.36 ? 1 : 0) * (1 - back))
+          const trem = u > 0.14 && u < 0.26 ? Math.sin(u * 90) * 0.6 : 0
+          const over = cut + 0.22 * Math.sin(clamp01((u - 0.31) / 0.3) * Math.PI) * cut
+          const drift = win(u, 0.42, 0.6) * 0.15
+          const w = wind * (1 - cut)
+          P.torsoYaw += m * (42 * w - (88 * over + 28 * drift)) * k + trem
+          P.torsoPitch += (-20 * w + 34 * cut - 6 * drift) * k
+          P.torsoRoll += m * (-11 * w + 8 * cut) * k
+          P.mArmPitch += (-96 * wind + 250 * cut + 40 * drift - 96 * wind * cut * 0) * k
+          P.mArmOut += (48 * w - 24 * cut) * k
+          P.mFore += (92 * w - 70 * cut) * k
+          P.oArmPitch += (30 * w - 70 * cut) * k; P.oArmOut += 26 * cut * k
+          P.hip += (28 * w + 22 * cut) * k; P.knee += (52 * w + 22 * cut) * k
+          P.headPitch += -12 * cut * k; P.headYaw += -m * 14 * cut * k
+          smear = Math.max(smear, (u > 0.24 && u < 0.4 ? 1 : 0) * k)
           break
         }
         case 'shoot': {
-          // the recoil: the torso snaps back, the arm kicks up and rings, the head jerks, the legs brace
-          const r = settle(u, 15, 0.3), kick = Math.exp(-u * 9)
+          // real recoil: the shoulder and torso slam back on the very first frame, the arm climbs and rings, the head snaps, the
+          // legs brace and the body springs forward over the next frames
+          const kick = Math.exp(-u * 7.5), ring = Math.cos(u * 26), back = u < 0.04 ? u / 0.04 : 1
           const m = this.m === 'R' ? 1 : -1
-          P.torsoPitch += -12 * kick * Math.cos(u * 22); P.torsoYaw += m * 6 * kick
-          P.mArmPitch += 26 * kick + 6 * (1 - r); P.mFore += 14 * kick
-          P.headPitch += 9 * kick; P.hip += 10 * kick; P.knee += 18 * kick
-          smear = Math.max(smear, 0)
+          P.torsoPitch += -22 * kick * ring * back; P.torsoYaw += m * 9 * kick * back; P.torsoRoll += -m * 5 * kick
+          P.mArmPitch += 52 * kick * back + 10 * (1 - settle(u, 15, 0.3)); P.mFore += 24 * kick; P.mArmOut += -8 * kick
+          P.headPitch += 14 * kick * ring; P.hip += 16 * kick; P.knee += 30 * kick
+          if (this.chestGun) { const aim = pulse(u, 0.06, 0.45); P.torsoPitch += -18 * aim; P.headPitch += 6 * aim; P.hip += -6 * aim }
           break
         }
         case 'hit': {
-          // thrown back and sprung forward: a fast flinch with a body roll and flung arms, ringing out
-          const f = Math.exp(-u * 6.5), ring = Math.cos(u * 16)
-          P.torsoPitch += -38 * f * ring; P.torsoRoll += 18 * f * Math.sin(u * 13); P.torsoYaw += 14 * f * Math.sin(u * 9)
-          P.headPitch += -16 * f * Math.cos(u * 17); P.headRoll += 12 * f * Math.sin(u * 19)
-          P.mArmOut += 48 * f; P.oArmOut += 48 * f; P.mArmPitch += -22 * f; P.oArmPitch += -22 * f
-          P.hip += 16 * f; P.knee += 22 * f
+          // snap back (0..0.07), a stagger frame held (0.07..0.24) with the body reeling and the arms flung, then a spring recovery
+          const snap = win(u, 0, 0.07), rec = win(u, 0.24, 0.62), stag = snap * (1 - rec)
+          const wob = Math.sin(u * 22) * (1 - rec)
+          P.torsoPitch += -46 * stag + 8 * rec * (1 - win(u, 0.62, 0.9)) * 0 ; P.torsoRoll += 22 * stag * (0.6 + 0.4 * wob); P.torsoYaw += 16 * stag
+          P.headPitch += -24 * stag; P.headRoll += 16 * stag * wob
+          P.mArmOut += 60 * stag; P.oArmOut += 60 * stag; P.mArmPitch += -36 * stag; P.oArmPitch += -36 * stag
+          P.hip += 20 * stag; P.knee += 30 * stag
+          // the recovery overshoots forward a touch
+          P.torsoPitch += 10 * Math.sin(clamp01((u - 0.24) / 0.4) * Math.PI) * (u > 0.24 ? 1 : 0)
           break
         }
         case 'jump': {
@@ -157,6 +168,14 @@ export class AnimeLayer {
           const up = pulse(u, 0.22, 0.5), sq = win(u, 0.55, 0.7) * (1 - win(u, 0.7, 1.1))
           P.torsoPitch += 18 * up - 22 * sq; P.mArmPitch += -50 * up + 40 * sq; P.mFore += 20 * up; P.oArmPitch += -50 * up + 40 * sq; P.oFore += 20 * up
           P.hip += -14 * up + 30 * sq; P.knee += 16 * up + 55 * sq; P.headPitch += -8 * up + 10 * sq
+          break
+        }
+        case 'launch': {
+          // off the catapult: a crouch with the arms drawn in (0..0.18), an explosive stretch with the body thrown forward, arms swept
+          // back and the legs streaming (0.18..0.55), then the pose eases into the cruise
+          const cr = win(u, 0, 0.14) * (1 - win(u, 0.14, 0.22)), st = win(u, 0.16, 0.3) * (1 - win(u, 0.55, 1.0))
+          P.hip += 48 * cr; P.knee += 90 * cr; P.torsoPitch += 26 * cr + 24 * st; P.mArmPitch += 28 * cr - 70 * st; P.oArmPitch += 28 * cr - 70 * st
+          P.mFore += 40 * cr + 20 * st; P.oFore += 40 * cr + 20 * st; P.headPitch += 10 * cr - 12 * st; P.hip -= 10 * st; P.knee += 10 * st
           break
         }
         case 'land': {
@@ -168,11 +187,12 @@ export class AnimeLayer {
           break
         }
         case 'down': {
-          // knocked out of the sky: the head snaps back, the arms fling wide, the legs kick and curl, ringing out
-          const f = Math.exp(-u * 3.2), r = Math.sin(u * 14)
-          P.torsoPitch += -34 * f; P.torsoRoll += 22 * f * r; P.headPitch += -26 * f; P.headRoll += 18 * f * Math.cos(u * 11)
-          P.mArmOut += 70 * f; P.oArmOut += 70 * f; P.mArmPitch += -50 * f; P.oArmPitch += -30 * f * (1 + r * 0.4)
-          P.hip += 30 * f * (1 + r * 0.5); P.knee += 50 * f
+          // buckle (0..0.18: the knees give, the torso folds), then topple back with the arms flung and the head snapping, ringing out
+          const bu = win(u, 0, 0.18) * (1 - win(u, 0.18, 0.4)), top = win(u, 0.14, 0.6), f = Math.exp(-u * 2.6), r = Math.sin(u * 14)
+          P.hip += 40 * bu; P.knee += 80 * bu; P.torsoPitch += 30 * bu - 52 * top * f
+          P.torsoRoll += 26 * top * f * r; P.headPitch += -30 * top * f; P.headRoll += 20 * f * Math.cos(u * 11)
+          P.mArmOut += 80 * top * f; P.oArmOut += 80 * top * f; P.mArmPitch += -60 * top * f; P.oArmPitch += -40 * top * f * (1 + r * 0.4)
+          P.hip += 34 * top * f; P.knee += 56 * top * f
           break
         }
         case 'guard': {

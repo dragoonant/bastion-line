@@ -40,7 +40,7 @@ export interface RigModel {
   clipDuration?(clip: 'shoot' | 'melee' | 'guard'): number
   setLocomotion?(moving: boolean): void
   /** one-shot clips that return to the base loop; 'destroyed' stays */
-  play?(clip: 'shoot' | 'melee' | 'hit' | 'jump' | 'guard' | 'destroyed' | 'land'): void
+  play?(clip: 'shoot' | 'melee' | 'hit' | 'jump' | 'guard' | 'destroyed' | 'land' | 'launch'): void
 }
 
 export interface ModelProvider {

@@ -179,7 +179,7 @@ function buildGlbModel(src: Loaded, chassis: string, faction: Faction, seed?: st
     play(clip) {
       if (dead) return
       anime.trigger(clip === 'destroyed' ? 'down' : clip)
-      if (clip === 'land') return
+      if (clip === 'land' || clip === 'launch') return
       const a = A[clip]; if (!a) return
       if (clip === 'destroyed') dead = true
       if (drill && (clip === 'melee' || clip === 'shoot')) spinBoost = 0.9

@@ -255,7 +255,7 @@ export class UnitView {
 
   startLaunch(fx: Fx, lp?: { start: THREE.Vector3; end: THREE.Vector3 } | null): void {
     // appears on the carrier deck, thrown out along the rail
-    this.launchT = 0; this.burstQ = 2.2; this.model.play?.('jump')
+    this.launchT = 0; this.burstQ = 2.2; this.model.play?.('launch')
     const front = this.side === 'A' ? wx(0) : wx(100)
     if (lp) { this.launchFrom = lp.start.x; this.launchY = lp.start.y + 2.4 } else { this.launchFrom = front - dirOf(this.side) * 16; this.launchY = LAUNCH_Y }
     this.pos.x = this.launchFrom; this.pos.y = this.launchY
