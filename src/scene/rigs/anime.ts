@@ -93,6 +93,13 @@ export class AnimeLayer {
   /** a Strike film's wind-up / hero pose; refreshed each frame by the film, it lapses when the film stops setting it */
   hero: { shape: HeroShape; w: number; h: number } = { shape: 'smash', w: 0, h: 0 }
   private heroAge = 9
+  /** after a film's own bone hook: lay the hero shape's arms back over the arms it posed, at weight k */
+  heroOver(k: number): void {
+    if (this.heroAge >= 0.2 || (this.hero.w < 0.001 && this.hero.h < 0.001)) return
+    const P = blank(); heroPose(P, this.hero.shape, this.hero.w, this.hero.h, this.m === 'R' ? 1 : -1)
+    P.torsoYaw = P.torsoPitch = P.torsoRoll = P.headYaw = P.headPitch = P.headRoll = P.hip = P.knee = 0
+    this.apply(P, k * this.k)
+  }
   setHero(shape: HeroShape, w: number, h: number): void { this.hero.shape = shape; this.hero.w = w; this.hero.h = h; this.heroAge = 0 }
   /** 0..1: the weapon is sweeping fast: the unit draws a smear ribbon behind the muzzle */
   smear = 0
@@ -191,9 +198,9 @@ export class AnimeLayer {
           // legs brace and the body springs forward over the next frames
           const kick = Math.exp(-u * 7.5), ring = Math.cos(u * 26), back = u < 0.04 ? u / 0.04 : 1
           const m = this.m === 'R' ? 1 : -1
-          P.torsoPitch += -22 * kick * ring * back; P.torsoYaw += m * 9 * kick * back; P.torsoRoll += -m * 5 * kick
-          P.mArmPitch += 52 * kick * back + 10 * (1 - settle(u, 15, 0.3)); P.mFore += 24 * kick; P.mArmOut += -8 * kick
-          P.headPitch += 14 * kick * ring; P.hip += 16 * kick; P.knee += 30 * kick
+          P.torsoPitch += -42 * kick * ring * back - 10 * kick; P.torsoYaw += m * 16 * kick * back; P.torsoRoll += -m * 9 * kick
+          P.mArmPitch += 100 * kick * back + 14 * (1 - settle(u, 15, 0.3)); P.mFore += 46 * kick; P.mArmOut += -14 * kick
+          P.headPitch += 26 * kick * ring; P.hip += 28 * kick; P.knee += 52 * kick
           if (this.chestGun) { const aim = pulse(u, 0.06, 0.45); P.torsoPitch += -18 * aim; P.headPitch += 6 * aim; P.hip += -6 * aim }
           break
         }
@@ -201,10 +208,10 @@ export class AnimeLayer {
           // snap back (0..0.07), a stagger frame held (0.07..0.24) with the body reeling and the arms flung, then a spring recovery
           const snap = win(u, 0, 0.07), rec = win(u, 0.24, 0.62), stag = snap * (1 - rec)
           const wob = Math.sin(u * 22) * (1 - rec)
-          P.torsoPitch += -46 * stag + 8 * rec * (1 - win(u, 0.62, 0.9)) * 0 ; P.torsoRoll += 22 * stag * (0.6 + 0.4 * wob); P.torsoYaw += 16 * stag
-          P.headPitch += -24 * stag; P.headRoll += 16 * stag * wob
-          P.mArmOut += 60 * stag; P.oArmOut += 60 * stag; P.mArmPitch += -36 * stag; P.oArmPitch += -36 * stag
-          P.hip += 20 * stag; P.knee += 30 * stag
+          P.torsoPitch += -87 * stag + 8 * rec * (1 - win(u, 0.62, 0.9)) * 0 ; P.torsoRoll += 41 * stag * (0.6 + 0.4 * wob); P.torsoYaw += 30 * stag
+          P.headPitch += -45 * stag; P.headRoll += 30 * stag * wob
+          P.mArmOut += 114 * stag; P.oArmOut += 114 * stag; P.mArmPitch += -68 * stag; P.oArmPitch += -68 * stag
+          P.hip += 38 * stag; P.knee += 57 * stag
           // the recovery overshoots forward a touch
           P.torsoPitch += 10 * Math.sin(clamp01((u - 0.24) / 0.4) * Math.PI) * (u > 0.24 ? 1 : 0)
           break
@@ -235,15 +242,16 @@ export class AnimeLayer {
         case 'down': {
           // buckle (0..0.18: the knees give, the torso folds), then topple back with the arms flung and the head snapping, ringing out
           const bu = win(u, 0, 0.18) * (1 - win(u, 0.18, 0.4)), top = win(u, 0.14, 0.6), f = Math.exp(-u * 2.6), r = Math.sin(u * 14)
-          P.hip += 40 * bu; P.knee += 80 * bu; P.torsoPitch += 30 * bu - 52 * top * f
-          P.torsoRoll += 26 * top * f * r; P.headPitch += -30 * top * f; P.headRoll += 20 * f * Math.cos(u * 11)
-          P.mArmOut += 80 * top * f; P.oArmOut += 80 * top * f; P.mArmPitch += -60 * top * f; P.oArmPitch += -40 * top * f * (1 + r * 0.4)
-          P.hip += 34 * top * f; P.knee += 56 * top * f
+          const hold = top * (0.45 + 0.55 * f)
+          P.hip += 56 * bu; P.knee += 100 * bu; P.torsoPitch += 40 * bu - 86 * hold
+          P.torsoRoll += 38 * top * f * r + 14 * hold; P.headPitch += -44 * hold; P.headRoll += 20 * f * Math.cos(u * 11)
+          P.mArmOut += 100 * hold; P.oArmOut += 100 * hold; P.mArmPitch += -80 * hold; P.oArmPitch += -60 * hold * (1 + r * 0.3)
+          P.hip += 50 * hold; P.knee += 70 * hold
           break
         }
         case 'guard': {
           const g = pulse(u, 0.1, 0.6)
-          P.torsoPitch += 14 * g; P.hip += 20 * g; P.knee += 40 * g; P.oArmPitch += 40 * g; P.oFore += 60 * g; P.mArmPitch += 30 * g; P.mFore += 50 * g; P.headPitch += 8 * g
+          P.torsoPitch += 24 * g; P.hip += 34 * g; P.knee += 68 * g; P.oArmPitch += 68 * g; P.oFore += 90 * g; P.mArmPitch += 52 * g; P.mFore += 80 * g; P.headPitch += 14 * g
           break
         }
       }

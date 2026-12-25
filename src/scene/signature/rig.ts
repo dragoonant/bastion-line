@@ -24,6 +24,7 @@ export function afterMixer(c: SigCtx, fn: (dt: number) => void): void {
       if (!hk.live) { m.update = hk.orig; HOOKS.delete(m); return }
       hk.live = false
       hk.fn?.(dt)
+      m.heroOver?.(0.6)
     }
     HOOKS.set(m, hk); h = hk
   }

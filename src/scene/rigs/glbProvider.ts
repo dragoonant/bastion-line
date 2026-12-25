@@ -168,6 +168,7 @@ function buildGlbModel(src: Loaded, chassis: string, faction: Faction, seed?: st
     setAnime(k: number) { anime.k = k; if (k <= 0) anime.clear() },
     setDash(on: boolean) { anime.dash = on },
     setHero(shape, w, h) { anime.setHero(shape, w, h) },
+    heroOver(k) { anime.heroOver(k) },
     finish() { enforceLimits(inst, rest) },
     split: splitter.split,
     clipDuration(clip) { return A[clip]?.getClip().duration ?? 0.8 },

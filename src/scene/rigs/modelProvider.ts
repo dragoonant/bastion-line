@@ -34,6 +34,8 @@ export interface RigModel {
   /** dash / launch / jump flight: the deeper lean is allowed */
   setDash?(on: boolean): void
   /** a Strike film's wind-up (w) and hero pose (h), each 0..1, shaped by what the Strike is */
+  /** after a film's own bone hook: blend the hero shape's arms back on top */
+  heroOver?(k: number): void
   setHero?(shape: 'thrust' | 'beam' | 'volley' | 'blades' | 'smash', w: number, h: number): void
   /** 0..1 while the weapon sweeps fast: the unit draws a smear ribbon behind the muzzle */
   readonly smear?: number
